@@ -12,10 +12,26 @@ export const OFFICE_INFO = {
 export type StaffRole = 'intake' | 'pharmacist' | 'casework' | 'admin';
 
 export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
-  intake: 'Bill Intake Officer',
-  pharmacist: 'Reviewing Pharmacist',
-  casework: 'Pharmacy Officer (Verifier)',
+  intake: 'Case Worker',
+  pharmacist: 'VERIFIER',
+  casework: 'VERIFIER',
   admin: 'Office Administrator',
+};
+
+export const ASSIGNABLE_STAFF_ROLES: StaffRole[] = [
+  'intake',
+  'casework',
+  'admin',
+];
+
+export const ROLE_DESIGNATION_OPTIONS: Partial<
+  Record<StaffRole, readonly string[]>
+> = {
+  intake: [
+    'SECOND DIVISION ASSISTANT (SDA)',
+    'FIRST DIVISION ASSISTANT (FDA)',
+  ],
+  casework: ['PHARMACY OFFICER', 'SENIOR PHARMACY OFFICER'],
 };
 
 export function isReviewerRole(role?: StaffRole | null): boolean {

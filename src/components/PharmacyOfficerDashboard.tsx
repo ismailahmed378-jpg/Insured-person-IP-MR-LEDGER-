@@ -391,13 +391,13 @@ export const PharmacyOfficerDashboard: React.FC<
 
   return (
     <section
-      aria-label="Pharmacy Officer (Verifier) Dashboard"
+      aria-label="VERIFIER Dashboard"
       className="no-print bg-white border border-slate-200 rounded-xl overflow-hidden"
     >
       <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
-            Pharmacy Officer (Verifier) Dashboard
+            VERIFIER Dashboard
           </h2>
           <p className="text-[11px] text-slate-500">
             Verify bills in Verify Queue, forward to DC BILL (STATEMENT), then

@@ -393,7 +393,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                 label: 'Send To',
                 value: selectedStaff
                   ? `@${selectedStaff.username}`
-                  : 'Pharmacy Officer (Verifier)',
+                  : 'VERIFIER',
               },
             ]
           : []),
@@ -499,7 +499,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       title: 'Send Bill to Pharmacy Officer?',
       message: targetStaff
         ? `Confirm sending this bill to @${targetStaff.username}.`
-        : 'Confirm sending this bill to the Pharmacy Officer (Verifier) queue.',
+        : 'Confirm sending this bill to the VERIFIER queue.',
       details: [
         { label: 'S.No', value: c.serialNumber },
         { label: 'IP Name', value: c.insuredFullName },
@@ -531,13 +531,13 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       });
       setRouteNotice(
         targetStaff
-          ? `Bill ${c.serialNumber} sent to Pharmacy Officer (Verifier) login @${targetStaff.username}.`
-          : `Bill ${c.serialNumber} sent to Pharmacy Officer (Verifier).`
+          ? `Bill ${c.serialNumber} sent to VERIFIER login @${targetStaff.username}.`
+          : `Bill ${c.serialNumber} sent to VERIFIER.`
       );
       onClaimDeleted();
     } catch (err) {
       const raw = err instanceof Error ? err.message : '';
-      let displayMsg = raw || 'Unable to send bill to Pharmacy Officer (Verifier).';
+      let displayMsg = raw || 'Unable to send bill to VERIFIER.';
       try {
         const parsed = JSON.parse(raw) as { error?: string };
         if (parsed.error) displayMsg = parsed.error;
@@ -863,19 +863,19 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
               </div>
             )}
 
-            {/* Option to Send to Pharmacy Officer */}
+            {/* Option to Send to VERIFIER */}
             <div className="sm:col-span-2 lg:col-span-4 pt-2 border-t border-slate-100">
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Send to Pharmacy Officer (Verifier)
+                Send to VERIFIER
               </label>
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <select
-                  aria-label="Send to Pharmacy Officer"
+                  aria-label="Send to VERIFIER"
                   value={caseworkRoute}
                   onChange={(e) => setCaseworkRoute(e.target.value)}
                   className="w-full sm:w-96 px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
                 >
-                  <option value="queue">Pharmacy Officer (Verifier)</option>
+                  <option value="queue">VERIFIER</option>
                   {caseworkLogins.map((staff) => (
                     <option key={staff.uid} value={staff.uid}>
                       Send to @{staff.username} — {staff.displayName} (
@@ -885,7 +885,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                   <option value="none">Case Worker</option>
                 </select>
                 <span className="text-[11px] text-slate-500">
-                  Sent bills appear immediately in Pharmacy Officer (Verifier).
+                  Sent bills appear immediately in VERIFIER.
                 </span>
               </div>
             </div>
@@ -1140,21 +1140,18 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
               Received Persons &amp; Bills List
             </h2>
             <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500">
-              Pending received bills only. Once sent to Pharmacy Officer
-              (Verifier), bills move out of this list and stay in Dashboard &amp;
-              MIS REPORT.
+              Pending received bills only. Once sent to VERIFIER, bills move
+              out of this list and stay in Dashboard &amp; MIS REPORT.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Target Pharmacy Officer (Verifier) Login for Quick Forward"
+              aria-label="Target VERIFIER Login for Quick Forward"
               value={listCaseworkTarget}
               onChange={(e) => setListCaseworkTarget(e.target.value)}
               className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
             >
-              <option value="queue">
-                Target: Pharmacy Officer (Verifier)
-              </option>
+              <option value="queue">Target: VERIFIER</option>
               {caseworkLogins.map((staff) => (
                 <option key={staff.uid} value={staff.uid}>
                   Target: @{staff.username} ({staff.displayName})
@@ -1186,7 +1183,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           <div className="p-8 text-center text-xs text-slate-500">
             {existingClaims.length === 0
               ? 'No bills received yet. Submit the form above to record the first insured person bill.'
-              : 'All received bills have been sent to Pharmacy Officer (Verifier). View them in Pharmacy Officer (Verifier), Dashboard, or MIS REPORT.'}
+              : 'All received bills have been sent to VERIFIER. View them in VERIFIER, Dashboard, or MIS REPORT.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -1254,7 +1251,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                           </span>
                         ) : c.sentToCasework ? (
                           <span className="text-[11px] text-teal-700 font-medium">
-                            Pharmacy Officer (Verifier)
+                            VERIFIER
                           </span>
                         ) : (
                           <span className="text-[11px] text-slate-500">
@@ -1275,7 +1272,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                               type="button"
                               disabled={sendingCaseworkId === c.id}
                               onClick={() => void handleSendRowToCasework(c)}
-                              title="Send received bill to Pharmacy Officer (Verifier)"
+                              title="Send received bill to VERIFIER"
                               className="px-2 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded hover:bg-teal-100 inline-flex items-center gap-1 disabled:opacity-60"
                             >
                               <Send className="w-3 h-3" />
@@ -1283,8 +1280,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                                 {sendingCaseworkId === c.id
                                   ? 'Sending...'
                                   : c.sentToCasework
-                                    ? 'Re-send Officer'
-                                    : 'Send to Pharmacy Officer (Verifier)'}
+                                    ? 'Re-send VERIFIER'
+                                    : 'Send to VERIFIER'}
                               </span>
                             </button>
                           )}

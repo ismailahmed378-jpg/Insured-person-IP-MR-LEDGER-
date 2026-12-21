@@ -732,13 +732,13 @@ const CompressedReportSheet: React.FC<{
         >
           <div>
             <p className="border-t border-slate-500 pt-1 font-semibold text-slate-900">
-              Bill Intake Officer
+              Case Worker
             </p>
             <p className="text-[7px] text-slate-500">{OFFICE_INFO.dispensary}</p>
           </div>
           <div>
             <p className="border-t border-slate-500 pt-1 font-semibold text-slate-900">
-              Pharmacy Officer (Verifier)
+              VERIFIER
             </p>
             <p className="text-[7px] text-slate-500">{OFFICE_INFO.dispensary}</p>
           </div>

@@ -2024,7 +2024,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     setNotice(null);
     if (!canSaveToCloud) {
       setError(
-        'Your draft is kept on this device. Ask an administrator to grant Pharmacy Officer (Verifier) or Admin role to save DC Bills to the cloud.'
+        'Your draft is kept on this device. Ask an administrator to grant VERIFIER or Admin role to save DC Bills to the cloud.'
       );
       return;
     }
@@ -4671,7 +4671,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               <div className="px-3.5 py-2 sm:px-4 bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-600">
                 Select bills below to reveal the <strong>Send to Verify</strong>{' '}
                 button. Sent bills move into the <strong>Verify Queue</strong>{' '}
-                in the Pharmacy Officer (Verifier) dashboard above.
+                in the VERIFIER dashboard above.
               </div>
 
               {loading ? (

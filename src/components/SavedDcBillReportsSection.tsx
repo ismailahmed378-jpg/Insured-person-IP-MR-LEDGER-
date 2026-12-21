@@ -1096,7 +1096,7 @@ export const SavedDcBillReportsSection: React.FC<
         >
           <div>
             <p className="border-t border-slate-500 pt-1 font-semibold">
-              Pharmacy Officer (Verifier)
+              VERIFIER
             </p>
           </div>
           <div>

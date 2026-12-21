@@ -836,8 +836,8 @@ export async function exportBillReportToPdf(
     }
     const colW = (usableWidth - 16) / 3;
     const labels = [
-      'Bill Intake Officer',
-      'Pharmacist / Case Work Verification',
+      'Case Worker',
+      'VERIFIER',
       'Administrative Insurance Medical Officer',
     ];
     doc.setDrawColor(100, 116, 139);

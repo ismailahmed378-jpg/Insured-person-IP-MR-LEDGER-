@@ -6,9 +6,13 @@ import {
   THEME_COLOR_OPTIONS,
   useTheme,
 } from '../contexts/ThemeContext';
-import { STAFF_ROLE_LABELS, StaffRole } from '../types/claims';
+import {
+  ASSIGNABLE_STAFF_ROLES,
+  STAFF_ROLE_LABELS,
+  StaffRole,
+} from '../types/claims';
 
-const ALL_ROLES: StaffRole[] = ['intake', 'casework', 'pharmacist', 'admin'];
+const ALL_ROLES: StaffRole[] = ASSIGNABLE_STAFF_ROLES;
 
 export const ThemeToolbarControl: React.FC = () => {
   const {

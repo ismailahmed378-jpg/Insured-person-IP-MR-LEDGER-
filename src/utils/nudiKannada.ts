@@ -393,7 +393,7 @@ export const KANNADA_OFFICE_INFO = {
 export const UI_LABELS = {
   en: {
     navQueue: 'Dashboard',
-    navCaseWork: 'Pharmacy Officer (Verifier)',
+    navCaseWork: 'VERIFIER',
     navPayment: 'PAYMENT SECTION',
     navIntake: 'Receive Bill',
     navBank: 'INSURED PERSON (IP) BANK DETAILS',

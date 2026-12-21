@@ -38,7 +38,7 @@ export function getRoutingLabel(c: ReimbursementClaim): string {
   if (c.pharmacistUsername) return `@${c.pharmacistUsername}`;
   if (c.assignedCaseworkUsername)
     return `Sent to @${c.assignedCaseworkUsername}`;
-  if (c.sentToCasework) return 'Pharmacy Officer (Verifier)';
+  if (c.sentToCasework) return 'VERIFIER';
   return 'Case Worker';
 }
 
@@ -458,12 +458,12 @@ export const ReceivedPersonsPrintModal: React.FC<
       >
         <div>
           <p className="border-t border-slate-500 pt-1 font-semibold">
-            Case Worker / Bill Intake
+            Case Worker
           </p>
         </div>
         <div>
           <p className="border-t border-slate-500 pt-1 font-semibold">
-            Pharmacy Officer (Verifier)
+            VERIFIER
           </p>
         </div>
         <div className="text-right">

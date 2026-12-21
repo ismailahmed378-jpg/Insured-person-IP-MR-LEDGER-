@@ -30,6 +30,8 @@ import {
   saveMyStaffProfile,
 } from '../services/claimsService';
 import {
+  ASSIGNABLE_STAFF_ROLES,
+  ROLE_DESIGNATION_OPTIONS,
   STAFF_ROLE_LABELS,
   StaffPublic,
   StaffRole,
@@ -63,7 +65,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     resetRoleTheme,
   } = useTheme();
   const [selectedThemeRole, setSelectedThemeRole] = useState<StaffRole>(
-    currentUser.role
+    currentUser.role === 'pharmacist' ? 'casework' : currentUser.role
   );
   const [themeAppliedMsg, setThemeAppliedMsg] = useState<string | null>(null);
   const [staffList, setStaffList] = useState<StaffPublic[]>([]);
@@ -235,17 +237,48 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     if (!isAdmin) return;
     setSavingId(member.uid);
     setError(null);
+    const options = ROLE_DESIGNATION_OPTIONS[nextRole];
+    const nextDesignation =
+      options && !options.includes(member.department)
+        ? options[0]
+        : member.department;
     try {
       await adminUpdateStaffMember(member.uid, currentUser.uid, {
         role: nextRole,
         active: nextActive,
-        department: member.department,
+        department: nextDesignation,
         licenseNumber: member.licenseNumber,
       });
       await loadDirectory();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to update staff role.'
+      );
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleDesignationChange = async (
+    member: StaffPublic,
+    nextDesignation: string
+  ) => {
+    if (!isAdmin) return;
+    setSavingId(member.uid);
+    setError(null);
+    try {
+      await adminUpdateStaffMember(member.uid, currentUser.uid, {
+        role: member.role,
+        active: member.active,
+        department: nextDesignation,
+        licenseNumber: member.licenseNumber,
+      });
+      await loadDirectory();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update staff designation.'
       );
     } finally {
       setSavingId(null);
@@ -318,15 +351,35 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
-              Department
+              Designation
             </label>
-            <input
-              type="text"
-              value={myDepartment}
-              onChange={(e) => setMyDepartment(e.target.value)}
-              maxLength={VALIDATION_LIMITS.DEPARTMENT_MAX}
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
-            />
+            {ROLE_DESIGNATION_OPTIONS[currentUser.role] ? (
+              <select
+                value={myDepartment}
+                onChange={(e) => setMyDepartment(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg"
+              >
+                <option value="">Select Designation</option>
+                {ROLE_DESIGNATION_OPTIONS[currentUser.role]!.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+                {myDepartment &&
+                  !ROLE_DESIGNATION_OPTIONS[currentUser.role]!.includes(
+                    myDepartment
+                  ) && <option value={myDepartment}>{myDepartment}</option>}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={myDepartment}
+                onChange={(e) => setMyDepartment(e.target.value)}
+                maxLength={VALIDATION_LIMITS.DEPARTMENT_MAX}
+                placeholder="Enter designation"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
+              />
+            )}
           </div>
           {(isAdmin || currentUser.role === 'pharmacist') && (
             <div>
@@ -381,14 +434,12 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               }
               className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800"
             >
-              {(['intake', 'casework', 'pharmacist', 'admin'] as StaffRole[]).map(
-                (r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                    {r === currentUser.role ? ' (Current Login)' : ''}
-                  </option>
-                )
-              )}
+              {ASSIGNABLE_STAFF_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                  {r === currentUser.role ? ' (Current Login)' : ''}
+                </option>
+              ))}
             </select>
             <button
               type="button"
@@ -403,7 +454,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               onClick={() => {
                 applyToAllRoles(allRolePrefs[selectedThemeRole]);
                 setThemeAppliedMsg(
-                  'Theme colour, font, and size applied to all 4 roles.'
+                  'Theme colour, font, and size applied to all roles.'
                 );
                 window.setTimeout(() => setThemeAppliedMsg(null), 2500);
               }}
@@ -523,7 +574,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
               {isAdmin
-                ? 'Administrators can assign Bill Intake Officers to Pharmacy Officer (Verifier), Reviewing Pharmacist, or Administrator roles.'
+                ? 'Administrators can assign Case Worker, VERIFIER, or Office Administrator roles and choose each designation.'
                 : 'Active office staff members.'}
             </p>
           </div>
@@ -545,7 +596,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
                   <th className="py-2.5 px-5">Username</th>
                   <th className="py-2.5 px-3">Display Name</th>
-                  <th className="py-2.5 px-3">Department</th>
+                  <th className="py-2.5 px-3">Designation</th>
                   {(isAdmin || currentUser.role === 'pharmacist') && (
                     <th className="py-2.5 px-3">License #</th>
                   )}
@@ -554,7 +605,11 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {staffList.map((m) => (
+                {staffList.map((m) => {
+                  const designationOptions = ROLE_DESIGNATION_OPTIONS[m.role];
+                  const normalizedRoleValue =
+                    m.role === 'pharmacist' ? 'casework' : m.role;
+                  return (
                   <tr key={m.uid}>
                     <td className="py-3 px-5 font-mono text-slate-900">
                       @{m.username}
@@ -563,7 +618,32 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                       {m.displayName}
                     </td>
                     <td className="py-3 px-3 text-slate-600">
-                      {m.department || '—'}
+                      {isAdmin && m.uid !== currentUser.uid && designationOptions ? (
+                        <select
+                          aria-label={`Designation for @${m.username}`}
+                          disabled={savingId === m.uid}
+                          value={m.department || ''}
+                          onChange={(e) =>
+                            void handleDesignationChange(m, e.target.value)
+                          }
+                          className="px-2 py-1 text-xs border border-slate-200 rounded bg-white text-slate-800 max-w-[260px]"
+                        >
+                          <option value="">Select Designation</option>
+                          {designationOptions.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                          {m.department &&
+                            !designationOptions.includes(m.department) && (
+                              <option value={m.department}>
+                                {m.department}
+                              </option>
+                            )}
+                        </select>
+                      ) : (
+                        m.department || '—'
+                      )}
                     </td>
                     {(isAdmin || currentUser.role === 'pharmacist') && (
                       <td className="py-3 px-3 font-mono text-slate-600 tabular-nums">
@@ -573,8 +653,9 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                     <td className="py-3 px-3">
                       {isAdmin && m.uid !== currentUser.uid ? (
                         <select
+                          aria-label={`Role for @${m.username}`}
                           disabled={savingId === m.uid}
-                          value={m.role}
+                          value={normalizedRoleValue}
                           onChange={(e) =>
                             void handleRoleChange(
                               m,
@@ -584,13 +665,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                           }
                           className="px-2 py-1 text-xs border border-slate-200 rounded bg-white"
                         >
-                          <option value="intake">Bill Intake Officer</option>
-                          <option value="casework">
-                            Pharmacy Officer (Verifier)
-                          </option>
-                          <option value="pharmacist">
-                            Reviewing Pharmacist
-                          </option>
+                          <option value="intake">Case Worker</option>
+                          <option value="casework">VERIFIER</option>
                           <option value="admin">Office Administrator</option>
                         </select>
                       ) : (
@@ -626,7 +702,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
