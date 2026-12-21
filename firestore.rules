@@ -1,0 +1,806 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'ismailahmed378@gmail.com';
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerified();
+    }
+
+    function hasStaffProfile() {
+      return exists(/databases/$(database)/documents/staffPublic/$(request.auth.uid));
+    }
+
+    function staffDoc() {
+      return get(/databases/$(database)/documents/staffPublic/$(request.auth.uid)).data;
+    }
+
+    function isActiveStaff() {
+      return isVerified() && hasStaffProfile() && staffDoc().active == true;
+    }
+
+    function isReviewer() {
+      return isActiveStaff() && staffDoc().role in ['pharmacist', 'casework', 'admin'];
+    }
+
+    function isIntake() {
+      return isActiveStaff() && staffDoc().role == 'intake';
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidStaffPublic(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'displayName', 'role', 'department',
+          'licenseNumber', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'username', 'displayName', 'role', 'department',
+          'licenseNumber', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.username is string && data.username.size() >= 3 && data.username.size() <= 40 &&
+        data.username.matches('^[a-z0-9._-]+$') &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100 &&
+        data.role in ['intake', 'pharmacist', 'casework', 'admin'] &&
+        data.department is string && data.department.size() <= 80 &&
+        data.licenseNumber is string && data.licenseNumber.size() <= 60 &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'contactPhone', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'contactPhone', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.contactPhone is string && data.contactPhone.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isValidId(data.grantedBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidIpBankAccount(data) {
+      return data.keys().hasAll([
+          'ipKey', 'insuredNumber', 'insuredName', 'mobileNumber',
+          'accountNumber', 'bankName', 'branchName', 'ifscCode',
+          'createdByUid', 'updatedByUid', 'createdByUsername', 'updatedByUsername',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ipKey', 'insuredNumber', 'insuredName', 'mobileNumber',
+          'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode',
+          'createdByUid', 'updatedByUid', 'createdByUsername', 'updatedByUsername',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ipKey) &&
+        data.ipKey.size() <= 60 &&
+        data.insuredNumber is string && data.insuredNumber.size() >= 1 && data.insuredNumber.size() <= 60 &&
+        data.insuredName is string && data.insuredName.size() >= 2 && data.insuredName.size() <= 120 &&
+        data.mobileNumber is string && data.mobileNumber.size() <= 20 &&
+        data.accountNumber is string && data.accountNumber.size() >= 4 && data.accountNumber.size() <= 40 &&
+        data.bankName is string && data.bankName.size() >= 2 && data.bankName.size() <= 100 &&
+        data.branchName is string && data.branchName.size() >= 1 && data.branchName.size() <= 100 &&
+        data.ifscCode is string && data.ifscCode.size() >= 4 && data.ifscCode.size() <= 20 &&
+        data.ifscCode.matches('^[A-Z0-9]+$') &&
+        (!('micrCode' in data) || (data.micrCode is string && data.micrCode.size() <= 15 && data.micrCode.matches('^[0-9]*$'))) &&
+        isValidId(data.createdByUid) &&
+        isValidId(data.updatedByUid) &&
+        data.createdByUsername is string && data.createdByUsername.size() >= 2 && data.createdByUsername.size() <= 40 &&
+        data.updatedByUsername is string && data.updatedByUsername.size() >= 2 && data.updatedByUsername.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAttachments(arr) {
+      return arr is list &&
+        arr.size() <= 6 &&
+        arr.hasOnly([
+          'Original Receipt',
+          'Prescription Copy',
+          'Medical Report',
+          'Insured ID Copy',
+          'Claim Form',
+          'Bank Passbook Copy'
+        ]) &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 40));
+    }
+
+    function hasValidClaimKeys(data) {
+      return data.keys().hasAll([
+          'serialNumber', 'serialSeq', 'financialYear', 'receivedDate', 'receivedDateIso',
+          'insuredFullName', 'insuredNumber', 'ipKey', 'mobileNumber',
+          'billNumber', 'providerFacility', 'diagnosisOrNotes', 'attachmentsChecklist',
+          'accountNumber', 'bankName', 'branchName', 'ifscCode',
+          'claimedAmount', 'approvedAmount', 'disallowedAmount', 'currency', 'lineItemCount',
+          'status', 'receivedByUid', 'receivedByUsername', 'receivedByName',
+          'pharmacistUid', 'pharmacistUsername', 'pharmacistName',
+          'pharmacistLicense', 'pharmacistStatement', 'formularyCompliance',
+          'recommendation', 'isCertified', 'certifiedAtIso', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'serialNumber', 'serialSeq', 'financialYear', 'receivedDate', 'receivedDateIso',
+          'insuredFullName', 'insuredNumber', 'ipKey', 'mobileNumber',
+          'billNumber', 'patientRelation', 'billType', 'grievanceFormJson', 'providerFacility', 'diagnosisOrNotes', 'attachmentsChecklist',
+          'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode',
+          'claimedAmount', 'approvedAmount', 'disallowedAmount', 'currency', 'lineItemCount',
+          'status', 'receivedByUid', 'receivedByUsername', 'receivedByName',
+          'sentToCasework', 'assignedCaseworkUid', 'assignedCaseworkUsername', 'assignedCaseworkName', 'sentToCaseworkAtIso',
+          'sentToVerify', 'sentToVerifyAtIso', 'sentToVerifyByUid', 'sentToVerifyByUsername',
+          'sentToDcBill', 'sentToDcBillAtIso', 'sentToDcBillByUid', 'sentToDcBillByUsername',
+          'sentToStatement', 'sentToStatementAtIso', 'sentToStatementByUid', 'sentToStatementByUsername',
+          'forwardedToPayment', 'forwardedToPaymentAtIso', 'forwardedToPaymentByUid', 'forwardedToPaymentByUsername',
+          'pharmacistUid', 'pharmacistUsername', 'pharmacistName',
+          'pharmacistLicense', 'pharmacistStatement', 'formularyCompliance',
+          'recommendation', 'isCertified', 'certifiedAtIso', 'createdAt', 'updatedAt'
+        ]);
+    }
+
+    function isOptBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptId(data, field) {
+      return !(field in data) || data[field] == null || data[field] == '' || isValidId(data[field]);
+    }
+
+    function isValidClaimRouting(data) {
+      return isOptBool(data, 'sentToCasework') &&
+        isOptId(data, 'assignedCaseworkUid') &&
+        isOptStr(data, 'assignedCaseworkUsername', 40) &&
+        isOptStr(data, 'assignedCaseworkName', 100) &&
+        isOptStr(data, 'sentToCaseworkAtIso', 40) &&
+        isOptBool(data, 'sentToVerify') &&
+        isOptStr(data, 'sentToVerifyAtIso', 40) &&
+        isOptId(data, 'sentToVerifyByUid') &&
+        isOptStr(data, 'sentToVerifyByUsername', 40) &&
+        isOptBool(data, 'sentToDcBill') &&
+        isOptStr(data, 'sentToDcBillAtIso', 40) &&
+        isOptId(data, 'sentToDcBillByUid') &&
+        isOptStr(data, 'sentToDcBillByUsername', 40) &&
+        isOptBool(data, 'sentToStatement') &&
+        isOptStr(data, 'sentToStatementAtIso', 40) &&
+        isOptId(data, 'sentToStatementByUid') &&
+        isOptStr(data, 'sentToStatementByUsername', 40) &&
+        isOptBool(data, 'forwardedToPayment') &&
+        isOptStr(data, 'forwardedToPaymentAtIso', 40) &&
+        isOptId(data, 'forwardedToPaymentByUid') &&
+        isOptStr(data, 'forwardedToPaymentByUsername', 40);
+    }
+
+    function isValidClaim(data) {
+      return hasValidClaimKeys(data) &&
+        data.serialNumber is string && data.serialNumber.size() >= 6 && data.serialNumber.size() <= 20 &&
+        data.serialNumber.matches('^[0-9]{1,5}/[0-9]{4}-[0-9]{4}$') &&
+        data.serialSeq is int && data.serialSeq >= 1 && data.serialSeq <= 99999 &&
+        data.financialYear is string && data.financialYear.size() >= 9 && data.financialYear.size() <= 12 &&
+        data.financialYear.matches('^[0-9]{4}-[0-9]{4}$') &&
+        data.receivedDate is string && data.receivedDate.size() == 10 &&
+        data.receivedDate.matches('^[0-9]{2}-[0-9]{2}-[0-9]{4}$') &&
+        data.receivedDateIso is string && data.receivedDateIso.size() == 10 &&
+        data.receivedDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.insuredFullName is string && data.insuredFullName.size() >= 2 && data.insuredFullName.size() <= 120 &&
+        data.insuredNumber is string && data.insuredNumber.size() >= 1 && data.insuredNumber.size() <= 60 &&
+        isValidId(data.ipKey) && data.ipKey.size() <= 60 &&
+        data.mobileNumber is string && data.mobileNumber.size() <= 20 &&
+        data.billNumber is string && data.billNumber.size() <= 60 &&
+        (!('patientRelation' in data) || data.patientRelation == null || data.patientRelation == '' || (data.patientRelation is string && data.patientRelation in ['Self', 'Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Family'])) &&
+        (!('billType' in data) || data.billType == null || data.billType == '' || (data.billType is string && data.billType in ['Medicine', 'Lab', 'Spectacles', 'Super Speciality Bill', 'Grievance Cell Bill'])) &&
+        isOptStr(data, 'grievanceFormJson', 8000) &&
+        data.providerFacility is string && data.providerFacility.size() <= 120 &&
+        data.diagnosisOrNotes is string && data.diagnosisOrNotes.size() <= 1000 &&
+        isValidAttachments(data.attachmentsChecklist) &&
+        data.accountNumber is string && data.accountNumber.size() <= 40 &&
+        data.bankName is string && data.bankName.size() <= 100 &&
+        data.branchName is string && data.branchName.size() <= 100 &&
+        data.ifscCode is string && data.ifscCode.size() <= 20 &&
+        (!('micrCode' in data) || data.micrCode == null || (data.micrCode is string && data.micrCode.size() <= 15 && data.micrCode.matches('^[0-9]*$'))) &&
+        data.claimedAmount is number && data.claimedAmount >= 0 && data.claimedAmount <= 10000000 &&
+        data.approvedAmount is number && data.approvedAmount >= 0 && data.approvedAmount <= 10000000 &&
+        data.disallowedAmount is number && data.disallowedAmount >= 0 && data.disallowedAmount <= 10000000 &&
+        data.currency is string && data.currency.size() >= 2 && data.currency.size() <= 8 &&
+        data.lineItemCount is int && data.lineItemCount >= 0 && data.lineItemCount <= 200 &&
+        data.status in ['received', 'under_review', 'statement_ready', 'settled', 'rejected'] &&
+        isValidId(data.receivedByUid) &&
+        data.receivedByUsername is string && data.receivedByUsername.size() >= 2 && data.receivedByUsername.size() <= 40 &&
+        data.receivedByName is string && data.receivedByName.size() >= 2 && data.receivedByName.size() <= 100 &&
+        isValidClaimRouting(data) &&
+        data.pharmacistUid is string && data.pharmacistUid.size() <= 128 &&
+        (data.pharmacistUid == '' || isValidId(data.pharmacistUid)) &&
+        data.pharmacistUsername is string && data.pharmacistUsername.size() <= 40 &&
+        data.pharmacistName is string && data.pharmacistName.size() <= 100 &&
+        data.pharmacistLicense is string && data.pharmacistLicense.size() <= 60 &&
+        data.pharmacistStatement is string && data.pharmacistStatement.size() <= 4000 &&
+        data.formularyCompliance in ['pending', 'compliant', 'partial_override', 'non_compliant'] &&
+        data.recommendation in ['pending', 'approve_full', 'approve_partial', 'reject', 'request_documents'] &&
+        data.isCertified is bool &&
+        data.certifiedAtIso is string && data.certifiedAtIso.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLineItem(data, claimId) {
+      return data.keys().hasAll([
+          'claimId', 'medicationName', 'dosageForm', 'quantity', 'unitPrice',
+          'claimedLineTotal', 'approvedLineTotal', 'coverageStatus',
+          'pharmacistNote', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'claimId', 'medicationName', 'dosageForm', 'quantity', 'unitPrice',
+          'claimedLineTotal', 'approvedLineTotal', 'coverageStatus',
+          'pharmacistNote', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.claimId) &&
+        data.claimId == claimId &&
+        data.medicationName is string && data.medicationName.size() >= 1 && data.medicationName.size() <= 140 &&
+        data.dosageForm is string && data.dosageForm.size() <= 80 &&
+        data.quantity is number && data.quantity >= 1 && data.quantity <= 10000 &&
+        data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 1000000 &&
+        data.claimedLineTotal is number && data.claimedLineTotal >= 0 && data.claimedLineTotal <= 10000000 &&
+        data.approvedLineTotal is number && data.approvedLineTotal >= 0 && data.approvedLineTotal <= 10000000 &&
+        data.coverageStatus in ['pending', 'covered', 'partial', 'excluded'] &&
+        data.pharmacistNote is string && data.pharmacistNote.size() <= 300 &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, claimId) {
+      return data.keys().hasAll([
+          'claimId', 'action', 'actorUid', 'actorUsername',
+          'actorName', 'summary', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'claimId', 'action', 'actorUid', 'actorUsername',
+          'actorName', 'summary', 'createdAt'
+        ]) &&
+        isValidId(data.claimId) &&
+        data.claimId == claimId &&
+        data.action in [
+          'bill_received',
+          'bill_updated',
+          'bank_updated',
+          'sent_to_casework',
+          'sent_to_verify',
+          'sent_to_dc_bill',
+          'sent_to_statement',
+          'forwarded_to_payment',
+          'statement_saved',
+          'statement_certified',
+          'claim_settled',
+          'claim_rejected',
+          'claim_reopened'
+        ] &&
+        isValidId(data.actorUid) &&
+        data.actorUsername is string && data.actorUsername.size() >= 2 && data.actorUsername.size() <= 40 &&
+        data.actorName is string && data.actorName.size() >= 2 && data.actorName.size() <= 100 &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDcBill(data) {
+      return data.keys().hasAll([
+          'dcBillNumber', 'dcBillSeq', 'financialYearShort', 'billDate',
+          'splitColumnsJson', 'rowsJson', 'includedClaimIdsJson',
+          'grossSanctionTotal', 'totalClaimedAmount', 'certifications',
+          'createdByUid', 'createdByUsername', 'updatedByUid', 'updatedByUsername',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'dcBillNumber', 'dcBillSeq', 'financialYearShort', 'billDate',
+          'splitColumnsJson', 'rowsJson', 'includedClaimIdsJson',
+          'grossSanctionTotal', 'totalClaimedAmount', 'certifications',
+          'settlementDetailsJson',
+          'createdByUid', 'createdByUsername', 'updatedByUid', 'updatedByUsername',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.dcBillNumber is string && data.dcBillNumber.size() >= 7 && data.dcBillNumber.size() <= 20 &&
+        data.dcBillNumber.matches('^[0-9]{1,5}/[0-9]{4}-[0-9]{2}$') &&
+        data.dcBillSeq is int && data.dcBillSeq >= 1 && data.dcBillSeq <= 99999 &&
+        data.financialYearShort is string && data.financialYearShort.size() >= 7 && data.financialYearShort.size() <= 10 &&
+        data.financialYearShort.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.billDate is string && data.billDate.size() == 10 &&
+        data.billDate.matches('^[0-9]{2}/[0-9]{2}/[0-9]{4}$') &&
+        data.splitColumnsJson is string && data.splitColumnsJson.size() <= 4000 &&
+        data.rowsJson is string && data.rowsJson.size() <= 200000 &&
+        data.includedClaimIdsJson is string && data.includedClaimIdsJson.size() <= 10000 &&
+        data.grossSanctionTotal is number && data.grossSanctionTotal >= 0 && data.grossSanctionTotal <= 100000000 &&
+        data.totalClaimedAmount is number && data.totalClaimedAmount >= 0 && data.totalClaimedAmount <= 100000000 &&
+        data.certifications is string && data.certifications.size() <= 5000 &&
+        (!('settlementDetailsJson' in data) || data.settlementDetailsJson == null || (data.settlementDetailsJson is string && data.settlementDetailsJson.size() <= 50000)) &&
+        isValidId(data.createdByUid) &&
+        data.createdByUsername is string && data.createdByUsername.size() >= 2 && data.createdByUsername.size() <= 40 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUsername is string && data.updatedByUsername.size() >= 2 && data.updatedByUsername.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentPrint(data) {
+      return data.keys().hasAll([
+          'letterNumber', 'letterSeq', 'fyShort', 'letterDate',
+          'paperSize', 'orientation', 'rowsJson',
+          'includedDcBillIdsJson', 'includedClaimIdsJson',
+          'rowCount', 'totalAmount', 'printedAtIso',
+          'createdByUid', 'createdByUsername', 'updatedByUid', 'updatedByUsername',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'letterNumber', 'letterSeq', 'fyShort', 'letterDate',
+          'paperSize', 'orientation', 'rowsJson',
+          'includedDcBillIdsJson', 'includedClaimIdsJson',
+          'rowCount', 'totalAmount', 'printedAtIso',
+          'createdByUid', 'createdByUsername', 'updatedByUid', 'updatedByUsername',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.letterNumber is string && data.letterNumber.size() >= 3 && data.letterNumber.size() <= 80 &&
+        data.letterSeq is int && data.letterSeq >= 1 && data.letterSeq <= 99999 &&
+        data.fyShort is string && data.fyShort.size() >= 7 && data.fyShort.size() <= 10 &&
+        data.fyShort.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.letterDate is string && data.letterDate.size() >= 8 && data.letterDate.size() <= 20 &&
+        data.paperSize in ['a4', 'legal', 'a5', 'letter'] &&
+        data.orientation in ['portrait', 'landscape'] &&
+        data.rowsJson is string && data.rowsJson.size() <= 200000 &&
+        data.includedDcBillIdsJson is string && data.includedDcBillIdsJson.size() <= 10000 &&
+        data.includedClaimIdsJson is string && data.includedClaimIdsJson.size() <= 10000 &&
+        data.rowCount is int && data.rowCount >= 0 && data.rowCount <= 500 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 100000000 &&
+        data.printedAtIso is string && data.printedAtIso.size() <= 40 &&
+        isValidId(data.createdByUid) &&
+        data.createdByUsername is string && data.createdByUsername.size() >= 2 && data.createdByUsername.size() <= 40 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUsername is string && data.updatedByUsername.size() >= 2 && data.updatedByUsername.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidIpBillBookPrint(data) {
+      return data.keys().hasAll([
+          'printRef', 'printSeq', 'fyShort', 'printDate',
+          'paperSize', 'orientation', 'dcBillNumbersJson',
+          'includedDcBillIdsJson', 'includedClaimIdsJson', 'groupsJson',
+          'dcBillCount', 'rowCount', 'totalClaimedAmount', 'totalSanctionedAmount',
+          'printedAtIso', 'createdByUid', 'createdByUsername',
+          'updatedByUid', 'updatedByUsername', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'printRef', 'printSeq', 'fyShort', 'printDate',
+          'paperSize', 'orientation', 'dcBillNumbersJson',
+          'includedDcBillIdsJson', 'includedClaimIdsJson', 'groupsJson',
+          'dcBillCount', 'rowCount', 'totalClaimedAmount', 'totalSanctionedAmount',
+          'printedAtIso', 'createdByUid', 'createdByUsername',
+          'updatedByUid', 'updatedByUsername', 'createdAt', 'updatedAt'
+        ]) &&
+        data.printRef is string && data.printRef.size() >= 3 && data.printRef.size() <= 80 &&
+        data.printSeq is int && data.printSeq >= 1 && data.printSeq <= 99999 &&
+        data.fyShort is string && data.fyShort.size() >= 7 && data.fyShort.size() <= 10 &&
+        data.fyShort.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.printDate is string && data.printDate.size() >= 8 && data.printDate.size() <= 20 &&
+        data.paperSize in ['a4', 'legal', 'a5', 'letter'] &&
+        data.orientation in ['portrait', 'landscape'] &&
+        data.dcBillNumbersJson is string && data.dcBillNumbersJson.size() <= 10000 &&
+        data.includedDcBillIdsJson is string && data.includedDcBillIdsJson.size() <= 10000 &&
+        data.includedClaimIdsJson is string && data.includedClaimIdsJson.size() <= 10000 &&
+        data.groupsJson is string && data.groupsJson.size() <= 200000 &&
+        data.dcBillCount is int && data.dcBillCount >= 0 && data.dcBillCount <= 500 &&
+        data.rowCount is int && data.rowCount >= 0 && data.rowCount <= 2000 &&
+        data.totalClaimedAmount is number && data.totalClaimedAmount >= 0 && data.totalClaimedAmount <= 100000000 &&
+        data.totalSanctionedAmount is number && data.totalSanctionedAmount >= 0 && data.totalSanctionedAmount <= 100000000 &&
+        data.printedAtIso is string && data.printedAtIso.size() <= 40 &&
+        isValidId(data.createdByUid) &&
+        data.createdByUsername is string && data.createdByUsername.size() >= 2 && data.createdByUsername.size() <= 40 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUsername is string && data.updatedByUsername.size() >= 2 && data.updatedByUsername.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function existsParentClaim(claimId) {
+      return exists(/databases/$(database)/documents/claims/$(claimId));
+    }
+
+    function parentClaim(claimId) {
+      return get(/databases/$(database)/documents/claims/$(claimId)).data;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Public Office Staff Directory (No PII)
+    match /staffPublic/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin() || isActiveStaff());
+      allow list: if isVerified() && (
+        isAdmin() ||
+        resource.data.uid == request.auth.uid ||
+        (isActiveStaff() && resource.data.active == true)
+      );
+      allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+        isValidStaffPublic(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().role == 'intake' && incoming().active == false));
+      allow update: if isVerified() && isValidId(uid) &&
+        isValidStaffPublic(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(uid) &&
+            incoming().role == existing().role &&
+            incoming().active == existing().active &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'displayName', 'department', 'licenseNumber', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && uid != request.auth.uid;
+    }
+
+    // 2. Private Staff PII (Email & Phone)
+    match /staffPrivate/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isVerified() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+        isValidStaffPrivate(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin()) &&
+        isValidStaffPrivate(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'contactPhone', 'updatedAt']);
+      allow delete: if isAdmin() && uid != request.auth.uid;
+    }
+
+    // 3. Explicit Admin Grants
+    match /admins/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) &&
+        isValidAdminGrant(incoming()) &&
+        incoming().uid == uid &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    // 4. Insured Person Bank Directory (Uniquely keyed by IP Number)
+    match /ipBankAccounts/{ipKey} {
+      allow get: if isVerified() && isValidId(ipKey) && (isAdmin() || isActiveStaff());
+      allow list: if isVerified() && (isAdmin() || isActiveStaff());
+      allow create: if isVerified() && isValidId(ipKey) &&
+        isValidIpBankAccount(incoming()) &&
+        incoming().ipKey == ipKey &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isActiveStaff());
+      allow update: if isVerified() && isValidId(ipKey) &&
+        isValidIpBankAccount(incoming()) &&
+        incoming().ipKey == existing().ipKey &&
+        incoming().insuredNumber == existing().insuredNumber &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isActiveStaff()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'insuredName', 'mobileNumber', 'accountNumber', 'bankName',
+          'branchName', 'ifscCode', 'micrCode', 'updatedByUid', 'updatedByUsername', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(ipKey);
+    }
+
+    // 5. Reimbursement Claims
+    match /claims/{claimId} {
+      allow get: if isVerified() && isValidId(claimId) && (
+        isAdmin() ||
+        isReviewer() ||
+        (isIntake() && existing().receivedByUid == request.auth.uid)
+      );
+      allow list: if isVerified() && (
+        isAdmin() ||
+        isReviewer() ||
+        (isIntake() && resource.data.receivedByUid == request.auth.uid)
+      );
+      allow create: if isVerified() && isValidId(claimId) &&
+        hasValidClaimKeys(incoming()) &&
+        incoming().receivedByUid == request.auth.uid &&
+        incoming().status == 'received' &&
+        incoming().isCertified == false &&
+        incoming().pharmacistUid == '' &&
+        incoming().approvedAmount == 0 &&
+        incoming().disallowedAmount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isActiveStaff() && isValidClaim(incoming())
+          )
+        );
+      allow update: if isVerified() && isValidId(claimId) &&
+        incoming().receivedByUid == existing().receivedByUid &&
+        incoming().serialNumber == existing().serialNumber &&
+        incoming().serialSeq == existing().serialSeq &&
+        incoming().financialYear == existing().financialYear &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isValidClaim(incoming()) &&
+            !(existing().status in ['settled', 'rejected']) && (
+              // Action: Intake officer updates bill or bank details while in 'received' state
+              (
+                existing().receivedByUid == request.auth.uid &&
+                existing().status == 'received' &&
+                incoming().status == existing().status &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'insuredFullName', 'insuredNumber', 'ipKey', 'mobileNumber',
+                  'billNumber', 'patientRelation', 'billType', 'grievanceFormJson', 'providerFacility', 'diagnosisOrNotes',
+                  'attachmentsChecklist', 'accountNumber', 'bankName',
+                  'branchName', 'ifscCode', 'micrCode', 'claimedAmount', 'currency',
+                  'lineItemCount', 'sentToCasework', 'assignedCaseworkUid',
+                  'assignedCaseworkUsername', 'assignedCaseworkName', 'sentToCaseworkAtIso',
+                  'updatedAt'
+                ])
+              ) ||
+              // Action: Pharmacist or reviewer updates billType / patientRelation / lineItemCount / casework routing
+              (
+                isReviewer() &&
+                incoming().status == existing().status &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'patientRelation', 'billType', 'grievanceFormJson', 'lineItemCount', 'sentToCasework',
+                  'assignedCaseworkUid', 'assignedCaseworkUsername',
+                  'assignedCaseworkName', 'sentToCaseworkAtIso',
+                  'sentToVerify', 'sentToVerifyAtIso', 'sentToVerifyByUid', 'sentToVerifyByUsername',
+                  'sentToDcBill', 'sentToDcBillAtIso', 'sentToDcBillByUid', 'sentToDcBillByUsername',
+                  'sentToStatement', 'sentToStatementAtIso', 'sentToStatementByUid', 'sentToStatementByUsername',
+                  'forwardedToPayment', 'forwardedToPaymentAtIso', 'forwardedToPaymentByUid', 'forwardedToPaymentByUsername',
+                  'updatedAt'
+                ])
+              ) ||
+              // Action: Pharmacist or reviewer auto-saves, updates bill type, or certifies statement
+              (
+                isReviewer() &&
+                incoming().pharmacistUid == request.auth.uid &&
+                incoming().status in ['under_review', 'statement_ready', 'settled', 'rejected'] &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'approvedAmount', 'disallowedAmount', 'lineItemCount',
+                  'patientRelation', 'billType', 'grievanceFormJson',
+                  'sentToCasework', 'assignedCaseworkUid', 'assignedCaseworkUsername',
+                  'assignedCaseworkName', 'sentToCaseworkAtIso',
+                  'sentToVerify', 'sentToVerifyAtIso', 'sentToVerifyByUid', 'sentToVerifyByUsername',
+                  'sentToDcBill', 'sentToDcBillAtIso', 'sentToDcBillByUid', 'sentToDcBillByUsername',
+                  'sentToStatement', 'sentToStatementAtIso', 'sentToStatementByUid', 'sentToStatementByUsername',
+                  'forwardedToPayment', 'forwardedToPaymentAtIso', 'forwardedToPaymentByUid', 'forwardedToPaymentByUsername',
+                  'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode',
+                  'pharmacistUid', 'pharmacistUsername', 'pharmacistName', 'pharmacistLicense',
+                  'pharmacistStatement', 'formularyCompliance', 'recommendation',
+                  'isCertified', 'certifiedAtIso', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if isVerified() && isValidId(claimId) && (
+        isAdmin() || (
+          isActiveStaff() &&
+          existing().status == 'received' &&
+          (existing().receivedByUid == request.auth.uid || isReviewer())
+        )
+      );
+
+      // 5a. Itemized Medication Line Items (Master Gate)
+      match /lineItems/{itemId} {
+        allow get, list: if isVerified() && isValidId(claimId) &&
+          existsParentClaim(claimId) && (
+            isAdmin() ||
+            isReviewer() ||
+            parentClaim(claimId).receivedByUid == request.auth.uid
+          );
+        allow create: if isVerified() && isValidId(claimId) && isValidId(itemId) &&
+          isValidLineItem(incoming(), claimId) &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsParentClaim(claimId) && (
+            isAdmin() || (
+              !(parentClaim(claimId).status in ['settled', 'rejected']) && (
+                isReviewer() ||
+                (parentClaim(claimId).receivedByUid == request.auth.uid && parentClaim(claimId).status == 'received')
+              )
+            )
+          );
+        allow update: if isVerified() && isValidId(claimId) && isValidId(itemId) &&
+          isValidLineItem(incoming(), claimId) &&
+          incoming().claimId == existing().claimId &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          existsParentClaim(claimId) && (
+            isAdmin() || (
+              !(parentClaim(claimId).status in ['settled', 'rejected']) && (
+                (
+                  parentClaim(claimId).receivedByUid == request.auth.uid &&
+                  parentClaim(claimId).status == 'received' &&
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'medicationName', 'dosageForm', 'quantity', 'unitPrice',
+                    'claimedLineTotal', 'updatedAt'
+                  ])
+                ) || (
+                  isReviewer() &&
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'approvedLineTotal', 'coverageStatus', 'pharmacistNote', 'updatedAt'
+                  ])
+                )
+              )
+            )
+          );
+        allow delete: if isVerified() && isValidId(claimId) && isValidId(itemId) &&
+          existsParentClaim(claimId) && (
+            isAdmin() || (
+              !(parentClaim(claimId).status in ['settled', 'rejected']) && (
+                isReviewer() ||
+                (parentClaim(claimId).receivedByUid == request.auth.uid && parentClaim(claimId).status == 'received')
+              )
+            )
+          );
+      }
+
+      // 5b. Append-Only Audit Trail (Master Gate)
+      match /auditLogs/{logId} {
+        allow get, list: if isVerified() && isValidId(claimId) &&
+          existsParentClaim(claimId) && (
+            isAdmin() ||
+            isReviewer() ||
+            parentClaim(claimId).receivedByUid == request.auth.uid
+          );
+        allow create: if isVerified() && isValidId(claimId) && isValidId(logId) &&
+          isValidAuditLog(incoming(), claimId) &&
+          incoming().actorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          existsParentClaim(claimId) && (
+            isAdmin() ||
+            isReviewer() ||
+            parentClaim(claimId).receivedByUid == request.auth.uid
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // 6. Pharmacist Case Work DC Bills
+    match /dcBills/{billId} {
+      allow get: if isVerified() && isValidId(billId) && (isAdmin() || isReviewer());
+      allow list: if isVerified() && (isAdmin() || isReviewer());
+      allow create: if isVerified() && isValidId(billId) &&
+        isValidDcBill(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer());
+      allow update: if isVerified() && isValidId(billId) &&
+        isValidDcBill(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'dcBillNumber', 'dcBillSeq', 'financialYearShort', 'billDate',
+          'splitColumnsJson', 'rowsJson', 'includedClaimIdsJson',
+          'grossSanctionTotal', 'totalClaimedAmount', 'certifications',
+          'settlementDetailsJson',
+          'updatedByUid', 'updatedByUsername', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(billId) && (
+        isAdmin() || (isReviewer() && existing().createdByUid == request.auth.uid)
+      );
+    }
+
+    // 7. Auto-Saved Payment Section Annexure Prints
+    match /paymentPrints/{printId} {
+      allow get: if isVerified() && isValidId(printId) && (isAdmin() || isReviewer());
+      allow list: if isVerified() && (isAdmin() || isReviewer());
+      allow create: if isVerified() && isValidId(printId) &&
+        isValidPaymentPrint(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer());
+      allow update: if isVerified() && isValidId(printId) &&
+        isValidPaymentPrint(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'letterNumber', 'letterSeq', 'fyShort', 'letterDate',
+          'paperSize', 'orientation', 'rowsJson',
+          'includedDcBillIdsJson', 'includedClaimIdsJson',
+          'rowCount', 'totalAmount', 'printedAtIso',
+          'updatedByUid', 'updatedByUsername', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(printId) && (
+        isAdmin() || (isReviewer() && existing().createdByUid == request.auth.uid)
+      );
+    }
+
+    // 8. Printed Copies of MR Insured person (IP) bill book
+    match /ipBillBookPrints/{printId} {
+      allow get: if isVerified() && isValidId(printId) && (isAdmin() || isReviewer());
+      allow list: if isVerified() && (isAdmin() || isReviewer());
+      allow create: if isVerified() && isValidId(printId) &&
+        isValidIpBillBookPrint(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer());
+      allow update: if isVerified() && isValidId(printId) &&
+        isValidIpBillBookPrint(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'printRef', 'printSeq', 'fyShort', 'printDate',
+          'paperSize', 'orientation', 'dcBillNumbersJson',
+          'includedDcBillIdsJson', 'includedClaimIdsJson', 'groupsJson',
+          'dcBillCount', 'rowCount', 'totalClaimedAmount', 'totalSanctionedAmount',
+          'printedAtIso', 'updatedByUid', 'updatedByUsername', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(printId) && (
+        isAdmin() || (isReviewer() && existing().createdByUid == request.auth.uid)
+      );
+    }
+  }
+}

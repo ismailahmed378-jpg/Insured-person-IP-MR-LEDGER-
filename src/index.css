@@ -1,0 +1,553 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: "Public Sans", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+    --app-canvas: #f6f7f9;
+    --app-sidebar-active: #0f3d5e;
+    --app-surface-tint: #ffffff;
+    --app-seal: #b45309;
+    --color-teal-50: #eff6fa;
+    --color-teal-100: #d9eaf4;
+    --color-teal-200: #b6d5e7;
+    --color-teal-300: #87b8d4;
+    --color-teal-600: #165580;
+    --color-teal-700: #0f3d5e;
+    --color-teal-800: #0c314c;
+    --color-teal-900: #082337;
+  }
+
+  /* Font Family Themes */
+  :root[data-font="public"] {
+    --font-display: "Plus Jakarta Sans", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: "Public Sans", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  :root[data-font="manrope"] {
+    --font-display: "Manrope", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: "Manrope", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  :root[data-font="dmsans"] {
+    --font-display: "DM Sans", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: "DM Sans", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  :root[data-font="serif"] {
+    --font-display: "Source Serif 4", "Noto Sans Kannada", Georgia, serif;
+    --font-sans: "Source Serif 4", "Noto Sans Kannada", Georgia, serif;
+  }
+
+  :root[data-font="mono"] {
+    --font-display: "IBM Plex Mono", "Noto Sans Kannada", ui-monospace, monospace;
+    --font-sans: "IBM Plex Mono", "Noto Sans Kannada", ui-monospace, monospace;
+  }
+
+  /* Theme Color Palettes (overrides Tailwind v4 accent tokens & canvas cleanly) */
+  :root[data-theme="teal"] {
+    --app-canvas: #f6f7f9;
+    --app-sidebar-active: #0f3d5e;
+    --color-teal-50: #eff6fa;
+    --color-teal-100: #d9eaf4;
+    --color-teal-200: #b6d5e7;
+    --color-teal-300: #87b8d4;
+    --color-teal-600: #165580;
+    --color-teal-700: #0f3d5e;
+    --color-teal-800: #0c314c;
+    --color-teal-900: #082337;
+  }
+
+  :root[data-theme="navy"] {
+    --app-canvas: #f4f7fb;
+    --app-sidebar-active: #1e3a8a;
+    --color-teal-50: #eff6ff;
+    --color-teal-100: #dbeafe;
+    --color-teal-200: #bfdbfe;
+    --color-teal-300: #93c5fd;
+    --color-teal-600: #2563eb;
+    --color-teal-700: #1d4ed8;
+    --color-teal-800: #1e40af;
+    --color-teal-900: #1e3a8a;
+  }
+
+  :root[data-theme="emerald"] {
+    --app-canvas: #f4faf7;
+    --app-sidebar-active: #064e3b;
+    --color-teal-50: #ecfdf5;
+    --color-teal-100: #d1fae5;
+    --color-teal-200: #a7f3d0;
+    --color-teal-300: #6ee7b7;
+    --color-teal-600: #059669;
+    --color-teal-700: #047857;
+    --color-teal-800: #065f46;
+    --color-teal-900: #064e3b;
+  }
+
+  :root[data-theme="indigo"] {
+    --app-canvas: #f6f7fc;
+    --app-sidebar-active: #312e81;
+    --color-teal-50: #eef2ff;
+    --color-teal-100: #e0e7ff;
+    --color-teal-200: #c7d2fe;
+    --color-teal-300: #a5b4fc;
+    --color-teal-600: #4f46e5;
+    --color-teal-700: #4338ca;
+    --color-teal-800: #3730a3;
+    --color-teal-900: #312e81;
+  }
+
+  :root[data-theme="maroon"] {
+    --app-canvas: #fbf6f7;
+    --app-sidebar-active: #4c0519;
+    --color-teal-50: #fff1f2;
+    --color-teal-100: #ffe4e6;
+    --color-teal-200: #fecdd3;
+    --color-teal-300: #fda4af;
+    --color-teal-600: #be123c;
+    --color-teal-700: #9f1239;
+    --color-teal-800: #881337;
+    --color-teal-900: #4c0519;
+  }
+
+  :root[data-theme="slate"] {
+    --app-canvas: #f8fafc;
+    --app-sidebar-active: #0f172a;
+    --color-teal-50: #f1f5f9;
+    --color-teal-100: #e2e8f0;
+    --color-teal-200: #cbd5e1;
+    --color-teal-300: #94a3b8;
+    --color-teal-600: #334155;
+    --color-teal-700: #1e293b;
+    --color-teal-800: #0f172a;
+    --color-teal-900: #020617;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--app-canvas);
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: 2px;
+  }
+}
+
+.app-canvas-bg {
+  background-color: var(--app-canvas);
+}
+
+.app-nav-active {
+  background-color: var(--app-sidebar-active);
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 9mm 5mm 6mm 5mm;
+    @top-right {
+      content: "Page -" counter(page, decimal-leading-zero) "-";
+      font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+      font-size: 7.5pt;
+      font-weight: 700;
+      color: #0f172a;
+      vertical-align: bottom;
+      padding-bottom: 1.5mm;
+      padding-right: 1mm;
+      white-space: nowrap;
+    }
+  }
+  html {
+    font-size: 16px !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    height: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  h1, h2, h3, h4 {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  table {
+    border-collapse: collapse !important;
+  }
+  thead {
+    display: table-header-group !important;
+  }
+  tr, .print-break-avoid {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  th, td {
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    line-height: 1.15 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body.printing-a7-ack #root {
+    display: none !important;
+  }
+  body.printing-a7-ack #a7-ack-print-portal {
+    display: block !important;
+    width: 68mm !important;
+    margin: 0 auto !important;
+  }
+  body.printing-a4-report #root {
+    display: none !important;
+  }
+  body.printing-a4-report #a4-report-print-portal {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-a4-report #a4-report-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+  body.printing-a4-report #a4-report-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-a4-report #a4-report-print-portal tfoot {
+    display: table-row-group !important;
+  }
+  body.printing-a4-report #a4-report-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-a4-report #a4-report-print-portal th,
+  body.printing-a4-report #a4-report-print-portal td {
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  body.printing-a4-dc-bill #root {
+    display: none !important;
+  }
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal tfoot {
+    display: table-row-group !important;
+  }
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal th,
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal td {
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  body.printing-a4-grievance #root {
+    display: none !important;
+  }
+  body.printing-a4-grievance #a4-grievance-print-portal {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-a4-payment #root {
+    display: none !important;
+  }
+  body.printing-a4-payment #a4-payment-print-portal {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-a4-payment #a4-payment-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+  body.printing-a4-payment #a4-payment-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-a4-payment #a4-payment-print-portal tfoot {
+    display: table-row-group !important;
+  }
+  body.printing-a4-payment #a4-payment-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-a4-payment #a4-payment-print-portal th,
+  body.printing-a4-payment #a4-payment-print-portal td {
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  body.printing-a4-dc-bill-report #root {
+    display: none !important;
+  }
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal tfoot {
+    display: table-row-group !important;
+  }
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal th,
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal td {
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  body.printing-a4-grievance-report #root {
+    display: none !important;
+  }
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal tfoot {
+    display: table-row-group !important;
+  }
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal th,
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal td {
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  body.printing-a4-received-list #root {
+    display: none !important;
+  }
+  body.printing-a4-received-list #a4-received-list-print-portal {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-a4-received-list #a4-received-list-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+  body.printing-a4-received-list #a4-received-list-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-a4-received-list #a4-received-list-print-portal tfoot {
+    display: table-row-group !important;
+  }
+  body.printing-a4-received-list #a4-received-list-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-a4-received-list #a4-received-list-print-portal th,
+  body.printing-a4-received-list #a4-received-list-print-portal td {
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  body.printing-a4-ip-bill-book #root {
+    display: none !important;
+  }
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal tfoot {
+    display: table-row-group !important;
+  }
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal th,
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal td {
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  /* Compact & crisp enhancement across 2nd and subsequent sheets for all print portals */
+  body.printing-a4-report #a4-report-print-portal th,
+  body.printing-a4-report #a4-report-print-portal td,
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal th,
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal td,
+  body.printing-a4-payment #a4-payment-print-portal th,
+  body.printing-a4-payment #a4-payment-print-portal td,
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal th,
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal td,
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal th,
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal td,
+  body.printing-a4-received-list #a4-received-list-print-portal th,
+  body.printing-a4-received-list #a4-received-list-print-portal td,
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal th,
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal td {
+    padding-top: 1.5px !important;
+    padding-bottom: 1.5px !important;
+    padding-left: 2.5px !important;
+    padding-right: 2.5px !important;
+    line-height: 1.12 !important;
+  }
+  body.printing-a4-report #a4-report-print-portal thead th,
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal thead th,
+  body.printing-a4-payment #a4-payment-print-portal thead th,
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal thead th,
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal thead th,
+  body.printing-a4-received-list #a4-received-list-print-portal thead th,
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal thead th {
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+  body.printing-a4-report #a4-report-print-portal,
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal,
+  body.printing-a4-payment #a4-payment-print-portal,
+  body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal,
+  body.printing-a4-grievance-report #a4-grievance-report-print-portal,
+  body.printing-a4-received-list #a4-received-list-print-portal,
+  body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal {
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+}

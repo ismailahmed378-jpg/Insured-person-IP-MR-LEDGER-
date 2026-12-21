@@ -1,0 +1,1072 @@
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FileCheck2,
+  Send,
+} from 'lucide-react';
+import { useConfirm } from '../contexts/ConfirmContext';
+import { formatFriendlyError } from '../lib/firebase';
+import {
+  sendClaimsToDcBill,
+  sendClaimsToStatement,
+} from '../services/claimsService';
+import {
+  formatIsoTimestampDdMmYyyy,
+  formatRs,
+  getClaimDisplayStatus,
+  isClaimSentForPayment,
+  ReimbursementClaim,
+  StaffPublic,
+} from '../types/claims';
+
+export type DcSlabMode = 'below_10000' | 'above_10000';
+type VerifyFilter = 'all' | 'below_10000' | 'above_10000';
+
+interface PharmacyOfficerDashboardProps {
+  claims: ReimbursementClaim[];
+  loading: boolean;
+  actor: StaffPublic;
+  onSelectClaim: (claimId: string) => void;
+  onCaseMutated: () => void;
+  onForwardedToDcBill?: (
+    slab: DcSlabMode | undefined,
+    forwardedIds?: string[]
+  ) => void;
+  onSentToStatement?: (slab: DcSlabMode) => void;
+  optimisticVerifyIds?: Set<string>;
+  optimisticForwardedIds?: Set<string>;
+  savedDcBillClaimIds?: Set<string>;
+}
+
+function isAbove10kClaim(c: ReimbursementClaim): boolean {
+  const claimed = Number(c.claimedAmount) || 0;
+  const approved = Number(c.approvedAmount) || 0;
+  return claimed > 10000 || approved > 10000;
+}
+
+export const PharmacyOfficerDashboard: React.FC<
+  PharmacyOfficerDashboardProps
+> = ({
+  claims,
+  loading,
+  actor,
+  onSelectClaim,
+  onCaseMutated,
+  onForwardedToDcBill,
+  onSentToStatement,
+  optimisticVerifyIds,
+  optimisticForwardedIds,
+  savedDcBillClaimIds,
+}) => {
+  const confirmAction = useConfirm();
+  const [showPendingList, setShowPendingList] = useState(false);
+  const [verifyFilter, setVerifyFilter] = useState<VerifyFilter>('all');
+  const [selectedVerifyIds, setSelectedVerifyIds] = useState<Set<string>>(
+    new Set()
+  );
+  const [justForwardedToDcIds, setJustForwardedToDcIds] = useState<Set<string>>(
+    new Set()
+  );
+  const [forwarding, setForwarding] = useState(false);
+  const [forwardNotice, setForwardNotice] = useState<string | null>(null);
+  const [forwardError, setForwardError] = useState<string | null>(null);
+
+  const [stmtFilter, setStmtFilter] = useState<VerifyFilter>('all');
+  const [selectedStmtIds, setSelectedStmtIds] = useState<Set<string>>(
+    new Set()
+  );
+  const [justSentToStmtIds, setJustSentToStmtIds] = useState<Set<string>>(
+    new Set()
+  );
+  const [sendingToStmt, setSendingToStmt] = useState(false);
+  const [stmtNotice, setStmtNotice] = useState<string | null>(null);
+  const [stmtError, setStmtError] = useState<string | null>(null);
+
+  const stats = useMemo(() => {
+    const awaitingClaims: ReimbursementClaim[] = [];
+    const verifyAll: ReimbursementClaim[] = [];
+    const verifyBelow: ReimbursementClaim[] = [];
+    const verifyAbove: ReimbursementClaim[] = [];
+    const stmtAll: ReimbursementClaim[] = [];
+    const stmtBelow: ReimbursementClaim[] = [];
+    const stmtAbove: ReimbursementClaim[] = [];
+    let certifiedCount = 0;
+    let awaitingAbove10k = 0;
+    let awaitingClaimedSum = 0;
+
+    for (const c of claims) {
+      const isAlreadyForwardedToPayment =
+        Boolean(c.forwardedToPayment) ||
+        Boolean(optimisticForwardedIds?.has(c.id)) ||
+        Boolean(savedDcBillClaimIds?.has(c.id));
+      const isSent = isClaimSentForPayment(
+        c,
+        savedDcBillClaimIds,
+        optimisticForwardedIds
+      );
+      const isAwaiting =
+        !isSent && (c.status === 'received' || c.status === 'under_review');
+      if (isAwaiting) {
+        awaitingClaims.push(c);
+        awaitingClaimedSum += c.claimedAmount || 0;
+        if (isAbove10kClaim(c)) {
+          awaitingAbove10k += 1;
+        }
+      } else if (isSent && c.status !== 'rejected') {
+        certifiedCount += 1;
+      }
+
+      const inVerify =
+        (Boolean(c.sentToVerify) || Boolean(optimisticVerifyIds?.has(c.id))) &&
+        !c.sentToDcBill &&
+        !justForwardedToDcIds.has(c.id) &&
+        !isAlreadyForwardedToPayment &&
+        c.status !== 'rejected' &&
+        c.status !== 'settled';
+
+      if (inVerify) {
+        verifyAll.push(c);
+        if (isAbove10kClaim(c)) {
+          verifyAbove.push(c);
+        } else {
+          verifyBelow.push(c);
+        }
+      }
+
+      const inStmtQueue =
+        (Boolean(c.sentToDcBill) || justForwardedToDcIds.has(c.id)) &&
+        !c.sentToStatement &&
+        !justSentToStmtIds.has(c.id) &&
+        !isAlreadyForwardedToPayment &&
+        c.status !== 'rejected' &&
+        c.status !== 'settled';
+
+      if (inStmtQueue) {
+        stmtAll.push(c);
+        if (isAbove10kClaim(c)) {
+          stmtAbove.push(c);
+        } else {
+          stmtBelow.push(c);
+        }
+      }
+    }
+
+    const sortBySerial = (list: ReimbursementClaim[]) =>
+      list.sort((a, b) => {
+        const fyA = String(a.financialYear || '');
+        const fyB = String(b.financialYear || '');
+        if (fyA !== fyB) return fyA.localeCompare(fyB);
+        return (a.serialSeq || 0) - (b.serialSeq || 0);
+      });
+
+    sortBySerial(verifyAll);
+    sortBySerial(verifyBelow);
+    sortBySerial(verifyAbove);
+    sortBySerial(stmtAll);
+    sortBySerial(stmtBelow);
+    sortBySerial(stmtAbove);
+
+    return {
+      awaitingClaims,
+      awaitingCount: awaitingClaims.length,
+      certifiedCount,
+      awaitingAbove10k,
+      awaitingClaimedSum,
+      verifyAll,
+      verifyBelow,
+      verifyAbove,
+      stmtAll,
+      stmtBelow,
+      stmtAbove,
+    };
+  }, [
+    claims,
+    justForwardedToDcIds,
+    justSentToStmtIds,
+    optimisticVerifyIds,
+    optimisticForwardedIds,
+    savedDcBillClaimIds,
+  ]);
+
+  const activeVerifyList =
+    verifyFilter === 'above_10000'
+      ? stats.verifyAbove
+      : verifyFilter === 'below_10000'
+        ? stats.verifyBelow
+        : stats.verifyAll;
+
+  const visibleSelectedVerify = useMemo(
+    () => activeVerifyList.filter((c) => selectedVerifyIds.has(c.id)),
+    [activeVerifyList, selectedVerifyIds]
+  );
+
+  const selectedVerifyTotal = useMemo(
+    () =>
+      visibleSelectedVerify.reduce(
+        (sum, c) => sum + (Number(c.claimedAmount) || 0),
+        0
+      ),
+    [visibleSelectedVerify]
+  );
+
+  const allVerifySelected =
+    activeVerifyList.length > 0 &&
+    visibleSelectedVerify.length === activeVerifyList.length;
+
+  const toggleVerifyRow = (id: string) => {
+    setSelectedVerifyIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVerify = () => {
+    if (allVerifySelected) {
+      setSelectedVerifyIds(new Set());
+    } else {
+      setSelectedVerifyIds(new Set(activeVerifyList.map((c) => c.id)));
+    }
+  };
+
+  const handleForwardToDcBill = async () => {
+    if (visibleSelectedVerify.length === 0 || forwarding) return;
+    const ok = await confirmAction({
+      tone: 'forward',
+      title: 'Forward Verified Bills to DC Bill?',
+      message:
+        'Confirm forwarding the selected verified bills to the DC Bill queue and recording the date in MIS REPORT.',
+      details: [
+        { label: 'Bills Count', value: String(visibleSelectedVerify.length) },
+        {
+          label: 'Total Claim',
+          value: `Rs. ${formatRs(selectedVerifyTotal)}`,
+        },
+      ],
+      confirmLabel: 'Forward to DC Bill',
+    });
+    if (!ok) return;
+    setForwardError(null);
+    setForwardNotice(null);
+    setForwarding(true);
+    const toForward = [...visibleSelectedVerify];
+    const hasAbove = toForward.some(isAbove10kClaim);
+    const hasBelow = toForward.some((c) => !isAbove10kClaim(c));
+    try {
+      const { count, sentAtIso } = await sendClaimsToDcBill({
+        claims: toForward,
+        actor,
+      });
+      const dateLabel = formatIsoTimestampDdMmYyyy(sentAtIso);
+      setJustForwardedToDcIds((prev) => {
+        const next = new Set(prev);
+        for (const c of toForward) next.add(c.id);
+        return next;
+      });
+      setSelectedVerifyIds(new Set());
+      setForwardNotice(
+        `Forwarded ${count} verified bill${count === 1 ? '' : 's'} to DC Bill on ${dateLabel}. Recorded in MIS REPORT.`
+      );
+      onCaseMutated();
+      const forwardedIds = toForward.map((c) => c.id);
+      if (hasAbove && !hasBelow) {
+        onForwardedToDcBill?.('above_10000', forwardedIds);
+      } else if (hasBelow && !hasAbove) {
+        onForwardedToDcBill?.('below_10000', forwardedIds);
+      } else {
+        onForwardedToDcBill?.(undefined, forwardedIds);
+      }
+    } catch (err) {
+      setForwardError(
+        formatFriendlyError(
+          err,
+          'Unable to forward selected bills to DC Bill.'
+        )
+      );
+    } finally {
+      setForwarding(false);
+    }
+  };
+
+  const activeStmtList =
+    stmtFilter === 'above_10000'
+      ? stats.stmtAbove
+      : stmtFilter === 'below_10000'
+        ? stats.stmtBelow
+        : stats.stmtAll;
+
+  const visibleSelectedStmt = useMemo(
+    () => activeStmtList.filter((c) => selectedStmtIds.has(c.id)),
+    [activeStmtList, selectedStmtIds]
+  );
+
+  const selectedStmtTotal = useMemo(
+    () =>
+      visibleSelectedStmt.reduce(
+        (sum, c) => sum + (Number(c.claimedAmount) || 0),
+        0
+      ),
+    [visibleSelectedStmt]
+  );
+
+  const allStmtSelected =
+    activeStmtList.length > 0 &&
+    visibleSelectedStmt.length === activeStmtList.length;
+
+  const toggleStmtRow = (id: string) => {
+    setSelectedStmtIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllStmt = () => {
+    if (allStmtSelected) {
+      setSelectedStmtIds(new Set());
+    } else {
+      setSelectedStmtIds(new Set(activeStmtList.map((c) => c.id)));
+    }
+  };
+
+  const handleSendToStatement = async () => {
+    if (visibleSelectedStmt.length === 0 || sendingToStmt) return;
+    const ok = await confirmAction({
+      tone: 'forward',
+      title: 'Send Bills to DC Bill (Statement)?',
+      message:
+        'Confirm sending the selected bills to the DC Bill (Statement) section and recording the date in MIS REPORT.',
+      details: [
+        { label: 'Bills Count', value: String(visibleSelectedStmt.length) },
+        {
+          label: 'Total Claim',
+          value: `Rs. ${formatRs(selectedStmtTotal)}`,
+        },
+      ],
+      confirmLabel: 'Send to Statement',
+    });
+    if (!ok) return;
+    setStmtError(null);
+    setStmtNotice(null);
+    setSendingToStmt(true);
+    const toSend = [...visibleSelectedStmt];
+    const hasAbove = toSend.some(isAbove10kClaim);
+    const hasBelow = toSend.some((c) => !isAbove10kClaim(c));
+    try {
+      const { count, sentAtIso } = await sendClaimsToStatement({
+        claims: toSend,
+        actor,
+      });
+      const dateLabel = formatIsoTimestampDdMmYyyy(sentAtIso);
+      setJustSentToStmtIds((prev) => {
+        const next = new Set(prev);
+        for (const c of toSend) next.add(c.id);
+        return next;
+      });
+      setSelectedStmtIds(new Set());
+      setStmtNotice(
+        `Sent ${count} bill${count === 1 ? '' : 's'} to DC Bill (Statement) section on ${dateLabel}. Recorded in MIS REPORT.`
+      );
+      onCaseMutated();
+      if (hasAbove && !hasBelow) {
+        onSentToStatement?.('above_10000');
+      } else if (hasBelow && !hasAbove) {
+        onSentToStatement?.('below_10000');
+      }
+    } catch (err) {
+      setStmtError(
+        formatFriendlyError(
+          err,
+          'Unable to send selected bills to DC Bill (Statement) section.'
+        )
+      );
+    } finally {
+      setSendingToStmt(false);
+    }
+  };
+
+  return (
+    <section
+      aria-label="Pharmacy Officer (Verifier) Dashboard"
+      className="no-print bg-white border border-slate-200 rounded-xl overflow-hidden"
+    >
+      <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
+            Pharmacy Officer (Verifier) Dashboard
+          </h2>
+          <p className="text-[11px] text-slate-500">
+            Verify bills in Verify Queue, forward to DC BILL (STATEMENT), then
+            send to the DC Bill format below.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowPendingList((prev) => !prev)}
+          className="px-2.5 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 inline-flex items-center gap-1 whitespace-nowrap"
+        >
+          <FileCheck2 className="w-3.5 h-3.5" />
+          <span>
+            {showPendingList
+              ? 'Hide Pending List'
+              : `Pending Bills (${stats.awaitingCount})`}
+          </span>
+          {showPendingList ? (
+            <ChevronUp className="w-3.5 h-3.5" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5" />
+          )}
+        </button>
+      </div>
+
+      {/* KPI Strip featuring Awaiting Pharmacist & Verify Queue count */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y divide-x lg:divide-y-0 lg:divide-x divide-slate-200">
+        <button
+          type="button"
+          onClick={() => setShowPendingList((prev) => !prev)}
+          className="p-3.5 sm:p-5 text-left hover:bg-amber-50/50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
+        >
+          <p className="text-[11px] sm:text-xs text-slate-500">
+            Awaiting Pharmacist
+          </p>
+          <p className="mt-1 sm:mt-1.5 text-2xl sm:text-3xl font-bold font-mono text-amber-700 leading-none">
+            {loading ? '—' : stats.awaitingCount}
+          </p>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
+            Pending statement
+          </p>
+        </button>
+
+        <div className="p-3.5 sm:p-5">
+          <p className="text-[11px] sm:text-xs text-slate-500">
+            In Verify Queue
+          </p>
+          <p className="mt-1 sm:mt-1.5 text-2xl sm:text-3xl font-bold font-mono text-slate-900 leading-none">
+            {loading ? '—' : stats.verifyAll.length}
+          </p>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
+            Ready to forward to DC Bill
+          </p>
+        </div>
+
+        <div className="p-3.5 sm:p-5">
+          <p className="text-[11px] sm:text-xs text-slate-500">
+            DC BILL (STATEMENT)
+          </p>
+          <p className="mt-1 sm:mt-1.5 text-2xl sm:text-3xl font-bold font-mono text-teal-700 leading-none">
+            {loading ? '—' : stats.stmtAll.length}
+          </p>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
+            Ready to send to statement
+          </p>
+        </div>
+
+        <div className="p-3.5 sm:p-5">
+          <p className="text-[11px] sm:text-xs text-slate-500">
+            Pending Claim Total
+          </p>
+          <p className="mt-1 sm:mt-1.5 text-base sm:text-lg font-bold font-mono text-slate-900 leading-tight">
+            {loading ? '—' : `Rs. ${formatRs(stats.awaitingClaimedSum)}`}
+          </p>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
+            {stats.awaitingAbove10k} above Rs. 10,000
+          </p>
+        </div>
+      </div>
+
+      {/* Expandable Pending Statement Bills List */}
+      {showPendingList && (
+        <div className="border-t border-slate-200">
+          {loading ? (
+            <div className="p-6 text-center text-xs text-slate-500">
+              Loading pending bills...
+            </div>
+          ) : stats.awaitingClaims.length === 0 ? (
+            <div className="p-6 text-center text-xs text-slate-500">
+              No bills are currently awaiting Pharmacist statement.
+            </div>
+          ) : (
+            <div className="overflow-x-auto max-h-64 overflow-y-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                  <tr>
+                    <th className="py-2 px-3">S.No</th>
+                    <th className="py-2 px-3">Date</th>
+                    <th className="py-2 px-3">Insured Person (IP)</th>
+                    <th className="py-2 px-3">IP Number</th>
+                    <th className="py-2 px-3">Bill Type</th>
+                    <th className="py-2 px-3 text-right">Claim (Rs.)</th>
+                    <th className="py-2 px-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {stats.awaitingClaims.map((c) => (
+                    <tr
+                      key={`po-dash-${c.id}`}
+                      onClick={() => onSelectClaim(c.id)}
+                      className="cursor-pointer hover:bg-amber-50/40 transition-colors"
+                    >
+                      <td className="py-2 px-3 font-mono font-bold text-teal-800 whitespace-nowrap">
+                        {c.serialNumber}
+                      </td>
+                      <td className="py-2 px-3 font-mono text-slate-700 whitespace-nowrap">
+                        {c.receivedDate}
+                      </td>
+                      <td className="py-2 px-3 font-medium text-slate-900">
+                        {c.insuredFullName}
+                      </td>
+                      <td className="py-2 px-3 font-mono text-slate-800 whitespace-nowrap">
+                        {c.insuredNumber}
+                      </td>
+                      <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                        {c.billType || 'Medicine'}
+                      </td>
+                      <td className="py-2 px-3 text-right font-mono font-semibold text-slate-900 whitespace-nowrap">
+                        {formatRs(c.claimedAmount)}
+                      </td>
+                      <td className="py-2 px-3 text-amber-700 font-medium whitespace-nowrap">
+                        {getClaimDisplayStatus(c, savedDcBillClaimIds)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Separate Verify Queue List with Selection & Forward to DC Bill */}
+      <div className="border-t border-slate-200">
+        <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-teal-50/50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <h3 className="text-xs sm:text-sm font-semibold text-slate-900">
+              Verify Queue ({stats.verifyAll.length})
+            </h3>
+            <p className="text-[11px] text-slate-600">
+              Select verified bills to show the{' '}
+              <strong>Forward to DC Bill</strong> button. Forwarded bills move
+              out of this queue and record their date in{' '}
+              <strong>MIS REPORT</strong>.
+            </p>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Verify Queue slab filter"
+            className="inline-flex items-center p-0.5 bg-white border border-slate-200 rounded-lg shrink-0"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={verifyFilter === 'all'}
+              onClick={() => {
+                setVerifyFilter('all');
+                setSelectedVerifyIds(new Set());
+              }}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                verifyFilter === 'all'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              All ({stats.verifyAll.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={verifyFilter === 'below_10000'}
+              onClick={() => {
+                setVerifyFilter('below_10000');
+                setSelectedVerifyIds(new Set());
+              }}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                verifyFilter === 'below_10000'
+                  ? 'bg-teal-700 text-white'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              ≤ Rs. 10,000 ({stats.verifyBelow.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={verifyFilter === 'above_10000'}
+              onClick={() => {
+                setVerifyFilter('above_10000');
+                setSelectedVerifyIds(new Set());
+              }}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                verifyFilter === 'above_10000'
+                  ? 'bg-amber-700 text-white'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              &gt; Rs. 10,000 ({stats.verifyAbove.length})
+            </button>
+          </div>
+        </div>
+
+        {/* Selection Action Bar — shown after selecting 1 or more bills in Verify Queue */}
+        {visibleSelectedVerify.length > 0 && (
+          <div className="px-3.5 py-2.5 sm:px-5 bg-teal-50 border-b border-teal-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-medium text-teal-950">
+              <span className="font-bold font-mono">
+                {visibleSelectedVerify.length}
+              </span>{' '}
+              verified bill{visibleSelectedVerify.length === 1 ? '' : 's'}{' '}
+              selected · Total:{' '}
+              <span className="font-bold font-mono">
+                Rs. {formatRs(selectedVerifyTotal)}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={forwarding}
+                onClick={() => setSelectedVerifyIds(new Set())}
+                className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                disabled={forwarding}
+                onClick={() => void handleForwardToDcBill()}
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>
+                  {forwarding ? 'Forwarding...' : 'Forward to DC Bill'}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {forwardNotice && (
+          <div className="px-3.5 py-2 sm:px-5 bg-emerald-50 border-b border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              {forwardNotice}
+            </span>
+            <button
+              type="button"
+              onClick={() => setForwardNotice(null)}
+              className="text-[11px] font-medium text-emerald-800 underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {forwardError && (
+          <div className="px-3.5 py-2 sm:px-5 bg-red-50 border-b border-red-200 text-xs text-red-800 font-medium">
+            {forwardError}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="p-6 text-center text-xs text-slate-500">
+            Loading verify queue...
+          </div>
+        ) : activeVerifyList.length === 0 ? (
+          <div className="p-5 text-center text-xs text-slate-500">
+            No bills in Verify Queue. Select bills in the Incoming list below
+            and click <strong>Send to Verify</strong>.
+          </div>
+        ) : (
+          <div className="overflow-x-auto max-h-72 overflow-y-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 font-medium z-10">
+                <tr>
+                  <th className="py-2 px-3 w-9 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all bills in Verify Queue"
+                      checked={allVerifySelected}
+                      onChange={toggleSelectAllVerify}
+                      className="rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                    />
+                  </th>
+                  <th className="py-2 px-3 whitespace-nowrap">S.No / Date</th>
+                  <th className="py-2 px-3">Insured Person (IP)</th>
+                  <th className="py-2 px-3 whitespace-nowrap">IP Number</th>
+                  <th className="py-2 px-3 whitespace-nowrap">Slab</th>
+                  <th className="py-2 px-3 whitespace-nowrap">
+                    Sent to Verify
+                  </th>
+                  <th className="py-2 px-3 whitespace-nowrap">Bill Type</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">
+                    Claim (Rs.)
+                  </th>
+                  <th className="py-2 px-3 whitespace-nowrap">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {activeVerifyList.map((c) => {
+                  const isChecked = selectedVerifyIds.has(c.id);
+                  const above = isAbove10kClaim(c);
+                  const sentVerifyDate = c.sentToVerifyAtIso
+                    ? formatIsoTimestampDdMmYyyy(c.sentToVerifyAtIso)
+                    : 'Today';
+                  return (
+                    <tr
+                      key={`verify-q-${c.id}`}
+                      className={`transition-colors ${
+                        isChecked
+                          ? 'bg-teal-50/70 hover:bg-teal-50'
+                          : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <td className="py-2 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select verified bill ${c.serialNumber}`}
+                          checked={isChecked}
+                          onChange={() => toggleVerifyRow(c.id)}
+                          className="rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                        />
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer whitespace-nowrap"
+                      >
+                        <div className="font-mono font-bold text-teal-800">
+                          {c.serialNumber}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500">
+                          {c.receivedDate}
+                        </div>
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer"
+                      >
+                        <div className="font-medium text-slate-900">
+                          {c.insuredFullName}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {c.patientRelation || 'Self'}
+                        </div>
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer font-mono text-slate-900 whitespace-nowrap"
+                      >
+                        {c.insuredNumber}
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className={`py-2 px-3 cursor-pointer whitespace-nowrap font-semibold text-[11px] ${
+                          above ? 'text-amber-800' : 'text-teal-800'
+                        }`}
+                      >
+                        {above ? '> Rs. 10,000' : '≤ Rs. 10,000'}
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer font-mono text-slate-700 whitespace-nowrap"
+                      >
+                        {sentVerifyDate}
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer text-slate-700 whitespace-nowrap"
+                      >
+                        {c.billType || 'Medicine'}
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className={`py-2 px-3 cursor-pointer text-right font-mono font-semibold whitespace-nowrap ${
+                          above ? 'text-amber-800' : 'text-slate-900'
+                        }`}
+                      >
+                        {formatRs(c.claimedAmount)}
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer text-slate-700 whitespace-nowrap"
+                      >
+                        {getClaimDisplayStatus(c, savedDcBillClaimIds)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Separate DC BILL (STATEMENT) Queue with Selection & Send to DC Bill Section */}
+      <div className="border-t border-slate-200">
+        <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-emerald-50/50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <h3 className="text-xs sm:text-sm font-semibold text-slate-900">
+              DC BILL (STATEMENT) ({stats.stmtAll.length})
+            </h3>
+            <p className="text-[11px] text-slate-600">
+              Select bills below to reveal the{' '}
+              <strong>Send to DC Bill (Statement)</strong> option. Sent bills
+              disappear from this queue and record their date in{' '}
+              <strong>MIS REPORT</strong>.
+            </p>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="DC BILL (STATEMENT) slab filter"
+            className="inline-flex items-center p-0.5 bg-white border border-slate-200 rounded-lg shrink-0"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={stmtFilter === 'all'}
+              onClick={() => {
+                setStmtFilter('all');
+                setSelectedStmtIds(new Set());
+              }}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                stmtFilter === 'all'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              All ({stats.stmtAll.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={stmtFilter === 'below_10000'}
+              onClick={() => {
+                setStmtFilter('below_10000');
+                setSelectedStmtIds(new Set());
+              }}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                stmtFilter === 'below_10000'
+                  ? 'bg-teal-700 text-white'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              ≤ Rs. 10,000 ({stats.stmtBelow.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={stmtFilter === 'above_10000'}
+              onClick={() => {
+                setStmtFilter('above_10000');
+                setSelectedStmtIds(new Set());
+              }}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                stmtFilter === 'above_10000'
+                  ? 'bg-amber-700 text-white'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              &gt; Rs. 10,000 ({stats.stmtAbove.length})
+            </button>
+          </div>
+        </div>
+
+        {/* Selection Action Bar — shown after selecting 1 or more bills */}
+        {visibleSelectedStmt.length > 0 && (
+          <div className="px-3.5 py-2.5 sm:px-5 bg-emerald-50 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-medium text-emerald-950">
+              <span className="font-bold font-mono">
+                {visibleSelectedStmt.length}
+              </span>{' '}
+              bill{visibleSelectedStmt.length === 1 ? '' : 's'} selected ·
+              Total:{' '}
+              <span className="font-bold font-mono">
+                Rs. {formatRs(selectedStmtTotal)}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={sendingToStmt}
+                onClick={() => setSelectedStmtIds(new Set())}
+                className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                disabled={sendingToStmt}
+                onClick={() => void handleSendToStatement()}
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>
+                  {sendingToStmt
+                    ? 'Sending...'
+                    : 'Send to DC Bill (Statement)'}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {stmtNotice && (
+          <div className="px-3.5 py-2 sm:px-5 bg-emerald-50 border-b border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              {stmtNotice}
+            </span>
+            <button
+              type="button"
+              onClick={() => setStmtNotice(null)}
+              className="text-[11px] font-medium text-emerald-800 underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {stmtError && (
+          <div className="px-3.5 py-2 sm:px-5 bg-red-50 border-b border-red-200 text-xs text-red-800 font-medium">
+            {stmtError}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="p-6 text-center text-xs text-slate-500">
+            Loading DC BILL (STATEMENT) queue...
+          </div>
+        ) : activeStmtList.length === 0 ? (
+          <div className="p-5 text-center text-xs text-slate-500">
+            No bills in DC BILL (STATEMENT) queue. Forward verified bills from{' '}
+            <strong>Verify Queue</strong> above.
+          </div>
+        ) : (
+          <div className="overflow-x-auto max-h-72 overflow-y-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 font-medium z-10">
+                <tr>
+                  <th className="py-2 px-3 w-9 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all bills in DC BILL (STATEMENT)"
+                      checked={allStmtSelected}
+                      onChange={toggleSelectAllStmt}
+                      className="rounded border-slate-300 text-emerald-700 focus:ring-emerald-700"
+                    />
+                  </th>
+                  <th className="py-2 px-3 whitespace-nowrap">S.No / Date</th>
+                  <th className="py-2 px-3">Insured Person (IP)</th>
+                  <th className="py-2 px-3 whitespace-nowrap">IP Number</th>
+                  <th className="py-2 px-3 whitespace-nowrap">Slab</th>
+                  <th className="py-2 px-3 whitespace-nowrap">
+                    DC Bill Forwarded
+                  </th>
+                  <th className="py-2 px-3 whitespace-nowrap">Bill Type</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">
+                    Claim (Rs.)
+                  </th>
+                  <th className="py-2 px-3 whitespace-nowrap">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {activeStmtList.map((c) => {
+                  const isChecked = selectedStmtIds.has(c.id);
+                  const above = isAbove10kClaim(c);
+                  const sentDcDate = c.sentToDcBillAtIso
+                    ? formatIsoTimestampDdMmYyyy(c.sentToDcBillAtIso)
+                    : 'Today';
+                  return (
+                    <tr
+                      key={`stmt-q-${c.id}`}
+                      className={`transition-colors ${
+                        isChecked
+                          ? 'bg-emerald-50/70 hover:bg-emerald-50'
+                          : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <td className="py-2 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select statement bill ${c.serialNumber}`}
+                          checked={isChecked}
+                          onChange={() => toggleStmtRow(c.id)}
+                          className="rounded border-slate-300 text-emerald-700 focus:ring-emerald-700"
+                        />
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer whitespace-nowrap"
+                      >
+                        <div className="font-mono font-bold text-teal-800">
+                          {c.serialNumber}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500">
+                          {c.receivedDate}
+                        </div>
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer"
+                      >
+                        <div className="font-medium text-slate-900">
+                          {c.insuredFullName}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {c.patientRelation || 'Self'}
+                        </div>
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer font-mono text-slate-900 whitespace-nowrap"
+                      >
+                        {c.insuredNumber}
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className={`py-2 px-3 cursor-pointer whitespace-nowrap font-semibold text-[11px] ${
+                          above ? 'text-amber-800' : 'text-teal-800'
+                        }`}
+                      >
+                        {above ? '> Rs. 10,000' : '≤ Rs. 10,000'}
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer font-mono text-emerald-700 whitespace-nowrap"
+                      >
+                        {sentDcDate}
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer text-slate-700 whitespace-nowrap"
+                      >
+                        {c.billType || 'Medicine'}
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className={`py-2 px-3 cursor-pointer text-right font-mono font-semibold whitespace-nowrap ${
+                          above ? 'text-amber-800' : 'text-slate-900'
+                        }`}
+                      >
+                        {formatRs(c.claimedAmount)}
+                      </td>
+                      <td
+                        onClick={() => onSelectClaim(c.id)}
+                        className="py-2 px-3 cursor-pointer text-slate-700 whitespace-nowrap"
+                      >
+                        {getClaimDisplayStatus(c, savedDcBillClaimIds)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};

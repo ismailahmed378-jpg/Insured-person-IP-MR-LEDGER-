@@ -1,0 +1,1428 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  FileText,
+  Landmark,
+  Lock,
+  Printer,
+  Send,
+  Trash2,
+  Unlock,
+} from 'lucide-react';
+import { useConfirm } from '../contexts/ConfirmContext';
+import { useNudi } from '../contexts/NudiContext';
+import { useLiveCalendar } from '../hooks/useLiveCalendar';
+import {
+  computeNextSerial,
+  createBatchReimbursementClaims,
+  CreatedClaimReceipt,
+  deleteReimbursementClaim,
+  fetchStaffDirectory,
+  sendClaimToCasework,
+  updateClaimGrievanceForm,
+} from '../services/claimsService';
+import {
+  BILL_TYPE_OPTIONS,
+  BillType,
+  computeNextGrievanceRefNumber,
+  createDefaultGrievanceFormData,
+  formatRs,
+  formatSerialWithShortFy,
+  GrievanceCellFormData,
+  IpBankAccount,
+  isReviewerRole,
+  normalizeIpKey,
+  parseGrievanceFormJson,
+  PATIENT_RELATION_OPTIONS,
+  PatientRelation,
+  ReimbursementClaim,
+  serializeGrievanceForm,
+  STAFF_ROLE_LABELS,
+  STATUS_LABELS,
+  StaffPublic,
+  toSlashDate,
+  VALIDATION_LIMITS,
+} from '../types/claims';
+import { UI_LABELS } from '../utils/nudiKannada';
+import { AcknowledgementModal } from './AcknowledgementModal';
+import { GrievanceCellFormModal } from './GrievanceCellFormModal';
+import { NudiInput } from './NudiInput';
+import { OfficeLetterhead } from './OfficeLetterhead';
+import { ReceivedPersonsPrintModal } from './ReceivedPersonsPrintModal';
+
+interface BillIntakeViewProps {
+  actor: StaffPublic;
+  existingClaims: ReimbursementClaim[];
+  bankMap: Record<string, IpBankAccount>;
+  onClaimCreated: (claimId: string) => void;
+  onOpenClaim: (claimId: string) => void;
+  onClaimDeleted: () => void;
+  onOpenBankDirectory?: () => void;
+  onCancel: () => void;
+}
+
+export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
+  actor,
+  existingClaims,
+  bankMap,
+  onClaimCreated,
+  onOpenClaim,
+  onClaimDeleted,
+  onOpenBankDirectory,
+  onCancel,
+}) => {
+  const confirmAction = useConfirm();
+  const { uiLang, nudiEnabled } = useNudi();
+  const labels = UI_LABELS[uiLang === 'kn' ? 'kn' : 'en'];
+
+  const { todayDdMmYyyy: autoDate, currentFyLong: autoFy, currentFyShort: autoFyShort } =
+    useLiveCalendar();
+  const firstSerialInfo = useMemo(
+    () => computeNextSerial(existingClaims, autoFy),
+    [existingClaims, autoFy]
+  );
+  const displayFirstSerial = useMemo(
+    () => formatSerialWithShortFy(firstSerialInfo.serialNumber),
+    [firstSerialInfo.serialNumber]
+  );
+
+  const [insuredNumber, setInsuredNumber] = useState('');
+  const [ipLocked, setIpLocked] = useState(false);
+  const [insuredFullName, setInsuredFullName] = useState('');
+  const [mobileNumber, setMobileNumber] = useState('');
+  const [patientRelation, setPatientRelation] =
+    useState<PatientRelation>('Self');
+  const [billType, setBillType] = useState<BillType>('Medicine');
+  const [claimedAmountStr, setClaimedAmountStr] = useState('');
+
+  // Mandatory Bank Details (auto-linked if IP exists, otherwise required inline entry)
+  const [accountNumber, setAccountNumber] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [branchName, setBranchName] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+  const [micrCode, setMicrCode] = useState('');
+  const [editingBank, setEditingBank] = useState(false);
+  const [autoFilledIpKey, setAutoFilledIpKey] = useState<string | null>(null);
+  const [savedBankNotice, setSavedBankNotice] = useState<{
+    ipNumber: string;
+    ipName: string;
+    accountNumber: string;
+    bankName: string;
+    ifscCode: string;
+    updated: boolean;
+  } | null>(null);
+
+  // Pharmacist Case Work routing
+  const [staffDirectory, setStaffDirectory] = useState<StaffPublic[]>([]);
+  const [caseworkRoute, setCaseworkRoute] = useState<string>('queue');
+  const [sendingCaseworkId, setSendingCaseworkId] = useState<string | null>(
+    null
+  );
+  const [listCaseworkTarget, setListCaseworkTarget] = useState<string>('queue');
+  const [routeNotice, setRouteNotice] = useState<string | null>(null);
+  const [showReceivedPrintModal, setShowReceivedPrintModal] = useState(false);
+  const [justSentIds, setJustSentIds] = useState<Set<string>>(() => new Set());
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ackReceipts, setAckReceipts] = useState<CreatedClaimReceipt[] | null>(
+    null
+  );
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Grievance Cell Committee application form pop-up state
+  const [grievanceFormData, setGrievanceFormData] =
+    useState<GrievanceCellFormData | null>(null);
+  const [showGrievanceModal, setShowGrievanceModal] = useState(false);
+  const [grievanceModalMode, setGrievanceModalMode] = useState<
+    'edit' | 'preview'
+  >('edit');
+  const [activeRowGrievanceClaim, setActiveRowGrievanceClaim] =
+    useState<ReimbursementClaim | null>(null);
+  const [savingRowGrievance, setSavingRowGrievance] = useState(false);
+
+  const nextGrievanceRefNo = useMemo(
+    () => computeNextGrievanceRefNumber(existingClaims, autoFyShort),
+    [existingClaims, autoFyShort]
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchStaffDirectory(actor.role === 'admin')
+      .then((list) => {
+        if (!active) return;
+        setStaffDirectory(list.filter((s) => s.active));
+      })
+      .catch(() => {
+        // Non-blocking: general Case Work queue routing remains available
+      });
+    return () => {
+      active = false;
+    };
+  }, [actor.role]);
+
+  const caseworkLogins = useMemo(() => {
+    const caseworkers = staffDirectory.filter((s) => s.role === 'casework');
+    const pharmacists = staffDirectory.filter((s) => s.role === 'pharmacist');
+    return [...caseworkers, ...pharmacists];
+  }, [staffDirectory]);
+
+  // Once a bill is sent to Pharmacy Officer (Verifier), hide it from the bottom list in Bill Receive
+  // (it remains visible in Dashboard, Pharmacy Officer (Verifier), and MIS REPORT).
+  const pendingIntakeClaims = useMemo(
+    () =>
+      existingClaims.filter(
+        (c) =>
+          !justSentIds.has(c.id) &&
+          !c.sentToCasework &&
+          !c.assignedCaseworkUsername &&
+          !c.pharmacistUsername &&
+          c.status === 'received'
+      ),
+    [existingClaims, justSentIds]
+  );
+
+  const matchedBank = useMemo(() => {
+    const trimmed = insuredNumber.trim();
+    if (!trimmed) return null;
+    return bankMap[normalizeIpKey(trimmed)] || null;
+  }, [insuredNumber, bankMap]);
+
+  const handleInsuredNumberChange = (val: string) => {
+    const digits = val.replace(/\D/g, '').slice(0, 10);
+    setInsuredNumber(digits);
+    setIpLocked(digits.length === 10);
+
+    const key = digits.length > 0 ? normalizeIpKey(digits) : '';
+    const found = key ? bankMap[key] : undefined;
+    if (found) {
+      if (!insuredFullName.trim()) setInsuredFullName(found.insuredName);
+      if (!mobileNumber.trim() && found.mobileNumber) {
+        setMobileNumber(found.mobileNumber.replace(/\D/g, '').slice(0, 10));
+      }
+      setEditingBank(false);
+      setAccountNumber(found.accountNumber || '');
+      setBankName(found.bankName || '');
+      setBranchName(found.branchName || '');
+      setIfscCode(found.ifscCode || '');
+      setMicrCode(found.micrCode || '');
+      setAutoFilledIpKey(key);
+    } else if (autoFilledIpKey && autoFilledIpKey !== key) {
+      setEditingBank(false);
+      setAccountNumber('');
+      setBankName('');
+      setBranchName('');
+      setIfscCode('');
+      setMicrCode('');
+      setAutoFilledIpKey(null);
+    }
+  };
+
+  const handleMobileChange = (val: string) => {
+    const digits = val.replace(/\D/g, '').slice(0, 10);
+    setMobileNumber(digits);
+  };
+
+  const parsedClaimAmount = useMemo(
+    () => Math.max(0, parseFloat(claimedAmountStr) || 0),
+    [claimedAmountStr]
+  );
+
+  const buildPrefilledGrievanceForm = (
+    existing?: GrievanceCellFormData | null,
+    overrideRelation?: PatientRelation
+  ): GrievanceCellFormData => {
+    const rel = overrideRelation || patientRelation;
+    const intakeIpName = insuredFullName.trim();
+    const intakeIpNo = insuredNumber.trim();
+    const intakeAmount = claimedAmountStr.trim();
+    const base = createDefaultGrievanceFormData({
+      ipName: intakeIpName,
+      ipCardNo: intakeIpNo,
+      relationship: rel,
+      approxAmountClaimed: intakeAmount,
+      dateOfRegistration: toSlashDate(autoDate),
+      dated: toSlashDate(autoDate),
+    });
+    if (!existing) {
+      return {
+        ...base,
+        refNumber: nextGrievanceRefNo,
+      };
+    }
+    return {
+      ...base,
+      ...existing,
+      refNumber: existing.refNumber || nextGrievanceRefNo,
+      ipName: intakeIpName || existing.ipName,
+      ipCardNo: intakeIpNo || existing.ipCardNo,
+      patientName:
+        rel === 'Self'
+          ? intakeIpName || existing.patientName
+          : existing.patientName || '',
+      relationship: rel || existing.relationship,
+      esicBranchOffice: existing.esicBranchOffice || base.esicBranchOffice,
+      approxAmountClaimed: intakeAmount || existing.approxAmountClaimed,
+      dateOfRegistration:
+        existing.dateOfRegistration || base.dateOfRegistration,
+      dated: existing.dated || base.dated,
+    };
+  };
+
+  const handleBillTypeChange = (nextType: BillType) => {
+    setBillType(nextType);
+    if (nextType === 'Grievance Cell Bill') {
+      const nextDraft = buildPrefilledGrievanceForm(grievanceFormData);
+      setGrievanceFormData(nextDraft);
+      setGrievanceModalMode('edit');
+      setShowGrievanceModal(true);
+    }
+  };
+
+  const handleSaveRowGrievanceForm = async (data: GrievanceCellFormData) => {
+    if (!activeRowGrievanceClaim) return;
+    setSavingRowGrievance(true);
+    try {
+      const serialized = serializeGrievanceForm(data);
+      await updateClaimGrievanceForm({
+        claim: activeRowGrievanceClaim,
+        grievanceFormJson: serialized,
+        actor,
+      });
+      setRouteNotice(
+        `Grievance Cell application form saved for bill ${activeRowGrievanceClaim.serialNumber}.`
+      );
+      setActiveRowGrievanceClaim((prev) =>
+        prev ? { ...prev, grievanceFormJson: serialized } : prev
+      );
+      onClaimDeleted();
+    } finally {
+      setSavingRowGrievance(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setRouteNotice(null);
+    setSavedBankNotice(null);
+
+    const cleanIp = insuredNumber.trim();
+    const cleanMobile = mobileNumber.trim();
+
+    if (!/^\d{10}$/.test(cleanIp)) {
+      setError('Please enter a mandatory 10-digit Insured Number (IP).');
+      return;
+    }
+    if (!/^\d{10}$/.test(cleanMobile)) {
+      setError('Please enter a mandatory 10-digit Mobile Number.');
+      return;
+    }
+    if (insuredFullName.trim().length < VALIDATION_LIMITS.INSURED_NAME_MIN) {
+      setError('Please enter the Insured Person Name (IP).');
+      return;
+    }
+    if (parsedClaimAmount <= 0) {
+      setError('Please enter a valid Claim Amount (Rs.) greater than 0.');
+      return;
+    }
+
+    const useMatched = Boolean(matchedBank) && !editingBank;
+    const effectiveAccount = (
+      useMatched ? matchedBank!.accountNumber : accountNumber
+    ).trim();
+    const effectiveBankName = (
+      useMatched ? matchedBank!.bankName : bankName
+    ).trim();
+    const effectiveBranchName = (
+      useMatched ? matchedBank!.branchName : branchName
+    ).trim();
+    const effectiveIfsc = (useMatched ? matchedBank!.ifscCode : ifscCode)
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+    const effectiveMicr = (useMatched ? matchedBank!.micrCode || '' : micrCode)
+      .trim()
+      .replace(/\D/g, '');
+
+    if (effectiveAccount.length < VALIDATION_LIMITS.ACCOUNT_MIN) {
+      setError(
+        'Bank details are mandatory: please enter a valid Account Number before saving.'
+      );
+      return;
+    }
+    if (effectiveBankName.length < VALIDATION_LIMITS.BANK_NAME_MIN) {
+      setError(
+        'Bank details are mandatory: please enter the Bank Name before saving.'
+      );
+      return;
+    }
+    if (effectiveBranchName.length < VALIDATION_LIMITS.BRANCH_NAME_MIN) {
+      setError(
+        'Bank details are mandatory: please enter the Branch Name before saving.'
+      );
+      return;
+    }
+    if (effectiveIfsc.length < VALIDATION_LIMITS.IFSC_MIN) {
+      setError(
+        'Bank details are mandatory: please enter a valid IFSC Code before saving.'
+      );
+      return;
+    }
+
+    const selectedStaff =
+      caseworkRoute !== 'none' && caseworkRoute !== 'queue'
+        ? caseworkLogins.find((s) => s.uid === caseworkRoute) || null
+        : null;
+    const sentToCasework = caseworkRoute !== 'none';
+
+    const ok = await confirmAction({
+      tone: 'save',
+      title: 'Save Received Bill?',
+      message:
+        'Please verify the bill and bank details below before saving to the ledger.',
+      details: [
+        { label: 'IP Number', value: cleanIp },
+        { label: 'IP Name', value: insuredFullName.trim() },
+        { label: 'Claim Amount', value: `Rs. ${formatRs(parsedClaimAmount)}` },
+        { label: 'Account No.', value: effectiveAccount },
+        { label: 'IFSC', value: effectiveIfsc },
+        ...(sentToCasework
+          ? [
+              {
+                label: 'Send To',
+                value: selectedStaff
+                  ? `@${selectedStaff.username}`
+                  : 'Pharmacy Officer (Verifier)',
+              },
+            ]
+          : []),
+      ],
+      confirmLabel: 'Confirm & Save Bill',
+    });
+    if (!ok) return;
+
+    setSubmitting(true);
+    try {
+      const wasExistingBank = Boolean(matchedBank);
+      const cleanName = insuredFullName.trim();
+      const receipts = await createBatchReimbursementClaims(
+        {
+          insuredFullName: cleanName,
+          insuredNumber: cleanIp,
+          mobileNumber: cleanMobile,
+          accountNumber: effectiveAccount,
+          bankName: effectiveBankName,
+          branchName: effectiveBranchName,
+          ifscCode: effectiveIfsc,
+          micrCode: effectiveMicr,
+          sentToCasework,
+          assignedCasework: selectedStaff
+            ? {
+                uid: selectedStaff.uid,
+                username: selectedStaff.username,
+                displayName: selectedStaff.displayName,
+              }
+            : null,
+          bills: [
+            {
+              patientRelation,
+              billType,
+              claimedAmount: parsedClaimAmount,
+              grievanceFormJson:
+                billType === 'Grievance Cell Bill'
+                  ? serializeGrievanceForm(
+                      grievanceFormData || buildPrefilledGrievanceForm()
+                    )
+                  : undefined,
+            },
+          ],
+        },
+        actor,
+        existingClaims
+      );
+
+      setAckReceipts(receipts);
+      setSavedBankNotice({
+        ipNumber: cleanIp,
+        ipName: cleanName,
+        accountNumber: effectiveAccount,
+        bankName: effectiveBankName,
+        ifscCode: effectiveIfsc,
+        updated: wasExistingBank,
+      });
+      setInsuredNumber('');
+      setIpLocked(false);
+      setInsuredFullName('');
+      setMobileNumber('');
+      setPatientRelation('Self');
+      setBillType('Medicine');
+      setClaimedAmountStr('');
+      setAccountNumber('');
+      setBankName('');
+      setBranchName('');
+      setIfscCode('');
+      setMicrCode('');
+      setEditingBank(false);
+      setAutoFilledIpKey(null);
+      setGrievanceFormData(null);
+      setShowGrievanceModal(false);
+      if (receipts[0]) {
+        onClaimCreated(receipts[0].id);
+      }
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : '';
+      let displayMsg = raw || 'Unable to save reimbursement bills.';
+      try {
+        const parsed = JSON.parse(raw) as { error?: string; path?: string };
+        if (parsed.error) {
+          displayMsg = parsed.path
+            ? `${parsed.error} (${parsed.path})`
+            : parsed.error;
+        }
+      } catch {
+        // Use raw message
+      }
+      setError(displayMsg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSendRowToCasework = async (c: ReimbursementClaim) => {
+    const targetStaff =
+      listCaseworkTarget !== 'queue'
+        ? caseworkLogins.find((s) => s.uid === listCaseworkTarget) || null
+        : null;
+    const ok = await confirmAction({
+      tone: 'forward',
+      title: 'Send Bill to Pharmacy Officer?',
+      message: targetStaff
+        ? `Confirm sending this bill to @${targetStaff.username}.`
+        : 'Confirm sending this bill to the Pharmacy Officer (Verifier) queue.',
+      details: [
+        { label: 'S.No', value: c.serialNumber },
+        { label: 'IP Name', value: c.insuredFullName },
+        { label: 'Claim Amount', value: `Rs. ${formatRs(c.claimedAmount)}` },
+      ],
+      confirmLabel: 'Send Bill',
+    });
+    if (!ok) return;
+    setError(null);
+    setRouteNotice(null);
+    setSendingCaseworkId(c.id);
+
+    try {
+      await sendClaimToCasework({
+        claim: c,
+        actor,
+        targetCasework: targetStaff
+          ? {
+              uid: targetStaff.uid,
+              username: targetStaff.username,
+              displayName: targetStaff.displayName,
+            }
+          : null,
+      });
+      setJustSentIds((prev) => {
+        const next = new Set(prev);
+        next.add(c.id);
+        return next;
+      });
+      setRouteNotice(
+        targetStaff
+          ? `Bill ${c.serialNumber} sent to Pharmacy Officer (Verifier) login @${targetStaff.username}.`
+          : `Bill ${c.serialNumber} sent to Pharmacy Officer (Verifier).`
+      );
+      onClaimDeleted();
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : '';
+      let displayMsg = raw || 'Unable to send bill to Pharmacy Officer (Verifier).';
+      try {
+        const parsed = JSON.parse(raw) as { error?: string };
+        if (parsed.error) displayMsg = parsed.error;
+      } catch {
+        // Use raw message
+      }
+      setError(displayMsg);
+    } finally {
+      setSendingCaseworkId(null);
+    }
+  };
+
+  const canDeleteClaim = (c: ReimbursementClaim): boolean => {
+    if (actor.role === 'admin') return true;
+    if (c.status !== 'received') return false;
+    return c.receivedByUid === actor.uid || isReviewerRole(actor.role);
+  };
+
+  const handleDeleteWrongBill = async (c: ReimbursementClaim) => {
+    setError(null);
+    setDeletingId(c.id);
+    try {
+      await deleteReimbursementClaim(c.id);
+      setConfirmDeleteId(null);
+      onClaimDeleted();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to delete received bill.'
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const openReceiptForClaim = (c: ReimbursementClaim) => {
+    setAckReceipts([
+      {
+        id: c.id,
+        serialNumber: c.serialNumber,
+        receivedDate: c.receivedDate,
+        insuredFullName: c.insuredFullName,
+        insuredNumber: c.insuredNumber,
+        mobileNumber: c.mobileNumber,
+        patientRelation: (c.patientRelation as PatientRelation) || 'Self',
+        billType: (c.billType as BillType) || 'Medicine',
+        claimedAmount: c.claimedAmount,
+        receivedByUsername: c.receivedByUsername,
+        receivedByName: c.receivedByName,
+      },
+    ]);
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-6">
+      <OfficeLetterhead />
+
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 pb-3 sm:pb-4 border-b border-slate-200">
+        <div className="min-w-0">
+          <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-snug">
+            {labels.receivePageTitle}
+          </h1>
+          <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-slate-500">
+            Next Auto S.No{' '}
+            <span className="font-mono font-semibold text-slate-900">
+              {displayFirstSerial}
+            </span>{' '}
+            · Auto Date{' '}
+            <span className="font-mono font-semibold text-slate-900">
+              {autoDate}
+            </span>{' '}
+            · Receiving Staff{' '}
+            <span className="font-mono text-slate-700">@{actor.username}</span>
+            {nudiEnabled && (
+              <>
+                {' · '}
+                <span className="text-teal-700 font-medium">
+                  Nudi 6 ಕನ್ನಡ Typing Active
+                </span>
+              </>
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0"
+        >
+          Back to Dashboard
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-3.5 sm:space-y-6">
+        {/* Section 1: Automated Date, IP Details & Live Linked Bank Display */}
+        <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-6">
+          <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
+            01. Insured Person (IP) Details &amp; Auto Date
+          </h2>
+
+          <div className="mt-3 sm:mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                S.No / Financial Year (Auto)
+              </label>
+              <input
+                type="text"
+                readOnly
+                value={displayFirstSerial}
+                className="w-full px-3 py-2 text-sm font-mono font-semibold bg-slate-50 text-slate-900 border border-slate-200 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Date (dd-mm-yyyy) (Auto)
+              </label>
+              <input
+                type="text"
+                readOnly
+                value={autoDate}
+                className="w-full px-3 py-2 text-sm font-mono font-semibold bg-slate-50 text-slate-900 border border-slate-200 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-medium text-slate-700">
+                  {labels.insuredNumber} *
+                </label>
+                {ipLocked ? (
+                  <button
+                    type="button"
+                    onClick={() => setIpLocked(false)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 hover:underline"
+                  >
+                    <Unlock className="w-3 h-3" />
+                    <span>Unlock</span>
+                  </button>
+                ) : (
+                  <span className="text-[11px] font-mono text-slate-400">
+                    {insuredNumber.length}/10
+                  </span>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  readOnly={ipLocked}
+                  minLength={10}
+                  maxLength={10}
+                  value={insuredNumber}
+                  onChange={(e) => handleInsuredNumberChange(e.target.value)}
+                  placeholder="10-digit IP Number"
+                  className={`w-full px-3 py-2 text-sm font-mono border rounded-lg focus:outline-none ${
+                    ipLocked
+                      ? 'bg-slate-100 border-teal-600 text-slate-900 font-semibold pr-8'
+                      : 'bg-white border-slate-200 focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700'
+                  }`}
+                />
+                {ipLocked && (
+                  <Lock
+                    className="w-3.5 h-3.5 text-teal-700 absolute right-2.5 top-3"
+                    aria-label="10-digit IP Locked"
+                  />
+                )}
+              </div>
+              {ipLocked && (
+                <p className="mt-1 text-[11px] text-teal-700">
+                  Locked after 10 digits. Click Unlock to edit.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-medium text-slate-700">
+                  {labels.mobileNumber} *
+                </label>
+                <span className="text-[11px] font-mono text-slate-400">
+                  {mobileNumber.length}/10
+                </span>
+              </div>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                minLength={10}
+                maxLength={10}
+                value={mobileNumber}
+                onChange={(e) => handleMobileChange(e.target.value)}
+                placeholder="10-digit mobile"
+                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-4">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {labels.insuredName} *{' '}
+                {nudiEnabled && (
+                  <span className="text-[11px] text-teal-700 font-normal">
+                    (Nudi 6 ಕನ್ನಡ typing enabled)
+                  </span>
+                )}
+              </label>
+              <NudiInput
+                type="text"
+                required
+                value={insuredFullName}
+                onValueChange={setInsuredFullName}
+                placeholder="Full Name of Insured Person (English or Kannada via Nudi 6)"
+                maxLength={VALIDATION_LIMITS.INSURED_NAME_MAX}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {labels.relationToIp} *
+                </label>
+                <select
+                  aria-label={labels.relationToIp}
+                  value={patientRelation}
+                  onChange={(e) =>
+                    setPatientRelation(e.target.value as PatientRelation)
+                  }
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                >
+                  {PATIENT_RELATION_OPTIONS.map((rel) => (
+                    <option key={rel} value={rel}>
+                      {rel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {labels.billType} *
+                </label>
+                <select
+                  aria-label={labels.billType}
+                  value={billType}
+                  onChange={(e) =>
+                    handleBillTypeChange(e.target.value as BillType)
+                  }
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                >
+                  {BILL_TYPE_OPTIONS.map((bt) => (
+                    <option key={bt} value={bt}>
+                      {bt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {labels.claimAmount} *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="0.01"
+                  step="0.01"
+                  aria-label={labels.claimAmount}
+                  value={claimedAmountStr}
+                  onChange={(e) => setClaimedAmountStr(e.target.value)}
+                  placeholder="10000.00"
+                  className="w-full px-3 py-2 text-sm font-mono font-semibold border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                />
+              </div>
+            </div>
+
+            {billType === 'Grievance Cell Bill' && (
+              <div className="sm:col-span-2 lg:col-span-4 px-4 py-3 bg-amber-50/70 border border-amber-200 rounded-lg flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <FileText className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <p className="font-semibold text-amber-950">
+                      Grievance Cell Committee Application Form
+                    </p>
+                    <p className="text-amber-800/90 mt-0.5">
+                      {grievanceFormData?.ercFileNo ||
+                      grievanceFormData?.privateHospitalName ||
+                      grievanceFormData?.diagnosis
+                        ? 'Extra application form details attached and ready to save & print on A4.'
+                        : 'Exact ESI Hospital Mysore format ready. Fill out the extra form or print it directly.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGrievanceFormData((prev) =>
+                        buildPrefilledGrievanceForm(prev)
+                      );
+                      setGrievanceModalMode('preview');
+                      setShowGrievanceModal(true);
+                    }}
+                    className="px-3 py-1.5 text-xs font-medium text-amber-900 bg-white border border-amber-300 rounded-lg hover:bg-amber-50 inline-flex items-center gap-1.5"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Preview</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGrievanceFormData((prev) =>
+                        buildPrefilledGrievanceForm(prev)
+                      );
+                      setGrievanceModalMode('edit');
+                      setShowGrievanceModal(true);
+                    }}
+                    className="px-3.5 py-1.5 text-xs font-medium text-white bg-amber-700 rounded-lg hover:bg-amber-800 inline-flex items-center gap-1.5"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Open / Edit Form</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Option to Send to Pharmacy Officer */}
+            <div className="sm:col-span-2 lg:col-span-4 pt-2 border-t border-slate-100">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Send to Pharmacy Officer (Verifier)
+              </label>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <select
+                  aria-label="Send to Pharmacy Officer"
+                  value={caseworkRoute}
+                  onChange={(e) => setCaseworkRoute(e.target.value)}
+                  className="w-full sm:w-96 px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                >
+                  <option value="queue">Pharmacy Officer (Verifier)</option>
+                  {caseworkLogins.map((staff) => (
+                    <option key={staff.uid} value={staff.uid}>
+                      Send to @{staff.username} — {staff.displayName} (
+                      {STAFF_ROLE_LABELS[staff.role]})
+                    </option>
+                  ))}
+                  <option value="none">Case Worker</option>
+                </select>
+                <span className="text-[11px] text-slate-500">
+                  Sent bills appear immediately in Pharmacy Officer (Verifier).
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Mandatory Bank Details Section */}
+          <div className="mt-4 pt-4 border-t border-slate-100">
+            {matchedBank && !editingBank ? (
+              <div className="p-4 bg-teal-50/70 border border-teal-200 rounded-lg">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-teal-900">
+                    <Landmark className="w-4 h-4 text-teal-700" />
+                    <span>
+                      INSURED PERSON (IP) BANK DETAILS — Linked Automatically
+                      (IP: {matchedBank.insuredNumber})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountNumber(matchedBank.accountNumber || '');
+                      setBankName(matchedBank.bankName || '');
+                      setBranchName(matchedBank.branchName || '');
+                      setIfscCode(matchedBank.ifscCode || '');
+                      setMicrCode(matchedBank.micrCode || '');
+                      setEditingBank(true);
+                    }}
+                    className="px-2.5 py-1 text-[11px] font-medium text-teal-800 bg-white border border-teal-300 rounded hover:bg-teal-50"
+                  >
+                    Edit Bank Details
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
+                  <div>
+                    <span className="block text-[11px] text-slate-500">
+                      Account Number
+                    </span>
+                    <span className="font-mono font-semibold text-slate-900">
+                      {matchedBank.accountNumber}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-slate-500">
+                      Bank Name
+                    </span>
+                    <span className="font-medium text-slate-900">
+                      {matchedBank.bankName}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-slate-500">
+                      Branch Name
+                    </span>
+                    <span className="text-slate-900">
+                      {matchedBank.branchName}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-slate-500">
+                      MICR Code
+                    </span>
+                    <span className="font-mono text-slate-900">
+                      {matchedBank.micrCode || '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-slate-500">
+                      IFSC Code
+                    </span>
+                    <span className="font-mono font-semibold text-slate-900">
+                      {matchedBank.ifscCode}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 bg-amber-50/50 border border-amber-200 rounded-lg space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
+                      <Landmark className="w-4 h-4 text-teal-700" />
+                      <span>
+                        02. Mandatory Bank Details (Required to Save Bill) *
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 pl-6">
+                      Saved automatically to INSURED PERSON (IP) BANK DETAILS
+                      when you save this bill.
+                    </p>
+                  </div>
+                  {matchedBank && editingBank && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingBank(false)}
+                      className="text-[11px] font-medium text-slate-600 hover:underline"
+                    >
+                      Use Saved Bank Details
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Account Number *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={accountNumber}
+                      onChange={(e) => setAccountNumber(e.target.value)}
+                      placeholder="Enter A/C number"
+                      maxLength={VALIDATION_LIMITS.ACCOUNT_MAX}
+                      className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Bank Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      placeholder="Enter bank name"
+                      maxLength={VALIDATION_LIMITS.BANK_NAME_MAX}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Branch Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={branchName}
+                      onChange={(e) => setBranchName(e.target.value)}
+                      placeholder="Enter branch name"
+                      maxLength={VALIDATION_LIMITS.BRANCH_NAME_MAX}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      IFSC Code *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={ifscCode}
+                      onChange={(e) =>
+                        setIfscCode(e.target.value.toUpperCase())
+                      }
+                      placeholder="e.g. SBIN0001234"
+                      maxLength={VALIDATION_LIMITS.IFSC_MAX}
+                      className="w-full px-3 py-2 text-xs font-mono uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      MICR Code
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={micrCode}
+                      onChange={(e) =>
+                        setMicrCode(
+                          e.target.value
+                            .replace(/\D/g, '')
+                            .slice(0, VALIDATION_LIMITS.MICR_MAX)
+                        )
+                      }
+                      placeholder="9-digit MICR"
+                      maxLength={VALIDATION_LIMITS.MICR_MAX}
+                      className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {error && (
+          <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+            {error}
+          </div>
+        )}
+
+        {savedBankNotice && (
+          <div className="p-3.5 bg-teal-50 border border-teal-200 rounded-lg flex flex-wrap items-center justify-between gap-2.5 text-xs text-teal-900">
+            <div className="flex items-start gap-2 min-w-0">
+              <Landmark className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+              <span>
+                Bank details for{' '}
+                <strong className="font-semibold">
+                  {savedBankNotice.ipName}
+                </strong>{' '}
+                (<span className="font-mono">{savedBankNotice.ipNumber}</span>
+                {' · '}
+                {savedBankNotice.bankName}
+                {' · '}
+                <span className="font-mono">
+                  A/C {savedBankNotice.accountNumber}
+                </span>
+                {' · '}
+                <span className="font-mono">{savedBankNotice.ifscCode}</span>){' '}
+                {savedBankNotice.updated ? 'updated in' : 'saved to'}{' '}
+                <strong className="font-semibold">
+                  INSURED PERSON (IP) BANK DETAILS
+                </strong>
+                .
+              </span>
+            </div>
+            {onOpenBankDirectory && (
+              <button
+                type="button"
+                onClick={onOpenBankDirectory}
+                className="px-3 py-1.5 text-[11px] font-semibold text-teal-800 bg-white border border-teal-300 rounded-lg hover:bg-teal-100/60 whitespace-nowrap shrink-0"
+              >
+                View in IP Bank Details
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="w-full sm:w-auto px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+          >
+            Back to Dashboard
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full sm:w-auto px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 disabled:opacity-60"
+          >
+            {submitting ? 'Saving...' : labels.recordBills}
+          </button>
+        </div>
+      </form>
+
+      {/* Bottom List: Received Bills with Forward to Case Work, A7 Reprint & Delete */}
+      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden mb-4 sm:mb-10">
+        <div className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div>
+            <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
+              Received Persons &amp; Bills List
+            </h2>
+            <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500">
+              Pending received bills only. Once sent to Pharmacy Officer
+              (Verifier), bills move out of this list and stay in Dashboard &amp;
+              MIS REPORT.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Target Pharmacy Officer (Verifier) Login for Quick Forward"
+              value={listCaseworkTarget}
+              onChange={(e) => setListCaseworkTarget(e.target.value)}
+              className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
+            >
+              <option value="queue">
+                Target: Pharmacy Officer (Verifier)
+              </option>
+              {caseworkLogins.map((staff) => (
+                <option key={staff.uid} value={staff.uid}>
+                  Target: @{staff.username} ({staff.displayName})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setShowReceivedPrintModal(true)}
+              className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print</span>
+            </button>
+            <span className="text-xs font-mono text-slate-500">
+              {pendingIntakeClaims.length} bill
+              {pendingIntakeClaims.length === 1 ? '' : 's'}
+            </span>
+          </div>
+        </div>
+
+        {routeNotice && (
+          <div className="mx-5 mt-3 p-2.5 bg-teal-50 border border-teal-200 rounded-lg text-xs text-teal-800">
+            {routeNotice}
+          </div>
+        )}
+
+        {pendingIntakeClaims.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-500">
+            {existingClaims.length === 0
+              ? 'No bills received yet. Submit the form above to record the first insured person bill.'
+              : 'All received bills have been sent to Pharmacy Officer (Verifier). View them in Pharmacy Officer (Verifier), Dashboard, or MIS REPORT.'}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                  <th className="py-2.5 px-3">S.No</th>
+                  <th className="py-2.5 px-3">Date</th>
+                  <th className="py-2.5 px-3">Insured Person (IP)</th>
+                  <th className="py-2.5 px-3">IP Number</th>
+                  <th className="py-2.5 px-3">Bill Type</th>
+                  <th className="py-2.5 px-3 text-right">Claim (Rs.)</th>
+                  <th className="py-2.5 px-3">Case Work Routing</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {pendingIntakeClaims.slice(0, 50).map((c) => {
+                  const allowDelete = canDeleteClaim(c);
+                  const isConfirming = confirmDeleteId === c.id;
+                  const isDeleting = deletingId === c.id;
+                  const canSendCasework =
+                    c.status === 'received' &&
+                    (c.receivedByUid === actor.uid ||
+                      isReviewerRole(actor.role));
+
+                  return (
+                    <tr
+                      key={c.id}
+                      onClick={() => onOpenClaim(c.id)}
+                      className="hover:bg-slate-50 cursor-pointer transition-colors"
+                    >
+                      <td className="py-2.5 px-3 font-mono font-semibold text-teal-800 whitespace-nowrap">
+                        {c.serialNumber}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-slate-700 whitespace-nowrap">
+                        {c.receivedDate}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-medium text-slate-900">
+                          {c.insuredFullName}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500">
+                          {c.mobileNumber || '—'}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-slate-900 whitespace-nowrap">
+                        {c.insuredNumber}
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-800 whitespace-nowrap">
+                        {c.billType || 'Medicine'}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono font-medium text-slate-900 whitespace-nowrap">
+                        {formatRs(c.claimedAmount)}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {c.pharmacistUsername ? (
+                          <span className="text-[11px] font-mono text-sky-700">
+                            @{c.pharmacistUsername}
+                          </span>
+                        ) : c.assignedCaseworkUsername ? (
+                          <span className="text-[11px] font-mono text-teal-700 font-medium">
+                            Forwarded to @{c.assignedCaseworkUsername}
+                          </span>
+                        ) : c.sentToCasework ? (
+                          <span className="text-[11px] text-teal-700 font-medium">
+                            Pharmacy Officer (Verifier)
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-500">
+                            Case Worker
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">
+                        {STATUS_LABELS[c.status]}
+                      </td>
+                      <td
+                        className="py-2.5 px-3 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center gap-1.5">
+                          {canSendCasework && (
+                            <button
+                              type="button"
+                              disabled={sendingCaseworkId === c.id}
+                              onClick={() => void handleSendRowToCasework(c)}
+                              title="Send received bill to Pharmacy Officer (Verifier)"
+                              className="px-2 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded hover:bg-teal-100 inline-flex items-center gap-1 disabled:opacity-60"
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>
+                                {sendingCaseworkId === c.id
+                                  ? 'Sending...'
+                                  : c.sentToCasework
+                                    ? 'Re-send Officer'
+                                    : 'Send to Pharmacy Officer (Verifier)'}
+                              </span>
+                            </button>
+                          )}
+
+                          {c.billType === 'Grievance Cell Bill' && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveRowGrievanceClaim(c)}
+                              title="Open / Print Grievance Cell Application Form"
+                              className="px-2 py-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded hover:bg-amber-100 inline-flex items-center gap-1"
+                            >
+                              <FileText className="w-3 h-3" />
+                              <span>Form</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => openReceiptForClaim(c)}
+                            title="Print A7 Acknowledgement Receipt"
+                            className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-100 inline-flex items-center gap-1"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>A7</span>
+                          </button>
+
+                          {allowDelete ? (
+                            isConfirming ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={() => void handleDeleteWrongBill(c)}
+                                  className="px-2.5 py-1 text-[11px] font-medium text-white bg-red-600 rounded hover:bg-red-700 disabled:opacity-60"
+                                >
+                                  {isDeleting
+                                    ? 'Deleting...'
+                                    : 'Confirm Delete'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="px-2 py-1 text-[11px] font-medium text-slate-600 bg-white border border-slate-200 rounded hover:bg-slate-50"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(c.id)}
+                                className="px-2.5 py-1 text-[11px] font-medium text-red-700 bg-red-50 border border-red-200 rounded hover:bg-red-100 inline-flex items-center gap-1"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Delete</span>
+                              </button>
+                            )
+                          ) : (
+                            <span className="text-[11px] text-slate-400">
+                              Locked
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {ackReceipts && (
+        <AcknowledgementModal
+          receipts={ackReceipts}
+          onClose={() => setAckReceipts(null)}
+        />
+      )}
+
+      {showGrievanceModal && (
+        <GrievanceCellFormModal
+          initialData={buildPrefilledGrievanceForm(grievanceFormData)}
+          autoRefNumber={nextGrievanceRefNo}
+          initialMode={grievanceModalMode}
+          saveLabel="Apply & Open Form"
+          onSave={(draft) => {
+            setGrievanceFormData(draft);
+          }}
+          onClose={() => setShowGrievanceModal(false)}
+        />
+      )}
+
+      {activeRowGrievanceClaim && (
+        <GrievanceCellFormModal
+          initialData={
+            parseGrievanceFormJson(activeRowGrievanceClaim.grievanceFormJson) ||
+            createDefaultGrievanceFormData({
+              ipName: activeRowGrievanceClaim.insuredFullName,
+              ipCardNo: activeRowGrievanceClaim.insuredNumber,
+              relationship: activeRowGrievanceClaim.patientRelation || 'Self',
+              approxAmountClaimed: String(
+                activeRowGrievanceClaim.claimedAmount || ''
+              ),
+              dateOfRegistration: toSlashDate(
+                activeRowGrievanceClaim.receivedDate,
+                activeRowGrievanceClaim.receivedDateIso
+              ),
+              dated: toSlashDate(
+                activeRowGrievanceClaim.receivedDate,
+                activeRowGrievanceClaim.receivedDateIso
+              ),
+            })
+          }
+          autoRefNumber={nextGrievanceRefNo}
+          title={`Grievance Cell Form · S.No ${activeRowGrievanceClaim.serialNumber}`}
+          subtitle={`${activeRowGrievanceClaim.insuredFullName} · IP ${activeRowGrievanceClaim.insuredNumber}`}
+          saving={savingRowGrievance}
+          saveLabel="Save & Open Form"
+          readOnly={
+            (activeRowGrievanceClaim.status === 'settled' ||
+              activeRowGrievanceClaim.status === 'rejected') &&
+            actor.role !== 'admin'
+          }
+          onSave={handleSaveRowGrievanceForm}
+          onClose={() => setActiveRowGrievanceClaim(null)}
+        />
+      )}
+
+      {showReceivedPrintModal && (
+        <ReceivedPersonsPrintModal
+          claims={pendingIntakeClaims}
+          bankMap={bankMap}
+          title="Received Persons & Bills List"
+          onClose={() => setShowReceivedPrintModal(false)}
+        />
+      )}
+    </div>
+  );
+};

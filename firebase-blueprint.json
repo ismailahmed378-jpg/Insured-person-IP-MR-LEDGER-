@@ -1,0 +1,1015 @@
+{
+  "entities": {
+    "StaffPublic": {
+      "title": "StaffPublic",
+      "description": "Public office directory profile without PII (no email or phone).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9._\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["intake", "pharmacist", "casework", "admin"]
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "licenseNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "displayName", "role", "department", "licenseNumber", "active", "createdAt", "updatedAt"]
+    },
+    "StaffPrivate": {
+      "title": "StaffPrivate",
+      "description": "Isolated staff PII containing email and contact phone.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "contactPhone", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Explicit administrator privilege marker document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "IpBankAccount": {
+      "title": "IpBankAccount",
+      "description": "Bank details uniquely identified by Insured Number (IP).",
+      "type": "object",
+      "properties": {
+        "ipKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "insuredNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "insuredName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "mobileNumber": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "accountNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "bankName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "branchName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ifscCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "micrCode": {
+          "type": "string",
+          "maxLength": 15,
+          "pattern": "^[0-9]*$"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "updatedByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ipKey",
+        "insuredNumber",
+        "insuredName",
+        "mobileNumber",
+        "accountNumber",
+        "bankName",
+        "branchName",
+        "ifscCode",
+        "createdByUid",
+        "updatedByUid",
+        "createdByUsername",
+        "updatedByUsername",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReimbursementClaim": {
+      "title": "ReimbursementClaim",
+      "description": "ESI Dispensary Belawadi insured person reimbursement bill and pharmacist statement.",
+      "type": "object",
+      "properties": {
+        "serialNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 20,
+          "pattern": "^[0-9]{1,5}/[0-9]{4}-[0-9]{4}$"
+        },
+        "serialSeq": {
+          "type": "integer"
+        },
+        "financialYear": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 12,
+          "pattern": "^[0-9]{4}-[0-9]{4}$"
+        },
+        "receivedDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 12,
+          "pattern": "^\\d{2}-\\d{2}-\\d{4}$"
+        },
+        "receivedDateIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 12,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "insuredFullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "insuredNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "ipKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mobileNumber": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "billNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "patientRelation": {
+          "type": "string",
+          "enum": ["Self", "Spouse", "Son", "Daughter", "Father", "Mother", "Family"]
+        },
+        "billType": {
+          "type": "string",
+          "enum": ["Medicine", "Lab", "Spectacles", "Super Speciality Bill", "Grievance Cell Bill"]
+        },
+        "grievanceFormJson": {
+          "type": "string",
+          "maxLength": 8000,
+          "description": "Serialized JSON payload for the Grievance Cell Committee application form."
+        },
+        "providerFacility": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "diagnosisOrNotes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "attachmentsChecklist": {
+          "type": "array",
+          "description": "Bounded list of received supporting document labels (max 6)."
+        },
+        "accountNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "bankName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "branchName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "ifscCode": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "micrCode": {
+          "type": "string",
+          "maxLength": 15,
+          "pattern": "^[0-9]*$"
+        },
+        "claimedAmount": {
+          "type": "number"
+        },
+        "approvedAmount": {
+          "type": "number"
+        },
+        "disallowedAmount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8
+        },
+        "lineItemCount": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["received", "under_review", "statement_ready", "settled", "rejected"]
+        },
+        "receivedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "receivedByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "receivedByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "sentToCasework": {
+          "type": "boolean"
+        },
+        "assignedCaseworkUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedCaseworkUsername": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "assignedCaseworkName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "sentToCaseworkAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sentToVerify": {
+          "type": "boolean"
+        },
+        "sentToVerifyAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sentToVerifyByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sentToVerifyByUsername": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sentToDcBill": {
+          "type": "boolean"
+        },
+        "sentToDcBillAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sentToDcBillByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sentToDcBillByUsername": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sentToStatement": {
+          "type": "boolean"
+        },
+        "sentToStatementAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sentToStatementByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sentToStatementByUsername": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "forwardedToPayment": {
+          "type": "boolean"
+        },
+        "forwardedToPaymentAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "forwardedToPaymentByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "forwardedToPaymentByUsername": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "pharmacistUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "pharmacistUsername": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "pharmacistName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "pharmacistLicense": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "pharmacistStatement": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "formularyCompliance": {
+          "type": "string",
+          "enum": ["pending", "compliant", "partial_override", "non_compliant"]
+        },
+        "recommendation": {
+          "type": "string",
+          "enum": ["pending", "approve_full", "approve_partial", "reject", "request_documents"]
+        },
+        "isCertified": {
+          "type": "boolean"
+        },
+        "certifiedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "serialNumber",
+        "serialSeq",
+        "financialYear",
+        "receivedDate",
+        "receivedDateIso",
+        "insuredFullName",
+        "insuredNumber",
+        "ipKey",
+        "mobileNumber",
+        "billNumber",
+        "providerFacility",
+        "diagnosisOrNotes",
+        "attachmentsChecklist",
+        "accountNumber",
+        "bankName",
+        "branchName",
+        "ifscCode",
+        "claimedAmount",
+        "approvedAmount",
+        "disallowedAmount",
+        "currency",
+        "lineItemCount",
+        "status",
+        "receivedByUid",
+        "receivedByUsername",
+        "receivedByName",
+        "pharmacistUid",
+        "pharmacistUsername",
+        "pharmacistName",
+        "pharmacistLicense",
+        "pharmacistStatement",
+        "formularyCompliance",
+        "recommendation",
+        "isCertified",
+        "certifiedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClaimLineItem": {
+      "title": "ClaimLineItem",
+      "description": "Itemized medication or medical supply line belonging to a reimbursement claim.",
+      "type": "object",
+      "properties": {
+        "claimId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "medicationName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "dosageForm": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "claimedLineTotal": {
+          "type": "number"
+        },
+        "approvedLineTotal": {
+          "type": "number"
+        },
+        "coverageStatus": {
+          "type": "string",
+          "enum": ["pending", "covered", "partial", "excluded"]
+        },
+        "pharmacistNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "claimId",
+        "medicationName",
+        "dosageForm",
+        "quantity",
+        "unitPrice",
+        "claimedLineTotal",
+        "approvedLineTotal",
+        "coverageStatus",
+        "pharmacistNote",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClaimAuditLog": {
+      "title": "ClaimAuditLog",
+      "description": "Append-only audit trail entry recording bill receipt, statement auto-saves, certification, and settlement.",
+      "type": "object",
+      "properties": {
+        "claimId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "bill_received",
+            "bill_updated",
+            "bank_updated",
+            "sent_to_casework",
+            "sent_to_verify",
+            "sent_to_dc_bill",
+            "sent_to_statement",
+            "forwarded_to_payment",
+            "statement_saved",
+            "statement_certified",
+            "claim_settled",
+            "claim_rejected",
+            "claim_reopened"
+          ]
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["claimId", "action", "actorUid", "actorUsername", "actorName", "summary", "createdAt"]
+    },
+    "DcBill": {
+      "title": "DcBill",
+      "description": "Pharmacist Case Work DC Bill sheet referencing received bills with editable sanction amounts, custom split columns, and certifications.",
+      "type": "object",
+      "properties": {
+        "dcBillNumber": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^[0-9]{1,5}/[0-9]{4}-[0-9]{2}$"
+        },
+        "dcBillSeq": {
+          "type": "integer"
+        },
+        "financialYearShort": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "billDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{2}/[0-9]{2}/[0-9]{4}$"
+        },
+        "splitColumnsJson": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "rowsJson": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "includedClaimIdsJson": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "grossSanctionTotal": {
+          "type": "number"
+        },
+        "totalClaimedAmount": {
+          "type": "number"
+        },
+        "certifications": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "settlementDetailsJson": {
+          "type": "string",
+          "maxLength": 50000,
+          "description": "JSON map keyed by claimId storing manual amountSanctionedDate and bankUtrNumber entries."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "updatedByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "dcBillNumber",
+        "dcBillSeq",
+        "financialYearShort",
+        "billDate",
+        "splitColumnsJson",
+        "rowsJson",
+        "includedClaimIdsJson",
+        "grossSanctionTotal",
+        "totalClaimedAmount",
+        "certifications",
+        "createdByUid",
+        "createdByUsername",
+        "updatedByUid",
+        "updatedByUsername",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentPrint": {
+      "title": "PaymentPrint",
+      "description": "Auto-saved Payment Section Annexure snapshot created when printing.",
+      "type": "object",
+      "properties": {
+        "letterNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "letterSeq": {
+          "type": "integer"
+        },
+        "fyShort": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "letterDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "paperSize": {
+          "type": "string",
+          "enum": ["a4", "legal", "a5", "letter"]
+        },
+        "orientation": {
+          "type": "string",
+          "enum": ["portrait", "landscape"]
+        },
+        "rowsJson": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "includedDcBillIdsJson": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "includedClaimIdsJson": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "rowCount": {
+          "type": "integer"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "printedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "updatedByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "letterNumber",
+        "letterSeq",
+        "fyShort",
+        "letterDate",
+        "paperSize",
+        "orientation",
+        "rowsJson",
+        "includedDcBillIdsJson",
+        "includedClaimIdsJson",
+        "rowCount",
+        "totalAmount",
+        "printedAtIso",
+        "createdByUid",
+        "createdByUsername",
+        "updatedByUid",
+        "updatedByUsername",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IpBillBookPrint": {
+      "title": "IpBillBookPrint",
+      "description": "Printed snapshot copy of MR Insured person (IP) bill book moving printed DC Bills out of Pending.",
+      "type": "object",
+      "properties": {
+        "printRef": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "printSeq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99999
+        },
+        "fyShort": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "printDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "paperSize": {
+          "type": "string",
+          "enum": ["a4", "legal", "a5", "letter"]
+        },
+        "orientation": {
+          "type": "string",
+          "enum": ["portrait", "landscape"]
+        },
+        "dcBillNumbersJson": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "includedDcBillIdsJson": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "includedClaimIdsJson": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "groupsJson": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "dcBillCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "rowCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "totalClaimedAmount": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000000
+        },
+        "totalSanctionedAmount": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000000
+        },
+        "printedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "updatedByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "printRef",
+        "printSeq",
+        "fyShort",
+        "printDate",
+        "paperSize",
+        "orientation",
+        "dcBillNumbersJson",
+        "includedDcBillIdsJson",
+        "includedClaimIdsJson",
+        "groupsJson",
+        "dcBillCount",
+        "rowCount",
+        "totalClaimedAmount",
+        "totalSanctionedAmount",
+        "printedAtIso",
+        "createdByUid",
+        "createdByUsername",
+        "updatedByUid",
+        "updatedByUsername",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/staffPublic/{uid}": {
+      "schema": { "$ref": "#/entities/StaffPublic" },
+      "description": "Non-PII office staff directory profiles keyed by Firebase Auth UID."
+    },
+    "/staffPrivate/{uid}": {
+      "schema": { "$ref": "#/entities/StaffPrivate" },
+      "description": "PII-isolated staff email and phone records accessible only to owner or admin."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Admin role grants managed solely by existing administrators."
+    },
+    "/ipBankAccounts/{ipKey}": {
+      "schema": { "$ref": "#/entities/IpBankAccount" },
+      "description": "Insured Person bank details uniquely keyed by normalized Insured Number (IP)."
+    },
+    "/claims/{claimId}": {
+      "schema": { "$ref": "#/entities/ReimbursementClaim" },
+      "description": "ESI Dispensary Belawadi insured person reimbursement bills and pharmacist review statements."
+    },
+    "/claims/{claimId}/lineItems/{itemId}": {
+      "schema": { "$ref": "#/entities/ClaimLineItem" },
+      "description": "Itemized medication/service lines scoped under each reimbursement claim."
+    },
+    "/claims/{claimId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ClaimAuditLog" },
+      "description": "Immutable audit trail entries scoped under each reimbursement claim."
+    },
+    "/dcBills/{billId}": {
+      "schema": { "$ref": "#/entities/DcBill" },
+      "description": "Pharmacist Case Work DC Bill sheets with editable sanction amounts, split bill columns, certifications, and settlement UTR details."
+    },
+    "/paymentPrints/{printId}": {
+      "schema": { "$ref": "#/entities/PaymentPrint" },
+      "description": "Auto-saved Payment Section Annexure documents created on print."
+    },
+    "/ipBillBookPrints/{printId}": {
+      "schema": { "$ref": "#/entities/IpBillBookPrint" },
+      "description": "Printed copies of MR Insured person (IP) bill book separated from pending copies."
+    }
+  }
+}

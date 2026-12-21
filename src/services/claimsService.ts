@@ -1,0 +1,1741 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  enableNetwork,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  auth,
+  BOOTSTRAPPED_ADMIN_EMAILS,
+  db,
+  handleFirestoreError,
+  isOfflineFirestoreError,
+  OperationType,
+} from '../lib/firebase';
+import {
+  ATTACHMENT_OPTIONS,
+  AuditAction,
+  BILL_TYPE_OPTIONS,
+  BillType,
+  ClaimAuditLog,
+  ClaimLineItem,
+  ClaimStatus,
+  formatDdMmYyyy,
+  formatIsoDate,
+  FormularyCompliance,
+  getFinancialYear,
+  GRIEVANCE_FORM_JSON_MAX,
+  IpBankAccount,
+  LineCoverageStatus,
+  normalizeIpKey,
+  PATIENT_RELATION_OPTIONS,
+  PatientRelation,
+  PharmacistRecommendation,
+  ReimbursementClaim,
+  StaffPublic,
+  StaffRole,
+  VALIDATION_LIMITS,
+} from '../types/claims';
+
+function sanitizeStr(val: string, max: number): string {
+  return (val ?? '').trim().slice(0, max);
+}
+
+function clampNum(val: number, min = 0, max = 10000000): number {
+  if (!Number.isFinite(val)) return min;
+  return Math.min(max, Math.max(min, Math.round(val * 100) / 100));
+}
+
+function getSafeActor(actor: StaffPublic): {
+  uid: string;
+  username: string;
+  displayName: string;
+  licenseNumber: string;
+} {
+  const uid = auth.currentUser?.uid || actor.uid;
+  const rawUser = sanitizeStr(actor.username || '', VALIDATION_LIMITS.USERNAME_MAX);
+  const rawName = sanitizeStr(
+    actor.displayName || '',
+    VALIDATION_LIMITS.DISPLAY_NAME_MAX
+  );
+  return {
+    uid,
+    username: rawUser.length >= 2 ? rawUser : 'staff',
+    displayName: rawName.length >= 2 ? rawName : 'Office Staff',
+    licenseNumber: sanitizeStr(
+      actor.licenseNumber || '',
+      VALIDATION_LIMITS.LICENSE_MAX
+    ),
+  };
+}
+
+export function normalizeUsername(raw: string): string {
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '.')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, VALIDATION_LIMITS.USERNAME_MAX);
+  return cleaned.length >= VALIDATION_LIMITS.USERNAME_MIN
+    ? cleaned
+    : `staff.${cleaned || 'user'}`;
+}
+
+export function computeNextSerial(
+  existingClaims: ReimbursementClaim[],
+  financialYear = getFinancialYear()
+): { serialNumber: string; serialSeq: number; financialYear: string } {
+  let maxSeq = 0;
+  for (const c of existingClaims) {
+    if (
+      c.financialYear === financialYear &&
+      typeof c.serialSeq === 'number' &&
+      Number.isFinite(c.serialSeq)
+    ) {
+      if (c.serialSeq > maxSeq) maxSeq = c.serialSeq;
+    }
+  }
+  const nextSeq = Math.max(1, Math.min(99999, Math.floor(maxSeq) + 1));
+  const padded = String(nextSeq).padStart(2, '0');
+  return {
+    serialNumber: `${padded}/${financialYear}`,
+    serialSeq: nextSeq,
+    financialYear,
+  };
+}
+
+export function isBootstrappedAdmin(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return BOOTSTRAPPED_ADMIN_EMAILS.some(
+    (adminEmail) => adminEmail.toLowerCase() === normalized
+  );
+}
+
+function isTransientStartupFirestoreError(error: unknown): boolean {
+  if (isOfflineFirestoreError(error)) return true;
+  const msg =
+    error instanceof Error
+      ? error.message.toLowerCase()
+      : String(error).toLowerCase();
+  return (
+    msg.includes('deadline-exceeded') ||
+    msg.includes('aborted') ||
+    msg.includes('internal') ||
+    msg.includes('unauthenticated') ||
+    msg.includes('failed-precondition')
+  );
+}
+
+export async function fetchMyStaffProfile(
+  uid: string
+): Promise<StaffPublic | null> {
+  const path = `staffPublic/${uid}`;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const snap = await getDoc(doc(db, 'staffPublic', uid));
+      if (!snap.exists()) return null;
+      return snap.data() as StaffPublic;
+    } catch (error) {
+      lastError = error;
+      if (attempt < 2 && isTransientStartupFirestoreError(error)) {
+        try {
+          if (isOfflineFirestoreError(error)) {
+            await enableNetwork(db);
+          }
+        } catch {
+          // Ignore network re-enable errors during retry
+        }
+        await new Promise((resolve) =>
+          setTimeout(resolve, 700 * (attempt + 1))
+        );
+        continue;
+      }
+      handleFirestoreError(error, OperationType.GET, path);
+    }
+  }
+  handleFirestoreError(lastError, OperationType.GET, path);
+}
+
+export async function saveMyStaffProfile(params: {
+  uid: string;
+  email: string;
+  username: string;
+  displayName: string;
+  department: string;
+  licenseNumber: string;
+  contactPhone: string;
+  existingProfile: StaffPublic | null;
+}): Promise<StaffPublic> {
+  const cleanUsername = normalizeUsername(params.username);
+  const cleanDisplayName = sanitizeStr(
+    params.displayName,
+    VALIDATION_LIMITS.DISPLAY_NAME_MAX
+  );
+  if (cleanDisplayName.length < VALIDATION_LIMITS.DISPLAY_NAME_MIN) {
+    throw new Error('Full name must be at least 2 characters.');
+  }
+  const cleanDept = sanitizeStr(
+    params.department,
+    VALIDATION_LIMITS.DEPARTMENT_MAX
+  );
+  const cleanLicense = sanitizeStr(
+    params.licenseNumber,
+    VALIDATION_LIMITS.LICENSE_MAX
+  );
+  const cleanEmail = sanitizeStr(params.email, VALIDATION_LIMITS.EMAIL_MAX);
+  const cleanPhone = sanitizeStr(
+    params.contactPhone,
+    VALIDATION_LIMITS.PHONE_MAX
+  );
+
+  const isAdminEmail = isBootstrappedAdmin(params.email);
+
+  if (!params.existingProfile) {
+    const role: StaffRole = isAdminEmail ? 'admin' : 'intake';
+    const publicPath = `staffPublic/${params.uid}`;
+    const privatePath = `staffPrivate/${params.uid}`;
+    try {
+      await setDoc(doc(db, 'staffPublic', params.uid), {
+        uid: params.uid,
+        username: cleanUsername,
+        displayName: cleanDisplayName,
+        role,
+        department:
+          cleanDept ||
+          (isAdminEmail ? 'ESI Dispensary Administration' : 'Bill Intake Desk'),
+        licenseNumber: cleanLicense,
+        active: isAdminEmail,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, publicPath);
+    }
+
+    try {
+      await setDoc(doc(db, 'staffPrivate', params.uid), {
+        uid: params.uid,
+        email: cleanEmail,
+        contactPhone: cleanPhone,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, privatePath);
+    }
+
+    const created = await fetchMyStaffProfile(params.uid);
+    if (!created) throw new Error('Failed to load created staff profile.');
+    return created;
+  } else {
+    const publicPath = `staffPublic/${params.uid}`;
+    const privatePath = `staffPrivate/${params.uid}`;
+    try {
+      await updateDoc(doc(db, 'staffPublic', params.uid), {
+        username: cleanUsername,
+        displayName: cleanDisplayName,
+        department: cleanDept,
+        licenseNumber: cleanLicense,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, publicPath);
+    }
+
+    try {
+      const privSnap = await getDoc(doc(db, 'staffPrivate', params.uid));
+      if (privSnap.exists()) {
+        await updateDoc(doc(db, 'staffPrivate', params.uid), {
+          email: cleanEmail,
+          contactPhone: cleanPhone,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(doc(db, 'staffPrivate', params.uid), {
+          uid: params.uid,
+          email: cleanEmail,
+          contactPhone: cleanPhone,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, privatePath);
+    }
+
+    const updated = await fetchMyStaffProfile(params.uid);
+    if (!updated) throw new Error('Failed to load updated staff profile.');
+    return updated;
+  }
+}
+
+export async function fetchStaffDirectory(
+  isAdminUser: boolean
+): Promise<StaffPublic[]> {
+  const path = 'staffPublic';
+  try {
+    const q = isAdminUser
+      ? query(collection(db, path), limit(100))
+      : query(collection(db, path), where('active', '==', true), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as StaffPublic);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function adminUpdateStaffMember(
+  targetUid: string,
+  adminUid: string,
+  updates: {
+    role: StaffRole;
+    active: boolean;
+    department: string;
+    licenseNumber: string;
+  }
+): Promise<void> {
+  const path = `staffPublic/${targetUid}`;
+  try {
+    await updateDoc(doc(db, 'staffPublic', targetUid), {
+      role: updates.role,
+      active: updates.active,
+      department: sanitizeStr(
+        updates.department,
+        VALIDATION_LIMITS.DEPARTMENT_MAX
+      ),
+      licenseNumber: sanitizeStr(
+        updates.licenseNumber,
+        VALIDATION_LIMITS.LICENSE_MAX
+      ),
+      updatedAt: serverTimestamp(),
+    });
+    if (updates.role === 'admin') {
+      await setDoc(doc(db, 'admins', targetUid), {
+        uid: targetUid,
+        grantedBy: adminUid,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export interface UpsertIpBankInput {
+  insuredNumber: string;
+  insuredName: string;
+  mobileNumber: string;
+  accountNumber: string;
+  bankName: string;
+  branchName: string;
+  ifscCode: string;
+  micrCode?: string;
+}
+
+export async function upsertIpBankAccount(
+  input: UpsertIpBankInput,
+  actor: StaffPublic
+): Promise<IpBankAccount> {
+  const cleanInsuredNumber = sanitizeStr(
+    input.insuredNumber,
+    VALIDATION_LIMITS.INSURED_NUMBER_MAX
+  );
+  const cleanInsuredName = sanitizeStr(
+    input.insuredName,
+    VALIDATION_LIMITS.INSURED_NAME_MAX
+  );
+  const cleanMobile = sanitizeStr(
+    input.mobileNumber,
+    VALIDATION_LIMITS.MOBILE_MAX
+  );
+  const ipKey = normalizeIpKey(cleanInsuredNumber);
+  const cleanIfsc = sanitizeStr(input.ifscCode, VALIDATION_LIMITS.IFSC_MAX)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  const cleanMicr = sanitizeStr(
+    input.micrCode || '',
+    VALIDATION_LIMITS.MICR_MAX
+  ).replace(/\D/g, '');
+
+  if (cleanInsuredNumber.length < VALIDATION_LIMITS.INSURED_NUMBER_MIN) {
+    throw new Error('Please enter a valid Insured Number (IP).');
+  }
+  if (cleanInsuredName.length < VALIDATION_LIMITS.INSURED_NAME_MIN) {
+    throw new Error('Please enter the Insured Person Name (IP).');
+  }
+  if (cleanIfsc.length < VALIDATION_LIMITS.IFSC_MIN) {
+    throw new Error('IFSC code must be at least 4 alphanumeric characters.');
+  }
+  if (input.accountNumber.trim().length < VALIDATION_LIMITS.ACCOUNT_MIN) {
+    throw new Error('Bank account number must be at least 4 characters.');
+  }
+  if (input.bankName.trim().length < VALIDATION_LIMITS.BANK_NAME_MIN) {
+    throw new Error('Please enter the bank name.');
+  }
+  if (input.branchName.trim().length < VALIDATION_LIMITS.BRANCH_NAME_MIN) {
+    throw new Error('Please enter the branch name.');
+  }
+
+  const ref = doc(db, 'ipBankAccounts', ipKey);
+  const path = `ipBankAccounts/${ipKey}`;
+  const safeActor = getSafeActor(actor);
+
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        ipKey,
+        insuredNumber: cleanInsuredNumber,
+        insuredName: cleanInsuredName,
+        mobileNumber: cleanMobile,
+        accountNumber: sanitizeStr(
+          input.accountNumber,
+          VALIDATION_LIMITS.ACCOUNT_MAX
+        ),
+        bankName: sanitizeStr(input.bankName, VALIDATION_LIMITS.BANK_NAME_MAX),
+        branchName: sanitizeStr(
+          input.branchName,
+          VALIDATION_LIMITS.BRANCH_NAME_MAX
+        ),
+        ifscCode: cleanIfsc,
+        micrCode: cleanMicr,
+        createdByUid: safeActor.uid,
+        updatedByUid: safeActor.uid,
+        createdByUsername: safeActor.username,
+        updatedByUsername: safeActor.username,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        insuredName: cleanInsuredName,
+        mobileNumber: cleanMobile,
+        accountNumber: sanitizeStr(
+          input.accountNumber,
+          VALIDATION_LIMITS.ACCOUNT_MAX
+        ),
+        bankName: sanitizeStr(input.bankName, VALIDATION_LIMITS.BANK_NAME_MAX),
+        branchName: sanitizeStr(
+          input.branchName,
+          VALIDATION_LIMITS.BRANCH_NAME_MAX
+        ),
+        ifscCode: cleanIfsc,
+        micrCode: cleanMicr,
+        updatedByUid: safeActor.uid,
+        updatedByUsername: safeActor.username,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    const savedSnap = await getDoc(ref);
+    return savedSnap.data() as IpBankAccount;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteIpBankAccount(ipKey: string): Promise<void> {
+  const path = `ipBankAccounts/${ipKey}`;
+  try {
+    await deleteDoc(doc(db, 'ipBankAccounts', ipKey));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function updateClaimBankDetails(params: {
+  claim: ReimbursementClaim;
+  bank: UpsertIpBankInput;
+  actor: StaffPublic;
+}): Promise<void> {
+  const savedBank = await upsertIpBankAccount(params.bank, params.actor);
+  const claimId = params.claim.id;
+  const safeActor = getSafeActor(params.actor);
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'claims', claimId), {
+      accountNumber: savedBank.accountNumber,
+      bankName: savedBank.bankName,
+      branchName: savedBank.branchName,
+      ifscCode: savedBank.ifscCode,
+      micrCode: savedBank.micrCode || '',
+      updatedAt: serverTimestamp(),
+    });
+    const logRef = doc(collection(db, 'claims', claimId, 'auditLogs'));
+    batch.set(logRef, {
+      claimId,
+      action: 'bank_updated' as AuditAction,
+      actorUid: safeActor.uid,
+      actorUsername: safeActor.username,
+      actorName: safeActor.displayName,
+      summary: sanitizeStr(
+        `Updated bank details for IP ${savedBank.insuredNumber} (${savedBank.bankName} · ${savedBank.ifscCode})`,
+        VALIDATION_LIMITS.SUMMARY_MAX
+      ),
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
+  }
+}
+
+export interface NewClaimInput {
+  insuredFullName: string;
+  insuredNumber: string;
+  mobileNumber: string;
+  billNumber?: string;
+  patientRelation: PatientRelation;
+  billType: BillType;
+  providerFacility: string;
+  diagnosisOrNotes: string;
+  attachmentsChecklist: string[];
+  claimedAmount: number;
+  accountNumber: string;
+  bankName: string;
+  branchName: string;
+  ifscCode: string;
+  micrCode?: string;
+  lineItems: Array<{
+    medicationName: string;
+    dosageForm: string;
+    quantity: number;
+    unitPrice: number;
+  }>;
+}
+
+export async function createReimbursementClaim(
+  input: NewClaimInput,
+  actor: StaffPublic,
+  existingClaims: ReimbursementClaim[]
+): Promise<string> {
+  const now = new Date();
+  const { serialNumber, serialSeq, financialYear } = computeNextSerial(
+    existingClaims,
+    getFinancialYear(now)
+  );
+  const receivedDate = formatDdMmYyyy(now);
+  const receivedDateIso = formatIsoDate(now);
+
+  const cleanInsuredNumber = sanitizeStr(
+    input.insuredNumber,
+    VALIDATION_LIMITS.INSURED_NUMBER_MAX
+  );
+  const ipKey = normalizeIpKey(cleanInsuredNumber);
+
+  const cleanAccount = sanitizeStr(
+    input.accountNumber,
+    VALIDATION_LIMITS.ACCOUNT_MAX
+  );
+  const cleanBankName = sanitizeStr(
+    input.bankName,
+    VALIDATION_LIMITS.BANK_NAME_MAX
+  );
+  const cleanBranchName = sanitizeStr(
+    input.branchName,
+    VALIDATION_LIMITS.BRANCH_NAME_MAX
+  );
+  const cleanIfsc = sanitizeStr(input.ifscCode, VALIDATION_LIMITS.IFSC_MAX)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  const cleanMicr = sanitizeStr(
+    input.micrCode || '',
+    VALIDATION_LIMITS.MICR_MAX
+  ).replace(/\D/g, '');
+
+  // If complete bank details were entered during intake, save them to IpBankAccounts
+  if (
+    cleanAccount.length >= VALIDATION_LIMITS.ACCOUNT_MIN &&
+    cleanBankName.length >= VALIDATION_LIMITS.BANK_NAME_MIN &&
+    cleanBranchName.length >= VALIDATION_LIMITS.BRANCH_NAME_MIN &&
+    cleanIfsc.length >= VALIDATION_LIMITS.IFSC_MIN
+  ) {
+    await upsertIpBankAccount(
+      {
+        insuredNumber: cleanInsuredNumber,
+        insuredName: input.insuredFullName,
+        mobileNumber: input.mobileNumber,
+        accountNumber: cleanAccount,
+        bankName: cleanBankName,
+        branchName: cleanBranchName,
+        ifscCode: cleanIfsc,
+        micrCode: cleanMicr,
+      },
+      actor
+    );
+  }
+
+  const claimRef = doc(collection(db, 'claims'));
+  const claimId = claimRef.id;
+
+  const allowedAttachments = input.attachmentsChecklist
+    .filter((item) => (ATTACHMENT_OPTIONS as readonly string[]).includes(item))
+    .slice(0, 6);
+
+  const validItems = input.lineItems
+    .filter((li) => li.medicationName.trim().length > 0)
+    .slice(0, 100);
+
+  const computedLineSum = validItems.reduce(
+    (sum, li) =>
+      sum +
+      clampNum(li.quantity, 1, 10000) * clampNum(li.unitPrice, 0, 1000000),
+    0
+  );
+  const claimedAmount =
+    input.claimedAmount > 0
+      ? clampNum(input.claimedAmount)
+      : clampNum(computedLineSum);
+
+  const cleanRelation: PatientRelation = (
+    PATIENT_RELATION_OPTIONS as readonly string[]
+  ).includes(input.patientRelation)
+    ? input.patientRelation
+    : 'Self';
+  const cleanBillType: BillType = (
+    BILL_TYPE_OPTIONS as readonly string[]
+  ).includes(input.billType)
+    ? input.billType
+    : 'Medicine';
+
+  const claimPayload = {
+    serialNumber,
+    serialSeq,
+    financialYear,
+    receivedDate,
+    receivedDateIso,
+    insuredFullName: sanitizeStr(
+      input.insuredFullName,
+      VALIDATION_LIMITS.INSURED_NAME_MAX
+    ),
+    insuredNumber: cleanInsuredNumber,
+    ipKey,
+    mobileNumber: sanitizeStr(input.mobileNumber, VALIDATION_LIMITS.MOBILE_MAX),
+    billNumber: sanitizeStr(
+      input.billNumber || '',
+      VALIDATION_LIMITS.BILL_NUMBER_MAX
+    ),
+    patientRelation: cleanRelation,
+    billType: cleanBillType,
+    providerFacility: sanitizeStr(
+      input.providerFacility || '',
+      VALIDATION_LIMITS.FACILITY_MAX
+    ),
+    diagnosisOrNotes: sanitizeStr(
+      input.diagnosisOrNotes,
+      VALIDATION_LIMITS.NOTES_MAX
+    ),
+    attachmentsChecklist: allowedAttachments,
+    accountNumber: cleanAccount,
+    bankName: cleanBankName,
+    branchName: cleanBranchName,
+    ifscCode: cleanIfsc,
+    micrCode: cleanMicr,
+    claimedAmount,
+    approvedAmount: 0,
+    disallowedAmount: 0,
+    currency: 'INR',
+    lineItemCount: validItems.length,
+    status: 'received' as ClaimStatus,
+    receivedByUid: actor.uid,
+    receivedByUsername: actor.username,
+    receivedByName: actor.displayName,
+    pharmacistUid: '',
+    pharmacistUsername: '',
+    pharmacistName: '',
+    pharmacistLicense: '',
+    pharmacistStatement: '',
+    formularyCompliance: 'pending' as FormularyCompliance,
+    recommendation: 'pending' as PharmacistRecommendation,
+    isCertified: false,
+    certifiedAtIso: '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(claimRef, claimPayload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `claims/${claimId}`);
+  }
+
+  try {
+    const batch = writeBatch(db);
+    for (const item of validItems) {
+      const itemRef = doc(collection(db, 'claims', claimId, 'lineItems'));
+      const qty = clampNum(item.quantity, 1, 10000);
+      const price = clampNum(item.unitPrice, 0, 1000000);
+      const lineTotal = clampNum(qty * price);
+      batch.set(itemRef, {
+        claimId,
+        medicationName: sanitizeStr(
+          item.medicationName,
+          VALIDATION_LIMITS.MEDICATION_MAX
+        ),
+        dosageForm: sanitizeStr(item.dosageForm, VALIDATION_LIMITS.DOSAGE_MAX),
+        quantity: qty,
+        unitPrice: price,
+        claimedLineTotal: lineTotal,
+        approvedLineTotal: 0,
+        coverageStatus: 'pending' as LineCoverageStatus,
+        pharmacistNote: '',
+        createdByUid: actor.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const logRef = doc(collection(db, 'claims', claimId, 'auditLogs'));
+    batch.set(logRef, {
+      claimId,
+      action: 'bill_received' as AuditAction,
+      actorUid: actor.uid,
+      actorUsername: actor.username,
+      actorName: actor.displayName,
+      summary: sanitizeStr(
+        `Received S.No ${serialNumber} on ${receivedDate} · IP ${cleanInsuredNumber} (${cleanRelation}) · ${cleanBillType} · Rs. ${claimedAmount.toFixed(2)}`,
+        VALIDATION_LIMITS.SUMMARY_MAX
+      ),
+      createdAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `claims/${claimId}/lineItems`
+    );
+  }
+
+  return claimId;
+}
+
+export interface BatchClaimEntry {
+  patientRelation: PatientRelation;
+  billType: BillType;
+  claimedAmount: number;
+  grievanceFormJson?: string;
+}
+
+export interface CreatedClaimReceipt {
+  id: string;
+  serialNumber: string;
+  receivedDate: string;
+  insuredFullName: string;
+  insuredNumber: string;
+  mobileNumber: string;
+  patientRelation: PatientRelation;
+  billType: BillType;
+  claimedAmount: number;
+  receivedByUsername: string;
+  receivedByName: string;
+}
+
+export interface BatchClaimInput {
+  insuredFullName: string;
+  insuredNumber: string;
+  mobileNumber: string;
+  accountNumber: string;
+  bankName: string;
+  branchName: string;
+  ifscCode: string;
+  micrCode?: string;
+  sentToCasework?: boolean;
+  assignedCasework?: Pick<StaffPublic, 'uid' | 'username' | 'displayName'> | null;
+  bills: BatchClaimEntry[];
+}
+
+function assertValidClaimCreatePayload(
+  claimId: string,
+  data: Record<string, unknown>
+): void {
+  const fail = (field: string): never => {
+    throw new Error(`Invalid claim field "${field}" before saving.`);
+  };
+  if (!VALIDATION_LIMITS.ID_REGEX.test(claimId) || claimId.length > 128) {
+    fail('claimId');
+  }
+  if (
+    typeof data.serialNumber !== 'string' ||
+    !/^[0-9]{1,5}\/[0-9]{4}-[0-9]{4}$/.test(data.serialNumber)
+  ) {
+    fail('serialNumber');
+  }
+  if (
+    typeof data.serialSeq !== 'number' ||
+    !Number.isInteger(data.serialSeq) ||
+    data.serialSeq < 1 ||
+    data.serialSeq > 99999
+  ) {
+    fail('serialSeq');
+  }
+  if (
+    typeof data.financialYear !== 'string' ||
+    !/^[0-9]{4}-[0-9]{4}$/.test(data.financialYear)
+  ) {
+    fail('financialYear');
+  }
+  if (
+    typeof data.receivedDate !== 'string' ||
+    !/^[0-9]{2}-[0-9]{2}-[0-9]{4}$/.test(data.receivedDate)
+  ) {
+    fail('receivedDate');
+  }
+  if (
+    typeof data.receivedDateIso !== 'string' ||
+    !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(data.receivedDateIso)
+  ) {
+    fail('receivedDateIso');
+  }
+  if (
+    typeof data.insuredFullName !== 'string' ||
+    data.insuredFullName.length < 2 ||
+    data.insuredFullName.length > 120
+  ) {
+    fail('insuredFullName');
+  }
+  if (
+    typeof data.insuredNumber !== 'string' ||
+    data.insuredNumber.length < 1 ||
+    data.insuredNumber.length > 60
+  ) {
+    fail('insuredNumber');
+  }
+  if (
+    typeof data.ipKey !== 'string' ||
+    !VALIDATION_LIMITS.ID_REGEX.test(data.ipKey) ||
+    data.ipKey.length > 60
+  ) {
+    fail('ipKey');
+  }
+  if (
+    typeof data.receivedByUid !== 'string' ||
+    !VALIDATION_LIMITS.ID_REGEX.test(data.receivedByUid)
+  ) {
+    fail('receivedByUid');
+  }
+  if (
+    typeof data.receivedByUsername !== 'string' ||
+    data.receivedByUsername.length < 2 ||
+    data.receivedByUsername.length > 40
+  ) {
+    fail('receivedByUsername');
+  }
+  if (
+    typeof data.receivedByName !== 'string' ||
+    data.receivedByName.length < 2 ||
+    data.receivedByName.length > 100
+  ) {
+    fail('receivedByName');
+  }
+  if (
+    typeof data.claimedAmount !== 'number' ||
+    !Number.isFinite(data.claimedAmount) ||
+    data.claimedAmount < 0 ||
+    data.claimedAmount > 10000000
+  ) {
+    fail('claimedAmount');
+  }
+  if (
+    typeof data.micrCode === 'string' &&
+    (data.micrCode.length > 15 || !/^[0-9]*$/.test(data.micrCode))
+  ) {
+    fail('micrCode');
+  }
+  if (
+    typeof data.sentToCaseworkAtIso === 'string' &&
+    data.sentToCaseworkAtIso.length > 40
+  ) {
+    fail('sentToCaseworkAtIso');
+  }
+  if (
+    typeof data.grievanceFormJson === 'string' &&
+    data.grievanceFormJson.length > GRIEVANCE_FORM_JSON_MAX
+  ) {
+    fail('grievanceFormJson');
+  }
+}
+
+export async function createBatchReimbursementClaims(
+  input: BatchClaimInput,
+  actor: StaffPublic,
+  existingClaims: ReimbursementClaim[]
+): Promise<CreatedClaimReceipt[]> {
+  const validBills = input.bills
+    .filter((b) => clampNum(b.claimedAmount) > 0)
+    .slice(0, 20);
+  if (validBills.length === 0) {
+    throw new Error('Please enter at least one bill with Claim Amount > 0.');
+  }
+
+  const now = new Date();
+  const fy = getFinancialYear(now);
+  const firstSerial = computeNextSerial(existingClaims, fy);
+  const receivedDate = formatDdMmYyyy(now);
+  const receivedDateIso = formatIsoDate(now);
+
+  const cleanInsuredNumber = sanitizeStr(
+    input.insuredNumber,
+    VALIDATION_LIMITS.INSURED_NUMBER_MAX
+  );
+  const cleanInsuredName = sanitizeStr(
+    input.insuredFullName,
+    VALIDATION_LIMITS.INSURED_NAME_MAX
+  );
+  const cleanMobile = sanitizeStr(
+    input.mobileNumber,
+    VALIDATION_LIMITS.MOBILE_MAX
+  );
+  const ipKey = normalizeIpKey(cleanInsuredNumber);
+
+  const cleanAccount = sanitizeStr(
+    input.accountNumber,
+    VALIDATION_LIMITS.ACCOUNT_MAX
+  );
+  const cleanBankName = sanitizeStr(
+    input.bankName,
+    VALIDATION_LIMITS.BANK_NAME_MAX
+  );
+  const cleanBranchName = sanitizeStr(
+    input.branchName,
+    VALIDATION_LIMITS.BRANCH_NAME_MAX
+  );
+  const cleanIfsc = sanitizeStr(input.ifscCode, VALIDATION_LIMITS.IFSC_MAX)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  const cleanMicr = sanitizeStr(
+    input.micrCode || '',
+    VALIDATION_LIMITS.MICR_MAX
+  ).replace(/\D/g, '');
+
+  if (
+    cleanAccount.length >= VALIDATION_LIMITS.ACCOUNT_MIN &&
+    cleanBankName.length >= VALIDATION_LIMITS.BANK_NAME_MIN &&
+    cleanBranchName.length >= VALIDATION_LIMITS.BRANCH_NAME_MIN &&
+    cleanIfsc.length >= VALIDATION_LIMITS.IFSC_MIN
+  ) {
+    await upsertIpBankAccount(
+      {
+        insuredNumber: cleanInsuredNumber,
+        insuredName: cleanInsuredName,
+        mobileNumber: cleanMobile,
+        accountNumber: cleanAccount,
+        bankName: cleanBankName,
+        branchName: cleanBranchName,
+        ifscCode: cleanIfsc,
+        micrCode: cleanMicr,
+      },
+      actor
+    );
+  }
+
+  const claimsBatch = writeBatch(db);
+  const createdReceipts: CreatedClaimReceipt[] = [];
+
+  if (!auth.currentUser) {
+    throw new Error('Please sign in again before saving reimbursement bills.');
+  }
+  const actorUid = auth.currentUser.uid;
+  const safeReceivedByUsername =
+    sanitizeStr(actor.username || '', VALIDATION_LIMITS.USERNAME_MAX).length >= 2
+      ? sanitizeStr(actor.username, VALIDATION_LIMITS.USERNAME_MAX)
+      : 'staff';
+  const safeReceivedByName =
+    sanitizeStr(actor.displayName || '', VALIDATION_LIMITS.DISPLAY_NAME_MAX)
+      .length >= 2
+      ? sanitizeStr(actor.displayName, VALIDATION_LIMITS.DISPLAY_NAME_MAX)
+      : 'Office Staff';
+
+  validBills.forEach((bill) => {
+    const seq = Math.max(1, Math.min(99999, Math.floor(firstSerial.serialSeq)));
+    const serialNumber = `${String(seq).padStart(2, '0')}/${fy}`;
+    const cleanRelation: PatientRelation = (
+      PATIENT_RELATION_OPTIONS as readonly string[]
+    ).includes(bill.patientRelation)
+      ? bill.patientRelation
+      : 'Self';
+    const cleanBillType: BillType = (
+      BILL_TYPE_OPTIONS as readonly string[]
+    ).includes(bill.billType)
+      ? bill.billType
+      : 'Medicine';
+    const claimedAmount = clampNum(bill.claimedAmount);
+
+    const claimRef = doc(collection(db, 'claims'));
+    const sentToCasework = Boolean(input.sentToCasework || input.assignedCasework);
+    const sentAtIso = sentToCasework ? new Date().toISOString().slice(0, 40) : '';
+
+    const claimDocData: Record<string, unknown> = {
+      serialNumber,
+      serialSeq: seq,
+      financialYear: fy,
+      receivedDate,
+      receivedDateIso,
+      insuredFullName: cleanInsuredName,
+      insuredNumber: cleanInsuredNumber,
+      ipKey,
+      mobileNumber: cleanMobile,
+      billNumber: '',
+      patientRelation: cleanRelation,
+      billType: cleanBillType,
+      providerFacility: '',
+      diagnosisOrNotes: '',
+      attachmentsChecklist: [],
+      accountNumber: cleanAccount,
+      bankName: cleanBankName,
+      branchName: cleanBranchName,
+      ifscCode: cleanIfsc,
+      micrCode: cleanMicr,
+      claimedAmount,
+      approvedAmount: 0,
+      disallowedAmount: 0,
+      currency: 'INR',
+      lineItemCount: 0,
+      status: 'received' as ClaimStatus,
+      receivedByUid: actorUid,
+      receivedByUsername: safeReceivedByUsername,
+      receivedByName: safeReceivedByName,
+      pharmacistUid: '',
+      pharmacistUsername: '',
+      pharmacistName: '',
+      pharmacistLicense: '',
+      pharmacistStatement: '',
+      formularyCompliance: 'pending' as FormularyCompliance,
+      recommendation: 'pending' as PharmacistRecommendation,
+      isCertified: false,
+      certifiedAtIso: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    if (sentToCasework) {
+      claimDocData.sentToCasework = true;
+      claimDocData.sentToCaseworkAtIso = sentAtIso;
+      if (
+        input.assignedCasework &&
+        VALIDATION_LIMITS.ID_REGEX.test(input.assignedCasework.uid)
+      ) {
+        claimDocData.assignedCaseworkUid = input.assignedCasework.uid;
+        claimDocData.assignedCaseworkUsername = sanitizeStr(
+          input.assignedCasework.username || '',
+          VALIDATION_LIMITS.USERNAME_MAX
+        );
+        claimDocData.assignedCaseworkName = sanitizeStr(
+          input.assignedCasework.displayName || '',
+          VALIDATION_LIMITS.DISPLAY_NAME_MAX
+        );
+      }
+    }
+
+    if (
+      cleanBillType === 'Grievance Cell Bill' &&
+      typeof bill.grievanceFormJson === 'string' &&
+      bill.grievanceFormJson.trim().length > 0 &&
+      bill.grievanceFormJson.length <= GRIEVANCE_FORM_JSON_MAX
+    ) {
+      claimDocData.grievanceFormJson = bill.grievanceFormJson;
+    }
+
+    assertValidClaimCreatePayload(claimRef.id, claimDocData);
+    claimsBatch.set(claimRef, claimDocData);
+
+    createdReceipts.push({
+      id: claimRef.id,
+      serialNumber,
+      receivedDate,
+      insuredFullName: cleanInsuredName,
+      insuredNumber: cleanInsuredNumber,
+      mobileNumber: cleanMobile,
+      patientRelation: cleanRelation,
+      billType: cleanBillType,
+      claimedAmount,
+      receivedByUsername: safeReceivedByUsername,
+      receivedByName: safeReceivedByName,
+    });
+  });
+
+  try {
+    await claimsBatch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'claims');
+  }
+
+  try {
+    const logsBatch = writeBatch(db);
+    for (const r of createdReceipts) {
+      const logRef = doc(collection(db, 'claims', r.id, 'auditLogs'));
+      logsBatch.set(logRef, {
+        claimId: r.id,
+        action: 'bill_received' as AuditAction,
+        actorUid,
+        actorUsername: safeReceivedByUsername,
+        actorName: safeReceivedByName,
+        summary: sanitizeStr(
+          `Received S.No ${r.serialNumber} on ${r.receivedDate} · IP ${r.insuredNumber} (${r.patientRelation}) · ${r.billType} · Rs. ${r.claimedAmount.toFixed(2)}${
+            input.assignedCasework
+              ? ` · Sent to Pharmacist Case Work (@${input.assignedCasework.username})`
+              : input.sentToCasework
+                ? ' · Sent to Pharmacist Case Work Queue'
+                : ''
+          }`,
+          VALIDATION_LIMITS.SUMMARY_MAX
+        ),
+        createdAt: serverTimestamp(),
+      });
+    }
+    await logsBatch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'claims/auditLogs');
+  }
+
+  return createdReceipts;
+}
+
+export async function fetchClaimDetail(claimId: string): Promise<{
+  claim: ReimbursementClaim | null;
+  lineItems: ClaimLineItem[];
+}> {
+  try {
+    const claimSnap = await getDoc(doc(db, 'claims', claimId));
+    if (!claimSnap.exists()) {
+      return { claim: null, lineItems: [] };
+    }
+    const claim = {
+      id: claimSnap.id,
+      ...claimSnap.data(),
+    } as ReimbursementClaim;
+
+    const itemsSnap = await getDocs(
+      query(
+        collection(db, 'claims', claimId, 'lineItems'),
+        orderBy('createdAt', 'asc'),
+        limit(200)
+      )
+    );
+    const lineItems = itemsSnap.docs.map(
+      (d) => ({ id: d.id, ...d.data() }) as ClaimLineItem
+    );
+
+    return { claim, lineItems };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `claims/${claimId}`);
+  }
+}
+
+export async function savePharmacistStatement(params: {
+  claim: ReimbursementClaim;
+  actor: StaffPublic;
+  pharmacistStatement: string;
+  formularyCompliance: FormularyCompliance;
+  recommendation: PharmacistRecommendation;
+  approvedAmount: number;
+  status: ClaimStatus;
+  isCertified: boolean;
+  lineItemUpdates: Array<{
+    id: string;
+    approvedLineTotal: number;
+    coverageStatus: LineCoverageStatus;
+    pharmacistNote: string;
+  }>;
+  auditAction: AuditAction;
+  auditSummary: string;
+}): Promise<void> {
+  const claimId = params.claim.id;
+  const safeActor = getSafeActor(params.actor);
+  const approved = clampNum(params.approvedAmount, 0, params.claim.claimedAmount);
+  const disallowed = clampNum(
+    Math.max(0, params.claim.claimedAmount - approved)
+  );
+  const certifiedAtIso = params.isCertified
+    ? sanitizeStr(
+        params.claim.certifiedAtIso || new Date().toISOString(),
+        40
+      )
+    : '';
+  const safeLineCount = Math.max(
+    0,
+    Math.min(200, Math.floor(params.claim.lineItemCount || 0))
+  );
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'claims', claimId), {
+      status: params.status,
+      approvedAmount: approved,
+      disallowedAmount: disallowed,
+      lineItemCount: safeLineCount,
+      pharmacistUid: safeActor.uid,
+      pharmacistUsername: safeActor.username,
+      pharmacistName: safeActor.displayName,
+      pharmacistLicense: safeActor.licenseNumber,
+      pharmacistStatement: sanitizeStr(
+        params.pharmacistStatement,
+        VALIDATION_LIMITS.STATEMENT_MAX
+      ),
+      formularyCompliance: params.formularyCompliance,
+      recommendation: params.recommendation,
+      isCertified: params.isCertified,
+      certifiedAtIso,
+      updatedAt: serverTimestamp(),
+    });
+
+    for (const item of params.lineItemUpdates) {
+      batch.update(doc(db, 'claims', claimId, 'lineItems', item.id), {
+        approvedLineTotal: clampNum(item.approvedLineTotal),
+        coverageStatus: item.coverageStatus,
+        pharmacistNote: sanitizeStr(
+          item.pharmacistNote,
+          VALIDATION_LIMITS.PHARMACIST_NOTE_MAX
+        ),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const logRef = doc(collection(db, 'claims', claimId, 'auditLogs'));
+    batch.set(logRef, {
+      claimId,
+      action: params.auditAction,
+      actorUid: safeActor.uid,
+      actorUsername: safeActor.username,
+      actorName: safeActor.displayName,
+      summary: sanitizeStr(params.auditSummary, VALIDATION_LIMITS.SUMMARY_MAX),
+      createdAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
+  }
+}
+
+export async function pickupCaseForReview(params: {
+  claim: ReimbursementClaim;
+  actor: StaffPublic;
+}): Promise<void> {
+  const claimId = params.claim.id;
+  const safeActor = getSafeActor(params.actor);
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'claims', claimId), {
+      status: 'under_review',
+      pharmacistUid: safeActor.uid,
+      pharmacistUsername: safeActor.username,
+      pharmacistName: safeActor.displayName,
+      pharmacistLicense: safeActor.licenseNumber,
+      updatedAt: serverTimestamp(),
+    });
+
+    const logRef = doc(collection(db, 'claims', claimId, 'auditLogs'));
+    batch.set(logRef, {
+      claimId,
+      action: 'statement_saved',
+      actorUid: safeActor.uid,
+      actorUsername: safeActor.username,
+      actorName: safeActor.displayName,
+      summary: sanitizeStr(
+        `Picked up case for pharmacist case work (@${safeActor.username})`,
+        VALIDATION_LIMITS.SUMMARY_MAX
+      ),
+      createdAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
+  }
+}
+
+export async function sendClaimToCasework(params: {
+  claim: ReimbursementClaim;
+  actor: StaffPublic;
+  targetCasework?: Pick<StaffPublic, 'uid' | 'username' | 'displayName'> | null;
+}): Promise<void> {
+  const claimId = params.claim.id;
+  const safeActor = getSafeActor(params.actor);
+  const validTarget =
+    params.targetCasework &&
+    VALIDATION_LIMITS.ID_REGEX.test(params.targetCasework.uid)
+      ? params.targetCasework
+      : null;
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'claims', claimId), {
+      sentToCasework: true,
+      assignedCaseworkUid: validTarget ? validTarget.uid : '',
+      assignedCaseworkUsername: sanitizeStr(
+        validTarget?.username || '',
+        VALIDATION_LIMITS.USERNAME_MAX
+      ),
+      assignedCaseworkName: sanitizeStr(
+        validTarget?.displayName || '',
+        VALIDATION_LIMITS.DISPLAY_NAME_MAX
+      ),
+      sentToCaseworkAtIso: new Date().toISOString(),
+      updatedAt: serverTimestamp(),
+    });
+
+    const logRef = doc(collection(db, 'claims', claimId, 'auditLogs'));
+    batch.set(logRef, {
+      claimId,
+      action: 'sent_to_casework' as AuditAction,
+      actorUid: safeActor.uid,
+      actorUsername: safeActor.username,
+      actorName: safeActor.displayName,
+      summary: sanitizeStr(
+        validTarget
+          ? `Sent bill ${params.claim.serialNumber} to Pharmacist Case Work login @${validTarget.username} (${validTarget.displayName})`
+          : `Sent bill ${params.claim.serialNumber} to Pharmacist Case Work queue`,
+        VALIDATION_LIMITS.SUMMARY_MAX
+      ),
+      createdAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
+  }
+}
+
+export async function sendClaimsToVerify(params: {
+  claims: ReimbursementClaim[];
+  actor: StaffPublic;
+}): Promise<{ count: number; sentAtIso: string }> {
+  const uniqueClaims = Array.from(
+    new Map(params.claims.map((c) => [c.id, c])).values()
+  ).filter((c) => c.id && VALIDATION_LIMITS.ID_REGEX.test(c.id));
+
+  if (uniqueClaims.length === 0) {
+    return { count: 0, sentAtIso: new Date().toISOString() };
+  }
+
+  const safeActor = getSafeActor(params.actor);
+  const sentAtIso = new Date().toISOString();
+  const slabNote = (c: ReimbursementClaim) =>
+    (Number(c.claimedAmount) || 0) > 10000
+      ? 'Above Rs. 10,000'
+      : 'Rs. 10,000 & Below';
+
+  const CHUNK_SIZE = 200;
+  try {
+    for (let i = 0; i < uniqueClaims.length; i += CHUNK_SIZE) {
+      const chunk = uniqueClaims.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const claim of chunk) {
+        batch.update(doc(db, 'claims', claim.id), {
+          sentToVerify: true,
+          sentToVerifyAtIso: sentAtIso,
+          sentToVerifyByUid: safeActor.uid,
+          sentToVerifyByUsername: safeActor.username,
+          updatedAt: serverTimestamp(),
+        });
+
+        const logRef = doc(collection(db, 'claims', claim.id, 'auditLogs'));
+        batch.set(logRef, {
+          claimId: claim.id,
+          action: 'sent_to_verify' as AuditAction,
+          actorUid: safeActor.uid,
+          actorUsername: safeActor.username,
+          actorName: safeActor.displayName,
+          summary: sanitizeStr(
+            `Sent bill ${claim.serialNumber} (${slabNote(claim)}) to Verify Queue (@${safeActor.username})`,
+            VALIDATION_LIMITS.SUMMARY_MAX
+          ),
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+    return { count: uniqueClaims.length, sentAtIso };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.UPDATE,
+      `claims/${uniqueClaims[0].id}`
+    );
+  }
+}
+
+export async function sendClaimsToDcBill(params: {
+  claims: ReimbursementClaim[];
+  actor: StaffPublic;
+}): Promise<{ count: number; sentAtIso: string }> {
+  const uniqueClaims = Array.from(
+    new Map(params.claims.map((c) => [c.id, c])).values()
+  ).filter((c) => c.id && VALIDATION_LIMITS.ID_REGEX.test(c.id));
+
+  if (uniqueClaims.length === 0) {
+    return { count: 0, sentAtIso: new Date().toISOString() };
+  }
+
+  const safeActor = getSafeActor(params.actor);
+  const sentAtIso = new Date().toISOString();
+  const slabNote = (c: ReimbursementClaim) =>
+    (Number(c.claimedAmount) || 0) > 10000
+      ? 'Above Rs. 10,000'
+      : 'Rs. 10,000 & Below';
+
+  // Firestore writeBatch limit is 500 ops; 2 ops per claim => chunk by 200
+  const CHUNK_SIZE = 200;
+  try {
+    for (let i = 0; i < uniqueClaims.length; i += CHUNK_SIZE) {
+      const chunk = uniqueClaims.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const claim of chunk) {
+        batch.update(doc(db, 'claims', claim.id), {
+          sentToDcBill: true,
+          sentToDcBillAtIso: sentAtIso,
+          sentToDcBillByUid: safeActor.uid,
+          sentToDcBillByUsername: safeActor.username,
+          updatedAt: serverTimestamp(),
+        });
+
+        const logRef = doc(collection(db, 'claims', claim.id, 'auditLogs'));
+        batch.set(logRef, {
+          claimId: claim.id,
+          action: 'sent_to_dc_bill' as AuditAction,
+          actorUid: safeActor.uid,
+          actorUsername: safeActor.username,
+          actorName: safeActor.displayName,
+          summary: sanitizeStr(
+            `Sent bill ${claim.serialNumber} (${slabNote(claim)}) to DC Bill section (@${safeActor.username})`,
+            VALIDATION_LIMITS.SUMMARY_MAX
+          ),
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+    return { count: uniqueClaims.length, sentAtIso };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.UPDATE,
+      `claims/${uniqueClaims[0].id}`
+    );
+  }
+}
+
+export async function sendClaimsToStatement(params: {
+  claims: ReimbursementClaim[];
+  actor: StaffPublic;
+}): Promise<{ count: number; sentAtIso: string }> {
+  const uniqueClaims = Array.from(
+    new Map(params.claims.map((c) => [c.id, c])).values()
+  ).filter((c) => c.id && VALIDATION_LIMITS.ID_REGEX.test(c.id));
+
+  if (uniqueClaims.length === 0) {
+    return { count: 0, sentAtIso: new Date().toISOString() };
+  }
+
+  const safeActor = getSafeActor(params.actor);
+  const sentAtIso = new Date().toISOString();
+  const slabNote = (c: ReimbursementClaim) =>
+    (Number(c.claimedAmount) || 0) > 10000
+      ? 'Above Rs. 10,000'
+      : 'Rs. 10,000 & Below';
+
+  const CHUNK_SIZE = 200;
+  try {
+    for (let i = 0; i < uniqueClaims.length; i += CHUNK_SIZE) {
+      const chunk = uniqueClaims.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const claim of chunk) {
+        batch.update(doc(db, 'claims', claim.id), {
+          sentToStatement: true,
+          sentToStatementAtIso: sentAtIso,
+          sentToStatementByUid: safeActor.uid,
+          sentToStatementByUsername: safeActor.username,
+          updatedAt: serverTimestamp(),
+        });
+
+        const logRef = doc(collection(db, 'claims', claim.id, 'auditLogs'));
+        batch.set(logRef, {
+          claimId: claim.id,
+          action: 'sent_to_statement' as AuditAction,
+          actorUid: safeActor.uid,
+          actorUsername: safeActor.username,
+          actorName: safeActor.displayName,
+          summary: sanitizeStr(
+            `Sent bill ${claim.serialNumber} (${slabNote(claim)}) to DC BILL (Statement) (@${safeActor.username})`,
+            VALIDATION_LIMITS.SUMMARY_MAX
+          ),
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+    return { count: uniqueClaims.length, sentAtIso };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.UPDATE,
+      `claims/${uniqueClaims[0].id}`
+    );
+  }
+}
+
+export async function forwardClaimsToPayment(params: {
+  claims: ReimbursementClaim[];
+  actor: StaffPublic;
+  dcBillNumber?: string;
+}): Promise<{ count: number; forwardedAtIso: string }> {
+  const uniqueClaims = Array.from(
+    new Map(params.claims.map((c) => [c.id, c])).values()
+  ).filter(
+    (c) =>
+      c.id &&
+      VALIDATION_LIMITS.ID_REGEX.test(c.id) &&
+      c.status !== 'rejected' &&
+      c.status !== 'settled'
+  );
+
+  if (uniqueClaims.length === 0) {
+    return { count: 0, forwardedAtIso: new Date().toISOString() };
+  }
+
+  const safeActor = getSafeActor(params.actor);
+  const forwardedAtIso = new Date().toISOString();
+  const billRef = (params.dcBillNumber || '').trim();
+  const slabNote = (c: ReimbursementClaim) =>
+    (Number(c.claimedAmount) || 0) > 10000 ||
+    (Number(c.approvedAmount) || 0) > 10000
+      ? 'Above Rs. 10,000'
+      : 'Rs. 10,000 & Below';
+
+  const CHUNK_SIZE = 200;
+  try {
+    for (let i = 0; i < uniqueClaims.length; i += CHUNK_SIZE) {
+      const chunk = uniqueClaims.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const claim of chunk) {
+        const shouldMarkCertified =
+          claim.status === 'received' || claim.status === 'under_review';
+        batch.update(doc(db, 'claims', claim.id), {
+          ...(shouldMarkCertified
+            ? {
+                status: 'statement_ready',
+                pharmacistUid: safeActor.uid,
+                pharmacistUsername: safeActor.username,
+                pharmacistName: safeActor.displayName,
+                isCertified: true,
+                certifiedAtIso: claim.certifiedAtIso || forwardedAtIso,
+              }
+            : {}),
+          forwardedToPayment: true,
+          forwardedToPaymentAtIso: forwardedAtIso,
+          forwardedToPaymentByUid: safeActor.uid,
+          forwardedToPaymentByUsername: safeActor.username,
+          updatedAt: serverTimestamp(),
+        });
+
+        const logRef = doc(collection(db, 'claims', claim.id, 'auditLogs'));
+        batch.set(logRef, {
+          claimId: claim.id,
+          action: 'forwarded_to_payment' as AuditAction,
+          actorUid: safeActor.uid,
+          actorUsername: safeActor.username,
+          actorName: safeActor.displayName,
+          summary: sanitizeStr(
+            `Forwarded bill ${claim.serialNumber} (${slabNote(claim)})${billRef ? ` via DC Bill ${billRef}` : ''} to Payment (@${safeActor.username})`,
+            VALIDATION_LIMITS.SUMMARY_MAX
+          ),
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+    return { count: uniqueClaims.length, forwardedAtIso };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.UPDATE,
+      `claims/${uniqueClaims[0].id}`
+    );
+  }
+}
+
+export async function addClaimLineItem(params: {
+  claim: ReimbursementClaim;
+  actor: StaffPublic;
+  medicationName: string;
+  dosageForm: string;
+  quantity: number;
+  unitPrice: number;
+}): Promise<void> {
+  const claimId = params.claim.id;
+  const safeActor = getSafeActor(params.actor);
+  const qty = clampNum(params.quantity, 1, 10000);
+  const price = clampNum(params.unitPrice, 0, 1000000);
+  const lineTotal = clampNum(qty * price);
+  const nextLineCount = Math.max(
+    1,
+    Math.min(200, Math.floor(params.claim.lineItemCount || 0) + 1)
+  );
+
+  try {
+    const batch = writeBatch(db);
+    const itemRef = doc(collection(db, 'claims', claimId, 'lineItems'));
+    batch.set(itemRef, {
+      claimId,
+      medicationName: sanitizeStr(
+        params.medicationName,
+        VALIDATION_LIMITS.MEDICATION_MAX
+      ),
+      dosageForm: sanitizeStr(params.dosageForm, VALIDATION_LIMITS.DOSAGE_MAX),
+      quantity: qty,
+      unitPrice: price,
+      claimedLineTotal: lineTotal,
+      approvedLineTotal: 0,
+      coverageStatus: 'pending' as LineCoverageStatus,
+      pharmacistNote: '',
+      createdByUid: safeActor.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.update(doc(db, 'claims', claimId), {
+      lineItemCount: nextLineCount,
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.CREATE,
+      `claims/${claimId}/lineItems`
+    );
+  }
+}
+
+export async function updateClaimBillType(params: {
+  claim: ReimbursementClaim;
+  billType: BillType;
+  actor: StaffPublic;
+}): Promise<void> {
+  const claimId = params.claim.id;
+  const safeActor = getSafeActor(params.actor);
+  const cleanBillType: BillType = (
+    BILL_TYPE_OPTIONS as readonly string[]
+  ).includes(params.billType)
+    ? params.billType
+    : 'Medicine';
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'claims', claimId), {
+      billType: cleanBillType,
+      updatedAt: serverTimestamp(),
+    });
+    const logRef = doc(collection(db, 'claims', claimId, 'auditLogs'));
+    batch.set(logRef, {
+      claimId,
+      action: 'bill_updated' as AuditAction,
+      actorUid: safeActor.uid,
+      actorUsername: safeActor.username,
+      actorName: safeActor.displayName,
+      summary: sanitizeStr(
+        `Updated Bill Type to ${cleanBillType}`,
+        VALIDATION_LIMITS.SUMMARY_MAX
+      ),
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
+  }
+}
+
+export async function updateClaimGrievanceForm(params: {
+  claim: ReimbursementClaim;
+  grievanceFormJson: string;
+  actor: StaffPublic;
+}): Promise<void> {
+  const claimId = params.claim.id;
+  const safeActor = getSafeActor(params.actor);
+  const cleanJson =
+    params.grievanceFormJson.length <= GRIEVANCE_FORM_JSON_MAX
+      ? params.grievanceFormJson
+      : '';
+  if (!cleanJson) {
+    throw new Error('Grievance Cell form data exceeds allowed size limit.');
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'claims', claimId), {
+      grievanceFormJson: cleanJson,
+      updatedAt: serverTimestamp(),
+    });
+    const logRef = doc(collection(db, 'claims', claimId, 'auditLogs'));
+    batch.set(logRef, {
+      claimId,
+      action: 'bill_updated' as AuditAction,
+      actorUid: safeActor.uid,
+      actorUsername: safeActor.username,
+      actorName: safeActor.displayName,
+      summary: sanitizeStr(
+        'Updated Grievance Cell Committee Application Form',
+        VALIDATION_LIMITS.SUMMARY_MAX
+      ),
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
+  }
+}
+
+export async function deleteReimbursementClaim(
+  claimId: string
+): Promise<void> {
+  try {
+    const itemsSnap = await getDocs(
+      query(collection(db, 'claims', claimId, 'lineItems'), limit(200))
+    );
+    const batch = writeBatch(db);
+    for (const itemDoc of itemsSnap.docs) {
+      batch.delete(itemDoc.ref);
+    }
+    batch.delete(doc(db, 'claims', claimId));
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `claims/${claimId}`);
+  }
+}
+
+export async function removeClaimLineItem(params: {
+  claim: ReimbursementClaim;
+  itemId: string;
+}): Promise<void> {
+  const claimId = params.claim.id;
+  try {
+    await deleteDoc(doc(db, 'claims', claimId, 'lineItems', params.itemId));
+    await updateDoc(doc(db, 'claims', claimId), {
+      lineItemCount: Math.max(
+        0,
+        Math.min(200, Math.floor(params.claim.lineItemCount || 0) - 1)
+      ),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.DELETE,
+      `claims/${claimId}/lineItems/${params.itemId}`
+    );
+  }
+}

@@ -1,0 +1,469 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  DcBillExtraLine,
+  DcBillRecord,
+  DcBillRowState,
+  DcBillSettlementEntry,
+  DcSplitColumn,
+  formatSlashDate,
+  getDcFinancialYearShort,
+  StaffPublic,
+} from '../types/claims';
+
+function sanitizeStr(val: string, max: number): string {
+  return (val ?? '').trim().slice(0, max);
+}
+
+function getSafeActor(actor: StaffPublic): { uid: string; username: string } {
+  const uid = auth.currentUser?.uid || actor.uid;
+  const rawUser = sanitizeStr(actor.username || '', 40);
+  return {
+    uid,
+    username: rawUser.length >= 2 ? rawUser : 'staff',
+  };
+}
+
+export function computeNextDcBillNumber(
+  existingBills: DcBillRecord[],
+  date = new Date()
+): { dcBillNumber: string; dcBillSeq: number; financialYearShort: string } {
+  const fyShort = getDcFinancialYearShort(date);
+  let maxSeq = 0;
+  for (const b of existingBills) {
+    if (
+      b.financialYearShort === fyShort &&
+      typeof b.dcBillSeq === 'number' &&
+      Number.isFinite(b.dcBillSeq)
+    ) {
+      if (b.dcBillSeq > maxSeq) maxSeq = b.dcBillSeq;
+    }
+    const match = /^(\d{1,5})\/(\d{4}-\d{2})$/.exec(
+      (b.dcBillNumber || '').trim()
+    );
+    if (match && match[2] === fyShort) {
+      const parsedSeq = parseInt(match[1], 10);
+      if (Number.isFinite(parsedSeq) && parsedSeq > maxSeq) {
+        maxSeq = parsedSeq;
+      }
+    }
+  }
+  const nextSeq = Math.max(1, Math.min(99999, Math.floor(maxSeq) + 1));
+  const padded = String(nextSeq).padStart(2, '0');
+  return {
+    dcBillNumber: `${padded}/${fyShort}`,
+    dcBillSeq: nextSeq,
+    financialYearShort: fyShort,
+  };
+}
+
+export function parseDcSplitColumns(json?: string): DcSplitColumn[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (c): c is DcSplitColumn =>
+          Boolean(c) &&
+          typeof c.id === 'string' &&
+          typeof c.label === 'string'
+      )
+      .map((c) => ({
+        id: c.id,
+        label: c.label,
+        ...(c.kind === 'billType'
+          ? { kind: 'billType' as const }
+          : c.kind === 'sanction'
+            ? { kind: 'sanction' as const }
+            : {}),
+      }))
+      .slice(0, 12);
+  } catch {
+    return [];
+  }
+}
+
+function sanitizeExtraLines(raw: unknown): DcBillExtraLine[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned = raw
+    .filter((ln): ln is Record<string, unknown> => Boolean(ln) && typeof ln === 'object')
+    .map((ln, idx) => ({
+      id: typeof ln.id === 'string' && ln.id.trim() ? ln.id : `line_${idx}`,
+      ...(typeof ln.billNumber === 'string'
+        ? { billNumber: ln.billNumber.slice(0, 60) }
+        : {}),
+      ...(typeof ln.billDate === 'string'
+        ? { billDate: ln.billDate.slice(0, 20) }
+        : {}),
+      billType: typeof ln.billType === 'string' ? ln.billType.slice(0, 80) : '',
+      sanctionAmount:
+        typeof ln.sanctionAmount === 'string' || typeof ln.sanctionAmount === 'number'
+          ? String(ln.sanctionAmount).replace(/[^0-9.]/g, '').slice(0, 20)
+          : '',
+    }))
+    .slice(0, 12);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+export function parseDcRows(json?: string): Record<string, DcBillRowState> {
+  if (!json) return {};
+  try {
+    const parsed = JSON.parse(json);
+    if (!parsed || typeof parsed !== 'object') return {};
+    if (Array.isArray(parsed)) {
+      const map: Record<string, DcBillRowState> = {};
+      for (const item of parsed) {
+        if (item && typeof item.claimId === 'string') {
+          const extraLines = sanitizeExtraLines(item.extraLines);
+          map[item.claimId] = {
+            claimId: item.claimId,
+            sanctionAmount: String(item.sanctionAmount ?? ''),
+            ipAltName:
+              typeof item.ipAltName === 'string' ? item.ipAltName : undefined,
+            patientName:
+              typeof item.patientName === 'string'
+                ? item.patientName.slice(0, 120)
+                : undefined,
+            billNumber:
+              typeof item.billNumber === 'string'
+                ? item.billNumber.slice(0, 60)
+                : undefined,
+            billDate:
+              typeof item.billDate === 'string'
+                ? item.billDate.slice(0, 20)
+                : undefined,
+            billTypeOverride:
+              typeof item.billTypeOverride === 'string'
+                ? item.billTypeOverride
+                : undefined,
+            ...(extraLines ? { extraLines } : {}),
+            splits:
+              item.splits && typeof item.splits === 'object' ? item.splits : {},
+          };
+        }
+      }
+      return map;
+    }
+    const objMap: Record<string, DcBillRowState> = {};
+    for (const [k, val] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!val || typeof val !== 'object') continue;
+      const item = val as Record<string, unknown>;
+      const extraLines = sanitizeExtraLines(item.extraLines);
+      objMap[k] = {
+        claimId: typeof item.claimId === 'string' ? item.claimId : k,
+        sanctionAmount: String(item.sanctionAmount ?? ''),
+        ipAltName:
+          typeof item.ipAltName === 'string' ? item.ipAltName : undefined,
+        patientName:
+          typeof item.patientName === 'string'
+            ? item.patientName.slice(0, 120)
+            : undefined,
+        billNumber:
+          typeof item.billNumber === 'string'
+            ? item.billNumber.slice(0, 60)
+            : undefined,
+        billDate:
+          typeof item.billDate === 'string'
+            ? item.billDate.slice(0, 20)
+            : undefined,
+        billTypeOverride:
+          typeof item.billTypeOverride === 'string'
+            ? item.billTypeOverride
+            : undefined,
+        ...(extraLines ? { extraLines } : {}),
+        splits:
+          item.splits && typeof item.splits === 'object'
+            ? (item.splits as Record<string, string>)
+            : {},
+      };
+    }
+    return objMap;
+  } catch {
+    return {};
+  }
+}
+
+export function parseIncludedClaimIds(json?: string): string[] | null {
+  if (!json) return null;
+  try {
+    const parsed = JSON.parse(json);
+    if (!Array.isArray(parsed)) return null;
+    return parsed.filter((id): id is string => typeof id === 'string');
+  } catch {
+    return null;
+  }
+}
+
+const DC_BILLS_CACHE_TTL_MS = 30_000;
+let dcBillsCache: { data: DcBillRecord[]; fetchedAt: number } | null = null;
+let dcBillsInFlight: Promise<DcBillRecord[]> | null = null;
+let dcBillsCacheVersion = 0;
+
+export function invalidateDcBillsCache(): void {
+  dcBillsCacheVersion += 1;
+  dcBillsCache = null;
+  dcBillsInFlight = null;
+}
+
+export async function fetchDcBills(options?: {
+  forceRefresh?: boolean;
+}): Promise<DcBillRecord[]> {
+  const forceRefresh = options?.forceRefresh === true;
+  if (
+    !forceRefresh &&
+    dcBillsCache &&
+    Date.now() - dcBillsCache.fetchedAt < DC_BILLS_CACHE_TTL_MS
+  ) {
+    return dcBillsCache.data;
+  }
+  if (!forceRefresh && dcBillsInFlight) {
+    return dcBillsInFlight;
+  }
+
+  const path = 'dcBills';
+  const requestVersion = dcBillsCacheVersion;
+  const request = (async (): Promise<DcBillRecord[]> => {
+    try {
+      const snap = await getDocs(query(collection(db, path), limit(250)));
+      const rows = snap.docs.map(
+        (d) => ({ id: d.id, ...d.data() }) as DcBillRecord
+      );
+      rows.sort((a, b) => {
+        const ta =
+          a.updatedAt && typeof a.updatedAt.toMillis === 'function'
+            ? a.updatedAt.toMillis()
+            : 0;
+        const tb =
+          b.updatedAt && typeof b.updatedAt.toMillis === 'function'
+            ? b.updatedAt.toMillis()
+            : 0;
+        if (tb !== ta) return tb - ta;
+        return (b.dcBillSeq || 0) - (a.dcBillSeq || 0);
+      });
+      if (requestVersion === dcBillsCacheVersion) {
+        dcBillsCache = { data: rows, fetchedAt: Date.now() };
+      }
+      return rows;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, path);
+    } finally {
+      if (requestVersion === dcBillsCacheVersion) {
+        dcBillsInFlight = null;
+      }
+    }
+  })();
+
+  dcBillsInFlight = request;
+  return request;
+}
+
+export interface SaveDcBillInput {
+  existingId?: string | null;
+  dcBillNumber: string;
+  dcBillSeq: number;
+  financialYearShort: string;
+  billDate: string;
+  splitColumns: DcSplitColumn[];
+  rows: Record<string, DcBillRowState>;
+  includedClaimIds: string[];
+  grossSanctionTotal: number;
+  totalClaimedAmount: number;
+  certifications: string;
+}
+
+export async function saveDcBill(
+  input: SaveDcBillInput,
+  actor: StaffPublic
+): Promise<string> {
+  const safeActor = getSafeActor(actor);
+  const inputNumMatch = /^(\d{1,5})\/(\d{4}-\d{2})$/.exec(
+    input.dcBillNumber.trim()
+  );
+  const safeFy = inputNumMatch
+    ? inputNumMatch[2]
+    : /^[0-9]{4}-[0-9]{2}$/.test(input.financialYearShort)
+      ? input.financialYearShort
+      : getDcFinancialYearShort();
+  const safeSeq = Math.max(
+    1,
+    Math.min(
+      99999,
+      inputNumMatch
+        ? parseInt(inputNumMatch[1], 10)
+        : Math.floor(input.dcBillSeq || 1)
+    )
+  );
+  const safeNumber = inputNumMatch
+    ? `${String(safeSeq).padStart(2, '0')}/${safeFy}`
+    : `${String(safeSeq).padStart(2, '0')}/${safeFy}`;
+  const safeDate = /^[0-9]{2}\/[0-9]{2}\/[0-9]{4}$/.test(input.billDate.trim())
+    ? input.billDate.trim()
+    : formatSlashDate();
+
+  const splitColumnsJson = JSON.stringify(input.splitColumns.slice(0, 12)).slice(
+    0,
+    4000
+  );
+  const rowsList = input.includedClaimIds
+    .map((id) => input.rows[id] || { claimId: id, sanctionAmount: '', splits: {} })
+    .slice(0, 200);
+  const rowsJson = JSON.stringify(rowsList).slice(0, 200000);
+  const includedClaimIdsJson = JSON.stringify(
+    input.includedClaimIds.slice(0, 200)
+  ).slice(0, 10000);
+  const grossSanctionTotal = Math.max(
+    0,
+    Math.min(100000000, Math.round((input.grossSanctionTotal || 0) * 100) / 100)
+  );
+  const totalClaimedAmount = Math.max(
+    0,
+    Math.min(100000000, Math.round((input.totalClaimedAmount || 0) * 100) / 100)
+  );
+  const certifications = sanitizeStr(input.certifications, 5000);
+
+  if (input.existingId) {
+    const ref = doc(db, 'dcBills', input.existingId);
+    try {
+      await updateDoc(ref, {
+        dcBillNumber: safeNumber,
+        dcBillSeq: safeSeq,
+        financialYearShort: safeFy,
+        billDate: safeDate,
+        splitColumnsJson,
+        rowsJson,
+        includedClaimIdsJson,
+        grossSanctionTotal,
+        totalClaimedAmount,
+        certifications,
+        updatedByUid: safeActor.uid,
+        updatedByUsername: safeActor.username,
+        updatedAt: serverTimestamp(),
+      });
+      invalidateDcBillsCache();
+      return input.existingId;
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        OperationType.UPDATE,
+        `dcBills/${input.existingId}`
+      );
+    }
+  } else {
+    const ref = doc(collection(db, 'dcBills'));
+    try {
+      await setDoc(ref, {
+        dcBillNumber: safeNumber,
+        dcBillSeq: safeSeq,
+        financialYearShort: safeFy,
+        billDate: safeDate,
+        splitColumnsJson,
+        rowsJson,
+        includedClaimIdsJson,
+        grossSanctionTotal,
+        totalClaimedAmount,
+        certifications,
+        createdByUid: safeActor.uid,
+        createdByUsername: safeActor.username,
+        updatedByUid: safeActor.uid,
+        updatedByUsername: safeActor.username,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      invalidateDcBillsCache();
+      return ref.id;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `dcBills/${ref.id}`);
+    }
+  }
+}
+
+export function parseSettlementDetails(
+  json?: string
+): Record<string, DcBillSettlementEntry> {
+  if (!json) return {};
+  try {
+    const parsed = JSON.parse(json);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, DcBillSettlementEntry> = {};
+    for (const [claimId, val] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!val || typeof val !== 'object') continue;
+      const entry = val as Record<string, unknown>;
+      out[claimId] = {
+        amountSanctionedDate:
+          typeof entry.amountSanctionedDate === 'string'
+            ? entry.amountSanctionedDate.slice(0, 20)
+            : '',
+        bankUtrNumber:
+          typeof entry.bankUtrNumber === 'string'
+            ? entry.bankUtrNumber.slice(0, 80)
+            : '',
+        updatedAtIso:
+          typeof entry.updatedAtIso === 'string'
+            ? entry.updatedAtIso.slice(0, 40)
+            : undefined,
+        updatedByUsername:
+          typeof entry.updatedByUsername === 'string'
+            ? entry.updatedByUsername.slice(0, 40)
+            : undefined,
+      };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export async function saveDcBillSettlementDetails(
+  bill: DcBillRecord,
+  updates: Record<string, { amountSanctionedDate: string; bankUtrNumber: string }>,
+  actor: StaffPublic
+): Promise<string> {
+  const safeActor = getSafeActor(actor);
+  const current = parseSettlementDetails(bill.settlementDetailsJson);
+  const nowIso = new Date().toISOString().slice(0, 40);
+  const merged: Record<string, DcBillSettlementEntry> = { ...current };
+
+  for (const [claimId, entry] of Object.entries(updates)) {
+    merged[claimId] = {
+      amountSanctionedDate: sanitizeStr(entry.amountSanctionedDate, 20),
+      bankUtrNumber: sanitizeStr(entry.bankUtrNumber, 80).toUpperCase(),
+      updatedAtIso: nowIso,
+      updatedByUsername: safeActor.username,
+    };
+  }
+
+  const settlementDetailsJson = JSON.stringify(merged).slice(0, 50000);
+  const ref = doc(db, 'dcBills', bill.id);
+  try {
+    await updateDoc(ref, {
+      settlementDetailsJson,
+      updatedByUid: safeActor.uid,
+      updatedByUsername: safeActor.username,
+      updatedAt: serverTimestamp(),
+    });
+    invalidateDcBillsCache();
+    return settlementDetailsJson;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `dcBills/${bill.id}`);
+  }
+}
+
+export async function deleteDcBill(billId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'dcBills', billId));
+    invalidateDcBillsCache();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `dcBills/${billId}`);
+  }
+}
