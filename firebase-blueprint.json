@@ -24,7 +24,16 @@
         },
         "role": {
           "type": "string",
-          "enum": ["intake", "pharmacist", "casework", "admin"]
+          "enum": ["intake", "pharmacist", "casework", "mis_report", "admin"]
+        },
+        "roles": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "enum": ["intake", "pharmacist", "casework", "mis_report", "admin"]
+          }
         },
         "department": {
           "type": "string",

@@ -285,7 +285,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       spellCheck={false}
                       value={loginUsername}
                       onChange={(e) => setLoginUsername(e.target.value)}
-                      placeholder="Enter username"
+                      placeholder="e.g. 1234567 or username"
                       maxLength={VALIDATION_LIMITS.USERNAME_MAX}
                       disabled={signingInPassword || signingIn}
                       className="w-full h-10 pl-7 pr-3 text-sm font-mono bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
@@ -698,33 +698,17 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Designation
-              </label>
-              <input
-                type="text"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                maxLength={VALIDATION_LIMITS.DEPARTMENT_MAX}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Pharmacist License / Staff ID
-              </label>
-              <input
-                type="text"
-                value={licenseNumber}
-                onChange={(e) => setLicenseNumber(e.target.value)}
-                placeholder="Optional"
-                maxLength={VALIDATION_LIMITS.LICENSE_MAX}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Designation
+            </label>
+            <input
+              type="text"
+              value={department}
+              onChange={(e) => setDepartment(e.target.value)}
+              maxLength={VALIDATION_LIMITS.DEPARTMENT_MAX}
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+            />
           </div>
 
           <div>

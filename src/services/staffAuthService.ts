@@ -10,7 +10,14 @@ import {
 import { doc, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { StaffPublic, StaffRole, VALIDATION_LIMITS } from '../types/claims';
+import {
+  getPrimaryStaffRole,
+  hasAdminAccess,
+  normalizeAssignableRole,
+  StaffPublic,
+  StaffRole,
+  VALIDATION_LIMITS,
+} from '../types/claims';
 import { normalizeUsername } from './claimsService';
 
 export const STAFF_AUTH_DOMAIN = 'ipmrledger.local';
@@ -49,13 +56,15 @@ export function mapAuthErrorMessage(err: unknown): string {
   if (code === 'auth/operation-not-allowed') {
     return 'Username & Password sign-in is not yet enabled in Firebase Console. Sign in as Admin with Google and enable Email/Password under Authentication → Sign-in method.';
   }
+  if (code === 'auth/invalid-email') {
+    return 'Invalid username format. Use only lowercase letters, numbers, dots, underscores, or hyphens.';
+  }
   if (
     code === 'auth/invalid-credential' ||
     code === 'auth/wrong-password' ||
-    code === 'auth/user-not-found' ||
-    code === 'auth/invalid-email'
+    code === 'auth/user-not-found'
   ) {
-    return 'Invalid username or password.';
+    return 'Invalid username or password. Staff logins must first be created by the Admin using Google sign-in under Usernames & Roles → Create Staff Login.';
   }
   if (code === 'auth/too-many-requests') {
     return 'Too many sign-in attempts. Please wait a moment and try again.';
@@ -117,6 +126,7 @@ export interface CreateStaffAccountInput {
   password: string;
   displayName: string;
   role: StaffRole;
+  roles?: StaffRole[];
   department: string;
   licenseNumber?: string;
 }
@@ -126,7 +136,7 @@ export async function createStaffAccountWithPassword(
   actor: StaffPublic,
   existingStaff: StaffPublic[]
 ): Promise<StaffPublic> {
-  if (actor.role !== 'admin') {
+  if (!hasAdminAccess(actor)) {
     throw new Error('Only Office Administrators can create staff logins.');
   }
 
@@ -137,7 +147,7 @@ export async function createStaffAccountWithPassword(
     !VALIDATION_LIMITS.USERNAME_REGEX.test(cleanUsername)
   ) {
     throw new Error(
-      `Username must be ${VALIDATION_LIMITS.USERNAME_MIN}-${VALIDATION_LIMITS.USERNAME_MAX} characters (lowercase letters, numbers, dot, underscore, or hyphen).`
+      `Username must be ${VALIDATION_LIMITS.USERNAME_MIN}-${VALIDATION_LIMITS.USERNAME_MAX} characters (e.g. a 7-digit number like 1234567, or lowercase letters/numbers/._-).`
     );
   }
   const normalizedCheck = normalizeUsername(cleanUsername);
@@ -165,10 +175,30 @@ export async function createStaffAccountWithPassword(
     throw new Error('Full Display Name must be at least 2 characters.');
   }
 
-  const allowedRole: StaffRole =
-    input.role === 'intake' || input.role === 'casework' || input.role === 'admin'
-      ? input.role
-      : 'intake';
+  const rawRoles =
+    Array.isArray(input.roles) && input.roles.length > 0
+      ? input.roles
+      : [input.role];
+  const cleanRoles: StaffRole[] = [];
+  for (const r of rawRoles) {
+    if (
+      r === 'intake' ||
+      r === 'pharmacist' ||
+      r === 'casework' ||
+      r === 'mis_report' ||
+      r === 'admin'
+    ) {
+      const normalized = normalizeAssignableRole(r);
+      if (!cleanRoles.includes(normalized)) {
+        cleanRoles.push(normalized);
+      }
+    }
+  }
+  if (cleanRoles.length === 0) {
+    throw new Error('Select at least one role for the employee.');
+  }
+  const primaryRole = getPrimaryStaffRole(cleanRoles);
+
   const cleanDepartment = input.department
     .trim()
     .slice(0, VALIDATION_LIMITS.DEPARTMENT_MAX);
@@ -193,7 +223,8 @@ export async function createStaffAccountWithPassword(
         uid: newUid,
         username: cleanUsername,
         displayName: cleanDisplayName,
-        role: allowedRole,
+        role: primaryRole,
+        roles: cleanRoles,
         department: cleanDepartment,
         licenseNumber: cleanLicense,
         active: true,
@@ -222,7 +253,8 @@ export async function createStaffAccountWithPassword(
       uid: newUid,
       username: cleanUsername,
       displayName: cleanDisplayName,
-      role: allowedRole,
+      role: primaryRole,
+      roles: cleanRoles,
       department: cleanDepartment,
       licenseNumber: cleanLicense,
       active: true,

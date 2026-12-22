@@ -52,8 +52,13 @@ service cloud.firestore {
       return isOwnerAdmin() || isProvisionedActiveStaff();
     }
 
+    function staffHasAnyRole(allowed) {
+      return (staffDoc().get('roles', []) is list && staffDoc().get('roles', []).hasAny(allowed)) ||
+        staffDoc().role in allowed;
+    }
+
     function isAdmin() {
-      return isOwnerAdmin() || (isProvisionedActiveStaff() && staffDoc().role == 'admin');
+      return isOwnerAdmin() || (isProvisionedActiveStaff() && staffHasAnyRole(['admin']));
     }
 
     function isActiveStaff() {
@@ -61,11 +66,15 @@ service cloud.firestore {
     }
 
     function isReviewer() {
-      return isOwnerAdmin() || (isProvisionedActiveStaff() && staffDoc().role in ['pharmacist', 'casework', 'admin']);
+      return isOwnerAdmin() || (isProvisionedActiveStaff() && staffHasAnyRole(['pharmacist', 'casework', 'admin']));
+    }
+
+    function isMisReport() {
+      return isOwnerAdmin() || (isProvisionedActiveStaff() && staffHasAnyRole(['mis_report', 'admin']));
     }
 
     function isIntake() {
-      return isProvisionedActiveStaff() && staffDoc().role == 'intake';
+      return isProvisionedActiveStaff() && staffHasAnyRole(['intake']);
     }
 
     // --- Entity Validation Blueprints ---
@@ -75,14 +84,20 @@ service cloud.firestore {
           'licenseNumber', 'active', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'uid', 'username', 'displayName', 'role', 'department',
+          'uid', 'username', 'displayName', 'role', 'roles', 'department',
           'licenseNumber', 'active', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.uid) &&
         data.username is string && data.username.size() >= 3 && data.username.size() <= 40 &&
         data.username.matches('^[a-z0-9._-]+$') &&
         data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100 &&
-        data.role in ['intake', 'pharmacist', 'casework', 'admin'] &&
+        data.role in ['intake', 'pharmacist', 'casework', 'mis_report', 'admin'] &&
+        (!('roles' in data) || (
+          data.roles is list &&
+          data.roles.size() >= 1 &&
+          data.roles.size() <= 5 &&
+          data.roles.hasOnly(['intake', 'pharmacist', 'casework', 'mis_report', 'admin'])
+        )) &&
         data.department is string && data.department.size() <= 80 &&
         data.licenseNumber is string && data.licenseNumber.size() <= 60 &&
         data.active is bool &&
@@ -481,6 +496,7 @@ service cloud.firestore {
           isAdmin() || (
             isOwner(uid) &&
             incoming().role == existing().role &&
+            incoming().get('roles', []) == existing().get('roles', []) &&
             incoming().active == existing().active &&
             incoming().username == existing().username &&
             incoming().diff(existing()).affectedKeys().hasOnly([
@@ -558,11 +574,13 @@ service cloud.firestore {
       allow get: if isVerified() && isValidId(claimId) && (
         isAdmin() ||
         isReviewer() ||
+        isMisReport() ||
         (isIntake() && existing().receivedByUid == request.auth.uid)
       );
       allow list: if isVerified() && (
         isAdmin() ||
         isReviewer() ||
+        isMisReport() ||
         (isIntake() && resource.data.receivedByUid == request.auth.uid)
       );
       allow create: if isVerified() && isValidId(claimId) &&
@@ -576,7 +594,7 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time && (
           isAdmin() || (
-            isActiveStaff() && isValidClaim(incoming())
+            (isIntake() || isReviewer()) && isValidClaim(incoming())
           )
         );
       allow update: if isVerified() && isValidId(claimId) &&
@@ -644,7 +662,7 @@ service cloud.firestore {
         );
       allow delete: if isVerified() && isValidId(claimId) && (
         isAdmin() || (
-          isActiveStaff() &&
+          (isIntake() || isReviewer()) &&
           existing().status == 'received' &&
           (existing().receivedByUid == request.auth.uid || isReviewer())
         )
@@ -656,6 +674,7 @@ service cloud.firestore {
           existsParentClaim(claimId) && (
             isAdmin() ||
             isReviewer() ||
+            isMisReport() ||
             parentClaim(claimId).receivedByUid == request.auth.uid
           );
         allow create: if isVerified() && isValidId(claimId) && isValidId(itemId) &&
@@ -713,6 +732,7 @@ service cloud.firestore {
           existsParentClaim(claimId) && (
             isAdmin() ||
             isReviewer() ||
+            isMisReport() ||
             parentClaim(claimId).receivedByUid == request.auth.uid
           );
         allow create: if isVerified() && isValidId(claimId) && isValidId(logId) &&
@@ -730,8 +750,8 @@ service cloud.firestore {
 
     // 6. Pharmacist Case Work DC Bills
     match /dcBills/{billId} {
-      allow get: if isVerified() && isValidId(billId) && (isAdmin() || isReviewer());
-      allow list: if isVerified() && (isAdmin() || isReviewer());
+      allow get: if isVerified() && isValidId(billId) && (isAdmin() || isReviewer() || isMisReport());
+      allow list: if isVerified() && (isAdmin() || isReviewer() || isMisReport());
       allow create: if isVerified() && isValidId(billId) &&
         isValidDcBill(incoming()) &&
         incoming().createdByUid == request.auth.uid &&
@@ -760,8 +780,8 @@ service cloud.firestore {
 
     // 7. Auto-Saved Payment Section Annexure Prints
     match /paymentPrints/{printId} {
-      allow get: if isVerified() && isValidId(printId) && (isAdmin() || isReviewer());
-      allow list: if isVerified() && (isAdmin() || isReviewer());
+      allow get: if isVerified() && isValidId(printId) && (isAdmin() || isReviewer() || isMisReport());
+      allow list: if isVerified() && (isAdmin() || isReviewer() || isMisReport());
       allow create: if isVerified() && isValidId(printId) &&
         isValidPaymentPrint(incoming()) &&
         incoming().createdByUid == request.auth.uid &&
@@ -790,8 +810,8 @@ service cloud.firestore {
 
     // 8. Printed Copies of MR Insured person (IP) bill book
     match /ipBillBookPrints/{printId} {
-      allow get: if isVerified() && isValidId(printId) && (isAdmin() || isReviewer());
-      allow list: if isVerified() && (isAdmin() || isReviewer());
+      allow get: if isVerified() && isValidId(printId) && (isAdmin() || isReviewer() || isMisReport());
+      allow list: if isVerified() && (isAdmin() || isReviewer() || isMisReport());
       allow create: if isVerified() && isValidId(printId) &&
         isValidIpBillBookPrint(incoming()) &&
         incoming().createdByUid == request.auth.uid &&

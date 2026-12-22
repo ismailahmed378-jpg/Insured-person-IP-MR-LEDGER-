@@ -67,6 +67,7 @@ const DEFAULT_ROLE_THEMES: Record<StaffRole, ThemePreferences> = {
   intake: { color: 'teal', font: 'public', size: 'standard' },
   casework: { color: 'indigo', font: 'public', size: 'standard' },
   pharmacist: { color: 'emerald', font: 'public', size: 'standard' },
+  mis_report: { color: 'emerald', font: 'public', size: 'standard' },
   admin: { color: 'navy', font: 'public', size: 'standard' },
 };
 
@@ -131,6 +132,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
         intake: saved.intake || DEFAULT_ROLE_THEMES.intake,
         casework: saved.casework || DEFAULT_ROLE_THEMES.casework,
         pharmacist: saved.pharmacist || DEFAULT_ROLE_THEMES.pharmacist,
+        mis_report: saved.mis_report || DEFAULT_ROLE_THEMES.mis_report,
         admin: saved.admin || DEFAULT_ROLE_THEMES.admin,
       };
     }
@@ -195,6 +197,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
       intake: { ...source },
       casework: { ...source },
       pharmacist: { ...source },
+      mis_report: { ...source },
       admin: { ...source },
     }));
   };

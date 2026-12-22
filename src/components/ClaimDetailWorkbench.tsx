@@ -896,8 +896,6 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
           <p className="mt-1 text-slate-600">
             {claim.pharmacistName || actor.displayName} (
             @{claim.pharmacistUsername || actor.username})
-            {(claim.pharmacistLicense || actor.licenseNumber) &&
-              ` · License: ${claim.pharmacistLicense || actor.licenseNumber}`}
           </p>
           <div className="mt-8 border-t border-slate-400 pt-1 text-slate-500">
             Certified:{' '}

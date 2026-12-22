@@ -9,18 +9,25 @@ export const OFFICE_INFO = {
   logoPath: '/assets/aistudio/dept_photo1755753839_5a1d5d94.jpg',
 } as const;
 
-export type StaffRole = 'intake' | 'pharmacist' | 'casework' | 'admin';
+export type StaffRole =
+  | 'intake'
+  | 'pharmacist'
+  | 'casework'
+  | 'mis_report'
+  | 'admin';
 
 export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
   intake: 'Case Worker',
   pharmacist: 'VERIFIER',
   casework: 'VERIFIER',
+  mis_report: 'MIS Report',
   admin: 'Office Administrator',
 };
 
 export const ASSIGNABLE_STAFF_ROLES: StaffRole[] = [
   'intake',
   'casework',
+  'mis_report',
   'admin',
 ];
 
@@ -34,8 +41,107 @@ export const ROLE_DESIGNATION_OPTIONS: Partial<
   casework: ['PHARMACY OFFICER', 'SENIOR PHARMACY OFFICER'],
 };
 
+export function normalizeAssignableRole(role: StaffRole): StaffRole {
+  return role === 'pharmacist' ? 'casework' : role;
+}
+
+export function getStaffRoles(
+  staff?: Pick<StaffPublic, 'role' | 'roles'> | null
+): StaffRole[] {
+  if (!staff) return [];
+  const raw =
+    Array.isArray(staff.roles) && staff.roles.length > 0
+      ? staff.roles
+      : [staff.role];
+  const unique: StaffRole[] = [];
+  for (const r of raw) {
+    if (
+      r === 'intake' ||
+      r === 'pharmacist' ||
+      r === 'casework' ||
+      r === 'mis_report' ||
+      r === 'admin'
+    ) {
+      const normalized = normalizeAssignableRole(r);
+      if (!unique.includes(normalized)) {
+        unique.push(normalized);
+      }
+    }
+  }
+  return unique.length > 0 ? unique : [normalizeAssignableRole(staff.role)];
+}
+
+export function hasStaffRole(
+  staff: Pick<StaffPublic, 'role' | 'roles'> | null | undefined,
+  target: StaffRole
+): boolean {
+  if (!staff) return false;
+  const roles = getStaffRoles(staff);
+  const normTarget = normalizeAssignableRole(target);
+  return roles.includes(normTarget);
+}
+
+export function hasAdminAccess(
+  staff?: Pick<StaffPublic, 'role' | 'roles'> | null
+): boolean {
+  return hasStaffRole(staff, 'admin');
+}
+
+export function hasIntakeAccess(
+  staff?: Pick<StaffPublic, 'role' | 'roles'> | null
+): boolean {
+  return hasStaffRole(staff, 'admin') || hasStaffRole(staff, 'intake');
+}
+
+export function hasVerifierAccess(
+  staff?: Pick<StaffPublic, 'role' | 'roles'> | null
+): boolean {
+  return hasStaffRole(staff, 'admin') || hasStaffRole(staff, 'casework');
+}
+
+export function hasMisReportAccess(
+  staff?: Pick<StaffPublic, 'role' | 'roles'> | null
+): boolean {
+  return hasStaffRole(staff, 'admin') || hasStaffRole(staff, 'mis_report');
+}
+
+export function getPrimaryStaffRole(roles: StaffRole[]): StaffRole {
+  const unique = roles.map(normalizeAssignableRole);
+  if (unique.includes('admin')) return 'admin';
+  if (unique.includes('casework')) return 'casework';
+  if (unique.includes('intake')) return 'intake';
+  if (unique.includes('mis_report')) return 'mis_report';
+  return 'intake';
+}
+
+export function formatStaffRoles(
+  staff?: Pick<StaffPublic, 'role' | 'roles'> | null
+): string {
+  const roles = getStaffRoles(staff);
+  return roles.map((r) => STAFF_ROLE_LABELS[r]).join(' · ');
+}
+
+export function getDesignationOptionsForRoles(roles: StaffRole[]): string[] {
+  const opts: string[] = [];
+  for (const r of roles) {
+    const list = ROLE_DESIGNATION_OPTIONS[normalizeAssignableRole(r)];
+    if (list) {
+      for (const item of list) {
+        if (!opts.includes(item)) opts.push(item);
+      }
+    }
+  }
+  return opts;
+}
+
 export function isReviewerRole(role?: StaffRole | null): boolean {
   return role === 'pharmacist' || role === 'casework' || role === 'admin';
+}
+
+export function isStaffReviewer(
+  staff?: Pick<StaffPublic, 'role' | 'roles'> | null
+): boolean {
+  return hasVerifierAccess(staff);
 }
 
 export type ClaimStatus =
@@ -149,6 +255,7 @@ export interface StaffPublic {
   username: string;
   displayName: string;
   role: StaffRole;
+  roles?: StaffRole[];
   department: string;
   licenseNumber: string;
   active: boolean;

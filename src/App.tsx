@@ -126,13 +126,20 @@ const TeamRolesView = lazyWithRetry(() =>
 );
 
 const PROFILE_CACHE_PREFIX = 'rxclaim_profile_cache_v1:';
-const VALID_STAFF_ROLES = new Set(['intake', 'pharmacist', 'casework', 'admin']);
+const VALID_STAFF_ROLES = new Set([
+  'intake',
+  'pharmacist',
+  'casework',
+  'mis_report',
+  'admin',
+]);
 
 interface CachedStaffProfile {
   uid: string;
   username: string;
   displayName: string;
   role: StaffPublic['role'];
+  roles?: StaffPublic['roles'];
   department: string;
   licenseNumber: string;
   active: boolean;
@@ -156,11 +163,17 @@ function readCachedProfile(uid: string): StaffPublic | null {
     ) {
       return null;
     }
+    const validRoles = Array.isArray(parsed.roles)
+      ? (parsed.roles.filter(
+          (r) => typeof r === 'string' && VALID_STAFF_ROLES.has(r)
+        ) as StaffPublic['role'][])
+      : undefined;
     return {
       uid: parsed.uid,
       username: parsed.username,
       displayName: parsed.displayName,
       role: parsed.role as StaffPublic['role'],
+      roles: validRoles && validRoles.length > 0 ? validRoles : undefined,
       department: typeof parsed.department === 'string' ? parsed.department : '',
       licenseNumber:
         typeof parsed.licenseNumber === 'string' ? parsed.licenseNumber : '',
@@ -184,6 +197,7 @@ function writeCachedProfile(profile: StaffPublic): void {
       username: profile.username,
       displayName: profile.displayName,
       role: profile.role,
+      roles: Array.isArray(profile.roles) ? profile.roles : [profile.role],
       department: profile.department || '',
       licenseNumber: profile.licenseNumber || '',
       active: Boolean(profile.active),
@@ -235,11 +249,14 @@ function isAllowedAuthAccount(candidate: User | null): boolean {
   );
 }
 import {
+  formatStaffRoles,
+  hasAdminAccess,
+  hasIntakeAccess,
+  hasMisReportAccess,
+  hasVerifierAccess,
   IpBankAccount,
-  isReviewerRole,
   OFFICE_INFO,
   ReimbursementClaim,
-  STAFF_ROLE_LABELS,
   StaffPublic,
 } from './types/claims';
 import { UI_LABELS } from './utils/nudiKannada';
@@ -252,6 +269,39 @@ type NavTab =
   | 'bank'
   | 'reports'
   | 'team';
+
+function getAllowedTabsForProfile(
+  profile: Pick<StaffPublic, 'role' | 'roles'>
+): NavTab[] {
+  if (hasAdminAccess(profile)) {
+    return ['queue', 'casework', 'payment', 'intake', 'bank', 'reports', 'team'];
+  }
+  const tabs: NavTab[] = ['queue'];
+  if (hasVerifierAccess(profile)) {
+    tabs.push('casework', 'payment');
+  }
+  if (hasIntakeAccess(profile)) {
+    tabs.push('intake');
+  }
+  if (hasIntakeAccess(profile) || hasVerifierAccess(profile)) {
+    tabs.push('bank');
+  }
+  if (hasMisReportAccess(profile)) {
+    tabs.push('reports');
+  }
+  tabs.push('team');
+  return tabs;
+}
+
+function getDefaultTabForProfile(
+  profile: Pick<StaffPublic, 'role' | 'roles'>
+): NavTab {
+  if (hasAdminAccess(profile)) return 'queue';
+  if (hasVerifierAccess(profile)) return 'casework';
+  if (hasIntakeAccess(profile)) return 'queue';
+  if (hasMisReportAccess(profile)) return 'reports';
+  return 'queue';
+}
 
 function WorkspaceApp() {
   const { uiLang } = useNudi();
@@ -307,8 +357,8 @@ function WorkspaceApp() {
         }
         setProfile(loadedProfile);
         loadedUidRef.current = nextUser.uid;
-        if (!background && loadedProfile?.role === 'casework') {
-          setActiveTab('casework');
+        if (!background && loadedProfile) {
+          setActiveTab(getDefaultTabForProfile(loadedProfile));
         }
       } catch (err) {
         console.error('Error loading staff profile:', err);
@@ -345,6 +395,7 @@ function WorkspaceApp() {
         setSelectedClaimId(null);
         setClaims([]);
         setBankAccounts([]);
+        setActiveTab('queue');
         setProfileLoaded(true);
         setAuthReady(true);
         return;
@@ -365,9 +416,7 @@ function WorkspaceApp() {
         if (cached) {
           setProfile(cached);
           loadedUidRef.current = nextUser.uid;
-          if (cached.role === 'casework') {
-            setActiveTab('casework');
-          }
+          setActiveTab(getDefaultTabForProfile(cached));
           setProfileLoaded(true);
           setAuthReady(true);
           void loadProfileForUser(nextUser, { background: true });
@@ -398,13 +447,21 @@ function WorkspaceApp() {
   const uid = user?.uid;
   const isAuthorizedAccount = isAllowedAuthAccount(user);
   const userRole = profile?.role;
+  const rolesKey = profile ? (profile.roles || [profile.role]).join(',') : '';
   const profileActive = (profile?.active ?? false) && isAuthorizedAccount;
+  const canReadAllClaims = Boolean(
+    profile && (hasVerifierAccess(profile) || hasMisReportAccess(profile))
+  );
 
   useEffect(() => {
-    if (userRole) {
+    if (userRole && profile) {
       setActiveRole(userRole);
+      setActiveTab((prev) => {
+        const allowed = getAllowedTabsForProfile(profile);
+        return allowed.includes(prev) ? prev : getDefaultTabForProfile(profile);
+      });
     }
-  }, [userRole, setActiveRole]);
+  }, [userRole, rolesKey, setActiveRole]);
 
   // Keep secondary tabs strictly lazy-loaded on demand so first open stays fast on mobile networks
 
@@ -427,18 +484,17 @@ function WorkspaceApp() {
 
     setClaimsLoading(true);
     const claimsPath = 'claims';
-    const q =
-      userRole === 'intake'
-        ? query(
-            collection(db, claimsPath),
-            where('receivedByUid', '==', uid),
-            limit(200)
-          )
-        : query(
-            collection(db, claimsPath),
-            orderBy('createdAt', 'desc'),
-            limit(200)
-          );
+    const q = !canReadAllClaims
+      ? query(
+          collection(db, claimsPath),
+          where('receivedByUid', '==', uid),
+          limit(200)
+        )
+      : query(
+          collection(db, claimsPath),
+          orderBy('createdAt', 'desc'),
+          limit(200)
+        );
 
     const unsubscribe = onSnapshot(
       q,
@@ -470,7 +526,7 @@ function WorkspaceApp() {
     );
 
     return unsubscribe;
-  }, [authReady, uid, isAuthorizedAccount, profileLoaded, userRole, profileActive, listenerRetryTick]);
+  }, [authReady, uid, isAuthorizedAccount, profileLoaded, userRole, canReadAllClaims, profileActive, listenerRetryTick]);
 
   // 3. Live IP Bank Accounts listener
   useEffect(() => {
@@ -565,11 +621,28 @@ function WorkspaceApp() {
     setMobileToolsOpen(false);
   };
 
+  const allowedTabs = getAllowedTabsForProfile(profile);
+  const canReceiveBills = hasIntakeAccess(profile);
+  const isAdminProfile = hasAdminAccess(profile);
+  const canViewReportsDcBills =
+    hasVerifierAccess(profile) || hasMisReportAccess(profile);
+  const effectiveTab: NavTab = allowedTabs.includes(activeTab)
+    ? activeTab
+    : getDefaultTabForProfile(profile);
+  const myProfileLabel = uiLang === 'kn' ? 'ನನ್ನ ಪ್ರೊಫೈಲ್' : 'My Profile';
+
+  const navLabelForTab = (tab: NavTab): string => {
+    if (tab === 'team' && !isAdminProfile) {
+      return myProfileLabel;
+    }
+    return NAV_LABELS[tab];
+  };
+
   const breadcrumbTitle = selectedClaimId
     ? 'Dashboard / Pharmacist Statement'
-    : NAV_LABELS[activeTab];
+    : navLabelForTab(effectiveTab);
 
-  const navItems: Array<{
+  const allNavItems: Array<{
     id: NavTab;
     label: string;
     icon: React.ReactNode;
@@ -601,15 +674,35 @@ function WorkspaceApp() {
     },
     {
       id: 'reports',
-      label: labels.navReports,
+      label: hasMisReportAccess(profile) && !isAdminProfile
+        ? 'MIS Reports'
+        : labels.navReports,
       icon: <BarChart3 className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'team',
-      label: labels.navTeam,
+      label: navLabelForTab('team'),
       icon: <Users className="w-4 h-4 shrink-0" />,
     },
   ];
+  const navItems = allNavItems.filter((item) => allowedTabs.includes(item.id));
+
+  const mobileCandidates: Array<{
+    id: NavTab;
+    label: string;
+    icon: React.ReactNode;
+  }> = [
+    { id: 'queue', label: 'Home', icon: <ClipboardList className="w-[18px] h-[18px]" /> },
+    { id: 'intake', label: 'New Bill', icon: <FilePlus2 className="w-[18px] h-[18px]" /> },
+    { id: 'casework', label: 'Verify', icon: <ClipboardCheck className="w-[18px] h-[18px]" /> },
+    { id: 'payment', label: 'Payments', icon: <Banknote className="w-[18px] h-[18px]" /> },
+    { id: 'reports', label: 'Reports', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
+    { id: 'bank', label: 'Bank', icon: <Landmark className="w-[18px] h-[18px]" /> },
+    { id: 'team', label: isAdminProfile ? 'Roles' : 'Profile', icon: <Users className="w-[18px] h-[18px]" /> },
+  ];
+  const mobileNavItems = mobileCandidates
+    .filter((item) => allowedTabs.includes(item.id))
+    .slice(0, 4);
 
   return (
     <>
@@ -635,7 +728,7 @@ function WorkspaceApp() {
 
         <nav className="flex-1 px-3 py-4 space-y-1">
           {navItems.map((item) => {
-            const active = !selectedClaimId && activeTab === item.id;
+            const active = !selectedClaimId && effectiveTab === item.id;
             return (
               <button
                 key={item.id}
@@ -662,8 +755,8 @@ function WorkspaceApp() {
             <p className="font-mono text-slate-500 truncate">
               @{profile.username}
             </p>
-            <p className="mt-0.5 text-[11px] text-teal-700">
-              {STAFF_ROLE_LABELS[profile.role]}
+            <p className="mt-0.5 text-[11px] text-teal-700 leading-snug">
+              {formatStaffRoles(profile)}
             </p>
           </div>
           <button
@@ -713,7 +806,7 @@ function WorkspaceApp() {
                   type="button"
                   onClick={() => navigateTo(item.id)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 text-xs font-medium rounded-lg text-left leading-snug ${
-                    !selectedClaimId && activeTab === item.id
+                    !selectedClaimId && effectiveTab === item.id
                       ? 'app-nav-active'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
@@ -730,8 +823,8 @@ function WorkspaceApp() {
               <p className="text-xs font-mono text-slate-500">
                 @{profile.username}
               </p>
-              <p className="mt-0.5 text-[11px] text-teal-700">
-                {STAFF_ROLE_LABELS[profile.role]}
+              <p className="mt-0.5 text-[11px] text-teal-700 leading-snug">
+                {formatStaffRoles(profile)}
               </p>
               <button
                 type="button"
@@ -761,21 +854,29 @@ function WorkspaceApp() {
               >
                 <Menu className="w-4 h-4" />
               </button>
-              {/* Mobile single-line title */}
+              {/* Mobile single-line title + active role(s) */}
               <div className="sm:hidden min-w-0">
                 <span className="block text-sm font-bold text-slate-900 truncate leading-tight">
-                  {selectedClaimId ? 'Pharmacist Statement' : NAV_LABELS[activeTab]}
+                  {selectedClaimId
+                    ? 'Pharmacist Statement'
+                    : navLabelForTab(effectiveTab)}
                 </span>
-                <span className="block text-[10px] text-slate-500 truncate leading-tight">
-                  {OFFICE_INFO.dispensary}
+                <span className="block text-[10px] font-semibold text-teal-700 truncate leading-tight">
+                  {formatStaffRoles(profile)}
                 </span>
               </div>
-              {/* Tablet & Desktop breadcrumb */}
-              <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 min-w-0 truncate">
+              {/* Tablet & Desktop breadcrumb + active role(s) */}
+              <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 min-w-0">
                 <span className="truncate">{OFFICE_INFO.dispensary}</span>
                 <span aria-hidden="true">/</span>
                 <span className="font-semibold text-slate-900 whitespace-nowrap shrink-0">
                   {breadcrumbTitle}
+                </span>
+                <span
+                  title={`Assigned Role(s): ${formatStaffRoles(profile)}`}
+                  className="px-2 py-0.5 text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-md whitespace-nowrap shrink-0"
+                >
+                  {formatStaffRoles(profile)}
                 </span>
               </div>
             </div>
@@ -789,7 +890,7 @@ function WorkspaceApp() {
               <span className="hidden xl:inline text-xs font-mono text-slate-500 whitespace-nowrap pl-1 border-l border-slate-200">
                 @{profile.username}
               </span>
-              {activeTab !== 'intake' && (
+              {canReceiveBills && effectiveTab !== 'intake' && (
                 <button
                   type="button"
                   onClick={() => navigateTo('intake')}
@@ -817,7 +918,7 @@ function WorkspaceApp() {
                 <SlidersHorizontal className="w-4 h-4" />
               </button>
 
-              {activeTab !== 'intake' && (
+              {canReceiveBills && effectiveTab !== 'intake' && (
                 <button
                   type="button"
                   onClick={() => navigateTo('intake')}
@@ -896,18 +997,19 @@ function WorkspaceApp() {
                 onBack={() => setSelectedClaimId(null)}
                 onClaimMutated={() => setRefreshTick((t) => t + 1)}
               />
-            ) : activeTab === 'queue' ? (
+            ) : effectiveTab === 'queue' ? (
               <ClaimsQueueView
                 claims={claims}
                 bankMap={bankMap}
                 loading={claimsLoading}
                 actor={profile}
                 refreshTick={refreshTick}
+                canCreateBill={canReceiveBills}
                 onSelectClaim={openClaim}
                 onNewBill={() => navigateTo('intake')}
                 onBankUpdated={() => setRefreshTick((t) => t + 1)}
               />
-            ) : activeTab === 'casework' ? (
+            ) : effectiveTab === 'casework' ? (
               <PharmacistCaseWorkView
                 claims={claims}
                 bankMap={bankMap}
@@ -919,7 +1021,7 @@ function WorkspaceApp() {
                 initialDcBillId={pendingDcBillId}
                 onInitialDcBillLoaded={() => setPendingDcBillId(null)}
               />
-            ) : activeTab === 'payment' ? (
+            ) : effectiveTab === 'payment' ? (
               <PaymentSectionView
                 claims={claims}
                 bankMap={bankMap}
@@ -930,7 +1032,7 @@ function WorkspaceApp() {
                 onNewBill={() => navigateTo('intake')}
                 onPaymentMutated={() => setRefreshTick((t) => t + 1)}
               />
-            ) : activeTab === 'intake' ? (
+            ) : effectiveTab === 'intake' ? (
               <BillIntakeView
                 actor={profile}
                 existingClaims={claims}
@@ -941,7 +1043,7 @@ function WorkspaceApp() {
                 onOpenBankDirectory={() => navigateTo('bank')}
                 onCancel={() => navigateTo('queue')}
               />
-            ) : activeTab === 'bank' ? (
+            ) : effectiveTab === 'bank' ? (
               <BankDirectoryView
                 bankAccounts={bankAccounts}
                 claims={claims}
@@ -949,17 +1051,18 @@ function WorkspaceApp() {
                 actor={profile}
                 onRefresh={() => setListenerRetryTick((t) => t + 1)}
               />
-            ) : activeTab === 'reports' ? (
+            ) : effectiveTab === 'reports' ? (
               <ReportsView
                 claims={claims}
                 bankMap={bankMap}
                 onSelectClaim={openClaim}
                 actor={profile}
-                onNewBill={() => navigateTo('intake')}
+                onNewBill={canReceiveBills ? () => navigateTo('intake') : undefined}
                 onDcBillMutated={() => setRefreshTick((t) => t + 1)}
-                canViewDcBills={isReviewerRole(profile.role)}
+                canViewDcBills={canViewReportsDcBills}
                 refreshTick={refreshTick}
                 onOpenDcBill={(billId) => {
+                  if (!allowedTabs.includes('casework')) return;
                   setPendingDcBillId(billId);
                   setSelectedClaimId(null);
                   setActiveTab('casework');
@@ -992,15 +1095,8 @@ function WorkspaceApp() {
         className="no-print lg:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur-sm border-t border-slate-200 px-1.5 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))]"
       >
         <div className="grid grid-cols-4 gap-1 max-w-lg mx-auto">
-          {(
-            [
-              { id: 'queue' as const, label: 'Home', icon: <ClipboardList className="w-[18px] h-[18px]" /> },
-              { id: 'casework' as const, label: 'Claims', icon: <ClipboardCheck className="w-[18px] h-[18px]" /> },
-              { id: 'payment' as const, label: 'Payments', icon: <Banknote className="w-[18px] h-[18px]" /> },
-              { id: 'reports' as const, label: 'Reports', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
-            ]
-          ).map((item) => {
-            const active = !selectedClaimId && activeTab === item.id;
+          {mobileNavItems.map((item) => {
+            const active = !selectedClaimId && effectiveTab === item.id;
             return (
               <button
                 key={item.id}

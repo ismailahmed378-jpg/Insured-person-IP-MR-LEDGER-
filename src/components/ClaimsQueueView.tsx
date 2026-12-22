@@ -29,6 +29,7 @@ interface ClaimsQueueViewProps {
   loading: boolean;
   actor: StaffPublic;
   refreshTick?: number;
+  canCreateBill?: boolean;
   onSelectClaim: (claimId: string) => void;
   onNewBill: () => void;
   onBankUpdated: () => void;
@@ -40,6 +41,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   loading,
   actor,
   refreshTick = 0,
+  canCreateBill = true,
   onNewBill,
 }) => {
   const { uiLang } = useNudi();
@@ -135,14 +137,16 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onNewBill}
-          className="hidden sm:inline-flex px-4 py-2 text-xs font-semibold text-white bg-[#0F3D5E] rounded-lg hover:bg-[#0B2E47] transition-colors items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          <FilePlus2 className="w-3.5 h-3.5" />
-          <span>{isKn ? 'ಹೊಸ ಬಿಲ್ ಸ್ವೀಕರಿಸಿ' : 'Receive New Bill'}</span>
-        </button>
+        {canCreateBill && (
+          <button
+            type="button"
+            onClick={onNewBill}
+            className="hidden sm:inline-flex px-4 py-2 text-xs font-semibold text-white bg-[#0F3D5E] rounded-lg hover:bg-[#0B2E47] transition-colors items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            <FilePlus2 className="w-3.5 h-3.5" />
+            <span>{isKn ? 'ಹೊಸ ಬಿಲ್ ಸ್ವೀಕರಿಸಿ' : 'Receive New Bill'}</span>
+          </button>
+        )}
       </div>
 
       {/* 2x2 Rounded KPI Strip (4-col on desktop) */}

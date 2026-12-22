@@ -5,11 +5,13 @@ import {
   Eye,
   EyeOff,
   Palette,
+  Pencil,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
   Trash2,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
 import {
@@ -26,6 +28,7 @@ import {
   fetchAdminDataCounts,
 } from '../services/adminDataService';
 import {
+  adminDeleteStaffMember,
   adminUpdateStaffMember,
   fetchStaffDirectory,
   isBootstrappedAdmin,
@@ -41,6 +44,11 @@ import {
 } from '../services/staffAuthService';
 import {
   ASSIGNABLE_STAFF_ROLES,
+  formatStaffRoles,
+  getDesignationOptionsForRoles,
+  getPrimaryStaffRole,
+  getStaffRoles,
+  hasAdminAccess,
   ROLE_DESIGNATION_OPTIONS,
   STAFF_ROLE_LABELS,
   StaffPublic,
@@ -64,7 +72,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   onDataCleared,
 }) => {
   const confirmAction = useConfirm();
-  const isAdmin = currentUser.role === 'admin';
+  const isAdmin = hasAdminAccess(currentUser);
   const isStrictAdmin = isAdmin && isBootstrappedAdmin(userEmail);
   const {
     allRolePrefs,
@@ -87,7 +95,6 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   const [myUsername, setMyUsername] = useState(currentUser.username);
   const [myDisplayName, setMyDisplayName] = useState(currentUser.displayName);
   const [myDepartment, setMyDepartment] = useState(currentUser.department);
-  const [myLicense, setMyLicense] = useState(currentUser.licenseNumber);
   const [savingMine, setSavingMine] = useState(false);
   const [mineMessage, setMineMessage] = useState<string | null>(null);
 
@@ -96,16 +103,25 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   const [newPassword, setNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [newDisplayName, setNewDisplayName] = useState('');
-  const [newRole, setNewRole] = useState<StaffRole>('intake');
+  const [newRoles, setNewRoles] = useState<StaffRole[]>(['intake']);
   const [newDesignation, setNewDesignation] = useState(
     ROLE_DESIGNATION_OPTIONS.intake?.[0] || ''
   );
-  const [newLicense, setNewLicense] = useState('');
   const [creatingStaff, setCreatingStaff] = useState(false);
   const [createStaffError, setCreateStaffError] = useState<string | null>(null);
   const [createStaffSuccess, setCreateStaffSuccess] = useState<string | null>(
     null
   );
+
+  // Admin-only Edit User modal state
+  const [editingMember, setEditingMember] = useState<StaffPublic | null>(null);
+  const [editUsername, setEditUsername] = useState('');
+  const [editDisplayName, setEditDisplayName] = useState('');
+  const [editRoles, setEditRoles] = useState<StaffRole[]>(['intake']);
+  const [editDesignation, setEditDesignation] = useState('');
+  const [editActive, setEditActive] = useState(true);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   // Admin-only Clear Data state
   const [dataCounts, setDataCounts] = useState<DataCollectionCounts | null>(null);
@@ -239,7 +255,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
         username: normalizeUsername(myUsername),
         displayName: myDisplayName,
         department: myDepartment,
-        licenseNumber: myLicense,
+        licenseNumber: '',
         contactPhone: '',
         existingProfile: currentUser,
       });
@@ -255,66 +271,159 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     }
   };
 
-  const handleRoleChange = async (
-    member: StaffPublic,
-    nextRole: StaffRole,
-    nextActive: boolean
-  ) => {
-    if (!isAdmin) return;
+  const toggleRoleInList = (list: StaffRole[], role: StaffRole): StaffRole[] => {
+    if (list.includes(role)) {
+      if (list.length === 1) return list; // keep at least one role
+      return list.filter((r) => r !== role);
+    }
+    return [...list, role];
+  };
+
+  const handleToggleNewRole = (role: StaffRole) => {
+    setNewRoles((prev) => {
+      const next = toggleRoleInList(prev, role);
+      const opts = getDesignationOptionsForRoles(next);
+      if (opts.length > 0 && !opts.includes(newDesignation)) {
+        setNewDesignation(opts[0]);
+      }
+      return next;
+    });
+  };
+
+  const openEditModal = (member: StaffPublic) => {
+    setEditingMember(member);
+    setEditUsername(member.username);
+    setEditDisplayName(member.displayName);
+    setEditRoles(getStaffRoles(member));
+    setEditDesignation(member.department || '');
+    setEditActive(member.active);
+    setEditError(null);
+  };
+
+  const handleToggleEditRole = (role: StaffRole) => {
+    if (
+      editingMember &&
+      editingMember.uid === currentUser.uid &&
+      role === 'admin' &&
+      editRoles.includes('admin')
+    ) {
+      return; // prevent removing own admin role
+    }
+    setEditRoles((prev) => {
+      const next = toggleRoleInList(prev, role);
+      const opts = getDesignationOptionsForRoles(next);
+      if (opts.length > 0 && !opts.includes(editDesignation)) {
+        setEditDesignation(opts[0]);
+      }
+      return next;
+    });
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin || !editingMember || savingEdit) return;
+    const cleanUser = normalizeLoginUsername(editUsername);
+    const cleanName = editDisplayName.trim();
+    if (
+      cleanUser.length < VALIDATION_LIMITS.USERNAME_MIN ||
+      cleanUser.length > VALIDATION_LIMITS.USERNAME_MAX ||
+      !VALIDATION_LIMITS.USERNAME_REGEX.test(cleanUser)
+    ) {
+      setEditError(
+        `Username must be ${VALIDATION_LIMITS.USERNAME_MIN}-${VALIDATION_LIMITS.USERNAME_MAX} characters (e.g. a 7-digit number like 1234567, or lowercase letters/numbers/._-).`
+      );
+      return;
+    }
+    if (cleanName.length < VALIDATION_LIMITS.DISPLAY_NAME_MIN) {
+      setEditError('Full Display Name must be at least 2 characters.');
+      return;
+    }
+    if (editRoles.length === 0) {
+      setEditError('Select at least one role.');
+      return;
+    }
+
+    setSavingEdit(true);
+    setEditError(null);
+    setError(null);
+    try {
+      const primaryRole = getPrimaryStaffRole(editRoles);
+      await adminUpdateStaffMember(editingMember.uid, currentUser.uid, {
+        username: cleanUser,
+        displayName: cleanName,
+        role: primaryRole,
+        roles: editRoles,
+        department: editDesignation,
+        active: editingMember.uid === currentUser.uid ? true : editActive,
+        licenseNumber: '',
+      });
+      if (editingMember.uid === currentUser.uid) {
+        onProfileUpdated({
+          ...currentUser,
+          username: cleanUser,
+          displayName: cleanName,
+          role: primaryRole,
+          roles: editRoles,
+          department: editDesignation,
+          licenseNumber: '',
+          active: true,
+        });
+      }
+      setEditingMember(null);
+      await loadDirectory();
+    } catch (err) {
+      setEditError(formatFriendlyError(err, 'Unable to update staff user.'));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleToggleActive = async (member: StaffPublic) => {
+    if (!isAdmin || member.uid === currentUser.uid) return;
     setSavingId(member.uid);
     setError(null);
-    const options = ROLE_DESIGNATION_OPTIONS[nextRole];
-    const nextDesignation =
-      options && !options.includes(member.department)
-        ? options[0]
-        : member.department;
     try {
       await adminUpdateStaffMember(member.uid, currentUser.uid, {
-        role: nextRole,
-        active: nextActive,
-        department: nextDesignation,
-        licenseNumber: member.licenseNumber,
+        roles: getStaffRoles(member),
+        active: !member.active,
+        department: member.department,
+        licenseNumber: '',
       });
       await loadDirectory();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Unable to update staff role.'
+        err instanceof Error ? err.message : 'Unable to update staff status.'
       );
     } finally {
       setSavingId(null);
     }
   };
 
-  const handleDesignationChange = async (
-    member: StaffPublic,
-    nextDesignation: string
-  ) => {
-    if (!isAdmin) return;
+  const handleDeleteMember = async (member: StaffPublic) => {
+    if (!isAdmin || member.uid === currentUser.uid) return;
+    const ok = await confirmAction({
+      tone: 'danger',
+      title: `Remove @${member.username}?`,
+      message:
+        'This will permanently remove this user from the office directory and immediately revoke their access to the portal.',
+      details: [
+        { label: 'Username', value: `@${member.username}` },
+        { label: 'Display Name', value: member.displayName },
+        { label: 'Roles', value: formatStaffRoles(member) },
+      ],
+      confirmLabel: 'Remove User',
+    });
+    if (!ok) return;
     setSavingId(member.uid);
     setError(null);
     try {
-      await adminUpdateStaffMember(member.uid, currentUser.uid, {
-        role: member.role,
-        active: member.active,
-        department: nextDesignation,
-        licenseNumber: member.licenseNumber,
-      });
+      await adminDeleteStaffMember(member.uid, currentUser.uid);
       await loadDirectory();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to update staff designation.'
-      );
+      setError(formatFriendlyError(err, 'Unable to remove user.'));
     } finally {
       setSavingId(null);
     }
-  };
-
-  const handleNewRoleChange = (nextRole: StaffRole) => {
-    setNewRole(nextRole);
-    const options = ROLE_DESIGNATION_OPTIONS[nextRole];
-    setNewDesignation(options ? options[0] : '');
   };
 
   const handleCreateStaff = async (e: React.FormEvent) => {
@@ -329,7 +438,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       !VALIDATION_LIMITS.USERNAME_REGEX.test(cleanUsername)
     ) {
       setCreateStaffError(
-        `Username must be ${VALIDATION_LIMITS.USERNAME_MIN}-${VALIDATION_LIMITS.USERNAME_MAX} characters (lowercase letters, numbers, dot, underscore, or hyphen).`
+        `Username must be ${VALIDATION_LIMITS.USERNAME_MIN}-${VALIDATION_LIMITS.USERNAME_MAX} characters (e.g. a 7-digit number like 1234567, or lowercase letters/numbers/._-).`
       );
       return;
     }
@@ -346,16 +455,23 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       setCreateStaffError('Full Display Name must be at least 2 characters.');
       return;
     }
+    if (newRoles.length === 0) {
+      setCreateStaffError('Select at least one role for the employee.');
+      return;
+    }
 
     const ok = await confirmAction({
       tone: 'save',
       title: 'Create Staff Login Account?',
       message:
-        'This will create a new staff login with the assigned role and immediately allow access to the portal.',
+        'This will create a new staff login with the assigned roles and immediately allow access to the portal.',
       details: [
         { label: 'Username', value: `@${cleanUsername}` },
         { label: 'Display Name', value: cleanName },
-        { label: 'Role', value: ROLE_LABELS[newRole] },
+        {
+          label: 'Roles',
+          value: newRoles.map((r) => ROLE_LABELS[r]).join(' · '),
+        },
         { label: 'Designation', value: newDesignation || '—' },
       ],
       confirmLabel: 'Create Login',
@@ -366,14 +482,16 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     setCreateStaffError(null);
     setCreateStaffSuccess(null);
     try {
+      const primaryRole = getPrimaryStaffRole(newRoles);
       const created = await createStaffAccountWithPassword(
         {
           username: cleanUsername,
           password: newPassword,
           displayName: cleanName,
-          role: newRole,
+          role: primaryRole,
+          roles: newRoles,
           department: newDesignation,
-          licenseNumber: newLicense,
+          licenseNumber: '',
         },
         currentUser,
         staffList
@@ -382,11 +500,10 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       setNewPassword('');
       setShowNewPassword(false);
       setNewDisplayName('');
-      setNewRole('intake');
+      setNewRoles(['intake']);
       setNewDesignation(ROLE_DESIGNATION_OPTIONS.intake?.[0] || '');
-      setNewLicense('');
       setCreateStaffSuccess(
-        `Created login @${created.username} (${ROLE_LABELS[created.role]}). Share the username and password directly with the staff member.`
+        `Created login @${created.username} (${formatStaffRoles(created)}). Share the username and password directly with the staff member.`
       );
       await loadDirectory();
     } catch (err) {
@@ -402,11 +519,14 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-6">
       <div className="pb-3 sm:pb-5 border-b border-slate-200">
         <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-snug">
-          Office Usernames &amp; Role Permissions
+          {isAdmin
+            ? 'Office Usernames & Role Permissions'
+            : 'My Profile & Display Settings'}
         </h1>
         <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-slate-500">
-          Manage your verified office username, pharmacist license credentials,
-          and colleague permissions.
+          {isAdmin
+            ? 'Manage your verified office username, staff logins, and colleague permissions.'
+            : 'View your office username, update your designation, and customize your display preferences.'}
         </p>
       </div>
 
@@ -424,7 +544,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               My Office Login Identity
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Signed in as {userEmail} · Role: {ROLE_LABELS[currentUser.role]}
+              Signed in as {userEmail} · Roles: {formatStaffRoles(currentUser)}
             </p>
           </div>
           <span className="font-mono text-xs text-teal-800">
@@ -434,7 +554,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
 
         <form
           onSubmit={handleSaveMine}
-          className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
+          className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end"
         >
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -469,22 +589,27 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
             <label className="block text-xs font-medium text-slate-700 mb-1">
               Designation
             </label>
-            {ROLE_DESIGNATION_OPTIONS[currentUser.role] ? (
+            {getDesignationOptionsForRoles(getStaffRoles(currentUser)).length >
+            0 ? (
               <select
                 value={myDepartment}
                 onChange={(e) => setMyDepartment(e.target.value)}
                 className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg"
               >
                 <option value="">Select Designation</option>
-                {ROLE_DESIGNATION_OPTIONS[currentUser.role]!.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
+                {getDesignationOptionsForRoles(getStaffRoles(currentUser)).map(
+                  (opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  )
+                )}
                 {myDepartment &&
-                  !ROLE_DESIGNATION_OPTIONS[currentUser.role]!.includes(
-                    myDepartment
-                  ) && <option value={myDepartment}>{myDepartment}</option>}
+                  !getDesignationOptionsForRoles(
+                    getStaffRoles(currentUser)
+                  ).includes(myDepartment) && (
+                    <option value={myDepartment}>{myDepartment}</option>
+                  )}
               </select>
             ) : (
               <input
@@ -497,22 +622,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               />
             )}
           </div>
-          {(isAdmin || currentUser.role === 'pharmacist') && (
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Pharmacist License #
-              </label>
-              <input
-                type="text"
-                value={myLicense}
-                onChange={(e) => setMyLicense(e.target.value)}
-                maxLength={VALIDATION_LIMITS.LICENSE_MAX}
-                className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg tabular-nums"
-              />
-            </div>
-          )}
 
-          <div className="sm:col-span-2 lg:col-span-4 flex items-center justify-between pt-2">
+          <div className="sm:col-span-3 flex items-center justify-between pt-2">
             <span className="text-xs text-emerald-700">{mineMessage || ''}</span>
             <button
               type="submit"
@@ -532,31 +643,36 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
             <Palette className="w-4 h-4 text-teal-700 shrink-0" />
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
-                Theme Colours, Fonts &amp; Sizes (All Roles)
+                {isAdmin
+                  ? 'Theme Colours, Fonts & Sizes (All Roles)'
+                  : 'My Display Colours, Fonts & Sizes'}
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Customize theme colour palette, typography font, and screen
-                text size for any role or apply across all roles.
+                {isAdmin
+                  ? 'Customize theme colour palette, typography font, and screen text size for any role or apply across all roles.'
+                  : 'Customize theme colour palette, typography font, and screen text size for your workspace.'}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Select role for theme customization"
-              value={selectedThemeRole}
-              onChange={(e) =>
-                setSelectedThemeRole(e.target.value as StaffRole)
-              }
-              className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800"
-            >
-              {ASSIGNABLE_STAFF_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
-                  {r === currentUser.role ? ' (Current Login)' : ''}
-                </option>
-              ))}
-            </select>
+            {isAdmin && (
+              <select
+                aria-label="Select role for theme customization"
+                value={selectedThemeRole}
+                onChange={(e) =>
+                  setSelectedThemeRole(e.target.value as StaffRole)
+                }
+                className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800"
+              >
+                {ASSIGNABLE_STAFF_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                    {r === currentUser.role ? ' (Current Login)' : ''}
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
               onClick={() => resetRoleTheme(selectedThemeRole)}
@@ -565,19 +681,21 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                applyToAllRoles(allRolePrefs[selectedThemeRole]);
-                setThemeAppliedMsg(
-                  'Theme colour, font, and size applied to all roles.'
-                );
-                window.setTimeout(() => setThemeAppliedMsg(null), 2500);
-              }}
-              className="px-3 py-1.5 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800"
-            >
-              Apply to All Roles
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  applyToAllRoles(allRolePrefs[selectedThemeRole]);
+                  setThemeAppliedMsg(
+                    'Theme colour, font, and size applied to all roles.'
+                  );
+                  window.setTimeout(() => setThemeAppliedMsg(null), 2500);
+                }}
+                className="px-3 py-1.5 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800"
+              >
+                Apply to All Roles
+              </button>
+            )}
           </div>
         </div>
 
@@ -740,11 +858,14 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                   spellCheck={false}
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value)}
-                  placeholder="e.g. ravi.sda"
+                  placeholder="e.g. 1234567 or ravi.sda"
                   maxLength={VALIDATION_LIMITS.USERNAME_MAX}
                   className="w-full pl-7 pr-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
                 />
               </div>
+              <p className="mt-1 text-[10px] text-slate-400">
+                Supports 7-digit employee numbers (e.g. 1234567) or names.
+              </p>
             </div>
 
             <div>
@@ -795,34 +916,47 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Role *
-              </label>
-              <select
-                value={newRole}
-                onChange={(e) => handleNewRoleChange(e.target.value as StaffRole)}
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
-              >
-                {ASSIGNABLE_STAFF_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
+            <div className="sm:col-span-2 lg:col-span-2">
+              <span className="block text-xs font-medium text-slate-700 mb-1.5">
+                Assign Roles * (select 1 or multiple for the same employee)
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {ASSIGNABLE_STAFF_ROLES.map((r) => {
+                  const checked = newRoles.includes(r);
+                  return (
+                    <label
+                      key={r}
+                      className={`flex items-center gap-2 px-2.5 py-2 text-xs rounded-lg border cursor-pointer transition-colors ${
+                        checked
+                          ? 'bg-teal-50 border-teal-700 text-teal-900 font-semibold'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => handleToggleNewRole(r)}
+                        className="accent-teal-700 w-3.5 h-3.5 rounded shrink-0"
+                      />
+                      <span className="leading-tight">{ROLE_LABELS[r]}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
                 Designation
               </label>
-              {ROLE_DESIGNATION_OPTIONS[newRole] ? (
+              {getDesignationOptionsForRoles(newRoles).length > 0 ? (
                 <select
                   value={newDesignation}
                   onChange={(e) => setNewDesignation(e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
                 >
-                  {ROLE_DESIGNATION_OPTIONS[newRole]!.map((opt) => (
+                  <option value="">Select Designation</option>
+                  {getDesignationOptionsForRoles(newRoles).map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
                     </option>
@@ -833,25 +967,11 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                   type="text"
                   value={newDesignation}
                   onChange={(e) => setNewDesignation(e.target.value)}
-                  placeholder="e.g. Office Administrator"
+                  placeholder="e.g. MIS Officer"
                   maxLength={VALIDATION_LIMITS.DEPARTMENT_MAX}
                   className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
                 />
               )}
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Pharmacist License # (Optional)
-              </label>
-              <input
-                type="text"
-                value={newLicense}
-                onChange={(e) => setNewLicense(e.target.value)}
-                placeholder="Optional"
-                maxLength={VALIDATION_LIMITS.LICENSE_MAX}
-                className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
-              />
             </div>
 
             <div className="sm:col-span-2 lg:col-span-3 flex items-center justify-end pt-1">
@@ -870,7 +990,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
         </section>
       )}
 
-      {/* Office Directory */}
+      {/* Office Directory (Admin Only) */}
+      {isAdmin && (
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-3.5 py-3 sm:px-6 sm:py-4 border-b border-slate-200 flex items-center justify-between">
           <div>
@@ -878,9 +999,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               Office Staff Directory
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              {isAdmin
-                ? 'Administrators can assign Case Worker, VERIFIER, or Office Administrator roles and choose each designation.'
-                : 'Active office staff members.'}
+              Edit users to assign multiple roles (Case Worker, VERIFIER, MIS
+              Report, Admin), update 7-digit usernames, or remove accounts.
             </p>
           </div>
           <span className="text-xs font-mono text-slate-500">
@@ -902,92 +1022,44 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                   <th className="py-2.5 px-5">Username</th>
                   <th className="py-2.5 px-3">Display Name</th>
                   <th className="py-2.5 px-3">Designation</th>
-                  {(isAdmin || currentUser.role === 'pharmacist') && (
-                    <th className="py-2.5 px-3">License #</th>
-                  )}
-                  <th className="py-2.5 px-3">Role</th>
-                  <th className="py-2.5 px-5 text-right">Status</th>
+                  <th className="py-2.5 px-3">Assigned Roles</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {staffList.map((m) => {
-                  const designationOptions = ROLE_DESIGNATION_OPTIONS[m.role];
-                  const normalizedRoleValue =
-                    m.role === 'pharmacist' ? 'casework' : m.role;
+                  const memberRoles = getStaffRoles(m);
+                  const isSelf = m.uid === currentUser.uid;
                   return (
                   <tr key={m.uid}>
-                    <td className="py-3 px-5 font-mono text-slate-900">
+                    <td className="py-3 px-5 font-mono text-slate-900 whitespace-nowrap">
                       @{m.username}
                     </td>
                     <td className="py-3 px-3 font-medium text-slate-900">
                       {m.displayName}
                     </td>
                     <td className="py-3 px-3 text-slate-600">
-                      {isAdmin && m.uid !== currentUser.uid && designationOptions ? (
-                        <select
-                          aria-label={`Designation for @${m.username}`}
-                          disabled={savingId === m.uid}
-                          value={m.department || ''}
-                          onChange={(e) =>
-                            void handleDesignationChange(m, e.target.value)
-                          }
-                          className="px-2 py-1 text-xs border border-slate-200 rounded bg-white text-slate-800 max-w-[260px]"
-                        >
-                          <option value="">Select Designation</option>
-                          {designationOptions.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                          {m.department &&
-                            !designationOptions.includes(m.department) && (
-                              <option value={m.department}>
-                                {m.department}
-                              </option>
-                            )}
-                        </select>
-                      ) : (
-                        m.department || '—'
-                      )}
+                      {m.department || '—'}
                     </td>
-                    {(isAdmin || currentUser.role === 'pharmacist') && (
-                      <td className="py-3 px-3 font-mono text-slate-600 tabular-nums">
-                        {m.licenseNumber || '—'}
-                      </td>
-                    )}
                     <td className="py-3 px-3">
-                      {isAdmin && m.uid !== currentUser.uid ? (
-                        <select
-                          aria-label={`Role for @${m.username}`}
-                          disabled={savingId === m.uid}
-                          value={normalizedRoleValue}
-                          onChange={(e) =>
-                            void handleRoleChange(
-                              m,
-                              e.target.value as StaffRole,
-                              m.active
-                            )
-                          }
-                          className="px-2 py-1 text-xs border border-slate-200 rounded bg-white"
-                        >
-                          <option value="intake">Case Worker</option>
-                          <option value="casework">VERIFIER</option>
-                          <option value="admin">Office Administrator</option>
-                        </select>
-                      ) : (
-                        <span className="text-slate-700">
-                          {ROLE_LABELS[m.role]}
-                        </span>
-                      )}
+                      <div className="flex flex-wrap gap-1">
+                        {memberRoles.map((r) => (
+                          <span
+                            key={r}
+                            className="inline-block px-2 py-0.5 text-[11px] font-medium rounded bg-slate-100 text-slate-700 whitespace-nowrap"
+                          >
+                            {ROLE_LABELS[r]}
+                          </span>
+                        ))}
+                      </div>
                     </td>
-                    <td className="py-3 px-5 text-right">
-                      {isAdmin && m.uid !== currentUser.uid ? (
+                    <td className="py-3 px-3 whitespace-nowrap">
+                      {!isSelf ? (
                         <button
                           type="button"
                           disabled={savingId === m.uid}
-                          onClick={() =>
-                            void handleRoleChange(m, m.role, !m.active)
-                          }
+                          onClick={() => void handleToggleActive(m)}
                           className={`text-xs font-medium ${
                             m.active
                               ? 'text-emerald-700 hover:underline'
@@ -997,14 +1069,32 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                           {m.active ? 'Active' : 'Suspended'}
                         </button>
                       ) : (
-                        <span
-                          className={
-                            m.active ? 'text-emerald-700' : 'text-red-700'
-                          }
-                        >
-                          {m.active ? 'Active' : 'Suspended'}
-                        </span>
+                        <span className="text-emerald-700">Active</span>
                       )}
+                    </td>
+                    <td className="py-3 px-5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={savingId === m.uid}
+                          onClick={() => openEditModal(m)}
+                          className="px-2.5 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 inline-flex items-center gap-1"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Edit</span>
+                        </button>
+                        {!isSelf && (
+                          <button
+                            type="button"
+                            disabled={savingId === m.uid}
+                            onClick={() => void handleDeleteMember(m)}
+                            className="px-2.5 py-1 text-[11px] font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 inline-flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Remove</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                   );
@@ -1014,6 +1104,197 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           </div>
         )}
       </section>
+      )}
+
+      {/* Admin Edit User Modal */}
+      {isAdmin && editingMember && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Edit user ${editingMember.username}`}
+          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Edit Staff User
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Update username, name, multiple roles, and designation.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingMember(null)}
+                aria-label="Close edit dialog"
+                className="p-1 text-slate-400 hover:text-slate-700 rounded"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="p-5 space-y-4">
+              {editError && (
+                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+                  {editError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Username (7-digit number or name) *
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-mono select-none">
+                      @
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      value={editUsername}
+                      onChange={(e) => setEditUsername(e.target.value)}
+                      placeholder="e.g. 1234567"
+                      maxLength={VALIDATION_LIMITS.USERNAME_MAX}
+                      className="w-full pl-7 pr-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Full Display Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editDisplayName}
+                    onChange={(e) => setEditDisplayName(e.target.value)}
+                    maxLength={VALIDATION_LIMITS.DISPLAY_NAME_MAX}
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Assigned Roles * (select 1 or more at a time)
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {ASSIGNABLE_STAFF_ROLES.map((r) => {
+                    const checked = editRoles.includes(r);
+                    const lockedSelfAdmin =
+                      editingMember.uid === currentUser.uid &&
+                      r === 'admin' &&
+                      checked;
+                    return (
+                      <label
+                        key={r}
+                        className={`flex items-center gap-2 px-3 py-2 text-xs rounded-lg border transition-colors ${
+                          lockedSelfAdmin
+                            ? 'bg-slate-50 border-slate-200 text-slate-500 cursor-not-allowed'
+                            : checked
+                            ? 'bg-teal-50 border-teal-700 text-teal-900 font-semibold cursor-pointer'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={lockedSelfAdmin}
+                          onChange={() => handleToggleEditRole(r)}
+                          className="accent-teal-700 w-3.5 h-3.5 rounded shrink-0"
+                        />
+                        <span>{ROLE_LABELS[r]}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Designation
+                  </label>
+                  {getDesignationOptionsForRoles(editRoles).length > 0 ? (
+                    <select
+                      value={editDesignation}
+                      onChange={(e) => setEditDesignation(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg"
+                    >
+                      <option value="">Select Designation</option>
+                      {getDesignationOptionsForRoles(editRoles).map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                      {editDesignation &&
+                        !getDesignationOptionsForRoles(editRoles).includes(
+                          editDesignation
+                        ) && (
+                          <option value={editDesignation}>
+                            {editDesignation}
+                          </option>
+                        )}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={editDesignation}
+                      onChange={(e) => setEditDesignation(e.target.value)}
+                      maxLength={VALIDATION_LIMITS.DEPARTMENT_MAX}
+                      placeholder="Enter designation"
+                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
+                    />
+                  )}
+                </div>
+
+                {editingMember.uid !== currentUser.uid && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Account Status
+                    </label>
+                    <select
+                      value={editActive ? 'active' : 'suspended'}
+                      onChange={(e) =>
+                        setEditActive(e.target.value === 'active')
+                      }
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg"
+                    >
+                      <option value="active">Active</option>
+                      <option value="suspended">Suspended</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Note: Updating the username changes how this employee appears in
+                the directory and reports. Their original sign-in credential
+                created during setup remains unchanged.
+              </p>
+
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingMember(null)}
+                  className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 disabled:opacity-60"
+                >
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Admin-Only Clear Data Control Panel */}
       {isStrictAdmin && (

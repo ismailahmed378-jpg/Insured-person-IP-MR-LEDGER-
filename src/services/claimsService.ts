@@ -34,9 +34,11 @@ import {
   formatIsoDate,
   FormularyCompliance,
   getFinancialYear,
+  getPrimaryStaffRole,
   GRIEVANCE_FORM_JSON_MAX,
   IpBankAccount,
   LineCoverageStatus,
+  normalizeAssignableRole,
   normalizeIpKey,
   PATIENT_RELATION_OPTIONS,
   PatientRelation,
@@ -212,6 +214,7 @@ export async function saveMyStaffProfile(params: {
         username: cleanUsername,
         displayName: cleanDisplayName,
         role,
+        roles: [role],
         department:
           cleanDept ||
           (isAdminEmail ? 'ESI Dispensary Administration' : 'Bill Intake Desk'),
@@ -303,36 +306,112 @@ export async function adminUpdateStaffMember(
   targetUid: string,
   adminUid: string,
   updates: {
-    role: StaffRole;
+    role?: StaffRole;
+    roles?: StaffRole[];
+    username?: string;
+    displayName?: string;
     active: boolean;
     department: string;
-    licenseNumber: string;
+    licenseNumber?: string;
   }
 ): Promise<void> {
   const path = `staffPublic/${targetUid}`;
+  const rawRoles =
+    Array.isArray(updates.roles) && updates.roles.length > 0
+      ? updates.roles
+      : updates.role
+      ? [updates.role]
+      : ['intake' as StaffRole];
+  const cleanRoles: StaffRole[] = [];
+  for (const r of rawRoles) {
+    if (
+      r === 'intake' ||
+      r === 'pharmacist' ||
+      r === 'casework' ||
+      r === 'mis_report' ||
+      r === 'admin'
+    ) {
+      const normalized = normalizeAssignableRole(r);
+      if (!cleanRoles.includes(normalized)) {
+        cleanRoles.push(normalized);
+      }
+    }
+  }
+  if (cleanRoles.length === 0) {
+    throw new Error('Select at least one role for the employee.');
+  }
+  const primaryRole = getPrimaryStaffRole(cleanRoles);
+
+  const payload: Record<string, unknown> = {
+    role: primaryRole,
+    roles: cleanRoles,
+    active: updates.active,
+    department: sanitizeStr(
+      updates.department,
+      VALIDATION_LIMITS.DEPARTMENT_MAX
+    ),
+    licenseNumber: sanitizeStr(
+      updates.licenseNumber || '',
+      VALIDATION_LIMITS.LICENSE_MAX
+    ),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (typeof updates.username === 'string') {
+    const cleanUser = updates.username.trim().toLowerCase().replace(/^@+/, '');
+    if (
+      cleanUser.length < VALIDATION_LIMITS.USERNAME_MIN ||
+      cleanUser.length > VALIDATION_LIMITS.USERNAME_MAX ||
+      !VALIDATION_LIMITS.USERNAME_REGEX.test(cleanUser)
+    ) {
+      throw new Error(
+        `Username must be ${VALIDATION_LIMITS.USERNAME_MIN}-${VALIDATION_LIMITS.USERNAME_MAX} characters (e.g. a 7-digit number or lowercase letters/numbers/._-).`
+      );
+    }
+    payload.username = cleanUser;
+  }
+
+  if (typeof updates.displayName === 'string') {
+    const cleanName = sanitizeStr(
+      updates.displayName,
+      VALIDATION_LIMITS.DISPLAY_NAME_MAX
+    );
+    if (cleanName.length < VALIDATION_LIMITS.DISPLAY_NAME_MIN) {
+      throw new Error('Full Display Name must be at least 2 characters.');
+    }
+    payload.displayName = cleanName;
+  }
+
   try {
-    await updateDoc(doc(db, 'staffPublic', targetUid), {
-      role: updates.role,
-      active: updates.active,
-      department: sanitizeStr(
-        updates.department,
-        VALIDATION_LIMITS.DEPARTMENT_MAX
-      ),
-      licenseNumber: sanitizeStr(
-        updates.licenseNumber,
-        VALIDATION_LIMITS.LICENSE_MAX
-      ),
-      updatedAt: serverTimestamp(),
-    });
-    if (updates.role === 'admin') {
+    await updateDoc(doc(db, 'staffPublic', targetUid), payload);
+    if (cleanRoles.includes('admin')) {
       await setDoc(doc(db, 'admins', targetUid), {
         uid: targetUid,
         grantedBy: adminUid,
         createdAt: serverTimestamp(),
       });
+    } else if (targetUid !== adminUid) {
+      await deleteDoc(doc(db, 'admins', targetUid)).catch(() => {});
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function adminDeleteStaffMember(
+  targetUid: string,
+  adminUid: string
+): Promise<void> {
+  if (targetUid === adminUid) {
+    throw new Error('You cannot remove your own Administrator account.');
+  }
+  const path = `staffPublic/${targetUid}`;
+  try {
+    await deleteDoc(doc(db, 'staffPublic', targetUid));
+    await deleteDoc(doc(db, 'staffPrivate', targetUid)).catch(() => {});
+    await deleteDoc(doc(db, 'admins', targetUid)).catch(() => {});
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
