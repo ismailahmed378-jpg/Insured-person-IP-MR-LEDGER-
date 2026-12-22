@@ -91,6 +91,8 @@ export async function exportBillReportToExcel(
       'Sent to DC Bill Date',
       'Sent to DC Bill (Statement) Date',
       'Forwarded to Payment Date',
+      'Objection Date',
+      'Objection Reason',
       'Received By',
       'Pharmacist',
     ],
@@ -139,6 +141,12 @@ export async function exportBillReportToExcel(
           ? formatIsoTimestampDdMmYyyy(c.forwardedToPaymentAtIso)
           : '—'
       ),
+      safeExcelCell(
+        c.objectionRaisedAtIso
+          ? formatIsoTimestampDdMmYyyy(c.objectionRaisedAtIso)
+          : '—'
+      ),
+      safeExcelCell(c.objectionReason || '—'),
       safeExcelCell(`@${c.receivedByUsername}`),
       safeExcelCell(
         c.pharmacistUsername ? `@${c.pharmacistUsername}` : 'Pending'
@@ -603,6 +611,9 @@ export async function exportBillReportToPdf(
             : '',
           c.forwardedToPaymentAtIso
             ? `Pay: ${formatIsoTimestampDdMmYyyy(c.forwardedToPaymentAtIso)}`
+            : '',
+          c.objectionRaisedAtIso
+            ? `Obj: ${formatIsoTimestampDdMmYyyy(c.objectionRaisedAtIso)}`
             : '',
         ]
           .filter(Boolean)

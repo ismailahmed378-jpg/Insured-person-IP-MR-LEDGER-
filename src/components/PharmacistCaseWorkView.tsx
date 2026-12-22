@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
@@ -27,6 +28,7 @@ import { useLiveCalendar } from '../hooks/useLiveCalendar';
 import { formatFriendlyError } from '../lib/firebase';
 import {
   forwardClaimsToPayment,
+  raiseBillObjections,
   sendClaimsToVerify,
 } from '../services/claimsService';
 import {
@@ -55,6 +57,7 @@ import {
   toSlashDate,
 } from '../types/claims';
 import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
+import { BillObjectionModal } from './BillObjectionModal';
 import { PaperSizeOption } from '../services/reportExportService';
 import {
   buildPrintPageStyle,
@@ -777,6 +780,14 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
   const [sendingToVerify, setSendingToVerify] = useState(false);
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
   const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [justObjectedIds, setJustObjectedIds] = useState<Set<string>>(
+    new Set()
+  );
+  const [objectionTargetClaims, setObjectionTargetClaims] = useState<
+    ReimbursementClaim[]
+  >([]);
+  const [submittingObjection, setSubmittingObjection] = useState(false);
+  const [objectionError, setObjectionError] = useState<string | null>(null);
   const [focusedAboveBill, setFocusedAboveBill] = useState<{
     claim: ReimbursementClaim;
     dcBill?: DcBillRecord;
@@ -1091,12 +1102,19 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
       return (
         c.status === 'settled' ||
         c.status === 'rejected' ||
+        Boolean(c.isObjected) ||
+        justObjectedIds.has(c.id) ||
         Boolean(c.forwardedToPayment) ||
         justForwardedToPaymentIds.has(c.id) ||
         savedDcBillClaimIds.has(c.id)
       );
     },
-    [activeDcBillId, justForwardedToPaymentIds, savedDcBillClaimIds]
+    [
+      activeDcBillId,
+      justForwardedToPaymentIds,
+      justObjectedIds,
+      savedDcBillClaimIds,
+    ]
   );
 
   const belowLimitClaims = useMemo(() => {
@@ -1265,6 +1283,43 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
       );
     } finally {
       setSendingToVerify(false);
+    }
+  };
+
+  const handleConfirmIncomingObjection = async (reason: string) => {
+    if (objectionTargetClaims.length === 0 || submittingObjection) return;
+    setSubmittingObjection(true);
+    setObjectionError(null);
+    const targets = [...objectionTargetClaims];
+    try {
+      const { count, raisedAtIso } = await raiseBillObjections({
+        claims: targets,
+        reason,
+        actor,
+      });
+      const ids = targets.map((c) => c.id);
+      const dateLabel = formatIsoTimestampDdMmYyyy(raisedAtIso);
+      setJustObjectedIds((prev) => {
+        const next = new Set(prev);
+        for (const id of ids) next.add(id);
+        return next;
+      });
+      setIncomingSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const id of ids) next.delete(id);
+        return next;
+      });
+      setObjectionTargetClaims([]);
+      setVerifyNotice(
+        `Raised objection on ${count} bill${count === 1 ? '' : 's'} on ${dateLabel}. Returned to Bill Receive → Objection Bills.`
+      );
+      onCaseMutated();
+    } catch (err) {
+      setObjectionError(
+        formatFriendlyError(err, 'Unable to raise bill objection.')
+      );
+    } finally {
+      setSubmittingObjection(false);
     }
   };
 
@@ -4505,6 +4560,19 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
           onCaseMutated={onCaseMutated}
           optimisticVerifyIds={justSentToVerifyIds}
           optimisticForwardedIds={justForwardedToPaymentIds}
+          optimisticObjectedIds={justObjectedIds}
+          onObjectedClaims={(ids) => {
+            setJustObjectedIds((prev) => {
+              const next = new Set(prev);
+              for (const id of ids) next.add(id);
+              return next;
+            });
+            setIncomingSelectedIds((prev) => {
+              const next = new Set(prev);
+              for (const id of ids) next.delete(id);
+              return next;
+            });
+          }}
           savedDcBillClaimIds={savedDcBillClaimIds}
           onForwardedToDcBill={(slab, forwardedIds) => {
             if (forwardedIds && forwardedIds.length > 0) {
@@ -4656,6 +4724,18 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     <button
                       type="button"
                       disabled={sendingToVerify}
+                      onClick={() => {
+                        setObjectionError(null);
+                        setObjectionTargetClaims([...visibleIncomingSelected]);
+                      }}
+                      className="px-3 py-1.5 text-xs font-semibold text-white bg-rose-700 rounded-lg hover:bg-rose-800 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>Objection</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sendingToVerify}
                       onClick={() => void handleSendSelectedToVerify()}
                       className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
                     >
@@ -4728,6 +4808,9 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                           Claim (Rs.)
                         </th>
                         <th className="py-2 px-3 whitespace-nowrap">Status</th>
+                        <th className="py-2 px-3 text-right whitespace-nowrap">
+                          Action
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -4823,6 +4906,23 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                             >
                               {STATUS_LABELS[c.status] || c.status}
                             </td>
+                            <td
+                              className="py-2 px-3 text-right whitespace-nowrap"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setObjectionError(null);
+                                  setObjectionTargetClaims([c]);
+                                }}
+                                title="Raise bill objection and return to Bill Receive"
+                                className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
+                              >
+                                <AlertTriangle className="w-3 h-3" />
+                                <span>Objection</span>
+                              </button>
+                            </td>
                           </tr>
                         );
                       })}
@@ -4833,6 +4933,21 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             </div>
           )}
         </section>
+      )}
+
+      {objectionTargetClaims.length > 0 && (
+        <BillObjectionModal
+          claims={objectionTargetClaims}
+          submitting={submittingObjection}
+          error={objectionError}
+          onConfirm={(reason) => void handleConfirmIncomingObjection(reason)}
+          onClose={() => {
+            if (!submittingObjection) {
+              setObjectionTargetClaims([]);
+              setObjectionError(null);
+            }
+          }}
+        />
       )}
 
       {/* Compact Action & Nudi 6.0 Kannada Version Toolbar */}

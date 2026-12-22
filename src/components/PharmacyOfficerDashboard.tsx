@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -9,6 +10,7 @@ import {
 import { useConfirm } from '../contexts/ConfirmContext';
 import { formatFriendlyError } from '../lib/firebase';
 import {
+  raiseBillObjections,
   sendClaimsToDcBill,
   sendClaimsToStatement,
 } from '../services/claimsService';
@@ -20,6 +22,7 @@ import {
   ReimbursementClaim,
   StaffPublic,
 } from '../types/claims';
+import { BillObjectionModal } from './BillObjectionModal';
 
 export type DcSlabMode = 'below_10000' | 'above_10000';
 type VerifyFilter = 'all' | 'below_10000' | 'above_10000';
@@ -37,6 +40,8 @@ interface PharmacyOfficerDashboardProps {
   onSentToStatement?: (slab: DcSlabMode) => void;
   optimisticVerifyIds?: Set<string>;
   optimisticForwardedIds?: Set<string>;
+  optimisticObjectedIds?: Set<string>;
+  onObjectedClaims?: (ids: string[]) => void;
   savedDcBillClaimIds?: Set<string>;
 }
 
@@ -58,6 +63,8 @@ export const PharmacyOfficerDashboard: React.FC<
   onSentToStatement,
   optimisticVerifyIds,
   optimisticForwardedIds,
+  optimisticObjectedIds,
+  onObjectedClaims,
   savedDcBillClaimIds,
 }) => {
   const confirmAction = useConfirm();
@@ -83,6 +90,11 @@ export const PharmacyOfficerDashboard: React.FC<
   const [sendingToStmt, setSendingToStmt] = useState(false);
   const [stmtNotice, setStmtNotice] = useState<string | null>(null);
   const [stmtError, setStmtError] = useState<string | null>(null);
+  const [objectionTargetClaims, setObjectionTargetClaims] = useState<
+    ReimbursementClaim[]
+  >([]);
+  const [submittingObjection, setSubmittingObjection] = useState(false);
+  const [objectionError, setObjectionError] = useState<string | null>(null);
 
   const stats = useMemo(() => {
     const awaitingClaims: ReimbursementClaim[] = [];
@@ -97,6 +109,9 @@ export const PharmacyOfficerDashboard: React.FC<
     let awaitingClaimedSum = 0;
 
     for (const c of claims) {
+      if (c.isObjected || optimisticObjectedIds?.has(c.id)) {
+        continue;
+      }
       const isAlreadyForwardedToPayment =
         Boolean(c.forwardedToPayment) ||
         Boolean(optimisticForwardedIds?.has(c.id)) ||
@@ -187,6 +202,7 @@ export const PharmacyOfficerDashboard: React.FC<
     justSentToStmtIds,
     optimisticVerifyIds,
     optimisticForwardedIds,
+    optimisticObjectedIds,
     savedDcBillClaimIds,
   ]);
 
@@ -386,6 +402,44 @@ export const PharmacyOfficerDashboard: React.FC<
       );
     } finally {
       setSendingToStmt(false);
+    }
+  };
+
+  const handleConfirmObjection = async (reason: string) => {
+    if (objectionTargetClaims.length === 0 || submittingObjection) return;
+    setSubmittingObjection(true);
+    setObjectionError(null);
+    const targets = [...objectionTargetClaims];
+    try {
+      const { count, raisedAtIso } = await raiseBillObjections({
+        claims: targets,
+        reason,
+        actor,
+      });
+      const targetIds = targets.map((c) => c.id);
+      const dateLabel = formatIsoTimestampDdMmYyyy(raisedAtIso);
+      onObjectedClaims?.(targetIds);
+      setSelectedVerifyIds((prev) => {
+        const next = new Set(prev);
+        for (const id of targetIds) next.delete(id);
+        return next;
+      });
+      setSelectedStmtIds((prev) => {
+        const next = new Set(prev);
+        for (const id of targetIds) next.delete(id);
+        return next;
+      });
+      setObjectionTargetClaims([]);
+      setForwardNotice(
+        `Raised objection on ${count} bill${count === 1 ? '' : 's'} on ${dateLabel}. Returned to Bill Receive → Objection Bills.`
+      );
+      onCaseMutated();
+    } catch (err) {
+      setObjectionError(
+        formatFriendlyError(err, 'Unable to raise bill objection.')
+      );
+    } finally {
+      setSubmittingObjection(false);
     }
   };
 
@@ -636,6 +690,18 @@ export const PharmacyOfficerDashboard: React.FC<
               <button
                 type="button"
                 disabled={forwarding}
+                onClick={() => {
+                  setObjectionError(null);
+                  setObjectionTargetClaims([...visibleSelectedVerify]);
+                }}
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-rose-700 rounded-lg hover:bg-rose-800 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Objection</span>
+              </button>
+              <button
+                type="button"
+                disabled={forwarding}
                 onClick={() => void handleForwardToDcBill()}
                 className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
               >
@@ -705,6 +771,9 @@ export const PharmacyOfficerDashboard: React.FC<
                     Claim (Rs.)
                   </th>
                   <th className="py-2 px-3 whitespace-nowrap">Status</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">
+                    Action
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -793,6 +862,23 @@ export const PharmacyOfficerDashboard: React.FC<
                         className="py-2 px-3 cursor-pointer text-slate-700 whitespace-nowrap"
                       >
                         {getClaimDisplayStatus(c, savedDcBillClaimIds)}
+                      </td>
+                      <td
+                        className="py-2 px-3 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setObjectionError(null);
+                            setObjectionTargetClaims([c]);
+                          }}
+                          title="Raise bill objection and return to Bill Receive"
+                          className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
+                        >
+                          <AlertTriangle className="w-3 h-3" />
+                          <span>Objection</span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -899,6 +985,18 @@ export const PharmacyOfficerDashboard: React.FC<
               <button
                 type="button"
                 disabled={sendingToStmt}
+                onClick={() => {
+                  setObjectionError(null);
+                  setObjectionTargetClaims([...visibleSelectedStmt]);
+                }}
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-rose-700 rounded-lg hover:bg-rose-800 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Objection</span>
+              </button>
+              <button
+                type="button"
+                disabled={sendingToStmt}
                 onClick={() => void handleSendToStatement()}
                 className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
               >
@@ -970,6 +1068,9 @@ export const PharmacyOfficerDashboard: React.FC<
                     Claim (Rs.)
                   </th>
                   <th className="py-2 px-3 whitespace-nowrap">Status</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">
+                    Action
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1059,6 +1160,23 @@ export const PharmacyOfficerDashboard: React.FC<
                       >
                         {getClaimDisplayStatus(c, savedDcBillClaimIds)}
                       </td>
+                      <td
+                        className="py-2 px-3 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setObjectionError(null);
+                            setObjectionTargetClaims([c]);
+                          }}
+                          title="Raise bill objection and return to Bill Receive"
+                          className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
+                        >
+                          <AlertTriangle className="w-3 h-3" />
+                          <span>Objection</span>
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -1067,6 +1185,21 @@ export const PharmacyOfficerDashboard: React.FC<
           </div>
         )}
       </div>
+
+      {objectionTargetClaims.length > 0 && (
+        <BillObjectionModal
+          claims={objectionTargetClaims}
+          submitting={submittingObjection}
+          error={objectionError}
+          onConfirm={(reason) => void handleConfirmObjection(reason)}
+          onClose={() => {
+            if (!submittingObjection) {
+              setObjectionTargetClaims([]);
+              setObjectionError(null);
+            }
+          }}
+        />
+      )}
     </section>
   );
 };

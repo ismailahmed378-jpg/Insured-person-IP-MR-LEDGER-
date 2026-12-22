@@ -1353,7 +1353,9 @@ export async function sendClaimToCasework(params: {
 
   try {
     const batch = writeBatch(db);
-    batch.update(doc(db, 'claims', claimId), {
+    const wasObjected = Boolean(params.claim.isObjected);
+    const nowIso = new Date().toISOString();
+    const updatePayload: Record<string, unknown> = {
       sentToCasework: true,
       assignedCaseworkUid: validTarget ? validTarget.uid : '',
       assignedCaseworkUsername: sanitizeStr(
@@ -1364,9 +1366,14 @@ export async function sendClaimToCasework(params: {
         validTarget?.displayName || '',
         VALIDATION_LIMITS.DISPLAY_NAME_MAX
       ),
-      sentToCaseworkAtIso: new Date().toISOString(),
+      sentToCaseworkAtIso: nowIso,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (wasObjected) {
+      updatePayload.isObjected = false;
+      updatePayload.objectionResolvedAtIso = nowIso;
+    }
+    batch.update(doc(db, 'claims', claimId), updatePayload);
 
     const logRef = doc(collection(db, 'claims', claimId, 'auditLogs'));
     batch.set(logRef, {
@@ -1376,9 +1383,13 @@ export async function sendClaimToCasework(params: {
       actorUsername: safeActor.username,
       actorName: safeActor.displayName,
       summary: sanitizeStr(
-        validTarget
-          ? `Sent bill ${params.claim.serialNumber} to Pharmacist Case Work login @${validTarget.username} (${validTarget.displayName})`
-          : `Sent bill ${params.claim.serialNumber} to Pharmacist Case Work queue`,
+        wasObjected
+          ? validTarget
+            ? `Cleared objection and re-sent bill ${params.claim.serialNumber} to VERIFIER login @${validTarget.username} (${validTarget.displayName})`
+            : `Cleared objection and re-sent bill ${params.claim.serialNumber} to VERIFIER queue`
+          : validTarget
+            ? `Sent bill ${params.claim.serialNumber} to Pharmacist Case Work login @${validTarget.username} (${validTarget.displayName})`
+            : `Sent bill ${params.claim.serialNumber} to Pharmacist Case Work queue`,
         VALIDATION_LIMITS.SUMMARY_MAX
       ),
       createdAt: serverTimestamp(),
@@ -1387,6 +1398,93 @@ export async function sendClaimToCasework(params: {
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
+  }
+}
+
+export async function raiseBillObjections(params: {
+  claims: ReimbursementClaim[];
+  reason: string;
+  actor: StaffPublic;
+}): Promise<{ count: number; raisedAtIso: string }> {
+  const uniqueClaims = Array.from(
+    new Map(params.claims.map((c) => [c.id, c])).values()
+  ).filter(
+    (c) =>
+      c.id &&
+      VALIDATION_LIMITS.ID_REGEX.test(c.id) &&
+      c.status !== 'settled' &&
+      c.status !== 'rejected' &&
+      !c.forwardedToPayment
+  );
+
+  if (uniqueClaims.length === 0) {
+    throw new Error('No eligible bills selected for objection.');
+  }
+
+  const cleanReason = sanitizeStr(
+    params.reason,
+    VALIDATION_LIMITS.OBJECTION_REASON_MAX
+  );
+  if (cleanReason.length < 2) {
+    throw new Error('Please enter an objection reason (minimum 2 characters).');
+  }
+
+  const safeActor = getSafeActor(params.actor);
+  const raisedAtIso = new Date().toISOString();
+  const slabNote = (c: ReimbursementClaim) =>
+    (Number(c.claimedAmount) || 0) > 10000 ||
+    (Number(c.approvedAmount) || 0) > 10000
+      ? 'Above Rs. 10,000'
+      : 'Rs. 10,000 & Below';
+
+  // Firestore writeBatch limit is 500 ops; 2 ops per claim => chunk by 200
+  const CHUNK_SIZE = 200;
+  try {
+    for (let i = 0; i < uniqueClaims.length; i += CHUNK_SIZE) {
+      const chunk = uniqueClaims.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const claim of chunk) {
+        batch.update(doc(db, 'claims', claim.id), {
+          status: 'received',
+          isObjected: true,
+          objectionReason: cleanReason,
+          objectionRaisedAtIso: raisedAtIso,
+          objectionRaisedByUid: safeActor.uid,
+          objectionRaisedByUsername: safeActor.username,
+          objectionRaisedByName: safeActor.displayName,
+          sentToCasework: false,
+          assignedCaseworkUid: '',
+          assignedCaseworkUsername: '',
+          assignedCaseworkName: '',
+          sentToVerify: false,
+          sentToDcBill: false,
+          sentToStatement: false,
+          updatedAt: serverTimestamp(),
+        });
+
+        const logRef = doc(collection(db, 'claims', claim.id, 'auditLogs'));
+        batch.set(logRef, {
+          claimId: claim.id,
+          action: 'bill_objected' as AuditAction,
+          actorUid: safeActor.uid,
+          actorUsername: safeActor.username,
+          actorName: safeActor.displayName,
+          summary: sanitizeStr(
+            `Objection on bill ${claim.serialNumber} (${slabNote(claim)}): ${cleanReason}`,
+            VALIDATION_LIMITS.SUMMARY_MAX
+          ),
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+    return { count: uniqueClaims.length, raisedAtIso };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.UPDATE,
+      `claims/${uniqueClaims[0].id}`
+    );
   }
 }
 

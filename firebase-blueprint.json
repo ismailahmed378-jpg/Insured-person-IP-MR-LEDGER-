@@ -429,6 +429,33 @@
           "type": "string",
           "maxLength": 40
         },
+        "isObjected": {
+          "type": "boolean"
+        },
+        "objectionReason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "objectionRaisedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "objectionRaisedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "objectionRaisedByUsername": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "objectionRaisedByName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "objectionResolvedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
         "pharmacistUid": {
           "type": "string",
           "maxLength": 128
@@ -609,7 +636,8 @@
             "statement_certified",
             "claim_settled",
             "claim_rejected",
-            "claim_reopened"
+            "claim_reopened",
+            "bill_objected"
           ]
         },
         "actorUid": {

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   FileText,
   Landmark,
   Lock,
@@ -25,6 +26,7 @@ import {
   BillType,
   computeNextGrievanceRefNumber,
   createDefaultGrievanceFormData,
+  formatIsoTimestampDdMmYyyy,
   formatRs,
   formatSerialWithShortFy,
   GrievanceCellFormData,
@@ -121,6 +123,9 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
   const [showReceivedPrintModal, setShowReceivedPrintModal] = useState(false);
   const [justSentIds, setJustSentIds] = useState<Set<string>>(() => new Set());
+  const [objectionSlabFilter, setObjectionSlabFilter] = useState<
+    'all' | 'below_10000' | 'above_10000'
+  >('all');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,13 +172,14 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     return [...caseworkers, ...pharmacists];
   }, [staffDirectory]);
 
-  // Once a bill is sent to VERIFIER, hide it from the bottom list in Bill Receive
-  // (it remains visible in Dashboard, VERIFIER, and MIS REPORT).
+  // Once a bill is sent to VERIFIER or returned as Objection, hide it from the fresh pending list in Bill Receive
+  // (objected bills appear in the dedicated Objection Bills section below).
   const pendingIntakeClaims = useMemo(
     () =>
       existingClaims.filter(
         (c) =>
           !justSentIds.has(c.id) &&
+          !c.isObjected &&
           !c.sentToCasework &&
           !c.assignedCaseworkUsername &&
           !c.pharmacistUsername &&
@@ -181,6 +187,39 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       ),
     [existingClaims, justSentIds]
   );
+
+  const objectedIntakeClaims = useMemo(
+    () =>
+      existingClaims.filter(
+        (c) =>
+          !justSentIds.has(c.id) &&
+          Boolean(c.isObjected) &&
+          c.status === 'received'
+      ),
+    [existingClaims, justSentIds]
+  );
+
+  const objectedBelowCount = useMemo(
+    () =>
+      objectedIntakeClaims.filter(
+        (c) =>
+          (Number(c.claimedAmount) || 0) <= 10000 &&
+          (Number(c.approvedAmount) || 0) <= 10000
+      ).length,
+    [objectedIntakeClaims]
+  );
+
+  const objectedAboveCount = objectedIntakeClaims.length - objectedBelowCount;
+
+  const filteredObjectedClaims = useMemo(() => {
+    if (objectionSlabFilter === 'all') return objectedIntakeClaims;
+    return objectedIntakeClaims.filter((c) => {
+      const above =
+        (Number(c.claimedAmount) || 0) > 10000 ||
+        (Number(c.approvedAmount) || 0) > 10000;
+      return objectionSlabFilter === 'above_10000' ? above : !above;
+    });
+  }, [objectedIntakeClaims, objectionSlabFilter]);
 
   const matchedBank = useMemo(() => {
     const trimmed = insuredNumber.trim();
@@ -1345,6 +1384,226 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                               Locked
                             </span>
                           )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Separate Objection Bills Section — Returned from VERIFIER */}
+      <section
+        aria-label="Objection Bills"
+        className="bg-white border border-rose-200 rounded-xl overflow-hidden mb-4 sm:mb-10"
+      >
+        <div className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 bg-rose-50/70 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-sm font-semibold text-rose-950 flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-rose-700 shrink-0" />
+              <span>Objection Bills ({objectedIntakeClaims.length})</span>
+            </h2>
+            <p className="mt-0.5 text-[11px] sm:text-xs text-rose-900/80">
+              Bills returned by VERIFIER with an objection reason (≤ Rs. 10,000
+              and &gt; Rs. 10,000). Open to correct details, then re-send to
+              VERIFIER.
+            </p>
+          </div>
+          <div className="inline-flex items-center p-0.5 bg-white border border-rose-200 rounded-lg shrink-0">
+            <button
+              type="button"
+              onClick={() => setObjectionSlabFilter('all')}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                objectionSlabFilter === 'all'
+                  ? 'bg-rose-700 text-white'
+                  : 'text-slate-600 hover:bg-rose-50'
+              }`}
+            >
+              All ({objectedIntakeClaims.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setObjectionSlabFilter('below_10000')}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                objectionSlabFilter === 'below_10000'
+                  ? 'bg-teal-700 text-white'
+                  : 'text-slate-600 hover:bg-rose-50'
+              }`}
+            >
+              ≤ Rs. 10,000 ({objectedBelowCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setObjectionSlabFilter('above_10000')}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                objectionSlabFilter === 'above_10000'
+                  ? 'bg-amber-700 text-white'
+                  : 'text-slate-600 hover:bg-rose-50'
+              }`}
+            >
+              &gt; Rs. 10,000 ({objectedAboveCount})
+            </button>
+          </div>
+        </div>
+
+        {filteredObjectedClaims.length === 0 ? (
+          <div className="p-6 text-center text-xs text-slate-500">
+            {objectedIntakeClaims.length === 0
+              ? 'No objection bills returned from VERIFIER.'
+              : 'No objection bills in the selected amount slab.'}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-medium">
+                  <th className="py-2.5 px-3 whitespace-nowrap">S.No / Date</th>
+                  <th className="py-2.5 px-3">Insured Person (IP)</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">IP Number</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">Slab</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                    Claim (Rs.)
+                  </th>
+                  <th className="py-2.5 px-3 min-w-[200px]">
+                    Objection Reason
+                  </th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">
+                    Objected By / Date
+                  </th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-rose-100">
+                {filteredObjectedClaims.map((c) => {
+                  const above =
+                    (Number(c.claimedAmount) || 0) > 10000 ||
+                    (Number(c.approvedAmount) || 0) > 10000;
+                  const canResend =
+                    c.receivedByUid === actor.uid ||
+                    isReviewerRole(actor.role);
+                  const allowDelete = canDeleteClaim(c);
+                  const isConfirming = confirmDeleteId === c.id;
+                  const isDeleting = deletingId === c.id;
+
+                  return (
+                    <tr
+                      key={`obj-${c.id}`}
+                      onClick={() => onOpenClaim(c.id)}
+                      className="hover:bg-rose-50/40 cursor-pointer transition-colors"
+                    >
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="font-mono font-semibold text-rose-800">
+                          {c.serialNumber}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500">
+                          {c.receivedDate}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-medium text-slate-900">
+                          {c.insuredFullName}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500">
+                          {c.mobileNumber || '—'}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-slate-900 whitespace-nowrap">
+                        {c.insuredNumber}
+                      </td>
+                      <td
+                        className={`py-2.5 px-3 whitespace-nowrap font-semibold text-[11px] ${
+                          above ? 'text-amber-800' : 'text-teal-800'
+                        }`}
+                      >
+                        {above ? '> Rs. 10,000' : '≤ Rs. 10,000'}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono font-semibold text-slate-900 whitespace-nowrap">
+                        {formatRs(c.claimedAmount)}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <p className="text-rose-900 font-medium leading-snug max-w-[300px] whitespace-normal">
+                          {c.objectionReason || '—'}
+                        </p>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="text-[11px] font-mono text-slate-700">
+                          {c.objectionRaisedAtIso
+                            ? formatIsoTimestampDdMmYyyy(c.objectionRaisedAtIso)
+                            : '—'}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {c.objectionRaisedByUsername
+                            ? `@${c.objectionRaisedByUsername}`
+                            : '—'}
+                        </div>
+                      </td>
+                      <td
+                        className="py-2.5 px-3 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center gap-1.5">
+                          {canResend && (
+                            <button
+                              type="button"
+                              disabled={sendingCaseworkId === c.id}
+                              onClick={() => void handleSendRowToCasework(c)}
+                              title="Clear objection and re-send bill to VERIFIER"
+                              className="px-2 py-1 text-[11px] font-semibold text-white bg-teal-700 rounded hover:bg-teal-800 inline-flex items-center gap-1 disabled:opacity-60"
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>
+                                {sendingCaseworkId === c.id
+                                  ? 'Sending...'
+                                  : 'Re-send to VERIFIER'}
+                              </span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openReceiptForClaim(c)}
+                            title="Print A7 Acknowledgement Receipt"
+                            className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-100 inline-flex items-center gap-1"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>A7</span>
+                          </button>
+                          {allowDelete &&
+                            (isConfirming ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={() => void handleDeleteWrongBill(c)}
+                                  className="px-2.5 py-1 text-[11px] font-medium text-white bg-red-600 rounded hover:bg-red-700 disabled:opacity-60"
+                                >
+                                  {isDeleting
+                                    ? 'Deleting...'
+                                    : 'Confirm Delete'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="px-2 py-1 text-[11px] font-medium text-slate-600 bg-white border border-slate-200 rounded hover:bg-slate-50"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(c.id)}
+                                className="px-2 py-1 text-[11px] font-medium text-red-700 bg-red-50 border border-red-200 rounded hover:bg-red-100 inline-flex items-center gap-1"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Delete</span>
+                              </button>
+                            ))}
                         </div>
                       </td>
                     </tr>

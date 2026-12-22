@@ -179,7 +179,8 @@ export type AuditAction =
   | 'statement_certified'
   | 'claim_settled'
   | 'claim_rejected'
-  | 'claim_reopened';
+  | 'claim_reopened'
+  | 'bill_objected';
 
 export const ATTACHMENT_OPTIONS = [
   'Original Receipt',
@@ -247,6 +248,7 @@ export const VALIDATION_LIMITS = {
   MEDICATION_MAX: 140,
   DOSAGE_MAX: 80,
   PHARMACIST_NOTE_MAX: 300,
+  OBJECTION_REASON_MAX: 500,
   SUMMARY_MAX: 300,
 } as const;
 
@@ -334,6 +336,13 @@ export interface ReimbursementClaim {
   forwardedToPaymentAtIso?: string;
   forwardedToPaymentByUid?: string;
   forwardedToPaymentByUsername?: string;
+  isObjected?: boolean;
+  objectionReason?: string;
+  objectionRaisedAtIso?: string;
+  objectionRaisedByUid?: string;
+  objectionRaisedByUsername?: string;
+  objectionRaisedByName?: string;
+  objectionResolvedAtIso?: string;
   pharmacistUid: string;
   pharmacistUsername: string;
   pharmacistName: string;
@@ -397,11 +406,17 @@ export function isClaimSentForPayment(
 }
 
 export function getClaimDisplayStatus(
-  claim: Pick<ReimbursementClaim, 'id' | 'status' | 'forwardedToPayment'>,
+  claim: Pick<
+    ReimbursementClaim,
+    'id' | 'status' | 'forwardedToPayment' | 'isObjected'
+  >,
   sentInDcBillIds?: Set<string>
 ): string {
   if (claim.status === 'settled' || claim.status === 'rejected') {
     return STATUS_LABELS[claim.status];
+  }
+  if (claim.isObjected) {
+    return 'Objection — Returned to Bill Receive';
   }
   if (
     Boolean(claim.forwardedToPayment) ||

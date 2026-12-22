@@ -193,6 +193,7 @@ service cloud.firestore {
           'sentToDcBill', 'sentToDcBillAtIso', 'sentToDcBillByUid', 'sentToDcBillByUsername',
           'sentToStatement', 'sentToStatementAtIso', 'sentToStatementByUid', 'sentToStatementByUsername',
           'forwardedToPayment', 'forwardedToPaymentAtIso', 'forwardedToPaymentByUid', 'forwardedToPaymentByUsername',
+          'isObjected', 'objectionReason', 'objectionRaisedAtIso', 'objectionRaisedByUid', 'objectionRaisedByUsername', 'objectionRaisedByName', 'objectionResolvedAtIso',
           'pharmacistUid', 'pharmacistUsername', 'pharmacistName',
           'pharmacistLicense', 'pharmacistStatement', 'formularyCompliance',
           'recommendation', 'isCertified', 'certifiedAtIso', 'createdAt', 'updatedAt'
@@ -232,7 +233,14 @@ service cloud.firestore {
         isOptBool(data, 'forwardedToPayment') &&
         isOptStr(data, 'forwardedToPaymentAtIso', 40) &&
         isOptId(data, 'forwardedToPaymentByUid') &&
-        isOptStr(data, 'forwardedToPaymentByUsername', 40);
+        isOptStr(data, 'forwardedToPaymentByUsername', 40) &&
+        isOptBool(data, 'isObjected') &&
+        isOptStr(data, 'objectionReason', 500) &&
+        isOptStr(data, 'objectionRaisedAtIso', 40) &&
+        isOptId(data, 'objectionRaisedByUid') &&
+        isOptStr(data, 'objectionRaisedByUsername', 40) &&
+        isOptStr(data, 'objectionRaisedByName', 100) &&
+        isOptStr(data, 'objectionResolvedAtIso', 40);
     }
 
     function isValidClaim(data) {
@@ -336,7 +344,8 @@ service cloud.firestore {
           'statement_certified',
           'claim_settled',
           'claim_rejected',
-          'claim_reopened'
+          'claim_reopened',
+          'bill_objected'
         ] &&
         isValidId(data.actorUid) &&
         data.actorUsername is string && data.actorUsername.size() >= 2 && data.actorUsername.size() <= 40 &&
@@ -607,11 +616,12 @@ service cloud.firestore {
           isAdmin() || (
             isValidClaim(incoming()) &&
             !(existing().status in ['settled', 'rejected']) && (
-              // Action: Intake officer updates bill or bank details while in 'received' state
+              // Action: Intake officer updates bill or bank details while in 'received' state (may clear objection on re-send, cannot raise one)
               (
                 existing().receivedByUid == request.auth.uid &&
                 existing().status == 'received' &&
                 incoming().status == existing().status &&
+                (!('isObjected' in incoming().diff(existing()).affectedKeys()) || incoming().isObjected == false) &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'insuredFullName', 'insuredNumber', 'ipKey', 'mobileNumber',
                   'billNumber', 'patientRelation', 'billType', 'grievanceFormJson', 'providerFacility', 'diagnosisOrNotes',
@@ -619,6 +629,26 @@ service cloud.firestore {
                   'branchName', 'ifscCode', 'micrCode', 'claimedAmount', 'currency',
                   'lineItemCount', 'sentToCasework', 'assignedCaseworkUid',
                   'assignedCaseworkUsername', 'assignedCaseworkName', 'sentToCaseworkAtIso',
+                  'isObjected', 'objectionResolvedAtIso',
+                  'updatedAt'
+                ])
+              ) ||
+              // Action: Reviewer raises bill objection and returns bill to Bill Receive ('received' state)
+              (
+                isReviewer() &&
+                incoming().isObjected == true &&
+                incoming().status == 'received' &&
+                incoming().objectionRaisedByUid == request.auth.uid &&
+                incoming().objectionReason is string &&
+                incoming().objectionReason.size() >= 2 &&
+                incoming().objectionReason.size() <= 500 &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status',
+                  'isObjected', 'objectionReason', 'objectionRaisedAtIso',
+                  'objectionRaisedByUid', 'objectionRaisedByUsername', 'objectionRaisedByName',
+                  'sentToCasework', 'assignedCaseworkUid', 'assignedCaseworkUsername',
+                  'assignedCaseworkName', 'sentToCaseworkAtIso',
+                  'sentToVerify', 'sentToDcBill', 'sentToStatement',
                   'updatedAt'
                 ])
               ) ||
@@ -634,6 +664,7 @@ service cloud.firestore {
                   'sentToDcBill', 'sentToDcBillAtIso', 'sentToDcBillByUid', 'sentToDcBillByUsername',
                   'sentToStatement', 'sentToStatementAtIso', 'sentToStatementByUid', 'sentToStatementByUsername',
                   'forwardedToPayment', 'forwardedToPaymentAtIso', 'forwardedToPaymentByUid', 'forwardedToPaymentByUsername',
+                  'isObjected', 'objectionResolvedAtIso',
                   'updatedAt'
                 ])
               ) ||
@@ -651,6 +682,7 @@ service cloud.firestore {
                   'sentToDcBill', 'sentToDcBillAtIso', 'sentToDcBillByUid', 'sentToDcBillByUsername',
                   'sentToStatement', 'sentToStatementAtIso', 'sentToStatementByUid', 'sentToStatementByUsername',
                   'forwardedToPayment', 'forwardedToPaymentAtIso', 'forwardedToPaymentByUid', 'forwardedToPaymentByUsername',
+                  'isObjected', 'objectionResolvedAtIso',
                   'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode',
                   'pharmacistUid', 'pharmacistUsername', 'pharmacistName', 'pharmacistLicense',
                   'pharmacistStatement', 'formularyCompliance', 'recommendation',

@@ -101,6 +101,7 @@ type ReportSectionTab =
   | 'ip_bill_book_printed'
   | 'dc_bills'
   | 'grievance'
+  | 'objection'
   | 'all';
 
 const MONTH_NAMES = [
@@ -138,6 +139,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const [activeSection, setActiveSection] =
     useState<ReportSectionTab>('bill_receive');
+  const [objectionViewMode, setObjectionViewMode] = useState<
+    'active' | 'history'
+  >('active');
+  const [objectionSlabFilter, setObjectionSlabFilter] = useState<
+    'all' | 'below_10000' | 'above_10000'
+  >('all');
   const [reportMode, setReportMode] = useState<ReportMode>('date_wise');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -809,8 +816,42 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const showDcBills =
     canViewDcBills &&
     (activeSection === 'dc_bills' || activeSection === 'all');
+  const activeObjectionClaims = useMemo(
+    () => periodMatchedClaims.filter((c) => Boolean(c.isObjected)),
+    [periodMatchedClaims]
+  );
+
+  const historyObjectionClaims = useMemo(
+    () =>
+      periodMatchedClaims.filter(
+        (c) => Boolean(c.isObjected) || Boolean(c.objectionRaisedAtIso)
+      ),
+    [periodMatchedClaims]
+  );
+
+  const visibleObjectionClaims = useMemo(() => {
+    const base =
+      objectionViewMode === 'history'
+        ? historyObjectionClaims
+        : activeObjectionClaims;
+    if (objectionSlabFilter === 'all') return base;
+    return base.filter((c) => {
+      const above =
+        (Number(c.claimedAmount) || 0) > 10000 ||
+        (Number(c.approvedAmount) || 0) > 10000;
+      return objectionSlabFilter === 'above_10000' ? above : !above;
+    });
+  }, [
+    objectionViewMode,
+    historyObjectionClaims,
+    activeObjectionClaims,
+    objectionSlabFilter,
+  ]);
+
   const showGrievance =
     activeSection === 'grievance' || activeSection === 'all';
+  const showObjection =
+    activeSection === 'objection' || activeSection === 'all';
 
   const handlePrintGeneratedReport = () => {
     openPrintModal({
@@ -996,6 +1037,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         <button
           type="button"
+          onClick={() => setActiveSection('objection')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-2 ${
+            activeSection === 'objection'
+              ? 'bg-rose-700 text-white shadow-sm'
+              : 'text-rose-800 hover:bg-rose-50'
+          }`}
+        >
+          <span>Objection Bills</span>
+          <span
+            className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${
+              activeSection === 'objection'
+                ? 'bg-white/20 text-white'
+                : 'bg-rose-100 text-rose-800'
+            }`}
+          >
+            {activeObjectionClaims.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveSection('all')}
           className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
             activeSection === 'all'
@@ -1021,9 +1083,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     ? 'Saved DC Bill Reports (Full Tracking, Sanctioned Date & Bank UTR)'
                     : activeSection === 'grievance'
                       ? 'Grievance Cell Committee Form — 03. Case History'
-                      : activeSection === 'all'
-                        ? 'All Office Reports (MIS REPORT, Received List, MR IP Bill Book, Printed Copy, Saved DC Bills & Grievance)'
-                        : 'MIS REPORT (PDF, Excel & All-Size Print)'}
+                      : activeSection === 'objection'
+                        ? 'Objection Bills Report (Returned to Bill Receive)'
+                        : activeSection === 'all'
+                          ? 'All Office Reports (MIS REPORT, Received List, Objection Bills, MR IP Bill Book, Printed Copy, Saved DC Bills & Grievance)'
+                          : 'MIS REPORT (PDF, Excel & All-Size Print)'}
           </h1>
           <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-slate-500">
             {activeSection === 'received_list'
@@ -1036,7 +1100,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     ? 'Track DC Bills, Above Rs. 10,000 claims, enter Sanctioned Date & Bank UTR Number, save, and print.'
                     : activeSection === 'grievance'
                       ? 'Auto-fetched read-only 03. Case History report with separate IP Number, IP Name & Relationship columns.'
-                      : 'Filter Date-wise, Month-wise, or Year-wise and export with full IP bank columns.'}
+                      : activeSection === 'objection'
+                        ? 'Bills returned by VERIFIER with objection reasons across both ≤ Rs. 10,000 and > Rs. 10,000 slabs.'
+                        : 'Filter Date-wise, Month-wise, or Year-wise and export with full IP bank columns.'}
           </p>
         </div>
 
@@ -1442,6 +1508,208 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           periodLabel={periodLabel}
           onClaimUpdated={() => onDcBillMutated?.()}
         />
+      )}
+
+      {/* Separate Objection Bills Section in MIS Report */}
+      {showObjection && (
+        <section
+          aria-label="Objection Bills Report"
+          className="bg-white border border-rose-200 rounded-xl overflow-hidden"
+        >
+          <div className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 bg-rose-50/70 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <h2 className="text-xs sm:text-sm font-semibold text-rose-950 flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-rose-700 shrink-0" />
+                <span>
+                  Objection Bills ({visibleObjectionClaims.length})
+                </span>
+              </h2>
+              <p className="mt-0.5 text-[11px] sm:text-xs text-rose-900/80">
+                Bills objected in VERIFIER (≤ Rs. 10,000 and &gt; Rs. 10,000)
+                and returned to Bill Receive.
+              </p>
+            </div>
+
+            <div className="no-print flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center p-0.5 bg-white border border-rose-200 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setObjectionViewMode('active')}
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap ${
+                    objectionViewMode === 'active'
+                      ? 'bg-rose-700 text-white'
+                      : 'text-slate-600 hover:bg-rose-50'
+                  }`}
+                >
+                  Active ({activeObjectionClaims.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setObjectionViewMode('history')}
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap ${
+                    objectionViewMode === 'history'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:bg-rose-50'
+                  }`}
+                >
+                  All History ({historyObjectionClaims.length})
+                </button>
+              </div>
+              <div className="inline-flex items-center p-0.5 bg-white border border-slate-200 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setObjectionSlabFilter('all')}
+                  className={`px-2 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap ${
+                    objectionSlabFilter === 'all'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setObjectionSlabFilter('below_10000')}
+                  className={`px-2 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap ${
+                    objectionSlabFilter === 'below_10000'
+                      ? 'bg-teal-700 text-white'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  ≤ 10,000
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setObjectionSlabFilter('above_10000')}
+                  className={`px-2 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap ${
+                    objectionSlabFilter === 'above_10000'
+                      ? 'bg-amber-700 text-white'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  &gt; 10,000
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {visibleObjectionClaims.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              No objection bills found for the selected period and slab.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-medium">
+                    <th className="py-2.5 px-3 text-center w-10">S.No</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">
+                      Bill S.No / Date
+                    </th>
+                    <th className="py-2.5 px-3">Insured Person (IP)</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">IP Number</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Slab</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Bill Type</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                      Claim (Rs.)
+                    </th>
+                    <th className="py-2.5 px-3 min-w-[200px]">
+                      Objection Reason
+                    </th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">
+                      Objected By / Date
+                    </th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rose-100">
+                  {visibleObjectionClaims.map((c, idx) => {
+                    const above =
+                      (Number(c.claimedAmount) || 0) > 10000 ||
+                      (Number(c.approvedAmount) || 0) > 10000;
+                    return (
+                      <tr
+                        key={`mis-obj-${c.id}`}
+                        onClick={() => onSelectClaim(c.id)}
+                        className="hover:bg-rose-50/40 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2.5 px-3 text-center font-mono text-slate-500">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <div className="font-mono font-semibold text-rose-800">
+                            {c.serialNumber}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500">
+                            {c.receivedDate}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="font-medium text-slate-900">
+                            {c.insuredFullName}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500">
+                            {c.mobileNumber || '—'}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-slate-900 whitespace-nowrap">
+                          {c.insuredNumber}
+                        </td>
+                        <td
+                          className={`py-2.5 px-3 whitespace-nowrap font-semibold text-[11px] ${
+                            above ? 'text-amber-800' : 'text-teal-800'
+                          }`}
+                        >
+                          {above ? '> Rs. 10,000' : '≤ Rs. 10,000'}
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-800 whitespace-nowrap">
+                          {c.billType || 'Medicine'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono font-semibold text-slate-900 whitespace-nowrap">
+                          {formatRs(c.claimedAmount)}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <p className="text-rose-900 font-medium leading-snug max-w-[300px] whitespace-normal">
+                            {c.objectionReason || '—'}
+                          </p>
+                          {!c.isObjected && c.objectionResolvedAtIso && (
+                            <p className="mt-0.5 text-[10px] text-emerald-700 font-medium">
+                              Re-sent on{' '}
+                              {formatIsoTimestampDdMmYyyy(
+                                c.objectionResolvedAtIso
+                              )}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <div className="text-[11px] font-mono text-slate-700">
+                            {c.objectionRaisedAtIso
+                              ? formatIsoTimestampDdMmYyyy(
+                                  c.objectionRaisedAtIso
+                                )
+                              : '—'}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {c.objectionRaisedByUsername
+                              ? `@${c.objectionRaisedByUsername}`
+                              : '—'}
+                          </div>
+                        </td>
+                        <td
+                          className={`py-2.5 px-3 whitespace-nowrap font-medium ${
+                            c.isObjected ? 'text-rose-700' : 'text-slate-700'
+                          }`}
+                        >
+                          {getClaimDisplayStatus(c, sentInDcBillIds)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
 
       {showBillReceive && (
@@ -2005,7 +2273,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           {c.sentToVerifyAtIso ||
                           c.sentToDcBillAtIso ||
                           c.sentToStatementAtIso ||
-                          c.forwardedToPaymentAtIso ? (
+                          c.forwardedToPaymentAtIso ||
+                          c.objectionRaisedAtIso ? (
                             <div className="space-y-0.5 text-[11px]">
                               {c.sentToVerifyAtIso && (
                                 <div className="text-sky-700">
@@ -2035,12 +2304,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                   )}
                                 </div>
                               )}
+                              {c.objectionRaisedAtIso && (
+                                <div
+                                  className="text-rose-700 font-semibold"
+                                  title={c.objectionReason || 'Objection raised'}
+                                >
+                                  Obj:{' '}
+                                  {formatIsoTimestampDdMmYyyy(
+                                    c.objectionRaisedAtIso
+                                  )}
+                                </div>
+                              )}
                             </div>
                           ) : (
                             '—'
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">
+                        <td
+                          className={`py-2.5 px-3 whitespace-nowrap ${
+                            c.isObjected
+                              ? 'text-rose-700 font-semibold'
+                              : 'text-slate-700'
+                          }`}
+                        >
                           {getClaimDisplayStatus(c, sentInDcBillIds)}
                         </td>
                       </tr>
@@ -2166,7 +2452,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           {c.sentToVerifyAtIso ||
                           c.sentToDcBillAtIso ||
                           c.sentToStatementAtIso ||
-                          c.forwardedToPaymentAtIso ? (
+                          c.forwardedToPaymentAtIso ||
+                          c.objectionRaisedAtIso ? (
                             <div className="space-y-0.5">
                               {c.sentToVerifyAtIso && (
                                 <div className="text-sky-700">
@@ -2200,12 +2487,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                   )}
                                 </div>
                               )}
+                              {c.objectionRaisedAtIso && (
+                                <div
+                                  className="text-rose-700 font-semibold"
+                                  title={c.objectionReason || 'Objection raised'}
+                                >
+                                  Obj:{' '}
+                                  {formatIsoTimestampDdMmYyyy(
+                                    c.objectionRaisedAtIso
+                                  )}
+                                </div>
+                              )}
                             </div>
                           ) : (
                             '—'
                           )}
                         </td>
-                        <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                        <td
+                          className={`py-2 px-3 whitespace-nowrap ${
+                            c.isObjected
+                              ? 'text-rose-700 font-semibold'
+                              : 'text-slate-700'
+                          }`}
+                        >
                           {getClaimDisplayStatus(c, sentInDcBillIds)}
                         </td>
                       </tr>
