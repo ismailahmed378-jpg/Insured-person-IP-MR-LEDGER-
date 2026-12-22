@@ -204,10 +204,10 @@ export const BankDetailsModal: React.FC<BankDetailsModalProps> = ({
                 type="text"
                 required
                 value={insuredName}
-                onChange={(e) => setInsuredName(e.target.value)}
+                onChange={(e) => setInsuredName(e.target.value.toUpperCase())}
                 maxLength={VALIDATION_LIMITS.INSURED_NAME_MAX}
-                placeholder="Full Name"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
+                placeholder="FULL NAME"
+                className="w-full px-3 py-2 text-xs uppercase border border-slate-200 rounded-lg"
               />
             </div>
 
@@ -244,9 +244,10 @@ export const BankDetailsModal: React.FC<BankDetailsModalProps> = ({
             onChange={(patch) => {
               if (patch.accountNumber !== undefined)
                 setAccountNumber(patch.accountNumber);
-              if (patch.bankName !== undefined) setBankName(patch.bankName);
+              if (patch.bankName !== undefined)
+                setBankName(patch.bankName.toUpperCase());
               if (patch.branchName !== undefined)
-                setBranchName(patch.branchName);
+                setBranchName(patch.branchName.toUpperCase());
               if (patch.ifscCode !== undefined) setIfscCode(patch.ifscCode);
               if (patch.micrCode !== undefined) setMicrCode(patch.micrCode);
             }}

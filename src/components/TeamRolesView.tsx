@@ -2,8 +2,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  Database,
   Eye,
   EyeOff,
+  ExternalLink,
+  HardDriveDownload,
+  KeyRound,
   Palette,
   Pencil,
   RefreshCw,
@@ -11,6 +15,7 @@ import {
   ShieldAlert,
   Trash2,
   UserPlus,
+  Wifi,
   X,
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
@@ -28,6 +33,16 @@ import {
   fetchAdminDataCounts,
 } from '../services/adminDataService';
 import {
+  checkAppConnection,
+  clearBrowserCachesOnly,
+  ConnectionCheckResult,
+  FIREBASE_AUTH_USERS_URL,
+  FIREBASE_DB_CONSOLE_URL,
+  hardRefreshApp,
+  reconnectDatabase,
+  resetLocalDatabaseCacheAndReload,
+} from '../services/appHealthService';
+import {
   adminDeleteStaffMember,
   adminUpdateStaffMember,
   fetchStaffDirectory,
@@ -37,10 +52,18 @@ import {
 } from '../services/claimsService';
 import {
   createStaffAccountWithPassword,
+  DEFAULT_STAFF_PASSWORD,
+  DEFAULT_STAFF_USERNAME,
+  extractAuthUsername,
+  fetchStaffAuthEmails,
   FIREBASE_AUTH_PROVIDERS_URL,
+  isStaffAliasEmail,
   MAX_STAFF_PASSWORD_LENGTH,
   MIN_STAFF_PASSWORD_LENGTH,
   normalizeLoginUsername,
+  reissueStaffLoginAccount,
+  resetStaffCredentials,
+  SEVEN_DIGIT_USERNAME_REGEX,
 } from '../services/staffAuthService';
 import {
   ASSIGNABLE_STAFF_ROLES,
@@ -99,8 +122,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   const [mineMessage, setMineMessage] = useState<string | null>(null);
 
   // Admin-only Create Staff Login (Username & Password) state
-  const [newUsername, setNewUsername] = useState('');
-  const [newPassword, setNewPassword] = useState('');
+  const [newUsername, setNewUsername] = useState(DEFAULT_STAFF_USERNAME);
+  const [newPassword, setNewPassword] = useState(DEFAULT_STAFF_PASSWORD);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [newDisplayName, setNewDisplayName] = useState('');
   const [newRoles, setNewRoles] = useState<StaffRole[]>(['intake']);
@@ -114,14 +137,34 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   );
 
   // Admin-only Edit User modal state
+  const [authEmailsByUid, setAuthEmailsByUid] = useState<Record<string, string>>({});
+  const [directoryNotice, setDirectoryNotice] = useState<string | null>(null);
   const [editingMember, setEditingMember] = useState<StaffPublic | null>(null);
   const [editUsername, setEditUsername] = useState('');
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editRoles, setEditRoles] = useState<StaffRole[]>(['intake']);
   const [editDesignation, setEditDesignation] = useState('');
   const [editActive, setEditActive] = useState(true);
+  const [editReissuePassword, setEditReissuePassword] = useState('');
+  const [showEditReissuePassword, setShowEditReissuePassword] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+
+  // Admin-only Reset Username & Password modal state
+  const [resettingMember, setResettingMember] = useState<StaffPublic | null>(null);
+  const [resetUsername, setResetUsername] = useState(DEFAULT_STAFF_USERNAME);
+  const [resetPassword, setResetPassword] = useState(DEFAULT_STAFF_PASSWORD);
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [savingReset, setSavingReset] = useState(false);
+
+  // Admin-only App Speed & Recovery state
+  const [healthResult, setHealthResult] = useState<ConnectionCheckResult | null>(null);
+  const [healthBusy, setHealthBusy] = useState<
+    null | 'check' | 'reconnect' | 'cache' | 'reset_local'
+  >(null);
+  const [healthNotice, setHealthNotice] = useState<string | null>(null);
+  const [healthError, setHealthError] = useState<string | null>(null);
 
   // Admin-only Clear Data state
   const [dataCounts, setDataCounts] = useState<DataCollectionCounts | null>(null);
@@ -138,6 +181,16 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     try {
       const list = await fetchStaffDirectory(isAdmin);
       setStaffList(list);
+      if (isAdmin) {
+        try {
+          const emailMap = await fetchStaffAuthEmails();
+          setAuthEmailsByUid(emailMap);
+        } catch {
+          setAuthEmailsByUid({});
+        }
+      } else {
+        setAuthEmailsByUid({});
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to load office directory.'
@@ -232,6 +285,88 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     }
   };
 
+  const handleCheckConnection = async () => {
+    if (!isAdmin || healthBusy) return;
+    setHealthBusy('check');
+    setHealthNotice(null);
+    setHealthError(null);
+    try {
+      const result = await checkAppConnection(currentUser.uid);
+      setHealthResult(result);
+    } catch (err) {
+      setHealthError(
+        formatFriendlyError(err, 'Unable to check app connection right now.')
+      );
+    } finally {
+      setHealthBusy(null);
+    }
+  };
+
+  const handleReconnectDb = async () => {
+    if (!isAdmin || healthBusy) return;
+    setHealthBusy('reconnect');
+    setHealthNotice(null);
+    setHealthError(null);
+    try {
+      await reconnectDatabase();
+      const result = await checkAppConnection(currentUser.uid);
+      setHealthResult(result);
+      setHealthNotice('Database connection refreshed.');
+    } catch (err) {
+      setHealthError(
+        formatFriendlyError(err, 'Unable to reconnect to the database.')
+      );
+    } finally {
+      setHealthBusy(null);
+    }
+  };
+
+  const handleClearBrowserCache = async () => {
+    if (!isAdmin || healthBusy) return;
+    setHealthBusy('cache');
+    setHealthNotice(null);
+    setHealthError(null);
+    try {
+      const res = await clearBrowserCachesOnly();
+      setHealthNotice(
+        `Cleared ${res.cachesCleared} cached bundle(s), ${res.tempKeysCleared} temp key(s), and checked ${res.workersUpdated} background worker(s). Cloud data and logins were not touched.`
+      );
+    } catch (err) {
+      setHealthError(
+        formatFriendlyError(err, 'Unable to clear browser cache.')
+      );
+    } finally {
+      setHealthBusy(null);
+    }
+  };
+
+  const handleResetLocalDbCache = async () => {
+    if (!isAdmin || healthBusy) return;
+    const ok = await confirmAction({
+      tone: 'save',
+      title: 'Reset Local Device Cache & Reload?',
+      message:
+        'This clears only the temporary offline cache stored on this browser/device and reloads the app. All saved claims, DC Bills, Payment records, bank details, and staff accounts in the cloud database remain completely safe.',
+      details: [
+        { label: 'Device Cache', value: 'Cleared & rebuilt cleanly' },
+        { label: 'Cloud Database', value: 'Preserved (no data deleted)' },
+      ],
+      confirmLabel: 'Reset Cache & Reload',
+    });
+    if (!ok) return;
+    setHealthBusy('reset_local');
+    setHealthNotice(null);
+    setHealthError(null);
+    try {
+      await resetLocalDatabaseCacheAndReload();
+    } catch (err) {
+      setHealthError(
+        formatFriendlyError(err, 'Unable to reset local device cache.')
+      );
+      setHealthBusy(null);
+    }
+  };
+
   const handleSaveMine = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await confirmAction({
@@ -297,7 +432,79 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     setEditRoles(getStaffRoles(member));
     setEditDesignation(member.department || '');
     setEditActive(member.active);
+    setEditReissuePassword('');
+    setShowEditReissuePassword(false);
     setEditError(null);
+  };
+
+  const openResetModal = (member: StaffPublic) => {
+    setResettingMember(member);
+    setResetUsername(DEFAULT_STAFF_USERNAME);
+    setResetPassword(DEFAULT_STAFF_PASSWORD);
+    setShowResetPassword(false);
+    setResetError(null);
+  };
+
+  const handleConfirmReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin || !resettingMember || savingReset) return;
+    const cleanUser = normalizeLoginUsername(resetUsername);
+    if (
+      cleanUser.length < VALIDATION_LIMITS.USERNAME_MIN ||
+      cleanUser.length > VALIDATION_LIMITS.USERNAME_MAX ||
+      !VALIDATION_LIMITS.USERNAME_REGEX.test(cleanUser)
+    ) {
+      setResetError(
+        `Username must be ${VALIDATION_LIMITS.USERNAME_MIN}-${VALIDATION_LIMITS.USERNAME_MAX} characters (default: ${DEFAULT_STAFF_USERNAME}).`
+      );
+      return;
+    }
+    if (
+      resetPassword.length < MIN_STAFF_PASSWORD_LENGTH ||
+      resetPassword.length > MAX_STAFF_PASSWORD_LENGTH
+    ) {
+      setResetError(
+        `Password must be between ${MIN_STAFF_PASSWORD_LENGTH} and ${MAX_STAFF_PASSWORD_LENGTH} characters (default: ${DEFAULT_STAFF_PASSWORD}).`
+      );
+      return;
+    }
+
+    setSavingReset(true);
+    setResetError(null);
+    setError(null);
+    setDirectoryNotice(null);
+    try {
+      const result = await resetStaffCredentials(
+        {
+          member: resettingMember,
+          oldAuthEmail: authEmailsByUid[resettingMember.uid] || null,
+          newUsername: cleanUser,
+          newPassword: resetPassword,
+        },
+        currentUser,
+        staffList,
+        authEmailsByUid
+      );
+      const usedDefaultPwd = resetPassword === DEFAULT_STAFF_PASSWORD;
+      setDirectoryNotice(
+        `Reset login for ${result.member.displayName}. New Login ID: @${result.member.username} · ${
+          usedDefaultPwd
+            ? `Default password set (${DEFAULT_STAFF_PASSWORD}).`
+            : 'Custom password set.'
+        } On next sign-in, the user must set a personal password and can request a new 7-digit username.`
+      );
+      setResettingMember(null);
+      setResetUsername(DEFAULT_STAFF_USERNAME);
+      setResetPassword(DEFAULT_STAFF_PASSWORD);
+      setShowResetPassword(false);
+      await loadDirectory();
+    } catch (err) {
+      setResetError(
+        formatFriendlyError(err, 'Unable to reset staff username and password.')
+      );
+    } finally {
+      setSavingReset(false);
+    }
   };
 
   const handleToggleEditRole = (role: StaffRole) => {
@@ -343,33 +550,75 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       return;
     }
 
+    const editingAuthEmail = authEmailsByUid[editingMember.uid] || '';
+    const editingIsPasswordAccount =
+      editingAuthEmail === '' || isStaffAliasEmail(editingAuthEmail);
+    const shouldReissue =
+      editingMember.uid !== currentUser.uid &&
+      editingIsPasswordAccount &&
+      editReissuePassword.length > 0;
+
+    if (
+      shouldReissue &&
+      (editReissuePassword.length < MIN_STAFF_PASSWORD_LENGTH ||
+        editReissuePassword.length > MAX_STAFF_PASSWORD_LENGTH)
+    ) {
+      setEditError(
+        `New password must be between ${MIN_STAFF_PASSWORD_LENGTH} and ${MAX_STAFF_PASSWORD_LENGTH} characters.`
+      );
+      return;
+    }
+
     setSavingEdit(true);
     setEditError(null);
     setError(null);
+    setDirectoryNotice(null);
     try {
       const primaryRole = getPrimaryStaffRole(editRoles);
-      await adminUpdateStaffMember(editingMember.uid, currentUser.uid, {
-        username: cleanUser,
-        displayName: cleanName,
-        role: primaryRole,
-        roles: editRoles,
-        department: editDesignation,
-        active: editingMember.uid === currentUser.uid ? true : editActive,
-        licenseNumber: '',
-      });
-      if (editingMember.uid === currentUser.uid) {
-        onProfileUpdated({
-          ...currentUser,
+      if (shouldReissue) {
+        const reissued = await reissueStaffLoginAccount(
+          {
+            oldMember: editingMember,
+            oldAuthEmail: editingAuthEmail || null,
+            newUsername: cleanUser,
+            newPassword: editReissuePassword,
+            displayName: cleanName,
+            roles: editRoles,
+            department: editDesignation,
+            active: editActive,
+          },
+          currentUser,
+          staffList
+        );
+        setDirectoryNotice(
+          `Issued working login @${reissued.username}. The staff member can now sign in with @${reissued.username} and the new password.`
+        );
+      } else {
+        await adminUpdateStaffMember(editingMember.uid, currentUser.uid, {
           username: cleanUser,
           displayName: cleanName,
           role: primaryRole,
           roles: editRoles,
           department: editDesignation,
+          active: editingMember.uid === currentUser.uid ? true : editActive,
           licenseNumber: '',
-          active: true,
         });
+        if (editingMember.uid === currentUser.uid) {
+          onProfileUpdated({
+            ...currentUser,
+            username: cleanUser,
+            displayName: cleanName,
+            role: primaryRole,
+            roles: editRoles,
+            department: editDesignation,
+            licenseNumber: '',
+            active: true,
+          });
+        }
       }
       setEditingMember(null);
+      setEditReissuePassword('');
+      setShowEditReissuePassword(false);
       await loadDirectory();
     } catch (err) {
       setEditError(formatFriendlyError(err, 'Unable to update staff user.'));
@@ -431,14 +680,10 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     if (!isAdmin || creatingStaff) return;
 
     const cleanUsername = normalizeLoginUsername(newUsername);
-    const cleanName = newDisplayName.trim();
-    if (
-      cleanUsername.length < VALIDATION_LIMITS.USERNAME_MIN ||
-      cleanUsername.length > VALIDATION_LIMITS.USERNAME_MAX ||
-      !VALIDATION_LIMITS.USERNAME_REGEX.test(cleanUsername)
-    ) {
+    const cleanName = newDisplayName.trim().toUpperCase();
+    if (!SEVEN_DIGIT_USERNAME_REGEX.test(cleanUsername)) {
       setCreateStaffError(
-        `Username must be ${VALIDATION_LIMITS.USERNAME_MIN}-${VALIDATION_LIMITS.USERNAME_MAX} characters (e.g. a 7-digit number like 1234567, or lowercase letters/numbers/._-).`
+        'Username must be exactly a 7-digit number (for example: 1234567 or 2480179).'
       );
       return;
     }
@@ -496,14 +741,14 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
         currentUser,
         staffList
       );
-      setNewUsername('');
-      setNewPassword('');
+      setNewUsername(DEFAULT_STAFF_USERNAME);
+      setNewPassword(DEFAULT_STAFF_PASSWORD);
       setShowNewPassword(false);
       setNewDisplayName('');
       setNewRoles(['intake']);
       setNewDesignation(ROLE_DESIGNATION_OPTIONS.intake?.[0] || '');
       setCreateStaffSuccess(
-        `Created login @${created.username} (${formatStaffRoles(created)}). Share the username and password directly with the staff member.`
+        `Created login @${created.username} (${formatStaffRoles(created)}). On first login, the user must change the default password ("${DEFAULT_STAFF_PASSWORD}") and can request their personal 7-digit username.`
       );
       await loadDirectory();
     } catch (err) {
@@ -580,9 +825,9 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               type="text"
               required
               value={myDisplayName}
-              onChange={(e) => setMyDisplayName(e.target.value)}
+              onChange={(e) => setMyDisplayName(e.target.value.toUpperCase())}
               maxLength={VALIDATION_LIMITS.DISPLAY_NAME_MAX}
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
+              className="w-full px-3 py-2 text-xs uppercase border border-slate-200 rounded-lg"
             />
           </div>
           <div>
@@ -636,43 +881,39 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
         </form>
       </section>
 
-      {/* Role Appearance: Theme Colours, Fonts & Sizes */}
-      <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-6 space-y-3 sm:space-y-4">
+      {/* Role Appearance: Theme Colours, Fonts & Sizes (Admin Only, Separate Columns) */}
+      {isAdmin && (
+      <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
           <div className="flex items-center gap-2.5">
             <Palette className="w-4 h-4 text-teal-700 shrink-0" />
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
-                {isAdmin
-                  ? 'Theme Colours, Fonts & Sizes (All Roles)'
-                  : 'My Display Colours, Fonts & Sizes'}
+                Theme Colours, Fonts &amp; Sizes (Admin Only)
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                {isAdmin
-                  ? 'Customize theme colour palette, typography font, and screen text size for any role or apply across all roles.'
-                  : 'Customize theme colour palette, typography font, and screen text size for your workspace.'}
+                Customize theme colour palette, typography font, and screen text
+                size for any role or apply across all roles.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {isAdmin && (
-              <select
-                aria-label="Select role for theme customization"
-                value={selectedThemeRole}
-                onChange={(e) =>
-                  setSelectedThemeRole(e.target.value as StaffRole)
-                }
-                className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800"
-              >
-                {ASSIGNABLE_STAFF_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                    {r === currentUser.role ? ' (Current Login)' : ''}
-                  </option>
-                ))}
-              </select>
-            )}
+            <select
+              aria-label="Select role for theme customization"
+              value={selectedThemeRole}
+              onChange={(e) =>
+                setSelectedThemeRole(e.target.value as StaffRole)
+              }
+              className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800"
+            >
+              {ASSIGNABLE_STAFF_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                  {r === currentUser.role ? ' (Current Login)' : ''}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={() => resetRoleTheme(selectedThemeRole)}
@@ -681,30 +922,28 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
             </button>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  applyToAllRoles(allRolePrefs[selectedThemeRole]);
-                  setThemeAppliedMsg(
-                    'Theme colour, font, and size applied to all roles.'
-                  );
-                  window.setTimeout(() => setThemeAppliedMsg(null), 2500);
-                }}
-                className="px-3 py-1.5 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800"
-              >
-                Apply to All Roles
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                applyToAllRoles(allRolePrefs[selectedThemeRole]);
+                setThemeAppliedMsg(
+                  'Theme colour, font, and size applied to all roles.'
+                );
+                window.setTimeout(() => setThemeAppliedMsg(null), 2500);
+              }}
+              className="px-3 py-1.5 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800"
+            >
+              Apply to All Roles
+            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div>
-            <span className="block text-xs font-medium text-slate-700 mb-2">
-              Theme Colour
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+          <div className="bg-slate-50/70 border border-slate-200 rounded-xl p-3.5 flex flex-col">
+            <span className="block text-xs font-bold text-slate-800 uppercase tracking-wide pb-2 mb-2.5 border-b border-slate-200">
+              1. Theme Colour
             </span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-1.5 flex-1">
               {THEME_COLOR_OPTIONS.map((c) => {
                 const isSelected = allRolePrefs[selectedThemeRole].color === c.id;
                 return (
@@ -734,11 +973,11 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-2">
-              Font Family
-            </label>
-            <div className="space-y-1.5">
+          <div className="bg-slate-50/70 border border-slate-200 rounded-xl p-3.5 flex flex-col">
+            <span className="block text-xs font-bold text-slate-800 uppercase tracking-wide pb-2 mb-2.5 border-b border-slate-200">
+              2. Font Family
+            </span>
+            <div className="grid grid-cols-1 gap-1.5 flex-1">
               {FONT_FAMILY_OPTIONS.map((f) => {
                 const isSelected = allRolePrefs[selectedThemeRole].font === f.id;
                 return (
@@ -746,25 +985,27 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                     key={f.id}
                     type="button"
                     onClick={() => setFontFamily(f.id, selectedThemeRole)}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-lg border text-left transition-colors ${
+                    className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded-lg border text-left transition-colors ${
                       isSelected
                         ? 'border-teal-700 bg-teal-50 font-semibold text-slate-900'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    <span>{f.label}</span>
-                    <span className="text-[11px] text-slate-500">{f.sample}</span>
+                    <span className="truncate">{f.label}</span>
+                    <span className="text-[11px] text-slate-500 shrink-0 ml-2">
+                      {f.sample}
+                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div>
-            <span className="block text-xs font-medium text-slate-700 mb-2">
-              Font Size
+          <div className="bg-slate-50/70 border border-slate-200 rounded-xl p-3.5 flex flex-col">
+            <span className="block text-xs font-bold text-slate-800 uppercase tracking-wide pb-2 mb-2.5 border-b border-slate-200">
+              3. Font Size
             </span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-1.5 flex-1">
               {FONT_SIZE_OPTIONS.map((sz) => {
                 const isSelected = allRolePrefs[selectedThemeRole].size === sz.id;
                 return (
@@ -772,19 +1013,19 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                     key={sz.id}
                     type="button"
                     onClick={() => setFontSize(sz.id, selectedThemeRole)}
-                    className={`px-3 py-2 text-xs rounded-lg border text-left transition-colors ${
+                    className={`px-3 py-2 text-xs rounded-lg border text-left transition-colors flex items-center justify-between ${
                       isSelected
                         ? 'bg-teal-700 text-white border-teal-700 font-semibold'
                         : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
-                    <span className="block">{sz.label}</span>
+                    <span>{sz.label}</span>
                     <span
-                      className={`block text-[11px] font-mono ${
+                      className={`text-[11px] font-mono ${
                         isSelected ? 'text-white/80' : 'text-slate-400'
                       }`}
                     >
-                      {sz.hint} root scale
+                      {sz.hint}
                     </span>
                   </button>
                 );
@@ -798,6 +1039,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* Admin-only Create Staff Login (Username & Password) */}
       {isAdmin && (
@@ -852,25 +1094,28 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                 </span>
                 <input
                   type="text"
+                  inputMode="numeric"
                   required
                   autoComplete="off"
                   autoCapitalize="none"
                   spellCheck={false}
                   value={newUsername}
-                  onChange={(e) => setNewUsername(e.target.value)}
-                  placeholder="e.g. 1234567 or ravi.sda"
-                  maxLength={VALIDATION_LIMITS.USERNAME_MAX}
+                  onChange={(e) =>
+                    setNewUsername(e.target.value.replace(/\D/g, '').slice(0, 7))
+                  }
+                  placeholder={DEFAULT_STAFF_USERNAME}
+                  maxLength={7}
                   className="w-full pl-7 pr-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
                 />
               </div>
               <p className="mt-1 text-[10px] text-slate-400">
-                Supports 7-digit employee numbers (e.g. 1234567) or names.
+                7-digit number only (default: {DEFAULT_STAFF_USERNAME}).
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Password * (min {MIN_STAFF_PASSWORD_LENGTH} chars)
+                Password * (default: {DEFAULT_STAFF_PASSWORD})
               </label>
               <div className="relative">
                 <input
@@ -881,7 +1126,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                   maxLength={MAX_STAFF_PASSWORD_LENGTH}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Set strong password"
+                  placeholder={DEFAULT_STAFF_PASSWORD}
                   className="w-full pl-3 pr-9 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
                 />
                 <button
@@ -899,20 +1144,23 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                   )}
                 </button>
               </div>
+              <p className="mt-1 text-[10px] text-slate-400">
+                User must change password on first login.
+              </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Full Display Name *
+                Full Display Name * (UPPERCASE)
               </label>
               <input
                 type="text"
                 required
                 value={newDisplayName}
-                onChange={(e) => setNewDisplayName(e.target.value)}
-                placeholder="e.g. Ravi Kumar"
+                onChange={(e) => setNewDisplayName(e.target.value.toUpperCase())}
+                placeholder="e.g. RAVI KUMAR"
                 maxLength={VALIDATION_LIMITS.DISPLAY_NAME_MAX}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                className="w-full px-3 py-2 text-xs uppercase border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
               />
             </div>
 
@@ -1000,13 +1248,29 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
               Edit users to assign multiple roles (Case Worker, VERIFIER, MIS
-              Report, Admin), update 7-digit usernames, or remove accounts.
+              Report, Admin), reset username &amp; password (default{' '}
+              {DEFAULT_STAFF_USERNAME} / {DEFAULT_STAFF_PASSWORD}), or remove
+              accounts.
             </p>
           </div>
           <span className="text-xs font-mono text-slate-500">
             {staffList.length} users
           </span>
         </div>
+
+        {directoryNotice && (
+          <div className="mx-3.5 mt-3 sm:mx-6 sm:mt-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center justify-between gap-2">
+            <span>{directoryNotice}</span>
+            <button
+              type="button"
+              onClick={() => setDirectoryNotice(null)}
+              aria-label="Dismiss notice"
+              className="p-0.5 text-emerald-700 hover:text-emerald-900 rounded shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {loading ? (
           <div className="p-6 text-xs text-slate-500">Loading directory...</div>
@@ -1031,12 +1295,44 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                 {staffList.map((m) => {
                   const memberRoles = getStaffRoles(m);
                   const isSelf = m.uid === currentUser.uid;
+                  const memberAuthEmail = authEmailsByUid[m.uid] || '';
+                  const memberAuthUser = extractAuthUsername(memberAuthEmail);
+                  const isGoogleAccount =
+                    memberAuthEmail !== '' && !isStaffAliasEmail(memberAuthEmail);
+                  const hasLoginMismatch =
+                    memberAuthUser !== null && memberAuthUser !== m.username;
                   return (
                   <tr key={m.uid}>
-                    <td className="py-3 px-5 font-mono text-slate-900 whitespace-nowrap">
-                      @{m.username}
+                    <td className="py-3 px-5 whitespace-nowrap">
+                      <span className="font-mono text-slate-900 block">
+                        @{m.username}
+                      </span>
+                      {isGoogleAccount ? (
+                        <span className="block text-[10px] text-teal-700 font-medium">
+                          Google sign-in
+                        </span>
+                      ) : hasLoginMismatch ? (
+                        <span className="block text-[10px] text-amber-700 font-semibold font-mono">
+                          Login ID: @{memberAuthUser}
+                        </span>
+                      ) : memberAuthUser ? (
+                        <span className="block text-[10px] text-slate-400">
+                          Password login
+                        </span>
+                      ) : null}
+                      {m.requestedUsername &&
+                        m.requestedUsername !== m.username && (
+                          <span className="block text-[10px] text-blue-700 font-semibold font-mono">
+                            Requested: @{m.requestedUsername}
+                          </span>
+                        )}
+                      {m.mustChangeCredentials && (
+                        <span className="block text-[10px] text-amber-700">
+                          First login pending
+                        </span>
+                      )}
                     </td>
-                    <td className="py-3 px-3 font-medium text-slate-900">
+                    <td className="py-3 px-3 font-medium text-slate-900 uppercase">
                       {m.displayName}
                     </td>
                     <td className="py-3 px-3 text-slate-600">
@@ -1083,6 +1379,17 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                           <Pencil className="w-3 h-3" />
                           <span>Edit</span>
                         </button>
+                        {!isSelf && !isGoogleAccount && (
+                          <button
+                            type="button"
+                            disabled={savingId === m.uid}
+                            onClick={() => openResetModal(m)}
+                            className="px-2.5 py-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 inline-flex items-center gap-1"
+                          >
+                            <KeyRound className="w-3 h-3" />
+                            <span>Reset Login</span>
+                          </button>
+                        )}
                         {!isSelf && (
                           <button
                             type="button"
@@ -1169,9 +1476,11 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                     type="text"
                     required
                     value={editDisplayName}
-                    onChange={(e) => setEditDisplayName(e.target.value)}
+                    onChange={(e) =>
+                      setEditDisplayName(e.target.value.toUpperCase())
+                    }
                     maxLength={VALIDATION_LIMITS.DISPLAY_NAME_MAX}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                    className="w-full px-3 py-2 text-xs uppercase border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
                   />
                 </div>
               </div>
@@ -1269,11 +1578,92 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                 )}
               </div>
 
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                Note: Updating the username changes how this employee appears in
-                the directory and reports. Their original sign-in credential
-                created during setup remains unchanged.
-              </p>
+              {(() => {
+                const modalEmail = authEmailsByUid[editingMember.uid] || '';
+                const modalAuthUser = extractAuthUsername(modalEmail);
+                const modalIsGoogle =
+                  modalEmail !== '' && !isStaffAliasEmail(modalEmail);
+                const modalIsSelf = editingMember.uid === currentUser.uid;
+                const cleanEdited = normalizeLoginUsername(editUsername);
+                const usernameChanged =
+                  modalAuthUser !== null && cleanEdited !== modalAuthUser;
+
+                if (modalIsGoogle) {
+                  return (
+                    <div className="p-3 bg-teal-50/70 border border-teal-200 rounded-lg text-[11px] text-teal-900 leading-relaxed">
+                      <strong>Google Sign-In Account:</strong> This user signs in
+                      with the <strong>Sign in with Google</strong> button ({modalEmail}
+                      ), not Username &amp; Password.
+                    </div>
+                  );
+                }
+
+                if (modalIsSelf) {
+                  return null;
+                }
+
+                return (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
+                    <div className="text-[11px] text-slate-700 leading-relaxed">
+                      <strong>Active Login ID:</strong>{' '}
+                      <span className="font-mono font-semibold text-slate-900">
+                        @{modalAuthUser || editingMember.username}
+                      </span>
+                      {usernameChanged ? (
+                        <span className="block mt-1 text-amber-800 font-medium">
+                          You changed the username to{' '}
+                          <span className="font-mono">@{cleanEdited}</span>. Enter
+                          a new password below to issue a working login for{' '}
+                          <span className="font-mono">@{cleanEdited}</span> (otherwise
+                          they must keep logging in with{' '}
+                          <span className="font-mono">@{modalAuthUser}</span>).
+                        </span>
+                      ) : (
+                        <span className="block mt-0.5 text-slate-500">
+                          Optional: to reset this user&apos;s login with a new
+                          password, change the username above (e.g. a 7-digit ID)
+                          and set a new password below.
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        New Password to Issue Login (optional, min{' '}
+                        {MIN_STAFF_PASSWORD_LENGTH} chars)
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showEditReissuePassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          maxLength={MAX_STAFF_PASSWORD_LENGTH}
+                          value={editReissuePassword}
+                          onChange={(e) => setEditReissuePassword(e.target.value)}
+                          placeholder="Leave blank to keep existing login"
+                          className="w-full pl-3 pr-9 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowEditReissuePassword((prev) => !prev)
+                          }
+                          aria-label={
+                            showEditReissuePassword
+                              ? 'Hide new password'
+                              : 'Show new password'
+                          }
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded"
+                        >
+                          {showEditReissuePassword ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
                 <button
@@ -1288,12 +1678,375 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                   disabled={savingEdit}
                   className="px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 disabled:opacity-60"
                 >
-                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                  {savingEdit
+                    ? 'Saving...'
+                    : editReissuePassword.length > 0
+                    ? 'Save & Issue Login'
+                    : 'Save Changes'}
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {/* Admin Reset Username & Password Modal */}
+      {isAdmin && resettingMember && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Reset login for ${resettingMember.username}`}
+          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <div className="p-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 shrink-0">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Reset Username &amp; Password
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {resettingMember.displayName} (currently{' '}
+                    <span className="font-mono">@{resettingMember.username}</span>)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResettingMember(null)}
+                aria-label="Close reset dialog"
+                className="p-1 text-slate-400 hover:text-slate-700 rounded"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmReset} className="p-5 space-y-4">
+              {resetError && (
+                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 leading-relaxed">
+                  {resetError}
+                </div>
+              )}
+
+              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg text-[11px] text-amber-900 leading-relaxed space-y-1">
+                <p>
+                  This replaces the staff member&apos;s current login with the
+                  credentials below. The old login is immediately revoked and
+                  they will be prompted to set a personal password on next
+                  sign-in.
+                </p>
+                {getStaffRoles(resettingMember).includes('intake') && (
+                  <p className="text-amber-800">
+                    Note: Existing bills submitted by this user stay in the
+                    ledger for Admin and Verifier review.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium text-slate-600">
+                  New Login Credentials
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetUsername(DEFAULT_STAFF_USERNAME);
+                    setResetPassword(DEFAULT_STAFF_PASSWORD);
+                    setResetError(null);
+                  }}
+                  className="text-[11px] font-medium text-teal-700 hover:underline inline-flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>
+                    Use Default ({DEFAULT_STAFF_USERNAME} / {DEFAULT_STAFF_PASSWORD})
+                  </span>
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Username * (default: {DEFAULT_STAFF_USERNAME})
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-mono select-none">
+                    @
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={resetUsername}
+                    onChange={(e) =>
+                      setResetUsername(e.target.value.replace(/\s+/g, ''))
+                    }
+                    placeholder={DEFAULT_STAFF_USERNAME}
+                    maxLength={VALIDATION_LIMITS.USERNAME_MAX}
+                    className="w-full pl-7 pr-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600/20 focus:border-amber-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Password * (default: {DEFAULT_STAFF_PASSWORD})
+                </label>
+                <div className="relative">
+                  <input
+                    type={showResetPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="new-password"
+                    minLength={MIN_STAFF_PASSWORD_LENGTH}
+                    maxLength={MAX_STAFF_PASSWORD_LENGTH}
+                    value={resetPassword}
+                    onChange={(e) => setResetPassword(e.target.value)}
+                    placeholder={DEFAULT_STAFF_PASSWORD}
+                    className="w-full pl-3 pr-9 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600/20 focus:border-amber-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPassword((prev) => !prev)}
+                    aria-label={
+                      showResetPassword ? 'Hide password' : 'Show password'
+                    }
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded"
+                  >
+                    {showResetPassword ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResettingMember(null)}
+                  className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingReset}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-60 inline-flex items-center gap-1.5"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>
+                    {savingReset ? 'Resetting...' : 'Reset Username & Password'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin-Only App Speed & Recovery Options */}
+      {isAdmin && (
+        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-3.5 py-3 sm:px-6 sm:py-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Wifi className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  App Speed &amp; Recovery (Admin Only)
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Use these safe tools if the app loads slowly, hangs, or goes
+                  offline. None of these actions delete saved cloud records or
+                  staff logins.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCheckConnection()}
+              disabled={Boolean(healthBusy)}
+              className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
+            >
+              <Wifi
+                className={`w-3.5 h-3.5 ${healthBusy === 'check' ? 'animate-pulse' : ''}`}
+              />
+              <span>
+                {healthBusy === 'check' ? 'Checking...' : 'Check Speed & Connection'}
+              </span>
+            </button>
+          </div>
+
+          <div className="p-3.5 sm:p-6 space-y-4">
+            {healthError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+                {healthError}
+              </div>
+            )}
+
+            {healthNotice && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800">
+                {healthNotice}
+              </div>
+            )}
+
+            {healthResult && (
+              <div
+                className={`p-3.5 rounded-lg border text-xs space-y-1 ${
+                  healthResult.status === 'fast'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : healthResult.status === 'slow'
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-red-50 border-red-200 text-red-900'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold">{healthResult.message}</span>
+                  <span className="text-[11px] font-mono opacity-80">
+                    Checked {healthResult.checkedAtLabel}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed opacity-90">
+                  {healthResult.suggestion}
+                </p>
+                {healthResult.status === 'quota' && (
+                  <a
+                    href={FIREBASE_DB_CONSOLE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 pt-0.5"
+                  >
+                    <span>Open Database Usage &amp; Quota Settings</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="flex flex-col justify-between gap-3 p-3.5 rounded-lg border border-slate-200 bg-slate-50/50">
+                <div>
+                  <span className="text-xs font-semibold text-slate-900 block">
+                    1. Reconnect Database
+                  </span>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Restarts the live database connection when bills or pages
+                    stop updating.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(healthBusy)}
+                  onClick={() => void handleReconnectDb()}
+                  className="w-full px-3 py-1.5 text-xs font-medium text-teal-800 bg-white border border-teal-200 rounded-md hover:bg-teal-50 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${healthBusy === 'reconnect' ? 'animate-spin' : ''}`}
+                  />
+                  <span>
+                    {healthBusy === 'reconnect' ? 'Reconnecting...' : 'Reconnect Now'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 p-3.5 rounded-lg border border-slate-200 bg-slate-50/50">
+                <div>
+                  <span className="text-xs font-semibold text-slate-900 block">
+                    2. Clear App Cache
+                  </span>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Removes stale browser files so the latest fast version loads
+                    cleanly.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(healthBusy)}
+                  onClick={() => void handleClearBrowserCache()}
+                  className="w-full px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-100 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>
+                    {healthBusy === 'cache' ? 'Clearing...' : 'Clear App Cache'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 p-3.5 rounded-lg border border-amber-200 bg-amber-50/40">
+                <div>
+                  <span className="text-xs font-semibold text-slate-900 block">
+                    3. Reset Local Cache
+                  </span>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Rebuilds the offline device cache if syncing is stuck or
+                    very slow.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(healthBusy)}
+                  onClick={() => void handleResetLocalDbCache()}
+                  className="w-full px-3 py-1.5 text-xs font-medium text-amber-900 bg-white border border-amber-300 rounded-md hover:bg-amber-50 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  <Database className="w-3.5 h-3.5" />
+                  <span>
+                    {healthBusy === 'reset_local'
+                      ? 'Resetting...'
+                      : 'Reset & Reload'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 p-3.5 rounded-lg border border-slate-200 bg-slate-50/50">
+                <div>
+                  <span className="text-xs font-semibold text-slate-900 block">
+                    4. Fresh Reload App
+                  </span>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Reloads the portal immediately if a screen freezes or looks
+                    blank.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(healthBusy)}
+                  onClick={hardRefreshApp}
+                  className="w-full px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-100 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  <HardDriveDownload className="w-3.5 h-3.5" />
+                  <span>Reload App</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-slate-500">
+              <span className="font-medium text-slate-600">
+                Admin Console Links:
+              </span>
+              <a
+                href={FIREBASE_DB_CONSOLE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-teal-700 font-medium hover:underline"
+              >
+                <span>Database Usage &amp; Quota</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <a
+                href={FIREBASE_AUTH_USERS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-teal-700 font-medium hover:underline"
+              >
+                <span>Authentication Users</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          </div>
+        </section>
       )}
 
       {/* Admin-Only Clear Data Control Panel */}

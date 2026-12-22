@@ -39,9 +39,8 @@ import {
   LineCoverageStatus,
   normalizeAssignableRole,
   normalizeIpKey,
-  PATIENT_RELATION_OPTIONS,
-  PatientRelation,
   PharmacistRecommendation,
+  sanitizePatientRelations,
   ReimbursementClaim,
   StaffPublic,
   StaffRole,
@@ -183,7 +182,7 @@ export async function saveMyStaffProfile(params: {
   const cleanDisplayName = sanitizeStr(
     params.displayName,
     VALIDATION_LIMITS.DISPLAY_NAME_MAX
-  );
+  ).toUpperCase();
   if (cleanDisplayName.length < VALIDATION_LIMITS.DISPLAY_NAME_MIN) {
     throw new Error('Full name must be at least 2 characters.');
   }
@@ -216,7 +215,7 @@ export async function saveMyStaffProfile(params: {
         roles: [role],
         department:
           cleanDept ||
-          (isAdminEmail ? 'ESI Dispensary Administration' : 'Bill Intake Desk'),
+          (isAdminEmail ? 'ESI Dispensary Administration' : 'BILL RECEIVE'),
         licenseNumber: cleanLicense,
         active: isAdminEmail,
         createdAt: serverTimestamp(),
@@ -436,7 +435,7 @@ export async function upsertIpBankAccount(
   const cleanInsuredName = sanitizeStr(
     input.insuredName,
     VALIDATION_LIMITS.INSURED_NAME_MAX
-  );
+  ).toUpperCase();
   const cleanMobile = sanitizeStr(
     input.mobileNumber,
     VALIDATION_LIMITS.MOBILE_MAX
@@ -485,11 +484,14 @@ export async function upsertIpBankAccount(
           input.accountNumber,
           VALIDATION_LIMITS.ACCOUNT_MAX
         ),
-        bankName: sanitizeStr(input.bankName, VALIDATION_LIMITS.BANK_NAME_MAX),
+        bankName: sanitizeStr(
+          input.bankName,
+          VALIDATION_LIMITS.BANK_NAME_MAX
+        ).toUpperCase(),
         branchName: sanitizeStr(
           input.branchName,
           VALIDATION_LIMITS.BRANCH_NAME_MAX
-        ),
+        ).toUpperCase(),
         ifscCode: cleanIfsc,
         micrCode: cleanMicr,
         createdByUid: safeActor.uid,
@@ -507,11 +509,14 @@ export async function upsertIpBankAccount(
           input.accountNumber,
           VALIDATION_LIMITS.ACCOUNT_MAX
         ),
-        bankName: sanitizeStr(input.bankName, VALIDATION_LIMITS.BANK_NAME_MAX),
+        bankName: sanitizeStr(
+          input.bankName,
+          VALIDATION_LIMITS.BANK_NAME_MAX
+        ).toUpperCase(),
         branchName: sanitizeStr(
           input.branchName,
           VALIDATION_LIMITS.BRANCH_NAME_MAX
-        ),
+        ).toUpperCase(),
         ifscCode: cleanIfsc,
         micrCode: cleanMicr,
         updatedByUid: safeActor.uid,
@@ -577,7 +582,7 @@ export interface NewClaimInput {
   insuredNumber: string;
   mobileNumber: string;
   billNumber?: string;
-  patientRelation: PatientRelation;
+  patientRelation: string;
   billType: BillType;
   providerFacility: string;
   diagnosisOrNotes: string;
@@ -679,11 +684,7 @@ export async function createReimbursementClaim(
       ? clampNum(input.claimedAmount)
       : clampNum(computedLineSum);
 
-  const cleanRelation: PatientRelation = (
-    PATIENT_RELATION_OPTIONS as readonly string[]
-  ).includes(input.patientRelation)
-    ? input.patientRelation
-    : 'Self';
+  const cleanRelation = sanitizePatientRelations(input.patientRelation);
   const cleanBillType: BillType = (
     BILL_TYPE_OPTIONS as readonly string[]
   ).includes(input.billType)
@@ -699,7 +700,7 @@ export async function createReimbursementClaim(
     insuredFullName: sanitizeStr(
       input.insuredFullName,
       VALIDATION_LIMITS.INSURED_NAME_MAX
-    ),
+    ).toUpperCase(),
     insuredNumber: cleanInsuredNumber,
     ipKey,
     mobileNumber: sanitizeStr(input.mobileNumber, VALIDATION_LIMITS.MOBILE_MAX),
@@ -804,7 +805,7 @@ export async function createReimbursementClaim(
 }
 
 export interface BatchClaimEntry {
-  patientRelation: PatientRelation;
+  patientRelation: string;
   billType: BillType;
   claimedAmount: number;
   grievanceFormJson?: string;
@@ -817,7 +818,7 @@ export interface CreatedClaimReceipt {
   insuredFullName: string;
   insuredNumber: string;
   mobileNumber: string;
-  patientRelation: PatientRelation;
+  patientRelation: string;
   billType: BillType;
   claimedAmount: number;
   receivedByUsername: string;
@@ -974,7 +975,7 @@ export async function createBatchReimbursementClaims(
   const cleanInsuredName = sanitizeStr(
     input.insuredFullName,
     VALIDATION_LIMITS.INSURED_NAME_MAX
-  );
+  ).toUpperCase();
   const cleanMobile = sanitizeStr(
     input.mobileNumber,
     VALIDATION_LIMITS.MOBILE_MAX
@@ -988,11 +989,11 @@ export async function createBatchReimbursementClaims(
   const cleanBankName = sanitizeStr(
     input.bankName,
     VALIDATION_LIMITS.BANK_NAME_MAX
-  );
+  ).toUpperCase();
   const cleanBranchName = sanitizeStr(
     input.branchName,
     VALIDATION_LIMITS.BRANCH_NAME_MAX
-  );
+  ).toUpperCase();
   const cleanIfsc = sanitizeStr(input.ifscCode, VALIDATION_LIMITS.IFSC_MAX)
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
@@ -1042,11 +1043,7 @@ export async function createBatchReimbursementClaims(
   validBills.forEach((bill) => {
     const seq = Math.max(1, Math.min(99999, Math.floor(firstSerial.serialSeq)));
     const serialNumber = `${String(seq).padStart(2, '0')}/${fy}`;
-    const cleanRelation: PatientRelation = (
-      PATIENT_RELATION_OPTIONS as readonly string[]
-    ).includes(bill.patientRelation)
-      ? bill.patientRelation
-      : 'Self';
+    const cleanRelation = sanitizePatientRelations(bill.patientRelation);
     const cleanBillType: BillType = (
       BILL_TYPE_OPTIONS as readonly string[]
     ).includes(bill.billType)

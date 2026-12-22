@@ -2,12 +2,27 @@ import { getApps, initializeApp } from 'firebase/app';
 import {
   createUserWithEmailAndPassword,
   deleteUser,
+  EmailAuthProvider,
   getAuth,
+  reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut,
+  updatePassword,
+  User,
   UserCredential,
 } from 'firebase/auth';
-import { doc, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -28,18 +43,42 @@ const SECONDARY_APP_NAME = 'staff-provisioning-app';
 
 export const MIN_STAFF_PASSWORD_LENGTH = 8;
 export const MAX_STAFF_PASSWORD_LENGTH = 128;
+export const DEFAULT_STAFF_USERNAME = '1234567';
+export const DEFAULT_STAFF_PASSWORD = 'Password';
+export const SEVEN_DIGIT_USERNAME_REGEX = /^\d{7}$/;
+
+const KANNADA_DIGITS = ['೦', '೧', '೨', '೩', '೪', '೫', '೬', '೭', '೮', '೯'];
+
+function convertKannadaDigits(value: string): string {
+  let out = value;
+  for (let i = 0; i < KANNADA_DIGITS.length; i += 1) {
+    out = out.split(KANNADA_DIGITS[i]).join(String(i));
+  }
+  return out;
+}
 
 export function isStaffAliasEmail(email?: string | null): boolean {
   if (!email) return false;
   return email.trim().toLowerCase().endsWith(`@${STAFF_AUTH_DOMAIN}`);
 }
 
+export function extractAuthUsername(email?: string | null): string | null {
+  if (!isStaffAliasEmail(email)) return null;
+  const localPart = String(email).trim().toLowerCase().split('@')[0] || '';
+  return localPart || null;
+}
+
 export function normalizeLoginUsername(raw: string): string {
-  return raw
+  let cleaned = convertKannadaDigits(raw)
     .trim()
     .toLowerCase()
     .replace(/^@+/, '')
     .replace(/\s+/g, '');
+  const suffix = `@${STAFF_AUTH_DOMAIN}`;
+  if (cleaned.endsWith(suffix)) {
+    cleaned = cleaned.slice(0, -suffix.length);
+  }
+  return cleaned;
 }
 
 export function usernameToAuthEmail(rawUsername: string): string {
@@ -54,37 +93,37 @@ export function mapAuthErrorMessage(err: unknown): string {
       : '';
 
   if (code === 'auth/operation-not-allowed') {
-    return 'Username & Password sign-in is not yet enabled in Firebase Console. Sign in as Admin with Google and enable Email/Password under Authentication → Sign-in method.';
+    return 'Username & Password sign-in is not yet enabled in Firebase Console. Sign in as Admin with Google and enable Email/Password under Authentication → Sign-in method.\nಬಳಕೆದಾರರ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಲಾಗಿನ್ ಇನ್ನೂ Firebase Console ನಲ್ಲಿ ಸಕ್ರಿಯಗೊಂಡಿಲ್ಲ.';
   }
   if (code === 'auth/invalid-email') {
-    return 'Invalid username format. Use only lowercase letters, numbers, dots, underscores, or hyphens.';
+    return 'Invalid username format. Use lowercase letters, numbers (e.g. 7-digit ID), dots, underscores, or hyphens.\nತಪ್ಪಾದ ಬಳಕೆದಾರರ ಹೆಸರು ಸ್ವರೂಪ.';
   }
   if (
     code === 'auth/invalid-credential' ||
     code === 'auth/wrong-password' ||
     code === 'auth/user-not-found'
   ) {
-    return 'Invalid username or password. Staff logins must first be created by the Admin using Google sign-in under Usernames & Roles → Create Staff Login.';
+    return 'Invalid username or password. Check the exact Login ID (if renamed, check Usernames & Roles → Login ID) and password. For Google Admin accounts, click "Sign in with Google".\nತಪ್ಪಾದ ಬಳಕೆದಾರರ ಹೆಸರು ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್. ದಯವಿಟ್ಟು ಸರಿಯಾದ ಲಾಗಿನ್ ಐಡಿ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಪರಿಶೀಲಿಸಿ. ಗೂಗಲ್ ಖಾತೆಗೆ ಕೆಳಗಿನ "Sign in with Google" ಬಟನ್ ಬಳಸಿ.';
   }
   if (code === 'auth/too-many-requests') {
-    return 'Too many sign-in attempts. Please wait a moment and try again.';
+    return 'Too many sign-in attempts. Please wait a moment and try again.\nಹೆಚ್ಚು ಪ್ರಯತ್ನಗಳು. ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
   }
   if (code === 'auth/user-disabled') {
-    return 'This account has been disabled. Contact the Office Administrator.';
+    return 'This account has been disabled. Contact the Office Administrator.\nಈ ಖಾತೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.';
   }
   if (code === 'auth/email-already-in-use') {
-    return 'That username already has a login account. Choose a different username.';
+    return 'That username already has a login account. Choose a different username (for example a 7-digit employee ID).\nಈ ಬಳಕೆದಾರರ ಹೆಸರಿಗೆ ಈಗಾಗಲೇ ಲಾಗಿನ್ ಖಾತೆ ಇದೆ. ಬೇರೆ ಬಳಕೆದಾರರ ಹೆಸರು ಆಯ್ಕೆಮಾಡಿ.';
   }
   if (code === 'auth/weak-password') {
-    return `Password must be at least ${MIN_STAFF_PASSWORD_LENGTH} characters long.`;
+    return `Password must be at least ${MIN_STAFF_PASSWORD_LENGTH} characters long.\nಪಾಸ್‌ವರ್ಡ್ ಕನಿಷ್ಠ ${MIN_STAFF_PASSWORD_LENGTH} ಅಕ್ಷರಗಳಿರಬೇಕು.`;
   }
   if (code === 'auth/network-request-failed') {
-    return 'Network error while contacting authentication server. Please check your connection.';
+    return 'Network error while contacting authentication server. Please check your connection.\nನೆಟ್‌ವರ್ಕ್ ದೋಷ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ.';
   }
 
   return err instanceof Error && err.message
     ? err.message
-    : 'Authentication failed. Please try again.';
+    : 'Authentication failed. Please try again.\nಲಾಗಿನ್ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
 }
 
 export async function signInWithUsernamePassword(
@@ -92,15 +131,24 @@ export async function signInWithUsernamePassword(
   password: string
 ): Promise<UserCredential> {
   const username = normalizeLoginUsername(rawUsername);
+  if (username.includes('@')) {
+    throw new Error(
+      'Google email accounts must use the "Sign in with Google" button below, not Username & Password.\nಗೂಗಲ್ ಇಮೇಲ್ ಖಾತೆಗಳಿಗೆ ಕೆಳಗಿನ "Sign in with Google" ಬಟನ್ ಬಳಸಿ.'
+    );
+  }
   if (
     username.length < VALIDATION_LIMITS.USERNAME_MIN ||
     username.length > VALIDATION_LIMITS.USERNAME_MAX ||
     !VALIDATION_LIMITS.USERNAME_REGEX.test(username)
   ) {
-    throw new Error('Please enter a valid username.');
+    throw new Error(
+      'Please enter a valid username (3–40 letters, digits, dots, underscores, or hyphens).\nದಯವಿಟ್ಟು ಸರಿಯಾದ ಬಳಕೆದಾರರ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.'
+    );
   }
   if (!password) {
-    throw new Error('Please enter your password.');
+    throw new Error(
+      'Please enter your password.\nದಯವಿಟ್ಟು ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ.'
+    );
   }
 
   const { auth } = await import('../lib/firebase');
@@ -170,7 +218,8 @@ export async function createStaffAccountWithPassword(
 
   const cleanDisplayName = input.displayName
     .trim()
-    .slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX);
+    .slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX)
+    .toUpperCase();
   if (cleanDisplayName.length < VALIDATION_LIMITS.DISPLAY_NAME_MIN) {
     throw new Error('Full Display Name must be at least 2 characters.');
   }
@@ -228,6 +277,8 @@ export async function createStaffAccountWithPassword(
         department: cleanDepartment,
         licenseNumber: cleanLicense,
         active: true,
+        mustChangeCredentials: true,
+        requestedUsername: '',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -258,6 +309,8 @@ export async function createStaffAccountWithPassword(
       department: cleanDepartment,
       licenseNumber: cleanLicense,
       active: true,
+      mustChangeCredentials: true,
+      requestedUsername: '',
       createdAt: now,
       updatedAt: now,
     };
@@ -270,3 +323,402 @@ export async function createStaffAccountWithPassword(
     await signOut(secondaryAuth).catch(() => {});
   }
 }
+
+export async function fetchStaffAuthEmails(): Promise<Record<string, string>> {
+  const path = 'staffPrivate';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(100)));
+    const map: Record<string, string> = {};
+    snap.docs.forEach((d) => {
+      const data = d.data() as { uid?: string; email?: string };
+      const uid = data.uid || d.id;
+      if (uid && typeof data.email === 'string') {
+        map[uid] = data.email.trim().toLowerCase();
+      }
+    });
+    return map;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export interface ReissueStaffLoginInput {
+  oldMember: StaffPublic;
+  oldAuthEmail?: string | null;
+  newUsername: string;
+  newPassword: string;
+  displayName: string;
+  roles: StaffRole[];
+  department: string;
+  active: boolean;
+}
+
+export async function reissueStaffLoginAccount(
+  input: ReissueStaffLoginInput,
+  actor: StaffPublic,
+  existingStaff: StaffPublic[]
+): Promise<StaffPublic> {
+  if (!hasAdminAccess(actor)) {
+    throw new Error('Only Office Administrators can re-issue staff logins.');
+  }
+  if (input.oldMember.uid === actor.uid) {
+    throw new Error('You cannot re-issue your own Administrator login.');
+  }
+  if (input.oldAuthEmail && !isStaffAliasEmail(input.oldAuthEmail)) {
+    throw new Error(
+      'Google Sign-In accounts cannot be converted to a password login here.'
+    );
+  }
+
+  const cleanUsername = normalizeLoginUsername(input.newUsername);
+  const oldAuthUser = extractAuthUsername(input.oldAuthEmail);
+  if (oldAuthUser && cleanUsername === oldAuthUser) {
+    throw new Error(
+      `Login ID @${cleanUsername} is already registered in authentication. To issue a new working login without the old password, enter a different username (for example a 7-digit employee ID).`
+    );
+  }
+
+  const others = existingStaff.filter((s) => s.uid !== input.oldMember.uid);
+  const primaryRole = getPrimaryStaffRole(input.roles);
+
+  const created = await createStaffAccountWithPassword(
+    {
+      username: cleanUsername,
+      password: input.newPassword,
+      displayName: input.displayName,
+      role: primaryRole,
+      roles: input.roles,
+      department: input.department,
+      licenseNumber: '',
+    },
+    actor,
+    others
+  );
+
+  // Preserve suspended status or admin grant if applicable
+  if (!input.active) {
+    await setDoc(
+      doc(db, 'staffPublic', created.uid),
+      { active: false, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+  }
+  if (created.roles?.includes('admin')) {
+    await setDoc(doc(db, 'admins', created.uid), {
+      uid: created.uid,
+      grantedBy: actor.uid,
+      createdAt: serverTimestamp(),
+    });
+  }
+
+  // Retire the old Firestore directory entry so only the new working login remains
+  await deleteDoc(doc(db, 'staffPublic', input.oldMember.uid));
+  await deleteDoc(doc(db, 'staffPrivate', input.oldMember.uid)).catch(() => {});
+  await deleteDoc(doc(db, 'admins', input.oldMember.uid)).catch(() => {});
+
+  return { ...created, active: input.active };
+}
+
+export interface ResetStaffCredentialsInput {
+  member: StaffPublic;
+  oldAuthEmail?: string | null;
+  newUsername: string;
+  newPassword: string;
+}
+
+export interface ResetStaffCredentialsResult {
+  member: StaffPublic;
+  mode: 'reissued' | 'reclaimed_orphan' | 'flagged_existing';
+}
+
+export async function resetStaffCredentials(
+  input: ResetStaffCredentialsInput,
+  actor: StaffPublic,
+  existingStaff: StaffPublic[],
+  authEmailsByUid: Record<string, string>
+): Promise<ResetStaffCredentialsResult> {
+  if (!hasAdminAccess(actor)) {
+    throw new Error('Only Office Administrators can reset staff logins.');
+  }
+  if (input.member.uid === actor.uid) {
+    throw new Error('You cannot reset your own Administrator login here.');
+  }
+  if (input.oldAuthEmail && !isStaffAliasEmail(input.oldAuthEmail)) {
+    throw new Error(
+      'Google Sign-In accounts manage their password through Google and cannot be reset here.'
+    );
+  }
+
+  const cleanUsername = normalizeLoginUsername(input.newUsername);
+  if (
+    cleanUsername.length < VALIDATION_LIMITS.USERNAME_MIN ||
+    cleanUsername.length > VALIDATION_LIMITS.USERNAME_MAX ||
+    !VALIDATION_LIMITS.USERNAME_REGEX.test(cleanUsername)
+  ) {
+    throw new Error(
+      `Username must be ${VALIDATION_LIMITS.USERNAME_MIN}-${VALIDATION_LIMITS.USERNAME_MAX} characters (for example: ${DEFAULT_STAFF_USERNAME}).`
+    );
+  }
+  if (
+    input.newPassword.length < MIN_STAFF_PASSWORD_LENGTH ||
+    input.newPassword.length > MAX_STAFF_PASSWORD_LENGTH
+  ) {
+    throw new Error(
+      `Password must be between ${MIN_STAFF_PASSWORD_LENGTH} and ${MAX_STAFF_PASSWORD_LENGTH} characters.`
+    );
+  }
+
+  const aliasEmail = usernameToAuthEmail(cleanUsername);
+  const others = existingStaff.filter((s) => s.uid !== input.member.uid);
+  const collidingMember = others.find((s) => {
+    const u = s.username.trim().toLowerCase();
+    const otherEmail = (authEmailsByUid[s.uid] || '').trim().toLowerCase();
+    return u === cleanUsername || (otherEmail !== '' && otherEmail === aliasEmail);
+  });
+  if (collidingMember) {
+    throw new Error(
+      `Username @${cleanUsername} is already assigned to ${collidingMember.displayName}. Choose another 7-digit username or reset/remove that user first.`
+    );
+  }
+
+  const rawRoles = Array.isArray(input.member.roles) && input.member.roles.length > 0
+    ? input.member.roles
+    : [input.member.role];
+  const cleanRoles: StaffRole[] = [];
+  for (const r of rawRoles) {
+    if (
+      r === 'intake' ||
+      r === 'pharmacist' ||
+      r === 'casework' ||
+      r === 'mis_report' ||
+      r === 'admin'
+    ) {
+      const normalized = normalizeAssignableRole(r);
+      if (!cleanRoles.includes(normalized)) {
+        cleanRoles.push(normalized);
+      }
+    }
+  }
+  if (cleanRoles.length === 0) {
+    cleanRoles.push('intake');
+  }
+  const primaryRole = getPrimaryStaffRole(cleanRoles);
+  const cleanDisplayName = input.member.displayName
+    .trim()
+    .slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX)
+    .toUpperCase();
+  const cleanDepartment = (input.member.department || '')
+    .trim()
+    .slice(0, VALIDATION_LIMITS.DEPARTMENT_MAX);
+  const cleanLicense = (input.member.licenseNumber || '')
+    .trim()
+    .slice(0, VALIDATION_LIMITS.LICENSE_MAX);
+
+  const secondaryAuth = getSecondaryAuth();
+  const writeReplacementDocs = async (targetUid: string): Promise<StaffPublic> => {
+    await setDoc(doc(db, 'staffPublic', targetUid), {
+      uid: targetUid,
+      username: cleanUsername,
+      displayName: cleanDisplayName,
+      role: primaryRole,
+      roles: cleanRoles,
+      department: cleanDepartment,
+      licenseNumber: cleanLicense,
+      active: input.member.active,
+      mustChangeCredentials: true,
+      requestedUsername: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await setDoc(doc(db, 'staffPrivate', targetUid), {
+      uid: targetUid,
+      email: aliasEmail,
+      contactPhone: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (cleanRoles.includes('admin')) {
+      await setDoc(doc(db, 'admins', targetUid), {
+        uid: targetUid,
+        grantedBy: actor.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+
+    await deleteDoc(doc(db, 'staffPublic', input.member.uid));
+    await deleteDoc(doc(db, 'staffPrivate', input.member.uid)).catch(() => {});
+    await deleteDoc(doc(db, 'admins', input.member.uid)).catch(() => {});
+
+    const now = Timestamp.now();
+    return {
+      uid: targetUid,
+      username: cleanUsername,
+      displayName: cleanDisplayName,
+      role: primaryRole,
+      roles: cleanRoles,
+      department: cleanDepartment,
+      licenseNumber: cleanLicense,
+      active: input.member.active,
+      mustChangeCredentials: true,
+      requestedUsername: '',
+      createdAt: now,
+      updatedAt: now,
+    };
+  };
+
+  try {
+    try {
+      const createdCred = await createUserWithEmailAndPassword(
+        secondaryAuth,
+        aliasEmail,
+        input.newPassword
+      );
+      const newUid = createdCred.user.uid;
+      try {
+        const member = await writeReplacementDocs(newUid);
+        return { member, mode: 'reissued' };
+      } catch (writeErr) {
+        await deleteUser(createdCred.user).catch(() => {});
+        handleFirestoreError(writeErr, OperationType.CREATE, `staffPublic/${newUid}`);
+      }
+    } catch (authErr) {
+      const code =
+        authErr && typeof authErr === 'object' && 'code' in authErr
+          ? String((authErr as { code?: unknown }).code || '')
+          : '';
+      if (code !== 'auth/email-already-in-use') {
+        if (authErr instanceof Error && authErr.message.startsWith('{')) {
+          throw authErr;
+        }
+        throw new Error(mapAuthErrorMessage(authErr));
+      }
+
+      // Existing Firebase Auth user owns this alias email — only proceed if it is
+      // this exact staff member or an orphaned Auth record matching the requested password.
+      try {
+        const existingCred = await signInWithEmailAndPassword(
+          secondaryAuth,
+          aliasEmail,
+          input.newPassword
+        );
+        const existingUid = existingCred.user.uid;
+        if (others.some((s) => s.uid === existingUid)) {
+          throw new Error(
+            `Username @${cleanUsername} is already linked to another active staff account.`
+          );
+        }
+
+        if (existingUid === input.member.uid) {
+          await updateDoc(doc(db, 'staffPublic', input.member.uid), {
+            username: cleanUsername,
+            mustChangeCredentials: true,
+            requestedUsername: '',
+            updatedAt: serverTimestamp(),
+          });
+          return {
+            member: {
+              ...input.member,
+              username: cleanUsername,
+              mustChangeCredentials: true,
+              requestedUsername: '',
+            },
+            mode: 'flagged_existing',
+          };
+        }
+
+        const reclaimed = await writeReplacementDocs(existingUid);
+        return { member: reclaimed, mode: 'reclaimed_orphan' };
+      } catch (reclaimErr) {
+        if (
+          reclaimErr instanceof Error &&
+          (reclaimErr.message.includes('already linked') ||
+            reclaimErr.message.startsWith('{'))
+        ) {
+          throw reclaimErr;
+        }
+        throw new Error(
+          `@${cleanUsername} already exists in authentication with a different password, so it cannot be overwritten from the browser. Enter another 7-digit username with password "${input.newPassword}" to reset immediately, or delete ${aliasEmail} in Firebase Console → Authentication → Users first.`
+        );
+      }
+    }
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
+  }
+}
+
+
+export async function completeFirstLoginSetup(params: {
+  user: User;
+  profile: StaffPublic;
+  currentPassword: string;
+  newPassword: string;
+  newDisplayName: string;
+  requestedUsername?: string;
+}): Promise<StaffPublic> {
+  if (!params.user.email) {
+    throw new Error('Missing login account email.');
+  }
+  if (params.newPassword.length < MIN_STAFF_PASSWORD_LENGTH) {
+    throw new Error(
+      `New password must be at least ${MIN_STAFF_PASSWORD_LENGTH} characters.`
+    );
+  }
+  if (params.newPassword === DEFAULT_STAFF_PASSWORD) {
+    throw new Error(
+      `Please choose a personal password different from "${DEFAULT_STAFF_PASSWORD}".`
+    );
+  }
+
+  const cleanDisplayName = params.newDisplayName
+    .trim()
+    .slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX)
+    .toUpperCase();
+  if (cleanDisplayName.length < VALIDATION_LIMITS.DISPLAY_NAME_MIN) {
+    throw new Error('Full Display Name must be at least 2 characters.');
+  }
+
+  const cleanRequested = normalizeLoginUsername(params.requestedUsername || '');
+  const finalRequested =
+    cleanRequested && cleanRequested !== params.profile.username
+      ? cleanRequested
+      : '';
+  if (finalRequested && !SEVEN_DIGIT_USERNAME_REGEX.test(finalRequested)) {
+    throw new Error('Preferred username must be a 7-digit number (e.g. 2480179).');
+  }
+
+  try {
+    const credential = EmailAuthProvider.credential(
+      params.user.email,
+      params.currentPassword
+    );
+    await reauthenticateWithCredential(params.user, credential);
+    await updatePassword(params.user, params.newPassword);
+  } catch (err) {
+    throw new Error(mapAuthErrorMessage(err));
+  }
+
+  try {
+    await updateDoc(doc(db, 'staffPublic', params.profile.uid), {
+      displayName: cleanDisplayName,
+      mustChangeCredentials: false,
+      requestedUsername: finalRequested,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      `staffPublic/${params.profile.uid}`
+    );
+  }
+
+  return {
+    ...params.profile,
+    displayName: cleanDisplayName,
+    mustChangeCredentials: false,
+    requestedUsername: finalRequested,
+  };
+}
+

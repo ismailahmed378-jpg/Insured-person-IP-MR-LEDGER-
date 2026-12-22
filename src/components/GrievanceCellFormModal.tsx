@@ -1184,7 +1184,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                     </div>
                     <div>
                       <label className={labelClass}>
-                        Reason / Remarks (optional at intake)
+                        Reason / Remarks (optional at BILL RECEIVE)
                       </label>
                       <textarea
                         rows={3}

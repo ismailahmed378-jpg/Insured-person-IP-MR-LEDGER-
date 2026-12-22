@@ -392,13 +392,13 @@ export const KANNADA_OFFICE_INFO = {
 
 export const UI_LABELS = {
   en: {
-    navQueue: 'Dashboard',
+    navQueue: 'DASHBOARD',
     navCaseWork: 'VERIFIER',
     navPayment: 'PAYMENT SECTION',
-    navIntake: 'Receive Bill',
+    navIntake: 'BILL RECEIVE',
     navBank: 'INSURED PERSON (IP) BANK DETAILS',
     navReports: 'MIS REPORT',
-    navTeam: 'Usernames & Roles',
+    navTeam: 'USERNAMES & ROLES',
     receiveNewBill: 'Receive New Bill',
     receivePageTitle: 'Receive Insured Person (IP) Reimbursement Bills',
     insuredName: 'Insured Person Name (IP)',

@@ -46,6 +46,13 @@
         "active": {
           "type": "boolean"
         },
+        "mustChangeCredentials": {
+          "type": "boolean"
+        },
+        "requestedUsername": {
+          "type": "string",
+          "maxLength": 40
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -269,7 +276,8 @@
         },
         "patientRelation": {
           "type": "string",
-          "enum": ["Self", "Spouse", "Son", "Daughter", "Father", "Mother", "Family"]
+          "maxLength": 100,
+          "pattern": "^(Self|Spouse|Son|Daughter|Father|Mother|Family)(, (Self|Spouse|Son|Daughter|Father|Mother|Family))*$"
         },
         "billType": {
           "type": "string",

@@ -85,7 +85,8 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'uid', 'username', 'displayName', 'role', 'roles', 'department',
-          'licenseNumber', 'active', 'createdAt', 'updatedAt'
+          'licenseNumber', 'active', 'mustChangeCredentials', 'requestedUsername',
+          'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.uid) &&
         data.username is string && data.username.size() >= 3 && data.username.size() <= 40 &&
@@ -98,6 +99,8 @@ service cloud.firestore {
           data.roles.size() <= 5 &&
           data.roles.hasOnly(['intake', 'pharmacist', 'casework', 'mis_report', 'admin'])
         )) &&
+        (!('mustChangeCredentials' in data) || data.mustChangeCredentials is bool) &&
+        (!('requestedUsername' in data) || (data.requestedUsername is string && data.requestedUsername.size() <= 40 && (data.requestedUsername == '' || data.requestedUsername.matches('^[a-z0-9._-]+$')))) &&
         data.department is string && data.department.size() <= 80 &&
         data.licenseNumber is string && data.licenseNumber.size() <= 60 &&
         data.active is bool &&
@@ -259,7 +262,11 @@ service cloud.firestore {
         isValidId(data.ipKey) && data.ipKey.size() <= 60 &&
         data.mobileNumber is string && data.mobileNumber.size() <= 20 &&
         data.billNumber is string && data.billNumber.size() <= 60 &&
-        (!('patientRelation' in data) || data.patientRelation == null || data.patientRelation == '' || (data.patientRelation is string && data.patientRelation in ['Self', 'Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Family'])) &&
+        (!('patientRelation' in data) || data.patientRelation == null || data.patientRelation == '' || (
+          data.patientRelation is string &&
+          data.patientRelation.size() <= 100 &&
+          data.patientRelation.matches('^(Self|Spouse|Son|Daughter|Father|Mother|Family)(, (Self|Spouse|Son|Daughter|Father|Mother|Family))*$')
+        )) &&
         (!('billType' in data) || data.billType == null || data.billType == '' || (data.billType is string && data.billType in ['Medicine', 'Lab', 'Spectacles', 'Super Speciality Bill', 'Grievance Cell Bill'])) &&
         isOptStr(data, 'grievanceFormJson', 8000) &&
         data.providerFacility is string && data.providerFacility.size() <= 120 &&
@@ -508,8 +515,9 @@ service cloud.firestore {
             incoming().get('roles', []) == existing().get('roles', []) &&
             incoming().active == existing().active &&
             incoming().username == existing().username &&
+            incoming().get('mustChangeCredentials', false) == false &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'department', 'licenseNumber', 'updatedAt'
+              'displayName', 'department', 'licenseNumber', 'mustChangeCredentials', 'requestedUsername', 'updatedAt'
             ])
           )
         );

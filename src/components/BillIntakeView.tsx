@@ -91,8 +91,20 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const [ipLocked, setIpLocked] = useState(false);
   const [insuredFullName, setInsuredFullName] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
-  const [patientRelation, setPatientRelation] =
-    useState<PatientRelation>('Self');
+  const [patientRelations, setPatientRelations] = useState<PatientRelation[]>([
+    'Self',
+  ]);
+  const patientRelation =
+    patientRelations.length > 0 ? patientRelations.join(', ') : 'Self';
+  const togglePatientRelation = (rel: PatientRelation) => {
+    setPatientRelations((prev) => {
+      if (prev.includes(rel)) {
+        if (prev.length === 1) return prev; // keep at least one selected
+        return prev.filter((item) => item !== rel);
+      }
+      return [...prev, rel];
+    });
+  };
   const [billType, setBillType] = useState<BillType>('Medicine');
   const [claimedAmountStr, setClaimedAmountStr] = useState('');
 
@@ -235,14 +247,16 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     const key = digits.length > 0 ? normalizeIpKey(digits) : '';
     const found = key ? bankMap[key] : undefined;
     if (found) {
-      if (!insuredFullName.trim()) setInsuredFullName(found.insuredName);
+      if (!insuredFullName.trim()) {
+        setInsuredFullName((found.insuredName || '').toUpperCase());
+      }
       if (!mobileNumber.trim() && found.mobileNumber) {
         setMobileNumber(found.mobileNumber.replace(/\D/g, '').slice(0, 10));
       }
       setEditingBank(false);
       setAccountNumber(found.accountNumber || '');
-      setBankName(found.bankName || '');
-      setBranchName(found.branchName || '');
+      setBankName((found.bankName || '').toUpperCase());
+      setBranchName((found.branchName || '').toUpperCase());
       setIfscCode(found.ifscCode || '');
       setMicrCode(found.micrCode || '');
       setAutoFilledIpKey(key);
@@ -444,7 +458,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     setSubmitting(true);
     try {
       const wasExistingBank = Boolean(matchedBank);
-      const cleanName = insuredFullName.trim();
+      const cleanName = insuredFullName.trim().toUpperCase();
       const receipts = await createBatchReimbursementClaims(
         {
           insuredFullName: cleanName,
@@ -494,7 +508,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setIpLocked(false);
       setInsuredFullName('');
       setMobileNumber('');
-      setPatientRelation('Self');
+      setPatientRelations(['Self']);
       setBillType('Medicine');
       setClaimedAmountStr('');
       setAccountNumber('');
@@ -786,32 +800,45 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                 type="text"
                 required
                 value={insuredFullName}
-                onValueChange={setInsuredFullName}
-                placeholder="Full Name of Insured Person (English or Kannada via Nudi 6)"
+                onValueChange={(val) => setInsuredFullName(val.toUpperCase())}
+                placeholder="FULL NAME OF INSURED PERSON (ENGLISH OR KANNADA)"
                 maxLength={VALIDATION_LIMITS.INSURED_NAME_MAX}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                className="w-full px-3 py-2 text-sm uppercase border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
               />
             </div>
 
             <div className="sm:col-span-2 lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  {labels.relationToIp} *
-                </label>
-                <select
+                <span className="block text-xs font-medium text-slate-700 mb-1">
+                  {labels.relationToIp} * (Select 1 or more)
+                </span>
+                <div
+                  role="group"
                   aria-label={labels.relationToIp}
-                  value={patientRelation}
-                  onChange={(e) =>
-                    setPatientRelation(e.target.value as PatientRelation)
-                  }
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                  className="grid grid-cols-2 sm:grid-cols-3 gap-1.5"
                 >
-                  {PATIENT_RELATION_OPTIONS.map((rel) => (
-                    <option key={rel} value={rel}>
-                      {rel}
-                    </option>
-                  ))}
-                </select>
+                  {PATIENT_RELATION_OPTIONS.map((rel) => {
+                    const checked = patientRelations.includes(rel);
+                    return (
+                      <label
+                        key={rel}
+                        className={`flex items-center gap-1.5 px-2.5 py-2 text-xs rounded-lg border cursor-pointer select-none transition-colors ${
+                          checked
+                            ? 'bg-teal-50 border-teal-700 text-teal-900 font-semibold'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => togglePatientRelation(rel)}
+                          className="accent-teal-700 w-3.5 h-3.5 rounded shrink-0"
+                        />
+                        <span className="truncate">{rel}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
@@ -1048,10 +1075,10 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                       type="text"
                       required
                       value={bankName}
-                      onChange={(e) => setBankName(e.target.value)}
-                      placeholder="Enter bank name"
+                      onChange={(e) => setBankName(e.target.value.toUpperCase())}
+                      placeholder="ENTER BANK NAME"
                       maxLength={VALIDATION_LIMITS.BANK_NAME_MAX}
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                      className="w-full px-3 py-2 text-xs uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
                     />
                   </div>
                   <div>
@@ -1062,10 +1089,12 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                       type="text"
                       required
                       value={branchName}
-                      onChange={(e) => setBranchName(e.target.value)}
-                      placeholder="Enter branch name"
+                      onChange={(e) =>
+                        setBranchName(e.target.value.toUpperCase())
+                      }
+                      placeholder="ENTER BRANCH NAME"
                       maxLength={VALIDATION_LIMITS.BRANCH_NAME_MAX}
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                      className="w-full px-3 py-2 text-xs uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
                     />
                   </div>
                   <div>

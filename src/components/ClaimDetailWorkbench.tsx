@@ -42,8 +42,6 @@ import {
   LineCoverageStatus,
   OFFICE_INFO,
   parseGrievanceFormJson,
-  PATIENT_RELATION_OPTIONS,
-  PatientRelation,
   PharmacistRecommendation,
   ReimbursementClaim,
   serializeGrievanceForm,
@@ -866,11 +864,7 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
               insuredFullName: claim.insuredFullName,
               insuredNumber: claim.insuredNumber,
               mobileNumber: claim.mobileNumber,
-              patientRelation: (PATIENT_RELATION_OPTIONS as readonly string[]).includes(
-                claim.patientRelation || ''
-              )
-                ? (claim.patientRelation as PatientRelation)
-                : 'Self',
+              patientRelation: (claim.patientRelation || '').trim() || 'Self',
               billType: (BILL_TYPE_OPTIONS as readonly string[]).includes(
                 claim.billType || ''
               )

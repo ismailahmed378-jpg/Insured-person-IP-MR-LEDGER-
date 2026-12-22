@@ -68,7 +68,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     profile?.department ||
       (isBootstrappedAdmin(user?.email)
         ? 'ESI Dispensary Administration'
-        : 'Bill Intake Desk')
+        : 'BILL RECEIVE')
   );
   const [contactPhone, setContactPhone] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
@@ -84,7 +84,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       profile?.department ||
         (isBootstrappedAdmin(user?.email)
           ? 'ESI Dispensary Administration'
-          : 'Bill Intake Desk')
+          : 'BILL RECEIVE')
     );
     setProfileError(null);
   }, [
@@ -276,7 +276,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
               {authError && (
                 <div className="mt-4 w-full p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 text-left space-y-2">
-                  <p>{authError}</p>
+                  <p className="whitespace-pre-line leading-relaxed">{authError}</p>
                   {authError.includes('not yet enabled in Firebase Console') && (
                     <a
                       href={FIREBASE_AUTH_PROVIDERS_URL}
@@ -454,7 +454,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Sign out</span>
+              <span>Logout</span>
             </button>
           </div>
         </div>
@@ -496,7 +496,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Sign out</span>
+              <span>Logout</span>
             </button>
           </div>
         </div>
@@ -538,7 +538,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               className="px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Sign out</span>
+              <span>Logout</span>
             </button>
             {onRetryProfile && (
               <button
@@ -607,7 +607,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               className="px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Sign out</span>
+              <span>Logout</span>
             </button>
             {onRetryProfile && (
               <button
@@ -654,7 +654,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               className="px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Sign out</span>
+              <span>Logout</span>
             </button>
             {onRetryProfile && (
               <button
@@ -686,8 +686,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <p className="mt-1 text-xs text-slate-500">
               Signed in as {user.email} ·{' '}
               {adminMatch
-                ? 'Administrator (Full Intake & Pharmacist Access)'
-                : 'Office Staff (Bill Intake Desk)'}
+                ? 'Administrator (Full BILL RECEIVE & VERIFIER Access)'
+                : 'Office Staff (BILL RECEIVE)'}
             </p>
             {!adminMatch && (
               <p className="mt-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5">
@@ -702,7 +702,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             className="px-3 py-1.5 text-xs font-medium text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>Sign out</span>
+            <span>Logout</span>
           </button>
         </div>
 
@@ -736,10 +736,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 type="text"
                 required
                 value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="e.g. Dr. Ismail Ahmed"
+                onChange={(e) => setDisplayName(e.target.value.toUpperCase())}
+                placeholder="e.g. DR. ISMAIL AHMED"
                 maxLength={VALIDATION_LIMITS.DISPLAY_NAME_MAX}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                className="w-full px-3 py-2 text-sm uppercase border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
               />
             </div>
           </div>

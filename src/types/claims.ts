@@ -198,10 +198,30 @@ export const PATIENT_RELATION_OPTIONS = [
   'Daughter',
   'Father',
   'Mother',
-  'Family',
 ] as const;
 
 export type PatientRelation = (typeof PATIENT_RELATION_OPTIONS)[number];
+
+export function parsePatientRelations(raw?: string | null): PatientRelation[] {
+  const parts = String(raw || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const selected: PatientRelation[] = [];
+  for (const part of parts) {
+    if (
+      (PATIENT_RELATION_OPTIONS as readonly string[]).includes(part) &&
+      !selected.includes(part as PatientRelation)
+    ) {
+      selected.push(part as PatientRelation);
+    }
+  }
+  return selected.length > 0 ? selected : ['Self'];
+}
+
+export function sanitizePatientRelations(raw?: string | null): string {
+  return parsePatientRelations(raw).join(', ');
+}
 
 export const BILL_TYPE_OPTIONS = [
   'Medicine',
@@ -261,6 +281,8 @@ export interface StaffPublic {
   department: string;
   licenseNumber: string;
   active: boolean;
+  mustChangeCredentials?: boolean;
+  requestedUsername?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

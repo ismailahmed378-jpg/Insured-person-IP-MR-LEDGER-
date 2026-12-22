@@ -240,6 +240,7 @@ import {
   isBootstrappedAdmin,
 } from './services/claimsService';
 import { isStaffAliasEmail } from './services/staffAuthService';
+import { FirstLoginSetupScreen } from './components/FirstLoginSetupScreen';
 
 function isAllowedAuthAccount(candidate: User | null): boolean {
   return Boolean(
@@ -608,6 +609,20 @@ function WorkspaceApp() {
     );
   }
 
+  if (profile.mustChangeCredentials && isStaffAliasEmail(user.email)) {
+    return (
+      <FirstLoginSetupScreen
+        user={user}
+        profile={profile}
+        onComplete={(updated) => {
+          writeCachedProfile(updated);
+          setProfile(updated);
+        }}
+        onLogout={() => void secureSignOut()}
+      />
+    );
+  }
+
   const navigateTo = (tab: NavTab) => {
     setActiveTab(tab);
     setSelectedClaimId(null);
@@ -629,7 +644,7 @@ function WorkspaceApp() {
   const effectiveTab: NavTab = allowedTabs.includes(activeTab)
     ? activeTab
     : getDefaultTabForProfile(profile);
-  const myProfileLabel = uiLang === 'kn' ? 'ನನ್ನ ಪ್ರೊಫೈಲ್' : 'My Profile';
+  const myProfileLabel = uiLang === 'kn' ? 'ನನ್ನ ಪ್ರೊಫೈಲ್' : 'MY PROFILE';
 
   const navLabelForTab = (tab: NavTab): string => {
     if (tab === 'team' && !isAdminProfile) {
@@ -639,7 +654,7 @@ function WorkspaceApp() {
   };
 
   const breadcrumbTitle = selectedClaimId
-    ? 'Dashboard / Pharmacist Statement'
+    ? 'DASHBOARD / PHARMACIST STATEMENT'
     : navLabelForTab(effectiveTab);
 
   const allNavItems: Array<{
@@ -648,9 +663,9 @@ function WorkspaceApp() {
     icon: React.ReactNode;
   }> = [
     {
-      id: 'queue',
-      label: labels.navQueue,
-      icon: <ClipboardList className="w-4 h-4 shrink-0" />,
+      id: 'intake',
+      label: labels.navIntake,
+      icon: <FilePlus2 className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'casework',
@@ -663,26 +678,24 @@ function WorkspaceApp() {
       icon: <Banknote className="w-4 h-4 shrink-0" />,
     },
     {
-      id: 'intake',
-      label: labels.navIntake,
-      icon: <FilePlus2 className="w-4 h-4 shrink-0" />,
-    },
-    {
       id: 'bank',
       label: labels.navBank,
       icon: <Landmark className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'reports',
-      label: hasMisReportAccess(profile) && !isAdminProfile
-        ? 'MIS Reports'
-        : labels.navReports,
+      label: labels.navReports,
       icon: <BarChart3 className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'team',
       label: navLabelForTab('team'),
       icon: <Users className="w-4 h-4 shrink-0" />,
+    },
+    {
+      id: 'queue',
+      label: labels.navQueue,
+      icon: <ClipboardList className="w-4 h-4 shrink-0" />,
     },
   ];
   const navItems = allNavItems.filter((item) => allowedTabs.includes(item.id));
@@ -692,13 +705,13 @@ function WorkspaceApp() {
     label: string;
     icon: React.ReactNode;
   }> = [
-    { id: 'queue', label: 'Home', icon: <ClipboardList className="w-[18px] h-[18px]" /> },
-    { id: 'intake', label: 'New Bill', icon: <FilePlus2 className="w-[18px] h-[18px]" /> },
-    { id: 'casework', label: 'Verify', icon: <ClipboardCheck className="w-[18px] h-[18px]" /> },
-    { id: 'payment', label: 'Payments', icon: <Banknote className="w-[18px] h-[18px]" /> },
-    { id: 'reports', label: 'Reports', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
-    { id: 'bank', label: 'Bank', icon: <Landmark className="w-[18px] h-[18px]" /> },
-    { id: 'team', label: isAdminProfile ? 'Roles' : 'Profile', icon: <Users className="w-[18px] h-[18px]" /> },
+    { id: 'intake', label: 'BILL RECEIVE', icon: <FilePlus2 className="w-[18px] h-[18px]" /> },
+    { id: 'casework', label: 'VERIFIER', icon: <ClipboardCheck className="w-[18px] h-[18px]" /> },
+    { id: 'payment', label: 'PAYMENT', icon: <Banknote className="w-[18px] h-[18px]" /> },
+    { id: 'reports', label: 'MIS REPORT', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
+    { id: 'bank', label: 'BANK', icon: <Landmark className="w-[18px] h-[18px]" /> },
+    { id: 'team', label: isAdminProfile ? 'ROLES' : 'PROFILE', icon: <Users className="w-[18px] h-[18px]" /> },
+    { id: 'queue', label: 'DASHBOARD', icon: <ClipboardList className="w-[18px] h-[18px]" /> },
   ];
   const mobileNavItems = mobileCandidates
     .filter((item) => allowedTabs.includes(item.id))
@@ -747,9 +760,9 @@ function WorkspaceApp() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-200 space-y-3">
+        <div className="p-4 border-t border-slate-200">
           <div className="text-xs">
-            <p className="font-semibold text-slate-900 truncate">
+            <p className="font-semibold text-slate-900 truncate uppercase">
               {profile.displayName}
             </p>
             <p className="font-mono text-slate-500 truncate">
@@ -759,14 +772,6 @@ function WorkspaceApp() {
               {formatStaffRoles(profile)}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void secureSignOut()}
-            className="w-full px-3 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center justify-center gap-2 whitespace-nowrap"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign out</span>
-          </button>
         </div>
       </aside>
 
@@ -817,7 +822,7 @@ function WorkspaceApp() {
               ))}
             </nav>
             <div className="p-4 border-t border-slate-200">
-              <p className="text-xs font-semibold text-slate-900">
+              <p className="text-xs font-semibold text-slate-900 uppercase">
                 {profile.displayName}
               </p>
               <p className="text-xs font-mono text-slate-500">
@@ -826,13 +831,6 @@ function WorkspaceApp() {
               <p className="mt-0.5 text-[11px] text-teal-700 leading-snug">
                 {formatStaffRoles(profile)}
               </p>
-              <button
-                type="button"
-                onClick={() => void secureSignOut()}
-                className="mt-3 w-full px-3 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg"
-              >
-                Sign out
-              </button>
             </div>
           </aside>
         </div>
@@ -881,11 +879,11 @@ function WorkspaceApp() {
               </div>
             </div>
 
-            {/* Desktop single-row utility controls + Primary CTA */}
+            {/* Desktop single-row utility controls + Primary CTA + Logout */}
             <div className="hidden lg:flex items-center gap-2.5 shrink-0">
               <PWAInstallButton />
-              <SecurityToolbarControl />
-              <ThemeToolbarControl />
+              <SecurityToolbarControl userUid={profile.uid} />
+              {isAdminProfile && <ThemeToolbarControl />}
               <Nudi6Toolbar />
               <span className="hidden xl:inline text-xs font-mono text-slate-500 whitespace-nowrap pl-1 border-l border-slate-200">
                 @{profile.username}
@@ -900,9 +898,18 @@ function WorkspaceApp() {
                   <span>{labels.receiveNewBill}</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => void secureSignOut()}
+                title="Logout"
+                className="px-3 py-2 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Logout</span>
+              </button>
             </div>
 
-            {/* Mobile & Tablet compact actions (no stacked second row!) */}
+            {/* Mobile & Tablet compact actions with Logout in top-right corner */}
             <div className="lg:hidden flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
@@ -929,6 +936,17 @@ function WorkspaceApp() {
                   <span className="hidden sm:inline">{labels.receiveNewBill}</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => void secureSignOut()}
+                aria-label="Logout"
+                title="Logout"
+                className="px-2 py-2 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Logout</span>
+              </button>
             </div>
           </div>
 
@@ -957,8 +975,8 @@ function WorkspaceApp() {
                 <Nudi6Toolbar layout="stacked" />
 
                 <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                  <ThemeToolbarControl />
-                  <SecurityToolbarControl />
+                  {isAdminProfile && <ThemeToolbarControl />}
+                  <SecurityToolbarControl userUid={profile.uid} />
                   <PWAInstallButton />
                 </div>
               </div>
