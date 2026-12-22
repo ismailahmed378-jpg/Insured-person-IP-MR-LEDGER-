@@ -15,13 +15,16 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
+  getFirestore,
   limit,
   query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -163,10 +166,17 @@ export async function signInWithUsernamePassword(
   }
 }
 
-function getSecondaryAuth() {
+function getSecondaryApp() {
   const existing = getApps().find((a) => a.name === SECONDARY_APP_NAME);
-  const secondaryApp = existing || initializeApp(firebaseConfig, SECONDARY_APP_NAME);
-  return getAuth(secondaryApp);
+  return existing || initializeApp(firebaseConfig, SECONDARY_APP_NAME);
+}
+
+function getSecondaryAuth() {
+  return getAuth(getSecondaryApp());
+}
+
+function getSecondaryDb() {
+  return getFirestore(getSecondaryApp(), firebaseConfig.firestoreDatabaseId);
 }
 
 export interface CreateStaffAccountInput {
@@ -679,46 +689,212 @@ export async function completeFirstLoginSetup(params: {
     throw new Error('Full Display Name must be at least 2 characters.');
   }
 
+  const currentUsername =
+    extractAuthUsername(params.user.email) || params.profile.username;
   const cleanRequested = normalizeLoginUsername(params.requestedUsername || '');
-  const finalRequested =
-    cleanRequested && cleanRequested !== params.profile.username
-      ? cleanRequested
-      : '';
-  if (finalRequested && !SEVEN_DIGIT_USERNAME_REGEX.test(finalRequested)) {
-    throw new Error('Preferred username must be a 7-digit number (e.g. 2480179).');
+  const wantsUsernameChange =
+    cleanRequested !== '' && cleanRequested !== currentUsername;
+
+  if (wantsUsernameChange && !SEVEN_DIGIT_USERNAME_REGEX.test(cleanRequested)) {
+    throw new Error(
+      'New username must be exactly a 7-digit number (for example: 2480179).'
+    );
   }
 
+  // Always verify the user knows their current temporary password first.
   try {
     const credential = EmailAuthProvider.credential(
       params.user.email,
       params.currentPassword
     );
     await reauthenticateWithCredential(params.user, credential);
-    await updatePassword(params.user, params.newPassword);
   } catch (err) {
     throw new Error(mapAuthErrorMessage(err));
   }
 
-  try {
-    await updateDoc(doc(db, 'staffPublic', params.profile.uid), {
+  // Case 1: Username unchanged — just update password and clear first-login flag.
+  if (!wantsUsernameChange) {
+    try {
+      await updatePassword(params.user, params.newPassword);
+    } catch (err) {
+      throw new Error(mapAuthErrorMessage(err));
+    }
+
+    try {
+      await updateDoc(doc(db, 'staffPublic', params.profile.uid), {
+        displayName: cleanDisplayName,
+        mustChangeCredentials: false,
+        requestedUsername: '',
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        OperationType.UPDATE,
+        `staffPublic/${params.profile.uid}`
+      );
+    }
+
+    return {
+      ...params.profile,
       displayName: cleanDisplayName,
       mustChangeCredentials: false,
-      requestedUsername: finalRequested,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (err) {
-    handleFirestoreError(
-      err,
-      OperationType.UPDATE,
-      `staffPublic/${params.profile.uid}`
-    );
+      requestedUsername: '',
+    };
   }
 
-  return {
-    ...params.profile,
-    displayName: cleanDisplayName,
-    mustChangeCredentials: false,
-    requestedUsername: finalRequested,
+  // Case 2: Username changed — atomically migrate Auth login + Firestore profile
+  // to the new 7-digit username and free up the temporary default username.
+  const newUsername = cleanRequested;
+  const newEmail = usernameToAuthEmail(newUsername);
+  const oldUid = params.profile.uid;
+  const secondaryAuth = getSecondaryAuth();
+  const secondaryDb = getSecondaryDb();
+  const { auth } = await import('../lib/firebase');
+
+  // Read exact existing staffPublic doc so migration ticket matches security rules verbatim.
+  const oldSnap = await getDoc(doc(db, 'staffPublic', oldUid));
+  if (!oldSnap.exists()) {
+    throw new Error('Your staff profile could not be found. Contact the Admin.');
+  }
+  const oldData = oldSnap.data() as {
+    role: StaffRole;
+    roles?: StaffRole[];
+    department: string;
+    licenseNumber: string;
+    active: boolean;
   };
+  const exactRole = oldData.role;
+  const exactRoles =
+    Array.isArray(oldData.roles) && oldData.roles.length > 0
+      ? oldData.roles
+      : [exactRole];
+  const exactDepartment = oldData.department || '';
+  const exactLicense = oldData.licenseNumber || '';
+
+  let newCred: UserCredential | null = null;
+  let ticketCreated = false;
+  let migrated = false;
+
+  try {
+    try {
+      newCred = await createUserWithEmailAndPassword(
+        secondaryAuth,
+        newEmail,
+        params.newPassword
+      );
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/email-already-in-use') {
+        throw new Error(
+          `Username @${newUsername} is already taken. Please choose a different 7-digit username.`
+        );
+      }
+      throw new Error(mapAuthErrorMessage(err));
+    }
+
+    const newUid = newCred.user.uid;
+
+    // Step 1: Create one-time migration ticket as oldUid
+    await setDoc(doc(db, 'staffMigrations', newUid), {
+      oldUid,
+      newUid,
+      newUsername,
+      newEmail,
+      displayName: cleanDisplayName,
+      role: exactRole,
+      roles: exactRoles,
+      department: exactDepartment,
+      licenseNumber: exactLicense,
+      active: true,
+      createdAt: serverTimestamp(),
+    });
+    ticketCreated = true;
+
+    // Step 2: Create new staffPublic, staffPrivate (and admins grant if applicable) as newUid
+    const batch = writeBatch(secondaryDb);
+    batch.set(doc(secondaryDb, 'staffPublic', newUid), {
+      uid: newUid,
+      username: newUsername,
+      displayName: cleanDisplayName,
+      role: exactRole,
+      roles: exactRoles,
+      department: exactDepartment,
+      licenseNumber: exactLicense,
+      active: true,
+      mustChangeCredentials: false,
+      requestedUsername: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(secondaryDb, 'staffPrivate', newUid), {
+      uid: newUid,
+      email: newEmail,
+      contactPhone: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    if (exactRoles.includes('admin')) {
+      batch.set(doc(secondaryDb, 'admins', newUid), {
+        uid: newUid,
+        grantedBy: oldUid,
+        createdAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    migrated = true;
+
+    // Step 3: Clean up old Firestore docs BEFORE deleting staffPublic/{oldUid}
+    await deleteDoc(doc(db, 'staffPrivate', oldUid)).catch(() => {});
+    await deleteDoc(doc(db, 'admins', oldUid)).catch(() => {});
+    await deleteDoc(doc(db, 'staffMigrations', newUid)).catch(() => {});
+    await deleteDoc(doc(db, 'staffPublic', oldUid)).catch(() => {});
+
+    // Step 4: Delete old temporary Auth user so default 1234567 is free again
+    await deleteUser(params.user).catch(() => {});
+
+    // Step 5: Sign out secondaryAuth and sign primary auth in with the new username & password
+    await signOut(secondaryAuth).catch(() => {});
+    await signInWithEmailAndPassword(auth, newEmail, params.newPassword);
+
+    const now = Timestamp.now();
+    return {
+      ...params.profile,
+      uid: newUid,
+      username: newUsername,
+      displayName: cleanDisplayName,
+      role: exactRole,
+      roles: exactRoles,
+      department: exactDepartment,
+      licenseNumber: exactLicense,
+      active: true,
+      mustChangeCredentials: false,
+      requestedUsername: '',
+      createdAt: now,
+      updatedAt: now,
+    };
+  } catch (err) {
+    // Roll back cleanly ONLY if anything failed before committing new staffPublic
+    if (!migrated) {
+      if (ticketCreated && newCred) {
+        await deleteDoc(doc(db, 'staffMigrations', newCred.user.uid)).catch(() => {});
+      }
+      if (newCred) {
+        await deleteUser(newCred.user).catch(() => {});
+      }
+    }
+    if (err instanceof Error && err.message.startsWith('{')) {
+      throw err;
+    }
+    if (err instanceof Error && err.message.includes('already taken')) {
+      throw err;
+    }
+    throw new Error(mapAuthErrorMessage(err));
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
+  }
 }
 

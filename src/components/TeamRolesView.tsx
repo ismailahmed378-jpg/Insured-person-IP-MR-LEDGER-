@@ -491,7 +491,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           usedDefaultPwd
             ? `Default password set (${DEFAULT_STAFF_PASSWORD}).`
             : 'Custom password set.'
-        } On next sign-in, the user must set a personal password and can request a new 7-digit username.`
+        } On next sign-in, the user will immediately set their personal 7-digit username and password.`
       );
       setResettingMember(null);
       setResetUsername(DEFAULT_STAFF_USERNAME);
@@ -748,7 +748,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       setNewRoles(['intake']);
       setNewDesignation(ROLE_DESIGNATION_OPTIONS.intake?.[0] || '');
       setCreateStaffSuccess(
-        `Created login @${created.username} (${formatStaffRoles(created)}). On first login, the user must change the default password ("${DEFAULT_STAFF_PASSWORD}") and can request their personal 7-digit username.`
+        `Created login @${created.username} (${formatStaffRoles(created)}). On first login, the user must replace the default password ("${DEFAULT_STAFF_PASSWORD}") and can set their personal 7-digit username immediately.`
       );
       await loadDirectory();
     } catch (err) {

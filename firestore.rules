@@ -126,6 +126,48 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidStaffMigration(data) {
+      return data.keys().hasAll([
+          'oldUid', 'newUid', 'newUsername', 'newEmail', 'displayName',
+          'role', 'roles', 'department', 'licenseNumber', 'active', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'oldUid', 'newUid', 'newUsername', 'newEmail', 'displayName',
+          'role', 'roles', 'department', 'licenseNumber', 'active', 'createdAt'
+        ]) &&
+        isValidId(data.oldUid) &&
+        isValidId(data.newUid) &&
+        data.oldUid != data.newUid &&
+        data.newUsername is string && data.newUsername.size() == 7 &&
+        data.newUsername.matches('^[0-9]{7}$') &&
+        data.newEmail is string && data.newEmail.size() >= 3 && data.newEmail.size() <= 160 &&
+        data.newEmail == data.newUsername + '@ipmrledger.local' &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100 &&
+        data.role in ['intake', 'pharmacist', 'casework', 'mis_report', 'admin'] &&
+        data.roles is list && data.roles.size() >= 1 && data.roles.size() <= 5 &&
+        data.roles.hasOnly(['intake', 'pharmacist', 'casework', 'mis_report', 'admin']) &&
+        data.department is string && data.department.size() <= 80 &&
+        data.licenseNumber is string && data.licenseNumber.size() <= 60 &&
+        data.active is bool && data.active == true &&
+        data.createdAt is timestamp;
+    }
+
+    function hasMigrationTicket(uid) {
+      return exists(/databases/$(database)/documents/staffMigrations/$(uid));
+    }
+
+    function migrationTicket(uid) {
+      return get(/databases/$(database)/documents/staffMigrations/$(uid)).data;
+    }
+
+    function isMigrationOwner(uid) {
+      return isSignedIn() &&
+        isOwner(uid) &&
+        hasMigrationTicket(uid) &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == migrationTicket(uid).newEmail;
+    }
+
     function isValidIpBankAccount(data) {
       return data.keys().hasAll([
           'ipKey', 'insuredNumber', 'insuredName', 'mobileNumber',
@@ -496,13 +538,24 @@ service cloud.firestore {
         resource.data.uid == request.auth.uid ||
         (isActiveStaff() && resource.data.active == true)
       );
-      allow create: if isVerified() && isValidId(uid) &&
+      allow create: if isSignedIn() && isValidId(uid) &&
         isValidStaffPublic(incoming()) &&
         incoming().uid == uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time && (
           (isOwnerAdmin() && isOwner(uid)) ||
-          isAdmin()
+          isAdmin() || (
+            isMigrationOwner(uid) &&
+            !exists(/databases/$(database)/documents/staffPublic/$(uid)) &&
+            incoming().username == migrationTicket(uid).newUsername &&
+            incoming().displayName == migrationTicket(uid).displayName &&
+            incoming().role == migrationTicket(uid).role &&
+            incoming().get('roles', [incoming().role]) == migrationTicket(uid).roles &&
+            incoming().department == migrationTicket(uid).department &&
+            incoming().licenseNumber == migrationTicket(uid).licenseNumber &&
+            incoming().active == true &&
+            incoming().get('mustChangeCredentials', false) == false
+          )
         );
       allow update: if isVerified() && isValidId(uid) &&
         isValidStaffPublic(incoming()) &&
@@ -521,20 +574,27 @@ service cloud.firestore {
             ])
           )
         );
-      allow delete: if isAdmin() && uid != request.auth.uid;
+      allow delete: if isValidId(uid) && (
+        (isAdmin() && uid != request.auth.uid) ||
+        (isProvisionedActiveStaff() && isOwner(uid) && existing().get('mustChangeCredentials', false) == true)
+      );
     }
 
     // 2. Private Staff PII (Email & Phone)
     match /staffPrivate/{uid} {
       allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isVerified() && (isAdmin() || resource.data.uid == request.auth.uid);
-      allow create: if isVerified() && isValidId(uid) &&
+      allow create: if isSignedIn() && isValidId(uid) &&
         isValidStaffPrivate(incoming()) &&
         incoming().uid == uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time && (
           (isOwnerAdmin() && isOwner(uid)) ||
-          isAdmin()
+          isAdmin() || (
+            isMigrationOwner(uid) &&
+            incoming().email == migrationTicket(uid).newEmail &&
+            incoming().contactPhone == ''
+          )
         );
       allow update: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin()) &&
         isValidStaffPrivate(incoming()) &&
@@ -542,20 +602,58 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['email', 'contactPhone', 'updatedAt']);
-      allow delete: if isAdmin() && uid != request.auth.uid;
+      allow delete: if isValidId(uid) && (
+        (isAdmin() && uid != request.auth.uid) ||
+        (isProvisionedActiveStaff() && isOwner(uid) && staffDoc().get('mustChangeCredentials', false) == true)
+      );
     }
 
     // 3. Explicit Admin Grants
     match /admins/{uid} {
       allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(uid) &&
+      allow create: if isSignedIn() && isValidId(uid) &&
         isValidAdminGrant(incoming()) &&
         incoming().uid == uid &&
-        incoming().grantedBy == request.auth.uid &&
-        incoming().createdAt == request.time;
+        incoming().createdAt == request.time && (
+          (isAdmin() && incoming().grantedBy == request.auth.uid) || (
+            isMigrationOwner(uid) &&
+            'admin' in migrationTicket(uid).roles &&
+            incoming().grantedBy == migrationTicket(uid).oldUid
+          )
+        );
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+      allow delete: if isValidId(uid) && (
+        (isAdmin() && uid != request.auth.uid) ||
+        (isProvisionedActiveStaff() && isOwner(uid) && staffDoc().get('mustChangeCredentials', false) == true)
+      );
+    }
+
+    // 3a. One-Time First-Login Username Migration Tickets
+    match /staffMigrations/{newUid} {
+      allow get: if isSignedIn() && isValidId(newUid) && (
+        isAdmin() ||
+        isOwner(newUid) ||
+        resource.data.oldUid == request.auth.uid
+      );
+      allow list: if isAdmin();
+      allow create: if isProvisionedActiveStaff() && isValidId(newUid) &&
+        isValidStaffMigration(incoming()) &&
+        incoming().newUid == newUid &&
+        incoming().oldUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        staffDoc().get('mustChangeCredentials', false) == true &&
+        incoming().role == staffDoc().role &&
+        incoming().roles == staffDoc().get('roles', [staffDoc().role]) &&
+        incoming().department == staffDoc().department &&
+        incoming().licenseNumber == staffDoc().licenseNumber &&
+        incoming().active == true;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(newUid) && (
+        isAdmin() ||
+        isOwner(newUid) ||
+        resource.data.oldUid == request.auth.uid
+      );
     }
 
     // 4. Insured Person Bank Directory (Uniquely keyed by IP Number)

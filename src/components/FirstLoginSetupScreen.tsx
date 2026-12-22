@@ -160,10 +160,8 @@ export const FirstLoginSetupScreen: React.FC<FirstLoginSetupScreenProps> = ({
               />
             </div>
             <p className="mt-1 text-[11px] text-slate-500">
-              If you change this from <span className="font-mono">@{profile.username}</span>,
-              your request is shown to the Admin to issue your new login ID. Keep
-              signing in with <span className="font-mono">@{profile.username}</span>{' '}
-              until then.
+              Your new 7-digit username and new password activate immediately
+              after saving. Use them the next time you log in.
             </p>
           </div>
 
