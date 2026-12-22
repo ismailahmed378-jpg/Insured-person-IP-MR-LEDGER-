@@ -384,7 +384,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={signingIn || signingInPassword}
-                className="w-full h-10 px-5 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 border border-slate-300 text-sm font-semibold rounded-xl transition-all duration-150 disabled:opacity-60 flex items-center justify-center gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                className="mx-auto max-w-full min-h-9 py-1.5 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-300 text-xs font-semibold rounded-lg transition-all duration-150 disabled:opacity-60 inline-flex items-center justify-center gap-1.5 text-center leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
               >
                 {signingIn
                   ? 'Signing in... / ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...'
