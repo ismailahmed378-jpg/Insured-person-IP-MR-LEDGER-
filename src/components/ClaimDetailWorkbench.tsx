@@ -1,11 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
   FileText,
   Landmark,
   Pencil,
-  Plus,
   Printer,
   RotateCcw,
   Trash2,
@@ -13,10 +12,8 @@ import {
 import { useConfirm } from '../contexts/ConfirmContext';
 import { formatFriendlyError } from '../lib/firebase';
 import {
-  addClaimLineItem,
   deleteReimbursementClaim,
   fetchClaimDetail,
-  removeClaimLineItem,
   savePharmacistStatement,
   updateClaimGrievanceForm,
 } from '../services/claimsService';
@@ -52,7 +49,6 @@ import {
   serializeGrievanceForm,
   StaffPublic,
   toSlashDate,
-  VALIDATION_LIMITS,
 } from '../types/claims';
 import { AcknowledgementModal } from './AcknowledgementModal';
 import { BankDetailsModal } from './BankDetailsModal';
@@ -114,13 +110,6 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
   const [lastSavedText, setLastSavedText] = useState<string | null>(null);
   const hasUserEditedRef = useRef(false);
   const autoSaveTimerRef = useRef<number | null>(null);
-
-  const [showAddLine, setShowAddLine] = useState(false);
-  const [newMedName, setNewMedName] = useState('');
-  const [newDosage, setNewDosage] = useState('');
-  const [newQty, setNewQty] = useState('1');
-  const [newPrice, setNewPrice] = useState('');
-  const [addingLine, setAddingLine] = useState(false);
 
   const [showBankModal, setShowBankModal] = useState(false);
   const [showAckModal, setShowAckModal] = useState(false);
@@ -193,17 +182,6 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
       }
     };
   }, [loadData]);
-
-  const approvedSumFromLines = useMemo(() => {
-    if (lineItems.length === 0) return null;
-    return lineItems.reduce((sum, item) => {
-      const draft = lineDrafts[item.id];
-      const val = draft
-        ? parseFloat(draft.approvedLineTotal) || 0
-        : item.approvedLineTotal;
-      return sum + Math.max(0, val);
-    }, 0);
-  }, [lineItems, lineDrafts]);
 
   const persistStatement = useCallback(
     async (options?: {
@@ -322,93 +300,6 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
     persistStatement,
   ]);
 
-  const markEdited = () => {
-    hasUserEditedRef.current = true;
-  };
-
-  const updateLineDraft = (
-    itemId: string,
-    patch: Partial<LineDraft>,
-    recomputeTotal = true
-  ) => {
-    markEdited();
-    setLineDrafts((prev) => {
-      const current = prev[itemId] || {
-        approvedLineTotal: '0.00',
-        coverageStatus: 'pending' as LineCoverageStatus,
-        pharmacistNote: '',
-      };
-      const updated = { ...prev, [itemId]: { ...current, ...patch } };
-      if (recomputeTotal && lineItems.length > 0) {
-        const nextTotal = lineItems.reduce((sum, li) => {
-          const entry = updated[li.id];
-          return (
-            sum +
-            Math.max(0, parseFloat(entry?.approvedLineTotal || '0') || 0)
-          );
-        }, 0);
-        setApprovedAmountStr(
-          Math.min(claim?.claimedAmount || nextTotal, nextTotal).toFixed(2)
-        );
-      }
-      return updated;
-    });
-  };
-
-  const applyLineCoveragePreset = (
-    item: ClaimLineItem,
-    status: LineCoverageStatus
-  ) => {
-    let nextVal = item.approvedLineTotal.toFixed(2);
-    if (status === 'covered') {
-      nextVal = item.claimedLineTotal.toFixed(2);
-    } else if (status === 'excluded') {
-      nextVal = '0.00';
-    }
-    updateLineDraft(item.id, {
-      coverageStatus: status,
-      approvedLineTotal: nextVal,
-    });
-  };
-
-  const handleAddLine = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!claim || newMedName.trim().length === 0) return;
-    setAddingLine(true);
-    try {
-      await addClaimLineItem({
-        claim,
-        actor,
-        medicationName: newMedName,
-        dosageForm: newDosage,
-        quantity: Math.max(1, parseFloat(newQty) || 1),
-        unitPrice: Math.max(0, parseFloat(newPrice) || 0),
-      });
-      setNewMedName('');
-      setNewDosage('');
-      setNewQty('1');
-      setNewPrice('');
-      setShowAddLine(false);
-      await loadData();
-      onClaimMutated();
-    } catch (err) {
-      setError(formatFriendlyError(err, 'Unable to add medication line.'));
-    } finally {
-      setAddingLine(false);
-    }
-  };
-
-  const handleDeleteLine = async (itemId: string) => {
-    if (!claim) return;
-    try {
-      await removeClaimLineItem({ claim, itemId });
-      await loadData();
-      onClaimMutated();
-    } catch (err) {
-      setError(formatFriendlyError(err, 'Unable to remove line item.'));
-    }
-  };
-
   const handleDeleteClaim = async () => {
     if (!claim) return;
     setDeletingClaim(true);
@@ -494,7 +385,6 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
     claim.claimedAmount,
     Math.max(0, parseFloat(approvedAmountStr) || 0)
   );
-  const numericDisallowed = Math.max(0, claim.claimedAmount - numericApproved);
 
   return (
     <div className="max-w-6xl mx-auto">

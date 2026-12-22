@@ -167,8 +167,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     return [...caseworkers, ...pharmacists];
   }, [staffDirectory]);
 
-  // Once a bill is sent to Pharmacy Officer (Verifier), hide it from the bottom list in Bill Receive
-  // (it remains visible in Dashboard, Pharmacy Officer (Verifier), and MIS REPORT).
+  // Once a bill is sent to VERIFIER, hide it from the bottom list in Bill Receive
+  // (it remains visible in Dashboard, VERIFIER, and MIS REPORT).
   const pendingIntakeClaims = useMemo(
     () =>
       existingClaims.filter(

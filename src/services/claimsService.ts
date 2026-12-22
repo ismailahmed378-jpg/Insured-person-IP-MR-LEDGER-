@@ -27,7 +27,6 @@ import {
   AuditAction,
   BILL_TYPE_OPTIONS,
   BillType,
-  ClaimAuditLog,
   ClaimLineItem,
   ClaimStatus,
   formatDdMmYyyy,

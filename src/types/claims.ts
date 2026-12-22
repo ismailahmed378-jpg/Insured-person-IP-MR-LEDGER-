@@ -5,7 +5,7 @@ export const OFFICE_INFO = {
   government: 'Government of Karnataka',
   title: 'ADMINISTRATIVE INSURANCE MEDICAL OFFICE',
   dispensary: 'ESI DISPENSARY BELAWADI, MYSURU.',
-  address: 'HUNSUR MAIN ROAD, SRS HOTTGALLI, MYSURU-570018.',
+  address: 'HUNSUR MAIN ROAD, SRS HOOTAGALLI, MYSURU-570018.',
   logoPath: '/assets/aistudio/dept_photo1755753839_5a1d5d94.jpg',
 } as const;
 

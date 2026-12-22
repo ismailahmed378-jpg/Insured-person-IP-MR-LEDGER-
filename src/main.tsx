@@ -2,7 +2,9 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
-const RELOAD_GUARD_KEY = 'rxclaim_chunk_reload_once';
+const RELOAD_GUARD_KEY = 'ipmr_chunk_reload_once';
+const LEGACY_RELOAD_GUARD_KEY = 'rxclaim_chunk_reload_once';
+const LEGACY_CACHE_VERSION_KEY = 'rxclaim_cache_version';
 
 function attemptOneTimeChunkReload(): void {
   try {
@@ -122,13 +124,15 @@ if ('serviceWorker' in navigator) {
 }
 
 // One-time cleanup of stale browser caches when app version advances
-const APP_CACHE_VERSION = 'rxclaim-2026-12-21-v2';
-const APP_CACHE_VERSION_KEY = 'rxclaim_cache_version';
+const APP_CACHE_VERSION = 'ipmr-2026-12-22-v3';
+const APP_CACHE_VERSION_KEY = 'ipmr_cache_version';
 try {
   if (localStorage.getItem(APP_CACHE_VERSION_KEY) !== APP_CACHE_VERSION) {
     localStorage.setItem(APP_CACHE_VERSION_KEY, APP_CACHE_VERSION);
+    localStorage.removeItem(LEGACY_CACHE_VERSION_KEY);
     // Remove obsolete reload guards or stale temp keys while preserving user settings & drafts
     sessionStorage.removeItem(RELOAD_GUARD_KEY);
+    sessionStorage.removeItem(LEGACY_RELOAD_GUARD_KEY);
     if ('caches' in window) {
       caches
         .keys()

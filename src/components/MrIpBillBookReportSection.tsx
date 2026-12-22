@@ -300,7 +300,6 @@ export const MrIpBillBookReportSection: React.FC<
   onSelectClaim,
   paperSize,
   orientation,
-  periodLabel,
   search,
   refreshTick = 0,
   actor,
@@ -795,11 +794,11 @@ export const MrIpBillBookReportSection: React.FC<
         [],
         [
           'S.No',
-          'Bill s.no & Received Date',
+          'Bill S.No & Received Date',
           'Mobile Number',
           'Insured Person Name',
           'Insurance Number (IP)',
-          'Relative to Insured Person (IP)',
+          'Relation to Insured Person (IP)',
           'Bill Type',
           'Claim Amount (Rs.)',
           'Sanctioned Amount (Rs.)',
@@ -1069,11 +1068,11 @@ export const MrIpBillBookReportSection: React.FC<
         head: [
           [
             'S.No',
-            'Bill s.no & Received Date',
+            'Bill S.No & Received Date',
             'Mobile No.',
             'Insured Person Name',
             'Insurance No. (IP)',
-            'Relative to IP',
+            'Relation to IP',
             'Bill Type',
             'Claim Amt (Rs.)',
             'Sanctioned Amt (Rs.)',
@@ -2215,7 +2214,7 @@ export const MrIpBillBookReportSection: React.FC<
                         S.No
                       </th>
                       <th className="py-2.5 px-2 border-r border-slate-600 text-center whitespace-nowrap">
-                        Bill s.no &amp; Received Date
+                        Bill S.No &amp; Received Date
                       </th>
                       <th className="py-2.5 px-2 border-r border-slate-600 text-center whitespace-nowrap">
                         Mobile Number
@@ -2227,7 +2226,7 @@ export const MrIpBillBookReportSection: React.FC<
                         Insurance Number (IP)
                       </th>
                       <th className="py-2.5 px-2 border-r border-slate-600 whitespace-nowrap">
-                        Relative to Insured Person (IP)
+                        Relation to Insured Person (IP)
                       </th>
                       <th className="py-2.5 px-2 border-r border-slate-600 whitespace-nowrap">
                         Bill Type
@@ -2450,7 +2449,7 @@ export const MrIpBillBookReportSection: React.FC<
                         S.No
                       </th>
                       <th className={`${scale.headPad} border-r border-slate-700 text-center`}>
-                        Bill s.no &amp; Received Date
+                        Bill S.No &amp; Received Date
                       </th>
                       <th className={`${scale.headPad} border-r border-slate-700 text-center`}>
                         Mobile No.
@@ -2462,7 +2461,7 @@ export const MrIpBillBookReportSection: React.FC<
                         Insurance No. (IP)
                       </th>
                       <th className={`${scale.headPad} border-r border-slate-700 text-left`}>
-                        Relative to IP
+                        Relation to IP
                       </th>
                       <th className={`${scale.headPad} border-r border-slate-700 text-left`}>
                         Bill Type
@@ -2560,7 +2559,7 @@ export const MrIpBillBookReportSection: React.FC<
                     S.No
                   </th>
                   <th className={`${scale.headPad} border-r border-slate-700 text-center`}>
-                    Bill s.no &amp; Received Date
+                    Bill S.No &amp; Received Date
                   </th>
                   <th className={`${scale.headPad} border-r border-slate-700 text-center`}>
                     Mobile No.
@@ -2572,7 +2571,7 @@ export const MrIpBillBookReportSection: React.FC<
                     Insurance No. (IP)
                   </th>
                   <th className={`${scale.headPad} border-r border-slate-700 text-left`}>
-                    Relative to IP
+                    Relation to IP
                   </th>
                   <th className={`${scale.headPad} border-r border-slate-700 text-left`}>
                     Bill Type

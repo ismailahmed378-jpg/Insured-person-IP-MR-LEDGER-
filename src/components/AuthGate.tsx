@@ -69,9 +69,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         ? 'ESI Dispensary Administration'
         : 'Bill Intake Desk')
   );
-  const [licenseNumber, setLicenseNumber] = useState(
-    profile?.licenseNumber || ''
-  );
   const [contactPhone, setContactPhone] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -88,7 +85,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           ? 'ESI Dispensary Administration'
           : 'Bill Intake Desk')
     );
-    setLicenseNumber(profile?.licenseNumber || '');
     setProfileError(null);
   }, [
     user?.uid,
@@ -98,7 +94,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     profile?.username,
     profile?.displayName,
     profile?.department,
-    profile?.licenseNumber,
   ]);
 
   if (!authReady) {
@@ -175,7 +170,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         username: normalized,
         displayName,
         department,
-        licenseNumber,
+        licenseNumber: profile?.licenseNumber || '',
         contactPhone,
         existingProfile: profile,
       });
