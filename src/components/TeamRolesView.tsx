@@ -2,11 +2,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  Eye,
+  EyeOff,
   Palette,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
   Trash2,
+  UserPlus,
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
 import {
@@ -29,6 +32,12 @@ import {
   normalizeUsername,
   saveMyStaffProfile,
 } from '../services/claimsService';
+import {
+  createStaffAccountWithPassword,
+  MAX_STAFF_PASSWORD_LENGTH,
+  MIN_STAFF_PASSWORD_LENGTH,
+  normalizeLoginUsername,
+} from '../services/staffAuthService';
 import {
   ASSIGNABLE_STAFF_ROLES,
   ROLE_DESIGNATION_OPTIONS,
@@ -80,6 +89,22 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   const [myLicense, setMyLicense] = useState(currentUser.licenseNumber);
   const [savingMine, setSavingMine] = useState(false);
   const [mineMessage, setMineMessage] = useState<string | null>(null);
+
+  // Admin-only Create Staff Login (Username & Password) state
+  const [newUsername, setNewUsername] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [newDisplayName, setNewDisplayName] = useState('');
+  const [newRole, setNewRole] = useState<StaffRole>('intake');
+  const [newDesignation, setNewDesignation] = useState(
+    ROLE_DESIGNATION_OPTIONS.intake?.[0] || ''
+  );
+  const [newLicense, setNewLicense] = useState('');
+  const [creatingStaff, setCreatingStaff] = useState(false);
+  const [createStaffError, setCreateStaffError] = useState<string | null>(null);
+  const [createStaffSuccess, setCreateStaffSuccess] = useState<string | null>(
+    null
+  );
 
   // Admin-only Clear Data state
   const [dataCounts, setDataCounts] = useState<DataCollectionCounts | null>(null);
@@ -285,6 +310,93 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     }
   };
 
+  const handleNewRoleChange = (nextRole: StaffRole) => {
+    setNewRole(nextRole);
+    const options = ROLE_DESIGNATION_OPTIONS[nextRole];
+    setNewDesignation(options ? options[0] : '');
+  };
+
+  const handleCreateStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin || creatingStaff) return;
+
+    const cleanUsername = normalizeLoginUsername(newUsername);
+    const cleanName = newDisplayName.trim();
+    if (
+      cleanUsername.length < VALIDATION_LIMITS.USERNAME_MIN ||
+      cleanUsername.length > VALIDATION_LIMITS.USERNAME_MAX ||
+      !VALIDATION_LIMITS.USERNAME_REGEX.test(cleanUsername)
+    ) {
+      setCreateStaffError(
+        `Username must be ${VALIDATION_LIMITS.USERNAME_MIN}-${VALIDATION_LIMITS.USERNAME_MAX} characters (lowercase letters, numbers, dot, underscore, or hyphen).`
+      );
+      return;
+    }
+    if (
+      newPassword.length < MIN_STAFF_PASSWORD_LENGTH ||
+      newPassword.length > MAX_STAFF_PASSWORD_LENGTH
+    ) {
+      setCreateStaffError(
+        `Password must be between ${MIN_STAFF_PASSWORD_LENGTH} and ${MAX_STAFF_PASSWORD_LENGTH} characters.`
+      );
+      return;
+    }
+    if (cleanName.length < VALIDATION_LIMITS.DISPLAY_NAME_MIN) {
+      setCreateStaffError('Full Display Name must be at least 2 characters.');
+      return;
+    }
+
+    const ok = await confirmAction({
+      tone: 'save',
+      title: 'Create Staff Login Account?',
+      message:
+        'This will create a new staff login with the assigned role and immediately allow access to the portal.',
+      details: [
+        { label: 'Username', value: `@${cleanUsername}` },
+        { label: 'Display Name', value: cleanName },
+        { label: 'Role', value: ROLE_LABELS[newRole] },
+        { label: 'Designation', value: newDesignation || '—' },
+      ],
+      confirmLabel: 'Create Login',
+    });
+    if (!ok) return;
+
+    setCreatingStaff(true);
+    setCreateStaffError(null);
+    setCreateStaffSuccess(null);
+    try {
+      const created = await createStaffAccountWithPassword(
+        {
+          username: cleanUsername,
+          password: newPassword,
+          displayName: cleanName,
+          role: newRole,
+          department: newDesignation,
+          licenseNumber: newLicense,
+        },
+        currentUser,
+        staffList
+      );
+      setNewUsername('');
+      setNewPassword('');
+      setShowNewPassword(false);
+      setNewDisplayName('');
+      setNewRole('intake');
+      setNewDesignation(ROLE_DESIGNATION_OPTIONS.intake?.[0] || '');
+      setNewLicense('');
+      setCreateStaffSuccess(
+        `Created login @${created.username} (${ROLE_LABELS[created.role]}). Share the username and password directly with the staff member.`
+      );
+      await loadDirectory();
+    } catch (err) {
+      setCreateStaffError(
+        formatFriendlyError(err, 'Unable to create staff login.')
+      );
+    } finally {
+      setCreatingStaff(false);
+    }
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-6">
       <div className="pb-3 sm:pb-5 border-b border-slate-200">
@@ -330,10 +442,13 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
             <input
               type="text"
               required
+              readOnly={!isAdmin}
               value={myUsername}
               onChange={(e) => setMyUsername(e.target.value)}
               maxLength={VALIDATION_LIMITS.USERNAME_MAX}
-              className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg"
+              className={`w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg ${
+                !isAdmin ? 'bg-slate-50 text-slate-600 cursor-not-allowed' : ''
+              }`}
             />
           </div>
           <div>
@@ -564,6 +679,185 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Admin-only Create Staff Login (Username & Password) */}
+      {isAdmin && (
+        <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-6">
+          <div className="flex items-start gap-2.5 pb-4 border-b border-slate-200">
+            <UserPlus className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Create Staff Login (Username &amp; Password)
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Admin only. Provision a username and password for a staff member.
+                Passwords are stored securely by authentication services and are
+                never saved in the database.
+              </p>
+            </div>
+          </div>
+
+          {createStaffError && (
+            <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+              {createStaffError}
+            </div>
+          )}
+
+          {createStaffSuccess && (
+            <div className="mt-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800">
+              {createStaffSuccess}
+            </div>
+          )}
+
+          <form
+            onSubmit={handleCreateStaff}
+            className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+          >
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Username *
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-mono select-none">
+                  @
+                </span>
+                <input
+                  type="text"
+                  required
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  placeholder="e.g. ravi.sda"
+                  maxLength={VALIDATION_LIMITS.USERNAME_MAX}
+                  className="w-full pl-7 pr-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Password * (min {MIN_STAFF_PASSWORD_LENGTH} chars)
+              </label>
+              <div className="relative">
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="new-password"
+                  minLength={MIN_STAFF_PASSWORD_LENGTH}
+                  maxLength={MAX_STAFF_PASSWORD_LENGTH}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Set strong password"
+                  className="w-full pl-3 pr-9 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  aria-label={
+                    showNewPassword ? 'Hide password' : 'Show password'
+                  }
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded"
+                >
+                  {showNewPassword ? (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Full Display Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={newDisplayName}
+                onChange={(e) => setNewDisplayName(e.target.value)}
+                placeholder="e.g. Ravi Kumar"
+                maxLength={VALIDATION_LIMITS.DISPLAY_NAME_MAX}
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Role *
+              </label>
+              <select
+                value={newRole}
+                onChange={(e) => handleNewRoleChange(e.target.value as StaffRole)}
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              >
+                {ASSIGNABLE_STAFF_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Designation
+              </label>
+              {ROLE_DESIGNATION_OPTIONS[newRole] ? (
+                <select
+                  value={newDesignation}
+                  onChange={(e) => setNewDesignation(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                >
+                  {ROLE_DESIGNATION_OPTIONS[newRole]!.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={newDesignation}
+                  onChange={(e) => setNewDesignation(e.target.value)}
+                  placeholder="e.g. Office Administrator"
+                  maxLength={VALIDATION_LIMITS.DEPARTMENT_MAX}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Pharmacist License # (Optional)
+              </label>
+              <input
+                type="text"
+                value={newLicense}
+                onChange={(e) => setNewLicense(e.target.value)}
+                placeholder="Optional"
+                maxLength={VALIDATION_LIMITS.LICENSE_MAX}
+                className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-3 flex items-center justify-end pt-1">
+              <button
+                type="submit"
+                disabled={creatingStaff}
+                className="px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>
+                  {creatingStaff ? 'Creating Login...' : 'Create Staff Login'}
+                </span>
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {/* Office Directory */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">

@@ -243,13 +243,16 @@ export async function saveMyStaffProfile(params: {
     const publicPath = `staffPublic/${params.uid}`;
     const privatePath = `staffPrivate/${params.uid}`;
     try {
-      await updateDoc(doc(db, 'staffPublic', params.uid), {
-        username: cleanUsername,
+      const updatePayload: Record<string, unknown> = {
         displayName: cleanDisplayName,
         department: cleanDept,
         licenseNumber: cleanLicense,
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (params.existingProfile.role === 'admin' || isAdminEmail) {
+        updatePayload.username = cleanUsername;
+      }
+      await updateDoc(doc(db, 'staffPublic', params.uid), updatePayload);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, publicPath);
     }

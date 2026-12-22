@@ -225,6 +225,15 @@ import {
   fetchMyStaffProfile,
   isBootstrappedAdmin,
 } from './services/claimsService';
+import { isStaffAliasEmail } from './services/staffAuthService';
+
+function isAllowedAuthAccount(candidate: User | null): boolean {
+  return Boolean(
+    candidate &&
+      ((candidate.emailVerified && isBootstrappedAdmin(candidate.email)) ||
+        isStaffAliasEmail(candidate.email))
+  );
+}
 import {
   IpBankAccount,
   isReviewerRole,
@@ -351,7 +360,7 @@ function WorkspaceApp() {
         return;
       }
 
-      if (nextUser.emailVerified && isBootstrappedAdmin(nextUser.email)) {
+      if (isAllowedAuthAccount(nextUser)) {
         const cached = readCachedProfile(nextUser.uid);
         if (cached) {
           setProfile(cached);
@@ -387,10 +396,9 @@ function WorkspaceApp() {
   }, [loadProfileForUser]);
 
   const uid = user?.uid;
-  const emailVerified = user?.emailVerified ?? false;
-  const isAuthorizedOwner = isBootstrappedAdmin(user?.email);
+  const isAuthorizedAccount = isAllowedAuthAccount(user);
   const userRole = profile?.role;
-  const profileActive = (profile?.active ?? false) && isAuthorizedOwner;
+  const profileActive = (profile?.active ?? false) && isAuthorizedAccount;
 
   useEffect(() => {
     if (userRole) {
@@ -405,7 +413,7 @@ function WorkspaceApp() {
     if (
       !authReady ||
       !uid ||
-      !emailVerified ||
+      !isAuthorizedAccount ||
       !profileLoaded ||
       !userRole ||
       !profileActive
@@ -462,14 +470,14 @@ function WorkspaceApp() {
     );
 
     return unsubscribe;
-  }, [authReady, uid, emailVerified, profileLoaded, userRole, profileActive, listenerRetryTick]);
+  }, [authReady, uid, isAuthorizedAccount, profileLoaded, userRole, profileActive, listenerRetryTick]);
 
   // 3. Live IP Bank Accounts listener
   useEffect(() => {
     if (
       !authReady ||
       !uid ||
-      !emailVerified ||
+      !isAuthorizedAccount ||
       !profileLoaded ||
       !userRole ||
       !profileActive
@@ -506,7 +514,7 @@ function WorkspaceApp() {
     );
 
     return unsubscribe;
-  }, [authReady, uid, emailVerified, profileLoaded, userRole, profileActive, listenerRetryTick]);
+  }, [authReady, uid, isAuthorizedAccount, profileLoaded, userRole, profileActive, listenerRetryTick]);
 
   const bankMap = useMemo(() => {
     const map: Record<string, IpBankAccount> = {};
@@ -521,8 +529,7 @@ function WorkspaceApp() {
   if (
     !authReady ||
     !user ||
-    !user.emailVerified ||
-    !isAuthorizedOwner ||
+    !isAuthorizedAccount ||
     !profileLoaded ||
     !profile ||
     !profile.active

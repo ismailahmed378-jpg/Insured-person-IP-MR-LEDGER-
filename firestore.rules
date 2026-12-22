@@ -12,7 +12,7 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerified() {
+    function isOwnerAdmin() {
       return isSignedIn() &&
         request.auth.token.email_verified == true &&
         request.auth.token.email is string &&
@@ -35,28 +35,37 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isAdmin() {
-      return isVerified();
-    }
-
     function hasStaffProfile() {
-      return exists(/databases/$(database)/documents/staffPublic/$(request.auth.uid));
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/staffPublic/$(request.auth.uid));
     }
 
     function staffDoc() {
       return get(/databases/$(database)/documents/staffPublic/$(request.auth.uid)).data;
     }
 
+    function isProvisionedActiveStaff() {
+      return isSignedIn() && hasStaffProfile() && staffDoc().active == true;
+    }
+
+    function isVerified() {
+      return isOwnerAdmin() || isProvisionedActiveStaff();
+    }
+
+    function isAdmin() {
+      return isOwnerAdmin() || (isProvisionedActiveStaff() && staffDoc().role == 'admin');
+    }
+
     function isActiveStaff() {
-      return isVerified() && hasStaffProfile() && staffDoc().active == true;
+      return isOwnerAdmin() || isProvisionedActiveStaff();
     }
 
     function isReviewer() {
-      return isActiveStaff() && staffDoc().role in ['pharmacist', 'casework', 'admin'];
+      return isOwnerAdmin() || (isProvisionedActiveStaff() && staffDoc().role in ['pharmacist', 'casework', 'admin']);
     }
 
     function isIntake() {
-      return isActiveStaff() && staffDoc().role == 'intake';
+      return isProvisionedActiveStaff() && staffDoc().role == 'intake';
     }
 
     // --- Entity Validation Blueprints ---
@@ -450,18 +459,20 @@ service cloud.firestore {
 
     // 1. Public Office Staff Directory (No PII)
     match /staffPublic/{uid} {
-      allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin() || isActiveStaff());
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin() || isActiveStaff());
       allow list: if isVerified() && (
         isAdmin() ||
         resource.data.uid == request.auth.uid ||
         (isActiveStaff() && resource.data.active == true)
       );
-      allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+      allow create: if isVerified() && isValidId(uid) &&
         isValidStaffPublic(incoming()) &&
         incoming().uid == uid &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        (isAdmin() || (incoming().role == 'intake' && incoming().active == false));
+        incoming().updatedAt == request.time && (
+          (isOwnerAdmin() && isOwner(uid)) ||
+          isAdmin()
+        );
       allow update: if isVerified() && isValidId(uid) &&
         isValidStaffPublic(incoming()) &&
         incoming().uid == existing().uid &&
@@ -471,8 +482,9 @@ service cloud.firestore {
             isOwner(uid) &&
             incoming().role == existing().role &&
             incoming().active == existing().active &&
+            incoming().username == existing().username &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'username', 'displayName', 'department', 'licenseNumber', 'updatedAt'
+              'displayName', 'department', 'licenseNumber', 'updatedAt'
             ])
           )
         );
@@ -483,11 +495,14 @@ service cloud.firestore {
     match /staffPrivate/{uid} {
       allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isVerified() && (isAdmin() || resource.data.uid == request.auth.uid);
-      allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+      allow create: if isVerified() && isValidId(uid) &&
         isValidStaffPrivate(incoming()) &&
         incoming().uid == uid &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time && (
+          (isOwnerAdmin() && isOwner(uid)) ||
+          isAdmin()
+        );
       allow update: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin()) &&
         isValidStaffPrivate(incoming()) &&
         incoming().uid == existing().uid &&

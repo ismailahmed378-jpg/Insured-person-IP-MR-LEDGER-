@@ -2,13 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { User, signInWithPopup, signOut } from 'firebase/auth';
 import {
   Clock,
-  FileCheck2,
+  Eye,
+  EyeOff,
   KeyRound,
-  Landmark,
   LogOut,
   RefreshCw,
   ShieldAlert,
-  UserCheck,
   WifiOff,
 } from 'lucide-react';
 import { clearSensitiveLocalData } from '../contexts/SecurityContext';
@@ -19,7 +18,10 @@ import {
   saveMyStaffProfile,
 } from '../services/claimsService';
 import {
-  getDcFinancialYearShort,
+  isStaffAliasEmail,
+  signInWithUsernamePassword,
+} from '../services/staffAuthService';
+import {
   OFFICE_INFO,
   STAFF_ROLE_LABELS,
   StaffPublic,
@@ -45,6 +47,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   onProfileSaved,
 }) => {
   const [signingIn, setSigningIn] = useState(false);
+  const [signingInPassword, setSigningInPassword] = useState(false);
+  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const defaultUsername = user?.email
@@ -129,6 +135,24 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     }
   };
 
+  const handlePasswordSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSigningInPassword(true);
+    setAuthError(null);
+    try {
+      await signInWithUsernamePassword(loginUsername, loginPassword);
+      setLoginPassword('');
+    } catch (err) {
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : 'Invalid username or password.'
+      );
+    } finally {
+      setSigningInPassword(false);
+    }
+  };
+
   const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !user.email) return;
@@ -166,9 +190,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
-        <header className="border-b border-slate-200 bg-white px-6 sm:px-8 py-4 flex items-center justify-between gap-4">
-          <span className="text-lg font-bold tracking-tight text-slate-900 font-display truncate">
+      <div className="min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/40 flex flex-col justify-between text-slate-900">
+        <header className="border-b border-slate-200/80 bg-white/85 backdrop-blur-md px-5 sm:px-8 py-3.5 flex items-center justify-between gap-4">
+          <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 font-display truncate">
             {OFFICE_INFO.dispensary}
           </span>
           <div className="flex items-center gap-3 shrink-0">
@@ -179,113 +203,157 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 flex items-center justify-center px-6 py-12">
-          <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="lg:col-span-7 p-8 lg:p-10 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-200">
-              <div>
-                <div className="flex items-center gap-4 pb-5 border-b border-slate-200">
-                  <img
-                    src={OFFICE_INFO.logoPath}
-                    alt="ESIS Medical Services Karnataka Logo"
-                    referrerPolicy="no-referrer"
-                    className="w-16 h-16 object-contain rounded border border-slate-200 bg-white shrink-0"
-                  />
-                  <div>
-                    <p className="text-xs font-semibold text-teal-800 leading-snug">
-                      {OFFICE_INFO.government}
-                    </p>
-                    <p className="text-sm font-bold text-slate-900 leading-snug uppercase">
-                      {OFFICE_INFO.title}
-                    </p>
-                    <p className="text-xs font-semibold text-slate-800 leading-snug uppercase">
-                      {OFFICE_INFO.dispensary}
-                    </p>
-                    <p className="text-xs text-slate-600 leading-snug uppercase">
-                      {OFFICE_INFO.address}
-                    </p>
-                  </div>
-                </div>
+        <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-10 sm:py-14">
+          <div className="w-full max-w-[460px] bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_24px_60px_-28px_rgba(15,23,42,0.22)]">
+            <div className="h-1.5 w-full bg-teal-700" aria-hidden="true" />
 
-                <h1 className="mt-6 text-2xl font-bold text-slate-900 tracking-tight text-balance">
-                  Insured Person Reimbursement Bill &amp; Pharmacist Statement
-                  System
-                </h1>
-                <p className="mt-3 text-sm text-slate-600 leading-relaxed">
-                  Receive IP reimbursement bills with automated S.No and
-                  financial year, automated dd-mm-yyyy dates, unique IP bank
-                  account linking, pharmacist statements, and Date / Month /
-                  Year PDF &amp; Excel reports.
-                </p>
+            <div className="px-7 pt-8 pb-6 sm:px-9 sm:pt-9 sm:pb-7 text-center border-b border-slate-100">
+              <div className="mx-auto w-20 h-20 rounded-xl bg-white p-1.5 border border-slate-200 shadow-sm flex items-center justify-center">
+                <img
+                  src={OFFICE_INFO.logoPath}
+                  alt="ESIS Medical Services Karnataka Logo"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain"
+                />
               </div>
 
-              <div className="mt-8 pt-6 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6">
-                <div>
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-                    <FileCheck2 className="w-4 h-4 text-teal-700 shrink-0" />
-                    <span>Auto S.No &amp; Date</span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-                    Generates 01/{getDcFinancialYearShort()} serials and dd-mm-yyyy receipt dates.
-                  </p>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-                    <Landmark className="w-4 h-4 text-teal-700 shrink-0" />
-                    <span>IP Bank Directory</span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-                    Unique IP Number lookup for Account, Bank, Branch &amp;
-                    IFSC.
-                  </p>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-                    <UserCheck className="w-4 h-4 text-teal-700 shrink-0" />
-                    <span>PDF &amp; Excel Reports</span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-                    Date, Month &amp; Year reports with A4, Legal, A5 &amp;
-                    Letter print.
-                  </p>
-                </div>
+              <div className="mt-5 space-y-1">
+                <p className="text-xs font-semibold text-teal-800 tracking-wide">
+                  {OFFICE_INFO.government}
+                </p>
+                <p className="text-[15px] sm:text-base font-bold text-slate-900 leading-snug tracking-tight font-display uppercase text-balance">
+                  {OFFICE_INFO.title}
+                </p>
+                <p className="text-xs font-semibold text-slate-700 leading-snug uppercase">
+                  {OFFICE_INFO.dispensary}
+                </p>
+                <p className="text-[11px] text-slate-500 leading-snug uppercase">
+                  {OFFICE_INFO.address}
+                </p>
               </div>
             </div>
 
-            <div className="lg:col-span-5 p-8 lg:p-10 bg-slate-50/70 flex flex-col justify-center">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <KeyRound className="w-4 h-4 text-slate-700" />
+            <div className="px-7 py-7 sm:px-9 sm:py-8 bg-slate-50/50 flex flex-col items-center">
+              <div className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900 font-display">
+                <KeyRound className="w-4 h-4 text-teal-700 shrink-0" />
                 <span>Office Staff Sign-In</span>
               </div>
-              <p className="mt-2 text-xs text-slate-600 leading-relaxed">
-                Sign in with your verified Google account to access the ESI
-                Dispensary Belawadi reimbursement portal.
+              <p className="mt-1.5 text-xs sm:text-[13px] text-slate-600 leading-relaxed text-center max-w-[34ch]">
+                Sign in with your Admin-issued username and password, or use
+                your verified Google account.
               </p>
 
               {authError && (
-                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+                <div className="mt-4 w-full p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 text-left">
                   {authError}
                 </div>
               )}
 
+              <form
+                onSubmit={handlePasswordSignIn}
+                className="mt-5 w-full space-y-3.5 text-left"
+              >
+                <div>
+                  <label
+                    htmlFor="staff-login-username"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Username
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-mono select-none">
+                      @
+                    </span>
+                    <input
+                      id="staff-login-username"
+                      type="text"
+                      required
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      value={loginUsername}
+                      onChange={(e) => setLoginUsername(e.target.value)}
+                      placeholder="Enter username"
+                      maxLength={VALIDATION_LIMITS.USERNAME_MAX}
+                      disabled={signingInPassword || signingIn}
+                      className="w-full h-10 pl-7 pr-3 text-sm font-mono bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="staff-login-password"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="staff-login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      placeholder="Enter password"
+                      disabled={signingInPassword || signingIn}
+                      className="w-full h-10 pl-3 pr-10 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword ? 'Hide password' : 'Show password'
+                      }
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/40"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={signingInPassword || signingIn}
+                  className="mt-1 w-full h-11 px-5 bg-teal-800 hover:bg-teal-900 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all duration-150 disabled:opacity-60 flex items-center justify-center gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                >
+                  {signingInPassword ? 'Signing in...' : 'Sign In'}
+                </button>
+              </form>
+
+              <div className="my-5 w-full flex items-center gap-3">
+                <div className="flex-1 h-px bg-slate-200" />
+                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  or
+                </span>
+                <div className="flex-1 h-px bg-slate-200" />
+              </div>
+
               <button
                 type="button"
                 onClick={handleGoogleSignIn}
-                disabled={signingIn}
-                className="mt-6 w-full py-2.5 px-4 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-60 flex items-center justify-center gap-2 whitespace-nowrap"
+                disabled={signingIn || signingInPassword}
+                className="w-full h-10 px-5 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 border border-slate-300 text-sm font-semibold rounded-xl transition-all duration-150 disabled:opacity-60 flex items-center justify-center gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
               >
                 {signingIn ? 'Signing in...' : 'Sign in with Google'}
               </button>
 
-              <p className="mt-4 text-xs text-slate-500 leading-relaxed">
-                All bills, bank details, and pharmacist statements are
-                automatically saved under your office username.
+              <p className="mt-5 text-[11px] text-slate-500 leading-relaxed text-center max-w-[36ch]">
+                Staff usernames and passwords are created by the Office
+                Administrator only.
               </p>
             </div>
           </div>
         </main>
 
-        <footer className="border-t border-slate-200 bg-white px-8 py-4 text-xs text-slate-500 flex items-center justify-between">
-          <span>{OFFICE_INFO.dispensary}</span>
+        <footer className="border-t border-slate-200/70 bg-white/70 px-5 sm:px-8 py-3.5 text-[11px] sm:text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-1 text-center sm:text-left">
+          <span className="font-medium text-slate-600">{OFFICE_INFO.dispensary}</span>
           <span>{OFFICE_INFO.address}</span>
         </footer>
       </div>
@@ -297,7 +365,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     void signOut(auth);
   };
 
-  if (!user.emailVerified) {
+  const staffAlias = isStaffAliasEmail(user.email);
+
+  if (!user.emailVerified && !staffAlias) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-8 space-y-5">
@@ -337,7 +407,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   const adminMatch = isBootstrappedAdmin(user.email);
 
-  if (!adminMatch) {
+  if (!adminMatch && !staffAlias) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-8 space-y-5">
@@ -490,6 +560,53 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Check Status / Refresh</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (staffAlias && !profile) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-8 space-y-5">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 shrink-0">
+              <ShieldAlert className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-slate-500">
+                {OFFICE_INFO.dispensary}
+              </p>
+              <h1 className="mt-1 text-lg font-bold text-slate-900">
+                Access Denied — Contact Office Administrator
+              </h1>
+              <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                This login account does not have an active office profile. Ask
+                the Office Administrator to verify or recreate your staff login.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200">
+            <button
+              type="button"
+              onClick={handleSafeSignOut}
+              className="px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign out</span>
+            </button>
+            {onRetryProfile && (
+              <button
+                type="button"
+                onClick={onRetryProfile}
+                className="px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Refresh Status</span>
               </button>
             )}
           </div>
