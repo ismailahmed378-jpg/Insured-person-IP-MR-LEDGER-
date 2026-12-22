@@ -15,6 +15,8 @@ import { normalizeUsername } from './claimsService';
 
 export const STAFF_AUTH_DOMAIN = 'ipmrledger.local';
 
+export const FIREBASE_AUTH_PROVIDERS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/providers`;
+
 const SECONDARY_APP_NAME = 'staff-provisioning-app';
 
 export const MIN_STAFF_PASSWORD_LENGTH = 8;

@@ -18,6 +18,7 @@ import {
   saveMyStaffProfile,
 } from '../services/claimsService';
 import {
+  FIREBASE_AUTH_PROVIDERS_URL,
   isStaffAliasEmail,
   signInWithUsernamePassword,
 } from '../services/staffAuthService';
@@ -244,8 +245,18 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               </p>
 
               {authError && (
-                <div className="mt-4 w-full p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 text-left">
-                  {authError}
+                <div className="mt-4 w-full p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 text-left space-y-2">
+                  <p>{authError}</p>
+                  {authError.includes('not yet enabled in Firebase Console') && (
+                    <a
+                      href={FIREBASE_AUTH_PROVIDERS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center font-semibold text-red-800 underline underline-offset-2 hover:text-red-900"
+                    >
+                      Open Firebase Sign-in Method Settings →
+                    </a>
+                  )}
                 </div>
               )}
 

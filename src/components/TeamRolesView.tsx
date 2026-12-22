@@ -34,6 +34,7 @@ import {
 } from '../services/claimsService';
 import {
   createStaffAccountWithPassword,
+  FIREBASE_AUTH_PROVIDERS_URL,
   MAX_STAFF_PASSWORD_LENGTH,
   MIN_STAFF_PASSWORD_LENGTH,
   normalizeLoginUsername,
@@ -698,8 +699,18 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           </div>
 
           {createStaffError && (
-            <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-              {createStaffError}
+            <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 space-y-2">
+              <p>{createStaffError}</p>
+              {createStaffError.includes('not yet enabled in Firebase Console') && (
+                <a
+                  href={FIREBASE_AUTH_PROVIDERS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center font-semibold text-red-800 underline underline-offset-2 hover:text-red-900"
+                >
+                  Open Firebase Sign-in Method Settings →
+                </a>
+              )}
             </div>
           )}
 
