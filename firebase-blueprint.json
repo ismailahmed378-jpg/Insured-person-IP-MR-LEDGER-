@@ -1089,6 +1089,113 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PublicBillStatus": {
+      "title": "PublicBillStatus",
+      "description": "Public-safe, non-PII bill status mirror keyed by SHA-256 lookup hash of normalized IP number and receipt serial number.",
+      "type": "object",
+      "properties": {
+        "lookupId": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "claimId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "serialNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "receivedDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "insuredInitials": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "billType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "patientRelation": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "received",
+            "under_review",
+            "objected",
+            "dc_bill_ready",
+            "payment_sent",
+            "settled",
+            "rejected"
+          ]
+        },
+        "claimedAmount": {
+          "type": "number"
+        },
+        "sanctionedAmount": {
+          "type": "number"
+        },
+        "objectionReason": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "dcBillNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "paymentDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "bankLast4": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "lookupId",
+        "claimId",
+        "serialNumber",
+        "receivedDate",
+        "insuredInitials",
+        "billType",
+        "patientRelation",
+        "stage",
+        "claimedAmount",
+        "sanctionedAmount",
+        "objectionReason",
+        "dcBillNumber",
+        "paymentDate",
+        "bankLast4",
+        "updatedAtIso",
+        "updatedByUid",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1135,6 +1242,10 @@
     "/ipBillBookPrints/{printId}": {
       "schema": { "$ref": "#/entities/IpBillBookPrint" },
       "description": "Printed copies of MR Insured person (IP) bill book separated from pending copies."
+    },
+    "/publicBillStatus/{lookupId}": {
+      "schema": { "$ref": "#/entities/PublicBillStatus" },
+      "description": "Non-PII status tracker lookup documents readable only by exact hash key (no listing allowed)."
     }
   }
 }

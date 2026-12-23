@@ -10,6 +10,7 @@ import {
   SplitSquareVertical,
   X,
 } from 'lucide-react';
+import QRCode from 'qrcode';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { CreatedClaimReceipt } from '../services/claimsService';
 import { formatRs, OFFICE_INFO } from '../types/claims';
@@ -26,6 +27,7 @@ type AckBatchMode = 'separate' | 'combine_same_ip';
 
 interface AckSlipEntry {
   key: string;
+  primarySerial: string;
   serialLabel: string;
   billCount: number;
   receivedDate: string;
@@ -33,6 +35,37 @@ interface AckSlipEntry {
   insuredNumber: string;
   metaLine: string;
   amount: number;
+}
+
+function buildStatusQrUrl(insuredNumber: string, serialNumber: string): string {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://ais-pre-5wnhjxve5v6fg4vz7vwkri-815168811203.asia-northeast1.run.app';
+  const params = new URLSearchParams({
+    status: '1',
+    ip: (insuredNumber || '').trim(),
+    sn: (serialNumber || '').trim(),
+  });
+  return `${origin}/?${params.toString()}`;
+}
+
+async function generateQrDataUrl(
+  insuredNumber: string,
+  serialNumber: string
+): Promise<string | null> {
+  if (!insuredNumber.trim() || !serialNumber.trim()) return null;
+  try {
+    const url = buildStatusQrUrl(insuredNumber, serialNumber);
+    return await QRCode.toDataURL(url, {
+      width: 240,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+  } catch {
+    return null;
+  }
 }
 
 const ACK_FORMAT_STORAGE_KEY = 'ack_straight_format_v2';
@@ -161,6 +194,7 @@ function buildSlipsFromReceipts(
   if (batchMode === 'separate' || receipts.length === 1) {
     return receipts.map((r, idx) => ({
       key: `sep-${r.id || r.serialNumber}-${idx}`,
+      primarySerial: r.serialNumber,
       serialLabel: r.serialNumber,
       billCount: 1,
       receivedDate: r.receivedDate,
@@ -202,6 +236,7 @@ function buildSlipsFromReceipts(
 
     return {
       key: `grp-${key}-${items.map((i) => i.serialNumber).join('-')}`,
+      primarySerial: first.serialNumber,
       serialLabel: formatCombinedSerials(items.map((i) => i.serialNumber)),
       billCount: items.length,
       receivedDate: dateLabel,
@@ -303,11 +338,12 @@ function renderKannadaTextPng(
   return { dataUrl: canvas.toDataURL('image/png'), aspect: width / height };
 }
 
-/** Single full-width straight-cut strip (190mm × 32mm) — NO round seal, crisp B&W-friendly */
+/** Single full-width straight-cut strip (190mm × 32mm) — NO round seal, crisp B&W-friendly + Status QR */
 const SingleStraightStrip: React.FC<{
   slip: AckSlipEntry;
+  qrUrl?: string | null;
   showTopCut?: boolean;
-}> = ({ slip, showTopCut = false }) => (
+}> = ({ slip, qrUrl, showTopCut = false }) => (
   <div
     className={`relative bg-white text-slate-900 border border-slate-900 px-3 py-1.5 flex flex-col justify-between box-border overflow-hidden ${
       showTopCut ? 'border-t border-t-dashed border-t-slate-500' : ''
@@ -348,17 +384,17 @@ const SingleStraightStrip: React.FC<{
       </div>
     </div>
 
-    {/* Main Horizontal Data Row */}
-    <div className="flex-1 grid grid-cols-[1.6fr_0.9fr_0.85fr_0.55fr] items-center gap-2.5 pt-1">
+    {/* Main Horizontal Data Row + Scannable Status QR */}
+    <div className="flex-1 grid grid-cols-[1.4fr_0.82fr_0.72fr_0.52fr_19mm] items-center gap-2 pt-0.5">
       <div className="min-w-0 pr-2 border-r border-slate-200">
         <p className="text-[7px] font-bold text-slate-600 leading-tight">
           {KN_LABEL_IP_NAME}
         </p>
-        <p className="mt-0.5 text-[10.5px] font-bold text-slate-900 uppercase leading-tight truncate">
+        <p className="mt-0.5 text-[10px] font-bold text-slate-900 uppercase leading-tight truncate">
           {slip.insuredFullName}
         </p>
         {slip.metaLine && (
-          <p className="text-[6.8px] text-slate-500 leading-tight truncate">
+          <p className="text-[6.5px] text-slate-500 leading-tight truncate">
             {slip.metaLine}
           </p>
         )}
@@ -367,7 +403,7 @@ const SingleStraightStrip: React.FC<{
         <p className="text-[7px] font-bold text-slate-600 leading-tight">
           {KN_LABEL_IP_NUMBER}
         </p>
-        <p className="mt-0.5 text-[10.5px] font-mono font-bold text-slate-900 leading-tight truncate">
+        <p className="mt-0.5 text-[10px] font-mono font-bold text-slate-900 leading-tight truncate">
           {slip.insuredNumber}
         </p>
       </div>
@@ -375,28 +411,45 @@ const SingleStraightStrip: React.FC<{
         <p className="text-[7px] font-bold text-slate-600 leading-tight">
           {KN_LABEL_CLAIM_AMOUNT}
         </p>
-        <p className="mt-0.5 text-[11.5px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
+        <p className="mt-0.5 text-[11px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
           ₹{formatRs(slip.amount)}
         </p>
       </div>
-      <div className="h-full flex flex-col justify-between items-center text-center">
-        <p className="text-[7px] font-semibold text-slate-500 leading-tight">
+      <div className="h-full flex flex-col justify-between items-center text-center pr-1.5 border-r border-slate-200">
+        <p className="text-[6.8px] font-semibold text-slate-500 leading-tight">
           {KN_LABEL_SIGN}
         </p>
         <div className="w-full border-b border-dotted border-slate-400 mb-0.5" />
+      </div>
+      <div className="flex flex-col items-center justify-center leading-none">
+        {qrUrl ? (
+          <img
+            src={qrUrl}
+            alt={`QR status for ${slip.primarySerial}`}
+            className="w-[16.5mm] h-[16.5mm] object-contain bg-white"
+          />
+        ) : (
+          <div className="w-[16.5mm] h-[16.5mm] border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[6px] text-slate-400">
+            QR
+          </div>
+        )}
+        <span className="mt-[0.5mm] text-[5.5px] font-semibold text-slate-600 tracking-tight whitespace-nowrap">
+          Scan Status
+        </span>
       </div>
     </div>
   </div>
 );
 
-/** Double-Copy Strip (190mm × 32mm): IP Copy (left) + Office Copy (right) in 1 straight horizontal cut */
+/** Double-Copy Strip (190mm × 32mm): IP Copy (left) + Office Copy (right) in 1 straight horizontal cut + Status QR */
 const DoubleCopyStrip: React.FC<{
   slip: AckSlipEntry;
+  qrUrl?: string | null;
   showTopCut?: boolean;
-}> = ({ slip, showTopCut = false }) => {
+}> = ({ slip, qrUrl, showTopCut = false }) => {
   const renderHalf = (copyLabel: string, isLeft: boolean) => (
     <div
-      className={`flex-1 min-w-0 px-2.5 py-1.5 flex flex-col justify-between ${
+      className={`flex-1 min-w-0 px-2 py-1.5 flex flex-col justify-between ${
         isLeft ? 'border-r border-dashed border-slate-500' : ''
       }`}
     >
@@ -407,16 +460,16 @@ const DoubleCopyStrip: React.FC<{
             alt="ESIS Logo"
             className="w-[4.5mm] h-[4.5mm] object-contain shrink-0"
           />
-          <p className="text-[6.8px] font-bold text-slate-900 leading-none truncate">
+          <p className="text-[6.5px] font-bold text-slate-900 leading-none truncate">
             {KN_OFFICE_DISP}
           </p>
         </div>
-        <span className="text-[6.8px] font-bold text-slate-700 whitespace-nowrap shrink-0">
+        <span className="text-[6.5px] font-bold text-slate-700 whitespace-nowrap shrink-0">
           {copyLabel}
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-[7px] text-slate-700 leading-none pt-0.5">
+      <div className="flex items-center justify-between gap-1.5 text-[6.8px] text-slate-700 leading-none pt-0.5">
         <span className="truncate">
           {KN_LABEL_BILL_NO}{' '}
           <strong className="font-mono text-slate-900">{slip.serialLabel}</strong>
@@ -429,40 +482,61 @@ const DoubleCopyStrip: React.FC<{
         </span>
       </div>
 
-      <div className="grid grid-cols-[1.3fr_0.9fr_0.75fr] items-end gap-1.5 pt-0.5">
-        <div className="min-w-0">
-          <p className="text-[6.2px] font-bold text-slate-500 leading-none">
-            {KN_LABEL_IP_NAME}
-          </p>
-          <p className="mt-0.5 text-[8.5px] font-bold text-slate-900 uppercase leading-tight truncate">
-            {slip.insuredFullName}
-          </p>
-        </div>
-        <div className="min-w-0">
-          <p className="text-[6.2px] font-bold text-slate-500 leading-none">
-            {KN_LABEL_IP_NUMBER}
-          </p>
-          <p className="mt-0.5 text-[8.2px] font-mono font-bold text-slate-900 leading-tight truncate">
-            {slip.insuredNumber}
-          </p>
-        </div>
-        <div className="min-w-0 text-right">
-          <p className="text-[6.2px] font-bold text-slate-500 leading-none">
-            {KN_LABEL_CLAIM_AMOUNT}
-          </p>
-          <p className="mt-0.5 text-[9.2px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
-            ₹{formatRs(slip.amount)}
-          </p>
-        </div>
-      </div>
+      <div className="flex items-center gap-1.5 pt-0.5 flex-1 min-h-0">
+        <div className="flex-1 min-w-0 flex flex-col justify-between h-full">
+          <div className="grid grid-cols-[1.25fr_0.9fr_0.8fr] items-end gap-1">
+            <div className="min-w-0">
+              <p className="text-[5.8px] font-bold text-slate-500 leading-none">
+                {KN_LABEL_IP_NAME}
+              </p>
+              <p className="mt-0.5 text-[7.8px] font-bold text-slate-900 uppercase leading-tight truncate">
+                {slip.insuredFullName}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[5.8px] font-bold text-slate-500 leading-none">
+                {KN_LABEL_IP_NUMBER}
+              </p>
+              <p className="mt-0.5 text-[7.5px] font-mono font-bold text-slate-900 leading-tight truncate">
+                {slip.insuredNumber}
+              </p>
+            </div>
+            <div className="min-w-0 text-right">
+              <p className="text-[5.8px] font-bold text-slate-500 leading-none">
+                {KN_LABEL_CLAIM_AMOUNT}
+              </p>
+              <p className="mt-0.5 text-[8.5px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
+                ₹{formatRs(slip.amount)}
+              </p>
+            </div>
+          </div>
 
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        <span className="text-[6.2px] text-slate-500 truncate">
-          {slip.metaLine || ' '}
-        </span>
-        <div className="flex items-center gap-1 shrink-0">
-          <span className="text-[6px] text-slate-500">{KN_LABEL_SIGN}:</span>
-          <span className="inline-block w-14 border-b border-dotted border-slate-400" />
+          <div className="flex items-center justify-between gap-1.5 pt-0.5">
+            <span className="text-[5.8px] text-slate-500 truncate">
+              {slip.metaLine || ' '}
+            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="text-[5.8px] text-slate-500">{KN_LABEL_SIGN}:</span>
+              <span className="inline-block w-11 border-b border-dotted border-slate-400" />
+            </div>
+          </div>
+        </div>
+
+        <div className="w-[15mm] shrink-0 flex flex-col items-center justify-center leading-none">
+          {qrUrl ? (
+            <img
+              src={qrUrl}
+              alt={`QR status for ${slip.primarySerial}`}
+              className="w-[13.5mm] h-[13.5mm] object-contain bg-white"
+            />
+          ) : (
+            <div className="w-[13.5mm] h-[13.5mm] border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[5px] text-slate-400">
+              QR
+            </div>
+          )}
+          <span className="mt-[0.4mm] text-[4.8px] font-semibold text-slate-600 whitespace-nowrap">
+            Status
+          </span>
         </div>
       </div>
     </div>
@@ -541,6 +615,44 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     () => buildSlipsFromReceipts(activeReceipts, batchMode),
     [activeReceipts, batchMode]
   );
+
+  const [qrMap, setQrMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const uniqueTargets = Array.from(
+      new Map(
+        builtSlips.map((s) => [
+          `${s.insuredNumber}||${s.primarySerial}`,
+          { ip: s.insuredNumber, sn: s.primarySerial },
+        ])
+      ).entries()
+    );
+    if (uniqueTargets.length === 0) return;
+
+    void Promise.all(
+      uniqueTargets.map(async ([k, t]) => ({
+        key: k,
+        dataUrl: await generateQrDataUrl(t.ip, t.sn),
+      }))
+    ).then((results) => {
+      if (cancelled) return;
+      setQrMap((prev) => {
+        const next = { ...prev };
+        for (const r of results) {
+          if (r.dataUrl) next[r.key] = r.dataUrl;
+        }
+        return next;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [builtSlips]);
+
+  const getSlipQr = (slip: AckSlipEntry): string | null =>
+    qrMap[`${slip.insuredNumber}||${slip.primarySerial}`] || null;
 
   // Full Sheet mode repeats only if a single slip is passed; otherwise prints only the actual slips (no accidental duplicates!)
   const printableSlips = useMemo(() => {
@@ -685,7 +797,8 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     y: number,
     slip: AckSlipEntry,
     logoDataUrl: string | null,
-    pngCache: Map<string, { dataUrl: string; aspect: number }>
+    pngCache: Map<string, { dataUrl: string; aspect: number }>,
+    qrDataUrl: string | null
   ) => {
     const x = PAGE_MARGIN_X_MM;
     const w = STRIP_WIDTH_MM;
@@ -765,16 +878,18 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     doc.setFontSize(7.0);
     doc.text(slip.receivedDate, x + w - 3, y + 5.7, { align: 'right' });
 
-    // Main horizontal columns
+    // Main horizontal columns + scannable Status QR box
     const colNameX = x + 3;
-    const colIpX = x + 76;
-    const colAmtX = x + 122;
-    const colSignX = x + 162;
+    const colIpX = x + 63;
+    const colAmtX = x + 103;
+    const colSignX = x + 137;
+    const colQrX = x + 168.5;
 
     doc.setDrawColor(226, 232, 240);
-    doc.line(colIpX - 3, y + 11.5, colIpX - 3, y + h - 3);
-    doc.line(colAmtX - 3, y + 11.5, colAmtX - 3, y + h - 3);
-    doc.line(colSignX - 3, y + 11.5, colSignX - 3, y + h - 3);
+    doc.line(colIpX - 2.5, y + 11.2, colIpX - 2.5, y + h - 2.5);
+    doc.line(colAmtX - 2.5, y + 11.2, colAmtX - 2.5, y + h - 2.5);
+    doc.line(colSignX - 2.5, y + 11.2, colSignX - 2.5, y + h - 2.5);
+    doc.line(colQrX - 2.0, y + 11.2, colQrX - 2.0, y + h - 2.5);
 
     const lblName = getLabel(KN_LABEL_IP_NAME, 22, '#475569');
     const lblIp = getLabel(KN_LABEL_IP_NUMBER, 22, '#475569');
@@ -782,58 +897,68 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     const lblSign = getLabel(KN_LABEL_SIGN, 20, '#64748b');
 
     if (lblName.dataUrl) {
-      doc.addImage(lblName.dataUrl, 'PNG', colNameX, y + 11.8, Math.min(60, 3.2 * lblName.aspect), 3.2);
+      doc.addImage(lblName.dataUrl, 'PNG', colNameX, y + 11.6, Math.min(54, 3.1 * lblName.aspect), 3.1);
     }
     const hasNonAsciiName = /[^\x20-\x7E]/.test(slip.insuredFullName);
     if (hasNonAsciiName) {
       const nameImg = renderKannadaTextPng(slip.insuredFullName, {
-        fontPx: 30,
+        fontPx: 29,
         weight: '700',
         color: '#0f172a',
-        maxWidthPx: 680,
+        maxWidthPx: 560,
       });
       if (nameImg.dataUrl) {
-        doc.addImage(nameImg.dataUrl, 'PNG', colNameX, y + 16.5, Math.min(68, 5.4 * nameImg.aspect), 5.4);
+        doc.addImage(nameImg.dataUrl, 'PNG', colNameX, y + 16.4, Math.min(56, 5.1 * nameImg.aspect), 5.1);
       }
     } else {
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9.2);
-      doc.text(slip.insuredFullName.toUpperCase(), colNameX, y + 20.8, { maxWidth: 68 });
+      doc.setFontSize(8.8);
+      doc.text(slip.insuredFullName.toUpperCase(), colNameX, y + 20.6, { maxWidth: 56 });
     }
     if (slip.metaLine) {
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.4);
+      doc.setFontSize(6.2);
       doc.setTextColor(100, 116, 139);
-      doc.text(slip.metaLine, colNameX, y + 26.8, { maxWidth: 68 });
+      doc.text(slip.metaLine, colNameX, y + 26.8, { maxWidth: 56 });
       doc.setTextColor(15, 23, 42);
     }
 
     if (lblIp.dataUrl) {
-      doc.addImage(lblIp.dataUrl, 'PNG', colIpX, y + 11.8, Math.min(38, 3.2 * lblIp.aspect), 3.2);
+      doc.addImage(lblIp.dataUrl, 'PNG', colIpX, y + 11.6, Math.min(34, 3.1 * lblIp.aspect), 3.1);
     }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.text(slip.insuredNumber, colIpX, y + 21.0, { maxWidth: 41 });
+    doc.setFontSize(8.8);
+    doc.text(slip.insuredNumber, colIpX, y + 20.8, { maxWidth: 35 });
 
     if (lblAmt.dataUrl) {
-      doc.addImage(lblAmt.dataUrl, 'PNG', colAmtX, y + 11.8, Math.min(34, 3.2 * lblAmt.aspect), 3.2);
+      doc.addImage(lblAmt.dataUrl, 'PNG', colAmtX, y + 11.6, Math.min(30, 3.1 * lblAmt.aspect), 3.1);
     }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.2);
-    doc.text(`Rs. ${formatRs(slip.amount)}`, colAmtX, y + 21.0);
+    doc.setFontSize(9.8);
+    doc.text(`Rs. ${formatRs(slip.amount)}`, colAmtX, y + 20.8);
 
     if (lblSign.dataUrl) {
-      doc.addImage(lblSign.dataUrl, 'PNG', colSignX + 8, y + 11.8, Math.min(12, 3.0 * lblSign.aspect), 3.0);
+      doc.addImage(lblSign.dataUrl, 'PNG', colSignX + 7, y + 11.6, Math.min(12, 2.9 * lblSign.aspect), 2.9);
     }
     doc.setDrawColor(148, 163, 184);
     if (typeof doc.setLineDashPattern === 'function') {
       doc.setLineDashPattern([0.8, 0.8], 0);
     }
-    doc.line(colSignX, y + 27.5, x + w - 3, y + 27.5);
+    doc.line(colSignX, y + 27.5, colQrX - 3.5, y + 27.5);
     if (typeof doc.setLineDashPattern === 'function') {
       doc.setLineDashPattern([], 0);
     }
+
+    const pdfQr = qrDataUrl;
+    if (pdfQr) {
+      doc.addImage(pdfQr, 'PNG', colQrX + 0.5, y + 10.6, 17.5, 17.5);
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.0);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Scan Status', colQrX + 9.25, y + 30.1, { align: 'center' });
+    doc.setTextColor(15, 23, 42);
   };
 
   const drawDoubleCopyOnPdf = (
@@ -842,7 +967,8 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     y: number,
     slip: AckSlipEntry,
     logoDataUrl: string | null,
-    pngCache: Map<string, { dataUrl: string; aspect: number }>
+    pngCache: Map<string, { dataUrl: string; aspect: number }>,
+    qrDataUrl: string | null
   ) => {
     const x = PAGE_MARGIN_X_MM;
     const w = STRIP_WIDTH_MM;
@@ -920,52 +1046,62 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
       const lblIp = getLabel(KN_LABEL_IP_NUMBER, 19, '#64748b');
       const lblAmt = getLabel(KN_LABEL_CLAIM_AMOUNT, 19, '#64748b');
 
-      // Fixed non-overlapping columns inside 95mm half width
+      // Fixed non-overlapping columns inside 74mm data area + 15mm QR box on right
       if (lblName.dataUrl) {
-        doc.addImage(lblName.dataUrl, 'PNG', hx + 2.5, y + 13.8, Math.min(34, 2.6 * lblName.aspect), 2.6);
+        doc.addImage(lblName.dataUrl, 'PNG', hx + 2.5, y + 13.8, Math.min(28, 2.5 * lblName.aspect), 2.5);
       }
       const hasNonAsciiName = /[^\x20-\x7E]/.test(slip.insuredFullName);
       if (hasNonAsciiName) {
         const nameImg = renderKannadaTextPng(slip.insuredFullName, {
-          fontPx: 25,
+          fontPx: 24,
           weight: '700',
           color: '#0f172a',
-          maxWidthPx: 360,
+          maxWidthPx: 290,
         });
         if (nameImg.dataUrl) {
-          doc.addImage(nameImg.dataUrl, 'PNG', hx + 2.5, y + 17.0, Math.min(36, 4.2 * nameImg.aspect), 4.2);
+          doc.addImage(nameImg.dataUrl, 'PNG', hx + 2.5, y + 16.9, Math.min(28, 4.0 * nameImg.aspect), 4.0);
         }
       } else {
-        doc.setFontSize(7.2);
-        doc.text(slip.insuredFullName.toUpperCase(), hx + 2.5, y + 20.6, { maxWidth: 36 });
+        doc.setFontSize(6.6);
+        doc.text(slip.insuredFullName.toUpperCase(), hx + 2.5, y + 20.4, { maxWidth: 28 });
       }
 
       if (lblIp.dataUrl) {
-        doc.addImage(lblIp.dataUrl, 'PNG', hx + 42, y + 13.8, Math.min(25, 2.6 * lblIp.aspect), 2.6);
+        doc.addImage(lblIp.dataUrl, 'PNG', hx + 33, y + 13.8, Math.min(21, 2.5 * lblIp.aspect), 2.5);
       }
-      doc.setFontSize(7.2);
-      doc.text(slip.insuredNumber, hx + 42, y + 20.6, { maxWidth: 28 });
+      doc.setFontSize(6.6);
+      doc.text(slip.insuredNumber, hx + 33, y + 20.4, { maxWidth: 22 });
 
       if (lblAmt.dataUrl) {
-        doc.addImage(lblAmt.dataUrl, 'PNG', hx + halfW - 21, y + 13.8, Math.min(19, 2.6 * lblAmt.aspect), 2.6);
+        doc.addImage(lblAmt.dataUrl, 'PNG', hx + 57, y + 13.8, Math.min(16, 2.5 * lblAmt.aspect), 2.5);
       }
-      doc.setFontSize(8.0);
-      doc.text(`Rs. ${formatRs(slip.amount)}`, hx + halfW - 2.5, y + 20.6, { align: 'right' });
+      doc.setFontSize(7.4);
+      doc.text(`Rs. ${formatRs(slip.amount)}`, hx + 74, y + 20.4, { align: 'right' });
 
-      // Meta line + bottom signature line inside copy
+      // Meta line + bottom signature line inside left 74mm data area
       if (slip.metaLine) {
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(5.6);
+        doc.setFontSize(5.4);
         doc.setTextColor(100, 116, 139);
-        doc.text(slip.metaLine, hx + 2.5, y + 28.0, { maxWidth: 46 });
+        doc.text(slip.metaLine, hx + 2.5, y + 28.0, { maxWidth: 38 });
         doc.setTextColor(15, 23, 42);
       }
       const signImg = getLabel(KN_LABEL_SIGN, 18, '#64748b');
       if (signImg.dataUrl) {
-        doc.addImage(signImg.dataUrl, 'PNG', hx + 58, y + 26.0, Math.min(10, 2.4 * signImg.aspect), 2.4);
+        doc.addImage(signImg.dataUrl, 'PNG', hx + 44, y + 26.0, Math.min(9, 2.3 * signImg.aspect), 2.3);
       }
       doc.setDrawColor(148, 163, 184);
-      doc.line(hx + 66, y + 28.4, hx + halfW - 2.5, y + 28.4);
+      doc.line(hx + 52, y + 28.4, hx + 74, y + 28.4);
+
+      // Scannable Status QR box on far right of each half
+      if (qrDataUrl) {
+        doc.addImage(qrDataUrl, 'PNG', hx + 76.5, y + 13.2, 15.0, 15.0);
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(4.6);
+      doc.setTextColor(71, 85, 105);
+      doc.text('Status', hx + 84.0, y + 30.1, { align: 'center' });
+      doc.setTextColor(15, 23, 42);
     };
 
     drawHalf(x, KN_COPY_IP);
@@ -1010,15 +1146,28 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
       const pngCache = new Map<string, { dataUrl: string; aspect: number }>();
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
+      const pdfQrCache = new Map<string, string | null>();
+      for (const slip of printableSlips) {
+        const k = `${slip.insuredNumber}||${slip.primarySerial}`;
+        if (!pdfQrCache.has(k)) {
+          pdfQrCache.set(
+            k,
+            qrMap[k] || (await generateQrDataUrl(slip.insuredNumber, slip.primarySerial))
+          );
+        }
+      }
+
       pages.forEach((page, pIdx) => {
         if (pIdx > 0) doc.addPage('a4', 'portrait');
         page.items.forEach((slip, itemIdx) => {
           const rowIndex = page.offsetRow - 1 + itemIdx;
           const y = PAGE_MARGIN_TOP_MM + rowIndex * (STRIP_HEIGHT_MM + STRIP_GAP_MM);
+          const qrDataUrl =
+            pdfQrCache.get(`${slip.insuredNumber}||${slip.primarySerial}`) || null;
           if (format === 'double_copy') {
-            drawDoubleCopyOnPdf(doc, y, slip, logoDataUrl, pngCache);
+            drawDoubleCopyOnPdf(doc, y, slip, logoDataUrl, pngCache, qrDataUrl);
           } else {
-            drawStraightSingleOnPdf(doc, y, slip, logoDataUrl, pngCache);
+            drawStraightSingleOnPdf(doc, y, slip, logoDataUrl, pngCache, qrDataUrl);
           }
         });
       });
@@ -1066,12 +1215,14 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
                   <DoubleCopyStrip
                     key={slip.key}
                     slip={slip}
+                    qrUrl={getSlipQr(slip)}
                     showTopCut={page.offsetRow > 1 || idx > 0}
                   />
                 ) : (
                   <SingleStraightStrip
                     key={slip.key}
                     slip={slip}
+                    qrUrl={getSlipQr(slip)}
                     showTopCut={page.offsetRow > 1 || idx > 0}
                   />
                 )
@@ -1311,11 +1462,13 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
                   {format === 'double_copy' ? (
                     <DoubleCopyStrip
                       slip={slip}
+                      qrUrl={getSlipQr(slip)}
                       showTopCut={effectiveStartRow > 1 || idx > 0}
                     />
                   ) : (
                     <SingleStraightStrip
                       slip={slip}
+                      qrUrl={getSlipQr(slip)}
                       showTopCut={effectiveStartRow > 1 || idx > 0}
                     />
                   )}

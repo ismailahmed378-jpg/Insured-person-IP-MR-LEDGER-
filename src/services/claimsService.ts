@@ -23,6 +23,10 @@ import {
   OperationType,
 } from '../lib/firebase';
 import {
+  deletePublicBillStatus,
+  syncPublicBillStatusForClaim,
+} from './publicBillStatusService';
+import {
   ATTACHMENT_OPTIONS,
   AuditAction,
   BILL_TYPE_OPTIONS,
@@ -1213,6 +1217,36 @@ export async function createBatchReimbursementClaims(
     handleFirestoreError(error, OperationType.WRITE, 'claims/auditLogs');
   }
 
+  void Promise.allSettled(
+    createdReceipts.map((r) =>
+      syncPublicBillStatusForClaim(
+        {
+          id: r.id,
+          serialNumber: r.serialNumber,
+          receivedDate: r.receivedDate,
+          insuredFullName: r.insuredFullName,
+          insuredNumber: r.insuredNumber,
+          billType: r.billType,
+          patientRelation: r.patientRelation,
+          status: 'received',
+          isObjected: false,
+          objectionReason: '',
+          sentToCasework: Boolean(input.sentToCasework || input.assignedCasework),
+          sentToVerify: false,
+          sentToDcBill: false,
+          sentToStatement: false,
+          forwardedToPayment: false,
+          claimedAmount: r.claimedAmount,
+          approvedAmount: 0,
+          accountNumber: input.accountNumber || '',
+          certifiedAtIso: '',
+          forwardedToPaymentAtIso: '',
+        },
+        actorUid
+      )
+    )
+  );
+
   return createdReceipts;
 }
 
@@ -1328,6 +1362,15 @@ export async function savePharmacistStatement(params: {
     });
 
     await batch.commit();
+    void syncPublicBillStatusForClaim(
+      {
+        ...params.claim,
+        status: params.status,
+        approvedAmount: approved,
+        certifiedAtIso,
+      },
+      safeActor.uid
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
   }
@@ -1365,6 +1408,10 @@ export async function pickupCaseForReview(params: {
     });
 
     await batch.commit();
+    void syncPublicBillStatusForClaim(
+      { ...params.claim, status: 'under_review' },
+      safeActor.uid
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
   }
@@ -1442,6 +1489,15 @@ export async function sendClaimToCasework(params: {
     });
 
     await batch.commit();
+    void syncPublicBillStatusForClaim(
+      {
+        ...params.claim,
+        sentToCasework: true,
+        isObjected: wasObjected ? false : params.claim.isObjected,
+        objectionReason: wasObjected ? '' : params.claim.objectionReason,
+      },
+      safeActor.uid
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
   }
@@ -1524,6 +1580,23 @@ export async function raiseBillObjections(params: {
       }
       await batch.commit();
     }
+    void Promise.allSettled(
+      uniqueClaims.map((claim) =>
+        syncPublicBillStatusForClaim(
+          {
+            ...claim,
+            status: 'received',
+            isObjected: true,
+            objectionReason: cleanReason,
+            sentToCasework: false,
+            sentToVerify: false,
+            sentToDcBill: false,
+            sentToStatement: false,
+          },
+          safeActor.uid
+        )
+      )
+    );
     return { count: uniqueClaims.length, raisedAtIso };
   } catch (error) {
     handleFirestoreError(
@@ -1595,6 +1668,14 @@ export async function sendClaimsToVerify(params: {
       }
       await batch.commit();
     }
+    void Promise.allSettled(
+      uniqueClaims.map((claim) =>
+        syncPublicBillStatusForClaim(
+          { ...claim, sentToVerify: true },
+          safeActor.uid
+        )
+      )
+    );
     return { count: uniqueClaims.length, sentAtIso };
   } catch (error) {
     handleFirestoreError(
@@ -1665,6 +1746,14 @@ export async function sendClaimsToDcBill(params: {
       }
       await batch.commit();
     }
+    void Promise.allSettled(
+      uniqueClaims.map((claim) =>
+        syncPublicBillStatusForClaim(
+          { ...claim, sentToDcBill: true },
+          safeActor.uid
+        )
+      )
+    );
     return { count: uniqueClaims.length, sentAtIso };
   } catch (error) {
     handleFirestoreError(
@@ -1733,6 +1822,14 @@ export async function sendClaimsToStatement(params: {
       }
       await batch.commit();
     }
+    void Promise.allSettled(
+      uniqueClaims.map((claim) =>
+        syncPublicBillStatusForClaim(
+          { ...claim, sentToStatement: true },
+          safeActor.uid
+        )
+      )
+    );
     return { count: uniqueClaims.length, sentAtIso };
   } catch (error) {
     handleFirestoreError(
@@ -1814,6 +1911,23 @@ export async function forwardClaimsToPayment(params: {
       }
       await batch.commit();
     }
+    void Promise.allSettled(
+      uniqueClaims.map((claim) =>
+        syncPublicBillStatusForClaim(
+          {
+            ...claim,
+            status:
+              claim.status === 'received' || claim.status === 'under_review'
+                ? 'statement_ready'
+                : claim.status,
+            forwardedToPayment: true,
+            forwardedToPaymentAtIso: forwardedAtIso,
+          },
+          safeActor.uid,
+          { dcBillNumber: billRef || undefined }
+        )
+      )
+    );
     return { count: uniqueClaims.length, forwardedAtIso };
   } catch (error) {
     handleFirestoreError(
@@ -1960,6 +2074,7 @@ export async function deleteReimbursementClaim(
   claimId: string
 ): Promise<void> {
   try {
+    const claimSnap = await getDoc(doc(db, 'claims', claimId)).catch(() => null);
     const itemsSnap = await getDocs(
       query(collection(db, 'claims', claimId, 'lineItems'), limit(200))
     );
@@ -1969,6 +2084,13 @@ export async function deleteReimbursementClaim(
     }
     batch.delete(doc(db, 'claims', claimId));
     await batch.commit();
+    if (claimSnap?.exists()) {
+      const data = claimSnap.data();
+      void deletePublicBillStatus(
+        String(data.insuredNumber || ''),
+        String(data.serialNumber || '')
+      );
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `claims/${claimId}`);
   }

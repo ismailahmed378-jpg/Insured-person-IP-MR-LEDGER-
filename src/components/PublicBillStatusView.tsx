@@ -1,0 +1,578 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Banknote,
+  CheckCircle2,
+  ClipboardCheck,
+  FileCheck2,
+  FileText,
+  Landmark,
+  Loader2,
+  Search,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import {
+  lookupPublicBillStatus,
+  PublicBillStage,
+  PublicBillStatusRecord,
+} from '../services/publicBillStatusService';
+import { formatRs, OFFICE_INFO } from '../types/claims';
+import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
+
+interface PublicBillStatusViewProps {
+  initialIp?: string;
+  initialSerial?: string;
+  onBackToLogin: () => void;
+}
+
+const STAGE_META: Record<
+  PublicBillStage,
+  {
+    en: string;
+    kn: string;
+    badgeClass: string;
+    stepIndex: number;
+  }
+> = {
+  received: {
+    en: 'Bill Received',
+    kn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಲಾಗಿದೆ',
+    badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+    stepIndex: 0,
+  },
+  under_review: {
+    en: 'Under Verification',
+    kn: 'ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ',
+    badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+    stepIndex: 1,
+  },
+  objected: {
+    en: 'Objection / Document Needed',
+    kn: 'ಆಕ್ಷೇಪಣೆ / ದಾಖಲೆ ಅಗತ್ಯವಿದೆ',
+    badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
+    stepIndex: 2,
+  },
+  dc_bill_ready: {
+    en: 'DC Bill Prepared',
+    kn: 'ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ',
+    badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
+    stepIndex: 3,
+  },
+  payment_sent: {
+    en: 'Sent to Payment Section',
+    kn: 'ಪಾವತಿ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    stepIndex: 4,
+  },
+  settled: {
+    en: 'Paid / Settled',
+    kn: 'ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ',
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    stepIndex: 5,
+  },
+  rejected: {
+    en: 'Not Approved / Rejected',
+    kn: 'ಅನುಮೋದನೆಯಾಗಿಲ್ಲ / ತಿರಸ್ಕೃತ',
+    badgeClass: 'bg-red-50 text-red-800 border-red-200',
+    stepIndex: 2,
+  },
+};
+
+const TIMELINE_STEPS: Array<{
+  key: string;
+  en: string;
+  kn: string;
+  descEn: string;
+  descKn: string;
+  Icon: React.FC<{ className?: string }>;
+}> = [
+  {
+    key: 'received',
+    en: 'Bill Received at Dispensary',
+    kn: 'ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಬಿಲ್ ಸ್ವೀಕಾರ',
+    descEn: 'Your bill has been recorded and an acknowledgement receipt issued.',
+    descKn: 'ನಿಮ್ಮ ಬಿಲ್ ದಾಖಲಾಗಿದ್ದು ಸ್ವೀಕೃತಿ ರಸೀದಿ ನೀಡಲಾಗಿದೆ.',
+    Icon: FileText,
+  },
+  {
+    key: 'under_review',
+    en: 'Under Verification',
+    kn: 'ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ',
+    descEn: 'Office verifier is checking prescriptions, bills, and supporting papers.',
+    descKn: 'ಸಿಬ್ಬಂದಿ ವೈದ್ಯರ ಚೀಟಿ, ಬಿಲ್ ಮತ್ತು ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದ್ದಾರೆ.',
+    Icon: ClipboardCheck,
+  },
+  {
+    key: 'objection_check',
+    en: 'Scrutiny / Objection Check',
+    kn: 'ಆಕ್ಷೇಪಣೆ ಪರಿಶೀಲನೆ',
+    descEn: 'If any document is missing, the objection reason appears here.',
+    descKn: 'ಯಾವುದೇ ದಾಖಲೆ ಕೊರತೆಯಿದ್ದರೆ ಆಕ್ಷೇಪಣೆ ಕಾರಣ ಇಲ್ಲಿ ತೋರಿಸಲಾಗುತ್ತದೆ.',
+    Icon: AlertTriangle,
+  },
+  {
+    key: 'dc_bill_ready',
+    en: 'DC Bill Prepared & Sanctioned',
+    kn: 'ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧ ಮತ್ತು ಮಂಜೂರು',
+    descEn: 'Pharmacist / Officer prepares the sanction DC Bill.',
+    descKn: 'ಫಾರ್ಮಸಿಸ್ಟ್ / ಅಧಿಕಾರಿಗಳು ಮಂಜೂರಾತಿ ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧಪಡಿಸಿದ್ದಾರೆ.',
+    Icon: FileCheck2,
+  },
+  {
+    key: 'payment_sent',
+    en: 'Sent to Payment Section',
+    kn: 'ಪಾವತಿ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ',
+    descEn: 'Approved bill has been forwarded for bank payment release.',
+    descKn: 'ಮಂಜೂರಾದ ಬಿಲ್ ಬ್ಯಾಂಕ್ ಪಾವತಿಗಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ.',
+    Icon: Landmark,
+  },
+  {
+    key: 'settled',
+    en: 'Payment Completed',
+    kn: 'ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ',
+    descEn: 'Reimbursement amount has been processed to your bank account.',
+    descKn: 'ಮರುಪಾವತಿ ಮೊತ್ತವು ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ಜಮೆಯಾಗುವ ಪ್ರಕ್ರಿಯೆ ಪೂರ್ಣಗೊಂಡಿದೆ.',
+    Icon: Banknote,
+  },
+];
+
+export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
+  initialIp = '',
+  initialSerial = '',
+  onBackToLogin,
+}) => {
+  const [ipNumber, setIpNumber] = useState(initialIp);
+  const [serialNumber, setSerialNumber] = useState(initialSerial);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [result, setResult] = useState<PublicBillStatusRecord | null>(null);
+
+  const runSearch = async (ipVal: string, snVal: string) => {
+    setError(null);
+    setNotFound(false);
+    setResult(null);
+    setSearching(true);
+    try {
+      const found = await lookupPublicBillStatus(ipVal, snVal);
+      if (!found) {
+        setNotFound(true);
+      } else {
+        setResult(found);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to check bill status right now. Please try again. / ಈಗ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.'
+      );
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  useEffect(() => {
+    if (initialIp.trim() && initialSerial.trim()) {
+      void runSearch(initialIp, initialSerial);
+    }
+  }, [initialIp, initialSerial]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runSearch(ipNumber, serialNumber);
+  };
+
+  const stageInfo = result ? STAGE_META[result.stage] : null;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/40 flex flex-col text-slate-900">
+      {/* Header */}
+      <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-3.5 sm:px-8 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src={OFFICE_INFO.logoPath}
+            alt="ESIS Logo"
+            className="w-9 h-9 object-contain shrink-0"
+          />
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+              {OFFICE_INFO.dispensary}
+            </p>
+            <p className="text-[11px] font-medium text-teal-800 truncate">
+              {KANNADA_OFFICE_INFO.dispensary}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onBackToLogin}
+          className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Staff Login</span>
+        </button>
+      </header>
+
+      <main className="flex-1 w-full max-w-2xl mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-5">
+        {/* Title & Lookup Card */}
+        <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+          <div className="h-1.5 w-full bg-teal-700" aria-hidden="true" />
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="text-center space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Private &amp; Secure Status Check</span>
+              </div>
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900">
+                Check Medical Bill Status
+              </h1>
+              <p className="text-sm font-semibold text-teal-800">
+                ವೈದ್ಯಕೀಯ ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ
+              </p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Enter both your <strong>IP Number</strong> and{' '}
+                <strong>Receipt / Serial No.</strong> printed on your
+                Acknowledgement Slip.
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3.5 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="public-status-ip"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    IP Number / <span className="text-slate-600">ವಿಮಾ ಸಂಖ್ಯೆ</span>
+                  </label>
+                  <input
+                    id="public-status-ip"
+                    type="text"
+                    required
+                    value={ipNumber}
+                    onChange={(e) => setIpNumber(e.target.value)}
+                    placeholder="e.g. 4901234567"
+                    maxLength={40}
+                    className="w-full h-11 px-3 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="public-status-serial"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Receipt / Serial No. /{' '}
+                    <span className="text-slate-600">ಸ್ವೀಕೃತಿ ಸಂ.</span>
+                  </label>
+                  <input
+                    id="public-status-serial"
+                    type="text"
+                    required
+                    value={serialNumber}
+                    onChange={(e) => setSerialNumber(e.target.value)}
+                    placeholder="e.g. 26-27/012"
+                    maxLength={40}
+                    className="w-full h-11 px-3 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={searching}
+                className="w-full h-11 bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold rounded-xl shadow-sm inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                {searching ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Checking status... / ಪರಿಶೀಲಿಸುತ್ತಿದೆ...</span>
+                  </>
+                ) : (
+                  <>
+                    <Search className="w-4 h-4" />
+                    <span>Check Status / ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ</span>
+                  </>
+                )}
+              </button>
+            </form>
+
+            {error && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+                {error}
+              </div>
+            )}
+
+            {notFound && (
+              <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
+                <p className="font-bold">
+                  No matching bill found / ಯಾವುದೇ ಹೊಂದಾಣಿಕೆಯ ಬಿಲ್ ಕಂಡುಬಂದಿಲ್ಲ
+                </p>
+                <p className="leading-relaxed">
+                  Please double-check both the <strong>IP Number</strong> and{' '}
+                  <strong>Receipt / Serial Number</strong> from your
+                  Acknowledgement Slip. If your bill was submitted earlier and
+                  still doesn&apos;t appear, please ask the dispensary counter to
+                  sync it.
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Status Result Card */}
+        {result && stageInfo && (
+          <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+              <div>
+                <p className="text-[11px] font-medium text-slate-500">
+                  Receipt No. / ಸ್ವೀಕೃತಿ ಸಂ.
+                </p>
+                <p className="text-base font-mono font-bold text-slate-900">
+                  {result.serialNumber}
+                </p>
+              </div>
+              <span
+                className={`px-3 py-1.5 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 ${stageInfo.badgeClass}`}
+              >
+                {result.stage === 'settled' ? (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                ) : result.stage === 'objected' ? (
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                ) : result.stage === 'rejected' ? (
+                  <XCircle className="w-3.5 h-3.5" />
+                ) : null}
+                <span>
+                  {stageInfo.en} · {stageInfo.kn}
+                </span>
+              </span>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-5">
+              {/* Summary Grid (strictly masked/non-sensitive) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
+                  <p className="text-[10px] font-semibold text-slate-500">
+                    IP Name / ಹೆಸರು
+                  </p>
+                  <p className="mt-0.5 font-bold text-slate-900 font-mono truncate">
+                    {result.insuredInitials}
+                  </p>
+                </div>
+                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
+                  <p className="text-[10px] font-semibold text-slate-500">
+                    Received / ದಿನಾಂಕ
+                  </p>
+                  <p className="mt-0.5 font-bold text-slate-900 font-mono">
+                    {result.receivedDate || '—'}
+                  </p>
+                </div>
+                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
+                  <p className="text-[10px] font-semibold text-slate-500">
+                    Bill Type / ಬಿಲ್ ವಿಧ
+                  </p>
+                  <p className="mt-0.5 font-bold text-slate-900 truncate">
+                    {result.billType}
+                  </p>
+                </div>
+                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
+                  <p className="text-[10px] font-semibold text-slate-500">
+                    Relation / ಸಂಬಂಧ
+                  </p>
+                  <p className="mt-0.5 font-bold text-slate-900 truncate">
+                    {result.patientRelation}
+                  </p>
+                </div>
+              </div>
+
+              {/* Amounts */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Claimed Amount / ಕ್ಲೈಮ್ ಮೊತ್ತ
+                  </p>
+                  <p className="mt-1 text-lg font-mono font-bold text-slate-900">
+                    ₹{formatRs(result.claimedAmount)}
+                  </p>
+                </div>
+                <div
+                  className={`p-3 border rounded-xl ${
+                    result.sanctionedAmount > 0
+                      ? 'bg-emerald-50/70 border-emerald-200'
+                      : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Sanctioned Amount / ಮಂಜೂರು ಮೊತ್ತ
+                  </p>
+                  <p
+                    className={`mt-1 text-lg font-mono font-bold ${
+                      result.sanctionedAmount > 0
+                        ? 'text-emerald-800'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {result.sanctionedAmount > 0
+                      ? `₹${formatRs(result.sanctionedAmount)}`
+                      : 'Pending / ಬಾಕಿ'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Objection Reason Callout */}
+              {result.stage === 'objected' && (
+                <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl space-y-1">
+                  <p className="text-xs font-bold text-rose-900 flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>
+                      Action Required — Objection Raised / ಆಕ್ಷೇಪಣೆ ಕಾರಣ
+                    </span>
+                  </p>
+                  <p className="text-xs font-medium text-rose-950 leading-relaxed">
+                    {result.objectionReason ||
+                      'Please visit the dispensary office to check the required document.'}
+                  </p>
+                  <p className="text-[11px] text-rose-800 pt-1">
+                    Please bring the missing or corrected document to{' '}
+                    <strong>{OFFICE_INFO.dispensary}</strong> so your bill can be
+                    processed further.
+                    <br />
+                    ದಯವಿಟ್ಟು ಕೊರತೆಯಿರುವ/ಸರಿಪಡಿಸಿದ ದಾಖಲೆಯನ್ನು ಚಿಕಿತ್ಸಾಲಯಕ್ಕೆ ತೆಗೆದುಕೊಂಡು
+                    ಬನ್ನಿ.
+                  </p>
+                </div>
+              )}
+
+              {/* Settled Payment Confirmation (masked last 4 only) */}
+              {result.stage === 'settled' && (
+                <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
+                  <div>
+                    <p className="font-bold">
+                      Payment Processed / ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ
+                    </p>
+                    {result.paymentDate && (
+                      <p className="text-[11px] text-emerald-800 mt-0.5">
+                        Date / ದಿನಾಂಕ: <strong className="font-mono">{result.paymentDate}</strong>
+                      </p>
+                    )}
+                  </div>
+                  {result.bankLast4 && (
+                    <span className="px-2.5 py-1 bg-white border border-emerald-200 rounded-lg font-mono text-xs font-semibold text-emerald-900">
+                      A/C ••••{result.bankLast4}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Rejected Note */}
+              {result.stage === 'rejected' && (
+                <div className="p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-900">
+                  <p className="font-bold">
+                    Bill Not Approved / ಬಿಲ್ ಅನುಮೋದನೆಯಾಗಿಲ್ಲ
+                  </p>
+                  <p className="mt-1">
+                    Please visit {OFFICE_INFO.dispensary} with your Receipt No.{' '}
+                    <strong className="font-mono">{result.serialNumber}</strong>{' '}
+                    for details.
+                  </p>
+                </div>
+              )}
+
+              {/* 6-Step Progress Timeline */}
+              <div className="pt-1">
+                <h2 className="text-xs font-bold text-slate-700 uppercase tracking-wide mb-3">
+                  Bill Progress Timeline / ಬಿಲ್ ಪ್ರಗತಿ ವಿವರ
+                </h2>
+                <ol className="space-y-2.5">
+                  {TIMELINE_STEPS.map((step, idx) => {
+                    const isObjStep =
+                      step.key === 'objection_check' && result.stage === 'objected';
+                    const isRejStep =
+                      step.key === 'objection_check' && result.stage === 'rejected';
+                    const isCurrent = idx === stageInfo.stepIndex;
+                    const isCompleted =
+                      idx < stageInfo.stepIndex ||
+                      (result.stage === 'settled' && idx === 5);
+
+                    const dotClass = isObjStep
+                      ? 'bg-rose-600 text-white ring-4 ring-rose-100'
+                      : isRejStep
+                        ? 'bg-red-600 text-white ring-4 ring-red-100'
+                        : isCurrent
+                          ? 'bg-teal-700 text-white ring-4 ring-teal-100'
+                          : isCompleted
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-200 text-slate-500';
+
+                    const StepIcon = step.Icon;
+
+                    return (
+                      <li key={step.key} className="flex items-start gap-3">
+                        <div className="flex flex-col items-center shrink-0">
+                          <div
+                            className={`w-7 h-7 rounded-full flex items-center justify-center ${dotClass}`}
+                          >
+                            <StepIcon className="w-3.5 h-3.5" />
+                          </div>
+                          {idx < TIMELINE_STEPS.length - 1 && (
+                            <div
+                              className={`w-0.5 h-5 mt-1 ${
+                                isCompleted ? 'bg-emerald-400' : 'bg-slate-200'
+                              }`}
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0 pt-0.5">
+                          <p
+                            className={`text-xs font-bold leading-snug ${
+                              isObjStep
+                                ? 'text-rose-800'
+                                : isRejStep
+                                  ? 'text-red-800'
+                                  : isCurrent || isCompleted
+                                    ? 'text-slate-900'
+                                    : 'text-slate-400'
+                            }`}
+                          >
+                            {step.en}{' '}
+                            <span className="font-semibold">· {step.kn}</span>
+                          </p>
+                          <p className="text-[11px] text-slate-500 leading-snug">
+                            {step.descEn}
+                          </p>
+                          <p className="text-[10.5px] text-slate-400 leading-snug">
+                            {step.descKn}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+
+              {/* Footer privacy note */}
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-500">
+                <span>
+                  {result.dcBillNumber
+                    ? `DC Bill: ${result.dcBillNumber}`
+                    : 'Only non-sensitive summary details are displayed for your privacy.'}
+                </span>
+                {result.updatedAtIso && (
+                  <span className="font-mono">
+                    Updated: {result.updatedAtIso.slice(0, 10)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+
+      <footer className="border-t border-slate-200/70 bg-white/70 px-4 sm:px-8 py-2.5 text-[11px] text-slate-500 text-center">
+        {OFFICE_INFO.dispensary} · {KANNADA_OFFICE_INFO.dispensary} ·{' '}
+        {OFFICE_INFO.address}
+      </footer>
+    </div>
+  );
+};

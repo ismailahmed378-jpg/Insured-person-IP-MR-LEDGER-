@@ -7,6 +7,7 @@ import {
   KeyRound,
   LogOut,
   RefreshCw,
+  Search,
   ShieldAlert,
   WifiOff,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ import {
 } from '../types/claims';
 import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
 import { PWAInstallButton } from './PWAInstallButton';
+import { PublicBillStatusView } from './PublicBillStatusView';
 
 interface AuthGateProps {
   user: User | null;
@@ -54,6 +56,25 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [statusLookup, setStatusLookup] = useState<{
+    open: boolean;
+    ip: string;
+    serial: string;
+  }>(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('status') === '1') {
+        return {
+          open: true,
+          ip: sp.get('ip') || '',
+          serial: sp.get('sn') || '',
+        };
+      }
+    } catch {
+      // Ignore URL parsing issues
+    }
+    return { open: false, ip: '', serial: '' };
+  });
 
   const defaultUsername = user?.email
     ? normalizeUsername(user.email.split('@')[0])
@@ -207,6 +228,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   };
 
   if (!user) {
+    if (statusLookup.open) {
+      return (
+        <PublicBillStatusView
+          initialIp={statusLookup.ip}
+          initialSerial={statusLookup.serial}
+          onBackToLogin={() => setStatusLookup({ open: false, ip: '', serial: '' })}
+        />
+      );
+    }
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/40 flex flex-col justify-between text-slate-900 overflow-x-hidden">
         <header className="border-b border-slate-200/80 bg-white/85 backdrop-blur-md px-3.5 sm:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-3 sm:gap-4">
@@ -218,7 +248,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               {KANNADA_OFFICE_INFO.dispensary}
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setStatusLookup({ open: true, ip: '', serial: '' })}
+              className="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Check Bill Status</span>
+              <span className="sm:hidden">Bill Status</span>
+            </button>
             <div className="hidden md:block text-right">
               <p className="text-xs text-slate-600 leading-tight">
                 Reimbursement Bill &amp; Pharmacist Statement Portal
@@ -429,6 +468,20 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 <p className="mt-2.5 text-[11px] text-slate-500 leading-snug text-center max-w-[40ch]">
                   Staff accounts are created by the Office Administrator only.
                 </p>
+
+                <div className="mt-4 pt-3.5 border-t border-slate-200/80 w-full text-center">
+                  <p className="text-[11px] font-medium text-slate-600 mb-2">
+                    Insured Person (IP)? Track your reimbursement bill without signing in:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setStatusLookup({ open: true, ip: '', serial: '' })}
+                    className="w-full h-10 px-4 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Search className="w-3.5 h-3.5 text-teal-700" />
+                    <span>Check Bill Status / ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

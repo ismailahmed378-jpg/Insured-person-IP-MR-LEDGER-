@@ -8,12 +8,14 @@ import {
   ClipboardCheck,
   FilePlus2,
   Landmark,
+  RefreshCw,
   RotateCcw,
 } from 'lucide-react';
 import { useNudi } from '../contexts/NudiContext';
 import { useLiveCalendar } from '../hooks/useLiveCalendar';
 import { fetchDcBills } from '../services/dcBillService';
 import { fetchPaymentPrints } from '../services/paymentPrintService';
+import { syncAllClaimsToPublicStatus } from '../services/publicBillStatusService';
 import {
   DcBillRecord,
   formatRs,
@@ -94,6 +96,45 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   const [dateRange, setDateRange] = useState<DateRangeMode>('all');
   const [dcBills, setDcBills] = useState<DcBillRecord[]>([]);
   const [paymentPrints, setPaymentPrints] = useState<PaymentPrintRecord[]>([]);
+  const [syncingStatus, setSyncingStatus] = useState(false);
+  const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
+
+  const handleSyncStatusTracker = async () => {
+    if (syncingStatus || claims.length === 0) return;
+    setSyncingStatus(true);
+    setSyncStatusMessage(null);
+    try {
+      const extraMap: Record<string, { dcBillNumber?: string }> = {};
+      for (const b of dcBills) {
+        try {
+          const ids = JSON.parse(b.includedClaimIdsJson || '[]');
+          if (Array.isArray(ids)) {
+            for (const id of ids) {
+              if (typeof id === 'string' && b.dcBillNumber) {
+                extraMap[id] = { dcBillNumber: b.dcBillNumber };
+              }
+            }
+          }
+        } catch {
+          // Ignore malformed JSON
+        }
+      }
+      const count = await syncAllClaimsToPublicStatus(claims, actor.uid, extraMap);
+      setSyncStatusMessage(
+        isKn
+          ? `${count} ಬಿಲ್‌ಗಳನ್ನು IP ಸ್ಥಿತಿ ಪರಿಶೀಲನೆಗೆ ನವೀಕರಿಸಲಾಗಿದೆ.`
+          : `Published ${count} bill${count === 1 ? '' : 's'} to IP Status Check.`
+      );
+    } catch {
+      setSyncStatusMessage(
+        isKn
+          ? 'IP ಸ್ಥಿತಿ ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.'
+          : 'Unable to sync IP Status Check right now.'
+      );
+    } finally {
+      setSyncingStatus(false);
+    }
+  };
 
   useEffect(() => {
     if (!canViewDcBills) {
@@ -393,6 +434,41 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               </button>
             );
           })}
+          {(canVerifier || hasAdminAccess(actor)) && claims.length > 0 && (
+            <button
+              type="button"
+              disabled={syncingStatus}
+              onClick={() => void handleSyncStatusTracker()}
+              title="Publish all current bills so Insured Persons can check their status on the login page"
+              className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 shrink-0 ${syncingStatus ? 'animate-spin' : ''}`}
+              />
+              <span>
+                {syncingStatus
+                  ? isKn
+                    ? 'ನವೀಕರಿಸುತ್ತಿದೆ...'
+                    : 'Syncing...'
+                  : isKn
+                    ? 'IP ಸ್ಥಿತಿ ನವೀಕರಿಸಿ'
+                    : 'Sync IP Status'}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {syncStatusMessage && (
+        <div className="px-3.5 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-800 flex items-center justify-between gap-2">
+          <span>{syncStatusMessage}</span>
+          <button
+            type="button"
+            onClick={() => setSyncStatusMessage(null)}
+            className="text-emerald-700 hover:text-emerald-900 font-bold text-xs"
+          >
+            ✕
+          </button>
         </div>
       )}
 

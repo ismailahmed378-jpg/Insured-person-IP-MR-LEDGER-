@@ -27,6 +27,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
+    function isValidPublicStatusId(id) {
+      return id is string && id.size() == 32 && id.matches('^[a-f0-9]{32}$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -974,6 +978,74 @@ service cloud.firestore {
       allow delete: if isVerified() && isValidId(printId) && (
         isAdmin() || (isReviewer() && existing().createdByUid == request.auth.uid)
       );
+    }
+
+    // 9. Public-Safe IP Bill Status Mirror (non-PII, exact SHA-256 key lookup only, never listable)
+    function isValidPublicBillStatus(data) {
+      return data.keys().hasAll([
+          'lookupId', 'claimId', 'serialNumber', 'receivedDate',
+          'insuredInitials', 'billType', 'patientRelation', 'stage',
+          'claimedAmount', 'sanctionedAmount', 'objectionReason',
+          'dcBillNumber', 'paymentDate', 'bankLast4',
+          'updatedAtIso', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'lookupId', 'claimId', 'serialNumber', 'receivedDate',
+          'insuredInitials', 'billType', 'patientRelation', 'stage',
+          'claimedAmount', 'sanctionedAmount', 'objectionReason',
+          'dcBillNumber', 'paymentDate', 'bankLast4',
+          'updatedAtIso', 'updatedByUid', 'updatedAt'
+        ]) &&
+        isValidPublicStatusId(data.lookupId) &&
+        isValidId(data.claimId) &&
+        data.serialNumber is string && data.serialNumber.size() >= 1 && data.serialNumber.size() <= 40 &&
+        data.receivedDate is string && data.receivedDate.size() <= 20 &&
+        data.insuredInitials is string && data.insuredInitials.size() <= 80 &&
+        data.billType is string && data.billType.size() <= 60 &&
+        data.patientRelation is string && data.patientRelation.size() <= 40 &&
+        data.stage in [
+          'received', 'under_review', 'objected',
+          'dc_bill_ready', 'payment_sent', 'settled', 'rejected'
+        ] &&
+        data.claimedAmount is number && data.claimedAmount >= 0 && data.claimedAmount <= 100000000 &&
+        data.sanctionedAmount is number && data.sanctionedAmount >= 0 && data.sanctionedAmount <= 100000000 &&
+        data.objectionReason is string && data.objectionReason.size() <= 400 &&
+        data.dcBillNumber is string && data.dcBillNumber.size() <= 60 &&
+        data.paymentDate is string && data.paymentDate.size() <= 20 &&
+        data.bankLast4 is string && data.bankLast4.size() <= 8 &&
+        data.updatedAtIso is string && data.updatedAtIso.size() <= 40 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /publicBillStatus/{lookupId} {
+      // Exact 2-factor SHA-256 hash lookup only; listing/scraping is completely blocked
+      allow get: if isValidPublicStatusId(lookupId);
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidPublicStatusId(lookupId) &&
+        isValidPublicBillStatus(incoming()) &&
+        incoming().lookupId == lookupId &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer() || isIntake());
+      allow update: if isVerified() &&
+        isValidPublicStatusId(lookupId) &&
+        isValidPublicBillStatus(incoming()) &&
+        incoming().lookupId == existing().lookupId &&
+        incoming().claimId == existing().claimId &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer() || isIntake()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'serialNumber', 'receivedDate', 'insuredInitials', 'billType',
+          'patientRelation', 'stage', 'claimedAmount', 'sanctionedAmount',
+          'objectionReason', 'dcBillNumber', 'paymentDate', 'bankLast4',
+          'updatedAtIso', 'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if isVerified() &&
+        isValidPublicStatusId(lookupId) &&
+        (isAdmin() || isReviewer() || isIntake());
     }
   }
 }
