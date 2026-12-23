@@ -1,0 +1,1514 @@
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowRight,
+  Banknote,
+  BarChart3,
+  CheckCircle2,
+  ClipboardCheck,
+  Download,
+  FileCheck2,
+  FilePlus2,
+  GraduationCap,
+  HelpCircle,
+  Lock,
+  Printer,
+  RotateCcw,
+  Scissors,
+  Send,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import trainingPosterImg from '../assets/images/esis_training_chart_1798027262839.jpg';
+import { OFFICE_INFO } from '../types/claims';
+import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
+import { buildPrintPageStyle } from '../utils/printLayout';
+
+type DisplayLang = 'both' | 'en' | 'kn';
+type PrintMode = 'poster' | 'full_pack';
+
+interface FlowStep {
+  step: number;
+  icon: React.ComponentType<{ className?: string }>;
+  enTitle: string;
+  knTitle: string;
+  enDesc: string;
+  knDesc: string;
+  roleEn: string;
+  roleKn: string;
+  accent: string;
+}
+
+const FLOW_ROW_1: FlowStep[] = [
+  {
+    step: 1,
+    icon: Lock,
+    enTitle: 'SECURE LOGIN',
+    knTitle: 'ಸುರಕ್ಷಿತ ಲಾಗಿನ್',
+    enDesc: 'Sign in using your own Staff ID & Password or Google account.',
+    knDesc: 'ನಿಮ್ಮ ಸ್ವಂತ ಸಿಬ್ಬಂದಿ ID ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಅಥವಾ ಗೂಗಲ್ ಖಾತೆಯಿಂದ ಲಾಗಿನ್ ಆಗಿ.',
+    roleEn: 'All Staff',
+    roleKn: 'ಎಲ್ಲಾ ಸಿಬ್ಬಂದಿ',
+    accent: 'border-t-slate-600 bg-slate-50/70',
+  },
+  {
+    step: 2,
+    icon: FilePlus2,
+    enTitle: 'BILL RECEIVE',
+    knTitle: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಿ',
+    enDesc: 'Enter 10-digit IP No., Name, Mobile, Bill Type, Claim Amt & Bank Details. Auto serial no.',
+    knDesc: '10 ಅಂಕಿಯ IP ಸಂಖ್ಯೆ, ಹೆಸರು, ಮೊಬೈಲ್, ಬಿಲ್ ವಿಧ, ಮೊತ್ತ ಮತ್ತು ಬ್ಯಾಂಕ್ ವಿವರ ನಮೂದಿಸಿ.',
+    roleEn: 'Case Worker',
+    roleKn: 'ಕೇಸ್ ವರ್ಕರ್',
+    accent: 'border-t-teal-600 bg-teal-50/50',
+  },
+  {
+    step: 3,
+    icon: Scissors,
+    enTitle: 'RECEIPT SLIP',
+    knTitle: 'ಸ್ವೀಕೃತಿ ರಸೀದಿ',
+    enDesc: 'Print straight-cut reusable A4 strip (1, 2-copy, or 8; Row 1–8). Grievance form if needed.',
+    knDesc: 'ಮರುಬಳಕೆ A4 ಸ್ಟ್ರಿಪ್ (1, 2 ಅಥವಾ 8 ಪ್ರತಿ; ಸಾಲು 1–8) ಮುದ್ರಿಸಿ.',
+    roleEn: 'Case Worker',
+    roleKn: 'ಕೇಸ್ ವರ್ಕರ್',
+    accent: 'border-t-cyan-600 bg-cyan-50/50',
+  },
+  {
+    step: 4,
+    icon: Send,
+    enTitle: 'SEND TO VERIFIER',
+    knTitle: 'ಪರಿಶೀಲಕರಿಗೆ ಕಳುಹಿಸಿ',
+    enDesc: 'Forward the received bill to the VERIFIER queue or a specific Pharmacy Officer.',
+    knDesc: 'ಸ್ವೀಕರಿಸಿದ ಬಿಲ್ ಅನ್ನು ಪರಿಶೀಲಕರ ಪಟ್ಟಿಗೆ ಅಥವಾ ನಿರ್ದಿಷ್ಟ ಅಧಿಕಾರಿಗೆ ಕಳುಹಿಸಿ.',
+    roleEn: 'Case Worker',
+    roleKn: 'ಕೇಸ್ ವರ್ಕರ್',
+    accent: 'border-t-sky-600 bg-sky-50/50',
+  },
+];
+
+const FLOW_ROW_2: FlowStep[] = [
+  {
+    step: 5,
+    icon: ShieldCheck,
+    enTitle: 'VERIFY & SLAB SPLIT',
+    knTitle: 'ಪರಿಶೀಲನೆ ಮತ್ತು ವಿಂಗಡಣೆ',
+    enDesc: 'Approve valid bills into ≤ ₹10,000 or > ₹10,000 DC Bill slab, or raise an Objection.',
+    knDesc: 'ಸರಿ ಇರುವ ಬಿಲ್‌ಗಳನ್ನು ≤ ₹10,000 / > ₹10,000 ಗುಂಪಿಗೆ ಕಳುಹಿಸಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ.',
+    roleEn: 'VERIFIER',
+    roleKn: 'ಪರಿಶೀಲಕರು',
+    accent: 'border-t-emerald-600 bg-emerald-50/50',
+  },
+  {
+    step: 6,
+    icon: FileCheck2,
+    enTitle: 'DC BILL & SEAL',
+    knTitle: 'ಡಿ.ಸಿ. ಬಿಲ್ ಮತ್ತು ಮುದ್ರೆ',
+    enDesc: 'Fill Bill No., Date, Bill Type & Sanction Amt. Net Amt totals automatically. Print & sign.',
+    knDesc: 'ಬಿಲ್ ಸಂ., ದಿನಾಂಕ, ವಿಧ, ಮಂಜೂರಾತಿ ನಮೂದಿಸಿ. ನಿವ್ವಳ ಮೊತ್ತ ಸ್ವಯಂಚಾಲಿತ. ಸಹಿ ಮಾಡಿ.',
+    roleEn: 'VERIFIER',
+    roleKn: 'ಪರಿಶೀಲಕರು',
+    accent: 'border-t-teal-700 bg-teal-50/60',
+  },
+  {
+    step: 7,
+    icon: Banknote,
+    enTitle: 'PAYMENT & BILL BOOK',
+    knTitle: 'ಪಾವತಿ ಮತ್ತು ಬಿಲ್ ಪುಸ್ತಕ',
+    enDesc: 'Prepare Payment Letter / Annexure (Print & Excel) and archive MR IP Bill Book copy.',
+    knDesc: 'ಪಾವತಿ ಪತ್ರ / ಅನುಬಂಧ (ಪ್ರಿಂಟ್ & Excel) ಮತ್ತು MR IP ಬಿಲ್ ಪುಸ್ತಕ ತಯಾರಿಸಿ.',
+    roleEn: 'VERIFIER / MIS',
+    roleKn: 'ಪರಿಶೀಲಕರು / MIS',
+    accent: 'border-t-indigo-600 bg-indigo-50/50',
+  },
+  {
+    step: 8,
+    icon: BarChart3,
+    enTitle: 'UTR & MIS REPORT',
+    knTitle: 'UTR ಮತ್ತು MIS ವರದಿ',
+    enDesc: 'Enter Sanctioned Date & Bank UTR No. to mark Settled. Export PDF/Excel reports.',
+    knDesc: 'ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು ಬ್ಯಾಂಕ್ UTR ನಮೂದಿಸಿ ಇತ್ಯರ್ಥಗೊಳಿಸಿ. ವರದಿ ಪಡೆಯಿರಿ.',
+    roleEn: 'MIS Report',
+    roleKn: 'MIS ವರದಿ ವಿಭಾಗ',
+    accent: 'border-t-slate-700 bg-slate-50/80',
+  },
+];
+
+const ROLE_CARDS = [
+  {
+    roleEn: 'Office Administrator',
+    roleKn: 'ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ',
+    color: 'border-l-slate-700',
+    items: [
+      {
+        en: 'Manage staff logins, roles, and password resets in USERNAMES & ROLES.',
+        kn: 'ಬಳಕೆದಾರರ ಲಾಗಿನ್, ಪಾತ್ರಗಳು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವಿಕೆ ನಿರ್ವಹಿಸಿ.',
+      },
+      {
+        en: 'Full visibility of Dashboard, bills, DC Bills, payments, and recovery tools.',
+        kn: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್, ಎಲ್ಲಾ ಬಿಲ್‌ಗಳು, ಪಾವತಿ ಮತ್ತು ವರದಿಗಳ ಪೂರ್ಣ ನಿಯಂತ್ರಣ.',
+      },
+    ],
+  },
+  {
+    roleEn: 'Case Worker (SDA / FDA)',
+    roleKn: 'ಕೇಸ್ ವರ್ಕರ್ (SDA / FDA)',
+    color: 'border-l-teal-600',
+    items: [
+      {
+        en: 'Receive bills, verify/update IP bank details, and check duplicate warnings.',
+        kn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಿ, ಬ್ಯಾಂಕ್ ವಿವರ ಪರಿಶೀಲಿಸಿ, ನಕಲಿ ಎಚ್ಚರಿಕೆ ಗಮನಿಸಿ.',
+      },
+      {
+        en: 'Print reusable A4 receipt strips, fill Grievance forms, clear objections, and re-send.',
+        kn: 'A4 ಸ್ವೀಕೃತಿ ರಸೀದಿ ಮುದ್ರಿಸಿ, ಆಕ್ಷೇಪಣೆ ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಪರಿಶೀಲಕರಿಗೆ ಕಳುಹಿಸಿ.',
+      },
+    ],
+  },
+  {
+    roleEn: 'VERIFIER (Pharmacy Officer)',
+    roleKn: 'ಪರಿಶೀಲಕರು (ಫಾರ್ಮಸಿ ಅಧಿಕಾರಿ)',
+    color: 'border-l-emerald-600',
+    items: [
+      {
+        en: 'Review queued bills, approve into ≤ ₹10,000 or > ₹10,000 slab, or raise Objections.',
+        kn: 'ಬಿಲ್ ಪರಿಶೀಲಿಸಿ ≤ ₹10,000 / > ₹10,000 ಗುಂಪಿಗೆ ಕಳುಹಿಸಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ.',
+      },
+      {
+        en: 'Prepare & sign DC Bills (Net Amount synced to Sanction Amt.) and forward to Payment.',
+        kn: 'ಡಿ.ಸಿ. ಬಿಲ್ ತಯಾರಿಸಿ ಸಹಿ ಮಾಡಿ ಪಾವತಿ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಿ.',
+      },
+    ],
+  },
+  {
+    roleEn: 'MIS Report',
+    roleKn: 'MIS ವರದಿ ವಿಭಾಗ',
+    color: 'border-l-indigo-600',
+    items: [
+      {
+        en: 'Track Saved DC Bills, MR IP Bill Book (Pending & Printed), and Grievance History.',
+        kn: 'ಉಳಿಸಿದ ಡಿ.ಸಿ. ಬಿಲ್‌ಗಳು, MR IP ಬಿಲ್ ಪುಸ್ತಕ ಮತ್ತು ಕುಂದುಕೊರತೆ ಇತಿಹಾಸ ನೋಡಿ.',
+      },
+      {
+        en: 'Record Sanctioned Date & Bank UTR, and export PDF / Excel summaries.',
+        kn: 'ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು ಬ್ಯಾಂಕ್ UTR ದಾಖಲಿಸಿ PDF / Excel ವರದಿ ಪಡೆಯಿರಿ.',
+      },
+    ],
+  },
+];
+
+const DOS_LIST = [
+  {
+    en: 'Always verify saved IP bank account number and IFSC before saving a bill.',
+    kn: 'ಬಿಲ್ ಉಳಿಸುವ ಮೊದಲು IP ಬ್ಯಾಂಕ್ ಖಾತೆ ಮತ್ತು IFSC ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ.',
+  },
+  {
+    en: 'Read duplicate bill warnings (same IP + same Amount) carefully before confirming.',
+    kn: 'ಒಂದೇ IP + ಒಂದೇ ಮೊತ್ತದ ನಕಲಿ ಎಚ್ಚರಿಕೆಯನ್ನು ಗಮನದಿಂದ ಓದಿ ಮುಂದುವರೆಯಿರಿ.',
+  },
+  {
+    en: 'Pick the next Strip Row (1–8) when printing acknowledgements to reuse one A4 sheet.',
+    kn: 'ಒಂದೇ A4 ಹಾಳೆ ಮರುಬಳಕೆ ಮಾಡಲು ಮುಂದಿನ ಸಾಲು (1–8) ಆಯ್ಕೆಮಾಡಿ ಮುದ್ರಿಸಿ.',
+  },
+  {
+    en: 'Enter Amount Sanctioned Date & Bank UTR after bank payment to mark bills Settled.',
+    kn: 'ಬ್ಯಾಂಕ್ ಪಾವತಿ ನಂತರ ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು UTR ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.',
+  },
+];
+
+const DONTS_LIST = [
+  {
+    en: 'Never share your login password with another staff member.',
+    kn: 'ನಿಮ್ಮ ಲಾಗಿನ್ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಯಾರೊಂದಿಗೂ ಹಂಚಿಕೊಳ್ಳಬೇಡಿ.',
+  },
+  {
+    en: 'Do not create a new bill for an objected claim — correct it and re-send to VERIFIER.',
+    kn: 'ಆಕ್ಷೇಪಣೆಯಾದ ಬಿಲ್‌ಗೆ ಹೊಸ ಬಿಲ್ ಮಾಡಬೇಡಿ — ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಿ.',
+  },
+  {
+    en: 'Do not double-click Save or Print buttons while a request is processing.',
+    kn: 'ಉಳಿಸುವಾಗ ಅಥವಾ ಮುದ್ರಿಸುವಾಗ Save ಬಟನ್ ಎರಡು ಬಾರಿ ಒತ್ತಬೇಡಿ.',
+  },
+  {
+    en: 'Do not skip the ≤ ₹10,000 vs > ₹10,000 slab rule — only ≤ ₹10,000 gets the red seal.',
+    kn: '₹10,000 ಮಿತಿ ನಿಯಮ ತಪ್ಪಬೇಡಿ — ಕೆಂಪು ಮುದ್ರೆ ≤ ₹10,000 ಬಿಲ್‌ಗೆ ಮಾತ್ರ.',
+  },
+];
+
+const QUIZ_ITEMS = [
+  {
+    qEn: 'What happens when a VERIFIER raises an Objection on a bill?',
+    qKn: 'ಪರಿಶೀಲಕರು ಬಿಲ್ ಮೇಲೆ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿದರೆ ಏನಾಗುತ್ತದೆ?',
+    aEn: 'It returns to BILL RECEIVE so the Case Worker can correct it and re-send to VERIFIER.',
+    aKn: 'ಅದು BILL RECEIVE ವಿಭಾಗಕ್ಕೆ ಹಿಂತಿರುಗುತ್ತದೆ; ಕೇಸ್ ವರ್ಕರ್ ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸುತ್ತಾರೆ.',
+  },
+  {
+    qEn: 'Which DC Bill slab prints the red sanction stamp seal?',
+    qKn: 'ಯಾವ ಡಿ.ಸಿ. ಬಿಲ್‌ನಲ್ಲಿ ಕೆಂಪು ಮಂಜೂರಾತಿ ಮುದ್ರೆ (Seal) ಬರುತ್ತದೆ?',
+    aEn: 'Only Rs. 10,000 & Below DC Bills (when total sanction ≤ ₹10,000).',
+    aKn: '₹10,000 ಮತ್ತು ಕಡಿಮೆ ಮೊತ್ತದ ಡಿ.ಸಿ. ಬಿಲ್‌ಗಳಲ್ಲಿ ಮಾತ್ರ.',
+  },
+  {
+    qEn: 'Where does the Net Amount (ನಿವ್ವಳ ಮೊತ್ತ) column take its value from?',
+    qKn: 'ನಿವ್ವಳ ಮೊತ್ತ (NET AMOUNT) ಕಾಲಮ್ ಮೊತ್ತವನ್ನು ಎಲ್ಲಿಂದ ಪಡೆಯುತ್ತದೆ?',
+    aEn: 'Automatically summed from Sanction Amt. for each claim and matched in the grand total.',
+    aKn: 'ಪ್ರತಿ ಬಿಲ್‌ನ ಮಂಜೂರಾತಿ ಮೊತ್ತದಿಂದ (Sanction Amt.) ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಒಟ್ಟು ಮಾಡುತ್ತದೆ.',
+  },
+  {
+    qEn: 'How do you avoid wasting A4 paper when printing Bill Receive acknowledgements?',
+    qKn: 'ಸ್ವೀಕೃತಿ ರಸೀದಿ ಮುದ್ರಿಸುವಾಗ A4 ಹಾಳೆ ವ್ಯರ್ಥವಾಗದಂತೆ ಏನು ಮಾಡಬೇಕು?',
+    aEn: 'Use Straight-Cut A4 Strips and pick the next Row (1–8) to reuse the same sheet.',
+    aKn: 'ನೇರ-ಕಟ್ A4 ಸ್ಟ್ರಿಪ್ ಆಯ್ಕೆಮಾಡಿ ಮುಂದಿನ ಸಾಲು (1–8) ಬಳಸಿ ಅದೇ ಹಾಳೆ ಮರುಬಳಕೆ ಮಾಡಿ.',
+  },
+];
+
+async function loadLogoDataUrl(src: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || 256;
+        canvas.height = img.naturalHeight || 256;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve(null);
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function renderWrappedTextPng(
+  text: string,
+  opts: {
+    widthPx: number;
+    fontPx: number;
+    color: string;
+    bold?: boolean;
+    lineHeight?: number;
+    align?: 'left' | 'center';
+  }
+): { dataUrl: string; widthMm: number; heightMm: number } {
+  const scale = 3;
+  const lineH = Math.round(opts.fontPx * (opts.lineHeight ?? 1.32));
+  const font = `${opts.bold ? '700' : '500'} ${opts.fontPx}px "Noto Sans Kannada", "Nirmala UI", system-ui, sans-serif`;
+
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d')!;
+  mctx.font = font;
+
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (mctx.measureText(test).width > opts.widthPx && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.ceil(opts.widthPx * scale));
+  canvas.height = Math.max(1, Math.ceil((lines.length * lineH + 4) * scale));
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(scale, scale);
+  ctx.font = font;
+  ctx.fillStyle = opts.color;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = opts.align === 'center' ? 'center' : 'left';
+
+  lines.forEach((line, idx) => {
+    const x = opts.align === 'center' ? opts.widthPx / 2 : 0;
+    ctx.fillText(line, x, idx * lineH + 2);
+  });
+
+  // 1mm ~= 3.7795px at 96dpi
+  return {
+    dataUrl: canvas.toDataURL('image/png'),
+    widthMm: opts.widthPx / 3.7795,
+    heightMm: (lines.length * lineH + 4) / 3.7795,
+  };
+}
+
+export const TrainingGuideView: React.FC = () => {
+  const [displayLang, setDisplayLang] = useState<DisplayLang>('both');
+  const [showQuizAnswers, setShowQuizAnswers] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadingPackPdf, setDownloadingPackPdf] = useState(false);
+  const [printNotice, setPrintNotice] = useState<PrintMode | null>(null);
+
+  const showEn = displayLang === 'both' || displayLang === 'en';
+  const showKn = displayLang === 'both' || displayLang === 'kn';
+
+  useEffect(() => {
+    const cleanup = () => {
+      document.body.classList.remove(
+        'printing-a4-training',
+        'printing-training-poster',
+        'printing-training-full'
+      );
+    };
+    window.addEventListener('afterprint', cleanup);
+    return () => {
+      window.removeEventListener('afterprint', cleanup);
+      cleanup();
+    };
+  }, []);
+
+  const handlePrint = (mode: PrintMode) => {
+    const styleId = 'training-print-page-style';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = buildPrintPageStyle(
+      'a4',
+      mode === 'poster' ? 'landscape' : 'portrait',
+      mode === 'poster' ? '7mm 8mm' : '8mm 10mm',
+      7,
+      'none'
+    );
+
+    document.body.classList.remove(
+      'printing-a4-training',
+      'printing-training-poster',
+      'printing-training-full'
+    );
+    document.body.classList.add(
+      'printing-a4-training',
+      mode === 'poster' ? 'printing-training-poster' : 'printing-training-full'
+    );
+
+    setPrintNotice(mode);
+    try {
+      window.print();
+    } catch {
+      // Preview iframe or WebView blocked window.print() — notice offers direct PDF download
+    }
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const drawWorkflowPageOnDoc = (doc: any, logoUrl: string | null) => {
+    const pageW = 297;
+    const pageH = 210;
+    const marginX = 10;
+    const usableW = pageW - marginX * 2; // 277mm
+
+    doc.setFillColor(255, 255, 255);
+    doc.rect(0, 0, pageW, pageH, 'F');
+
+    if (logoUrl) {
+      doc.addImage(logoUrl, 'PNG', marginX, 8, 16, 16);
+    }
+    const titleX = logoUrl ? marginX + 20 : marginX;
+    let hy = 8.5;
+    if (showKn) {
+      const knHdr = renderWrappedTextPng(
+        `${KANNADA_OFFICE_INFO.title} · ${KANNADA_OFFICE_INFO.dispensary}`,
+        { widthPx: 820, fontPx: 16, color: '#115e59', bold: true }
+      );
+      doc.addImage(knHdr.dataUrl, 'PNG', titleX, hy, knHdr.widthMm, knHdr.heightMm);
+      hy += knHdr.heightMm + 0.5;
+    }
+    if (showEn) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`${OFFICE_INFO.title} · ${OFFICE_INFO.dispensary}`, titleX, hy + 3.5);
+      hy += 5.2;
+    }
+    const subText =
+      showEn && showKn
+        ? 'INSURED PERSON (IP) MR LEDGER — Staff Training Workflow  |  ಸಿಬ್ಬಂದಿ ತರಬೇತಿ ಕಾರ್ಯವಿಧಾನ ಮಾರ್ಗದರ್ಶಿ'
+        : showEn
+          ? 'INSURED PERSON (IP) MR LEDGER — Staff Training Workflow'
+          : 'ಸಿಬ್ಬಂದಿ ತರಬೇತಿ ಕಾರ್ಯವಿಧಾನ ಮಾರ್ಗದರ್ಶಿ';
+    const subPng = renderWrappedTextPng(subText, {
+      widthPx: 850,
+      fontPx: 11.5,
+      color: '#475569',
+    });
+    doc.addImage(subPng.dataUrl, 'PNG', titleX, hy, subPng.widthMm, subPng.heightMm);
+
+    doc.setDrawColor(15, 118, 110);
+    doc.setLineWidth(0.7);
+    doc.line(marginX, 27, pageW - marginX, 27);
+
+    const drawCardRow = (items: FlowStep[], startY: number, cardH: number) => {
+      const gap = 7;
+      const cardW = (usableW - gap * 3) / 4;
+      const textWidthPx = Math.round((cardW - 6) * 3.7795);
+
+      items.forEach((item, idx) => {
+        const x = marginX + idx * (cardW + gap);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.35);
+        doc.roundedRect(x, startY, cardW, cardH, 2.5, 2.5, 'FD');
+
+        doc.setFillColor(15, 118, 110);
+        doc.rect(x, startY, cardW, 2.2, 'F');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(15, 118, 110);
+        doc.text(`STEP ${item.step}`, x + 3, startY + 7);
+
+        let cy = startY + 9.2;
+        if (showEn) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9.5);
+          doc.setTextColor(15, 23, 42);
+          doc.text(`${item.step}. ${item.enTitle}`, x + 3, cy + 3.2);
+          cy += 4.8;
+        }
+        if (showKn) {
+          const knTitlePng = renderWrappedTextPng(item.knTitle, {
+            widthPx: textWidthPx,
+            fontPx: 12.5,
+            color: '#115e59',
+            bold: true,
+          });
+          doc.addImage(knTitlePng.dataUrl, 'PNG', x + 3, cy, knTitlePng.widthMm, knTitlePng.heightMm);
+          cy += knTitlePng.heightMm + 1.2;
+        }
+        if (showEn) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.6);
+          doc.setTextColor(51, 65, 85);
+          const wrapped = doc.splitTextToSize(item.enDesc, cardW - 6);
+          doc.text(wrapped, x + 3, cy + 2.6);
+          cy += wrapped.length * 3.3 + 1.5;
+        }
+        if (showKn) {
+          const knDescPng = renderWrappedTextPng(item.knDesc, {
+            widthPx: textWidthPx,
+            fontPx: 10.2,
+            color: '#475569',
+            lineHeight: 1.35,
+          });
+          const maxH = Math.max(4, startY + cardH - 9 - cy);
+          doc.addImage(knDescPng.dataUrl, 'PNG', x + 3, cy, knDescPng.widthMm, Math.min(knDescPng.heightMm, maxH));
+        }
+
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.25);
+        doc.line(x + 3, startY + cardH - 7, x + cardW - 3, startY + cardH - 7);
+        const roleText =
+          showEn && showKn
+            ? `${item.roleEn} · ${item.roleKn}`
+            : showEn
+              ? item.roleEn
+              : item.roleKn;
+        const rolePng = renderWrappedTextPng(roleText, {
+          widthPx: textWidthPx,
+          fontPx: 9.5,
+          color: '#475569',
+          bold: true,
+        });
+        doc.addImage(
+          rolePng.dataUrl,
+          'PNG',
+          x + 3,
+          startY + cardH - 5.8,
+          rolePng.widthMm,
+          Math.min(rolePng.heightMm, 4.8)
+        );
+
+        if (idx < items.length - 1) {
+          const ax1 = x + cardW + 1.2;
+          const ax2 = x + cardW + gap - 1.2;
+          const ay = startY + cardH / 2;
+          doc.setDrawColor(15, 118, 110);
+          doc.setLineWidth(0.6);
+          doc.line(ax1, ay, ax2, ay);
+          doc.line(ax2 - 1.6, ay - 1.4, ax2, ay);
+          doc.line(ax2 - 1.6, ay + 1.4, ax2, ay);
+        }
+      });
+    };
+
+    drawCardRow(FLOW_ROW_1, 33, 62);
+
+    const midY = 103.5;
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.35);
+    doc.line(marginX, midY, pageW - marginX, midY);
+    const pillW = showEn && showKn ? 118 : 78;
+    doc.setFillColor(15, 118, 110);
+    doc.roundedRect((pageW - pillW) / 2, midY - 4, pillW, 8, 4, 4, 'F');
+    const divLabel =
+      showEn && showKn
+        ? 'PROCEED TO VERIFICATION  ·  ಪರಿಶೀಲನಾ ಹಂತಕ್ಕೆ ಮುಂದುವರೆಯಿರಿ'
+        : showEn
+          ? 'PROCEED TO VERIFICATION'
+          : 'ಪರಿಶೀಲನಾ ಹಂತಕ್ಕೆ ಮುಂದುವರೆಯಿರಿ';
+    const divPng = renderWrappedTextPng(divLabel, {
+      widthPx: Math.round((pillW - 6) * 3.7795),
+      fontPx: 10.5,
+      color: '#ffffff',
+      bold: true,
+      align: 'center',
+    });
+    doc.addImage(divPng.dataUrl, 'PNG', (pageW - divPng.widthMm) / 2, midY - divPng.heightMm / 2, divPng.widthMm, divPng.heightMm);
+
+    drawCardRow(FLOW_ROW_2, 112, 62);
+
+    const callY = 179;
+    doc.setFillColor(255, 251, 235);
+    doc.setDrawColor(252, 211, 77);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(marginX, callY, usableW, 14, 2, 2, 'FD');
+    const objText =
+      showEn && showKn
+        ? 'Objection Loop: Issue found at Step 5 -> Raise Objection -> Returns to Step 2 (BILL RECEIVE) -> Correct & Re-send.  |  ಆಕ್ಷೇಪಣೆ ಪ್ರಕ್ರಿಯೆ: ಹಂತ 5 -> ಆಕ್ಷೇಪಣೆ -> ಹಂತ 2 ಕ್ಕೆ ಹಿಂತಿರುಗಿ -> ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಿ.'
+        : showEn
+          ? 'Objection Loop: If an issue is found at Step 5 (VERIFIER), raise an Objection -> Returns to Step 2 (BILL RECEIVE) -> Fix details & Re-send to Step 5. Do not enter a duplicate bill.'
+          : 'ಆಕ್ಷೇಪಣೆ ಪ್ರಕ್ರಿಯೆ: ಹಂತ 5 ರಲ್ಲಿ ತೊಂದರೆ ಕಂಡುಬಂದರೆ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ -> ಬಿಲ್ ಹಂತ 2 (ಬಿಲ್ ಸ್ವೀಕರಿಸಿ) ಗೆ ಹಿಂತಿರುಗುತ್ತದೆ -> ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಹಂತ 5 ಕ್ಕೆ ಕಳುಹಿಸಿ.';
+    const objPng = renderWrappedTextPng(objText, {
+      widthPx: Math.round((usableW - 8) * 3.7795),
+      fontPx: 10.5,
+      color: '#78350f',
+      bold: true,
+      align: 'center',
+    });
+    doc.addImage(objPng.dataUrl, 'PNG', marginX + 4, callY + (14 - objPng.heightMm) / 2, objPng.widthMm, Math.min(objPng.heightMm, 11.5));
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Roles: Office Administrator  •  Case Worker (SDA/FDA)  •  VERIFIER (Pharmacy Officer)  •  MIS Report', marginX, 201);
+    doc.text('Rs. 10,000 & Below = Red Sanction Seal  |  Above Rs. 10,000 = No Seal', pageW - marginX, 201, { align: 'right' });
+  };
+
+  const handleDownloadPosterPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      const [{ jsPDF }, logoUrl] = await Promise.all([
+        import('jspdf'),
+        loadLogoDataUrl(OFFICE_INFO.logoPath),
+      ]);
+      const doc = new jsPDF({
+        orientation: 'landscape',
+        unit: 'mm',
+        format: 'a4',
+      });
+      drawWorkflowPageOnDoc(doc, logoUrl);
+      doc.save('ESIS_Training_Workflow_Poster.pdf');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadFullPackPdf = async () => {
+    setDownloadingPackPdf(true);
+    try {
+      const [{ jsPDF }, logoUrl, posterUrl] = await Promise.all([
+        import('jspdf'),
+        loadLogoDataUrl(OFFICE_INFO.logoPath),
+        loadLogoDataUrl(trainingPosterImg),
+      ]);
+
+      // Page 1: Landscape Workflow Poster
+      const doc = new jsPDF({
+        orientation: 'landscape',
+        unit: 'mm',
+        format: 'a4',
+      });
+      drawWorkflowPageOnDoc(doc, logoUrl);
+
+      // Page 2: Portrait Role Checklist + Visual Quick-Reference Poster
+      doc.addPage('a4', 'portrait');
+      const marginX = 12;
+      const pageW = 210;
+      const usableW = pageW - marginX * 2;
+      const drawTitle = (en: string, kn: string, y: number) => {
+        const text = showEn && showKn ? `${en}  ·  ${kn}` : showEn ? en : kn;
+        const png = renderWrappedTextPng(text, {
+          widthPx: Math.round(usableW * 3.7795),
+          fontPx: 16,
+          color: '#0f172a',
+          bold: true,
+        });
+        doc.addImage(png.dataUrl, 'PNG', marginX, y, png.widthMm, png.heightMm);
+        const ny = y + png.heightMm + 1.5;
+        doc.setDrawColor(15, 118, 110);
+        doc.setLineWidth(0.5);
+        doc.line(marginX, ny, pageW - marginX, ny);
+        return ny + 4;
+      };
+
+      let py = drawTitle('Role-by-Role Staff Checklist', 'ಪಾತ್ರವಾರು ಸಿಬ್ಬಂದಿ ಜವಾಬ್ದಾರಿಗಳು', 12);
+      const colGap = 5;
+      const cardW = (usableW - colGap) / 2;
+      const textPx = Math.round((cardW - 6) * 3.7795);
+      ROLE_CARDS.forEach((card, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const x = marginX + col * (cardW + colGap);
+        const y = py + row * 48;
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(x, y, cardW, 44, 2, 2, 'FD');
+        doc.setFillColor(15, 118, 110);
+        doc.rect(x, y, 1.8, 44, 'F');
+        const hdr = showEn && showKn ? `${card.roleEn} / ${card.roleKn}` : showEn ? card.roleEn : card.roleKn;
+        const hdrPng = renderWrappedTextPng(hdr, { widthPx: textPx, fontPx: 11.5, color: '#0f172a', bold: true });
+        doc.addImage(hdrPng.dataUrl, 'PNG', x + 3.5, y + 2.5, hdrPng.widthMm, hdrPng.heightMm);
+        let iy = y + 3.5 + hdrPng.heightMm + 1.5;
+        card.items.forEach((it) => {
+          const line = showEn && showKn ? `• ${it.en}\n  ${it.kn}` : showEn ? `• ${it.en}` : `• ${it.kn}`;
+          const parts = line.split('\n');
+          parts.forEach((p, pIdx) => {
+            const pPng = renderWrappedTextPng(p, {
+              widthPx: textPx,
+              fontPx: pIdx === 0 ? 9.5 : 9,
+              color: pIdx === 0 ? '#1e293b' : '#475569',
+            });
+            if (iy + pPng.heightMm < y + 42) {
+              doc.addImage(pPng.dataUrl, 'PNG', x + 3.5, iy, pPng.widthMm, pPng.heightMm);
+              iy += pPng.heightMm + 0.8;
+            }
+          });
+          iy += 1.2;
+        });
+      });
+
+      if (posterUrl) {
+        const imgY = py + 102;
+        const imgH = (usableW * 9) / 16;
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.3);
+        doc.rect(marginX, imgY, usableW, imgH);
+        doc.addImage(posterUrl, 'PNG', marginX + 1, imgY + 1, usableW - 2, imgH - 2);
+      }
+
+      // Page 3: Updated DC Bill Format & Straight-Cut A4 Slips
+      doc.addPage('a4', 'portrait');
+      py = drawTitle(
+        'Updated DC Bill Format & A4 Receipt Slips',
+        'ಡಿ.ಸಿ. ಬಿಲ್ ಸ್ವರೂಪ ಮತ್ತು A4 ಸ್ವೀಕೃತಿ ರಸೀದಿ',
+        12
+      );
+      const cols = [
+        ['1', 'Sl. No.', 'ಕ್ರ.ಸಂ.'],
+        ['2', 'Rec. Sl. & Date', 'ಸ್ವೀಕೃತಿ'],
+        ['3', 'IP No. & Name', 'ವಿಮಾ ಸಂ.'],
+        ['4', 'Patient & Rel.', 'ರೋಗಿ'],
+        ['5', 'Bill No. & Date', 'ಬಿಲ್ ಸಂ.'],
+        ['6', 'Claim Amt.', 'ಕ್ಲೈಮ್'],
+        ['7', 'Bill Type', 'ಬಿಲ್ ವಿಧ'],
+        ['8', 'Sanction Amt.', 'ಮಂಜೂರಾತಿ'],
+        ['9', 'NET AMOUNT', 'ನಿವ್ವಳ ಮೊತ್ತ'],
+      ];
+      const cw = usableW / cols.length;
+      cols.forEach(([n, en, kn], i) => {
+        const x = marginX + i * cw;
+        doc.setFillColor(n === '7' ? 255 : n === '9' ? 240 : 241, n === '7' ? 251 : n === '9' ? 253 : 245, n === '7' ? 235 : n === '9' ? 250 : 249);
+        doc.setDrawColor(148, 163, 184);
+        doc.setLineWidth(0.25);
+        doc.rect(x, py, cw, 18, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7);
+        doc.setTextColor(71, 85, 105);
+        doc.text(`(${n})`, x + cw / 2, py + 4, { align: 'center' });
+        const knPng = renderWrappedTextPng(kn, {
+          widthPx: Math.round((cw - 1.5) * 3.7795),
+          fontPx: 8.5,
+          color: '#0f172a',
+          bold: true,
+          align: 'center',
+        });
+        doc.addImage(knPng.dataUrl, 'PNG', x + 0.75, py + 5.5, knPng.widthMm, Math.min(knPng.heightMm, 6.5));
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.2);
+        doc.text(en, x + cw / 2, py + 15.5, { align: 'center' });
+      });
+      py += 24;
+
+      const slabNotes: Array<{
+        title: string;
+        body: string;
+        bg: readonly [number, number, number];
+        border: readonly [number, number, number];
+      }> = [
+        {
+          title: 'Rs. 10,000 & Below Slab',
+          body: 'Includes red double-border Sanction Stamp Seal at the bottom. Both Claim & Net Amount match.',
+          bg: [254, 242, 242],
+          border: [220, 38, 38],
+        },
+        {
+          title: 'Above Rs. 10,000 Slab',
+          body: 'Same 9-column table and Net Amount total, without the red stamp seal.',
+          bg: [248, 250, 252],
+          border: [71, 85, 105],
+        },
+      ];
+      slabNotes.forEach(({ title, body, bg, border }, i) => {
+        const x = marginX + i * (cardW + colGap);
+        doc.setFillColor(bg[0], bg[1], bg[2]);
+        doc.setDrawColor(border[0], border[1], border[2]);
+        doc.roundedRect(x, py, cardW, 20, 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(title, x + 3, py + 6);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
+        doc.text(doc.splitTextToSize(body, cardW - 6), x + 3, py + 11.5);
+      });
+      py += 29;
+
+      py = drawTitle('Straight-Cut A4 Reusable Acknowledgement Slips', 'ನೇರ-ಕಟ್ A4 ಮರುಬಳಕೆ ಸ್ವೀಕೃತಿ ರಸೀದಿ', py);
+      const modes = [
+        ['Straight Strip (1)', 'Prints 1 clean 190x32 mm slip across A4 width. Make 1 straight cut and reuse Rows 2-8.'],
+        ['IP + Office (2)', 'Prints both IP Copy & Office Copy side-by-side in a single straight cut.'],
+        ['Full Sheet (8)', 'Prints 8 slips filling one full A4 sheet for busy days or batch printing.'],
+      ];
+      const mW = (usableW - 6) / 3;
+      modes.forEach(([title, desc], i) => {
+        const x = marginX + i * (mW + 3);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.roundedRect(x, py, mW, 26, 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(15, 118, 110);
+        doc.text(title, x + 3, py + 6.5);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.6);
+        doc.setTextColor(51, 65, 85);
+        doc.text(doc.splitTextToSize(desc, mW - 6), x + 3, py + 12);
+      });
+
+      // Page 4: Do's & Don'ts + Staff Quick Quiz
+      doc.addPage('a4', 'portrait');
+      py = drawTitle("DO's & DON'Ts  ·  ಮಾಡಬೇಕಾದ್ದು ಮತ್ತು ಮಾಡಬಾರದ್ದು", '', 12);
+      const drawListCard = (x: number, title: string, items: Array<{ en: string; kn: string }>, bg: readonly [number, number, number], border: readonly [number, number, number]) => {
+        doc.setFillColor(bg[0], bg[1], bg[2]);
+        doc.setDrawColor(border[0], border[1], border[2]);
+        doc.roundedRect(x, py, cardW, 74, 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(title, x + 3.5, py + 7);
+        let ly = py + 11;
+        items.forEach((it) => {
+          const txt = showEn && showKn ? `• ${it.en} (${it.kn})` : showEn ? `• ${it.en}` : `• ${it.kn}`;
+          const png = renderWrappedTextPng(txt, { widthPx: Math.round((cardW - 7) * 3.7795), fontPx: 9.2, color: '#1e293b', lineHeight: 1.32 });
+          if (ly + png.heightMm < py + 71) {
+            doc.addImage(png.dataUrl, 'PNG', x + 3.5, ly, png.widthMm, png.heightMm);
+            ly += png.heightMm + 2.2;
+          }
+        });
+      };
+      drawListCard(marginX, "DO's — Best Practices", DOS_LIST, [236, 253, 245], [16, 185, 129]);
+      drawListCard(marginX + cardW + colGap, "DON'Ts — Avoid These", DONTS_LIST, [254, 242, 242], [239, 68, 68]);
+      py += 82;
+
+      py = drawTitle('Staff Training Quick Quiz', 'ಸಿಬ್ಬಂದಿ ಅಭ್ಯಾಸ ಪ್ರಶ್ನೆಗಳು', py);
+      QUIZ_ITEMS.forEach((q, i) => {
+        const blockText = showQuizAnswers
+          ? `Q${i + 1}. ${q.qEn} / ${q.qKn}\nAns: ${q.aEn} / ${q.aKn}`
+          : `Q${i + 1}. ${q.qEn}\n${q.qKn}`;
+        const lines = blockText.split('\n');
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.roundedRect(marginX, py, usableW, 21, 2, 2, 'FD');
+        let qy = py + 2.5;
+        lines.forEach((l, li) => {
+          const png = renderWrappedTextPng(l, {
+            widthPx: Math.round((usableW - 7) * 3.7795),
+            fontPx: li === 0 ? 10.2 : 9.4,
+            color: li === 0 ? '#0f172a' : '#0f766e',
+            bold: li === 0,
+          });
+          doc.addImage(png.dataUrl, 'PNG', marginX + 3.5, qy, png.widthMm, Math.min(png.heightMm, 8));
+          qy += Math.min(png.heightMm, 8) + 1;
+        });
+        py += 24;
+      });
+
+      doc.save('ESIS_Training_Full_Pack.pdf');
+    } finally {
+      setDownloadingPackPdf(false);
+    }
+  };
+
+  const renderPosterHeader = (isPrint: boolean) => (
+    <div
+      className={`flex items-center justify-between gap-3 border-b-2 border-teal-700 ${
+        isPrint ? 'pb-2 mb-3' : 'pb-3 mb-4'
+      }`}
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        <img
+          src={OFFICE_INFO.logoPath}
+          alt="ESIS Logo"
+          className={`${isPrint ? 'w-11 h-11' : 'w-12 h-12 sm:w-14 sm:h-14'} object-contain shrink-0`}
+        />
+        <div className="min-w-0">
+          {showKn && (
+            <p
+              className={`${
+                isPrint ? 'text-[11px]' : 'text-xs sm:text-sm'
+              } font-bold text-teal-800 leading-tight`}
+            >
+              {KANNADA_OFFICE_INFO.title} · {KANNADA_OFFICE_INFO.dispensary}
+            </p>
+          )}
+          {showEn && (
+            <p
+              className={`${
+                isPrint ? 'text-[10px]' : 'text-[11px] sm:text-xs'
+              } font-bold text-slate-900 uppercase tracking-tight leading-tight`}
+            >
+              {OFFICE_INFO.title} · {OFFICE_INFO.dispensary}
+            </p>
+          )}
+          <p className={`${isPrint ? 'text-[8.5px]' : 'text-[11px]'} text-slate-600 mt-0.5`}>
+            {showEn ? 'INSURED PERSON (IP) MR LEDGER — Staff Training Workflow' : ''}
+            {showEn && showKn ? '  |  ' : ''}
+            {showKn ? 'ಸಿಬ್ಬಂದಿ ತರಬೇತಿ ಕಾರ್ಯವಿಧಾನ ಮಾರ್ಗದರ್ಶಿ' : ''}
+          </p>
+        </div>
+      </div>
+      <div className="text-right shrink-0">
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-teal-50 border border-teal-200 text-teal-900 text-[10px] font-bold uppercase tracking-wide">
+          <GraduationCap className="w-3.5 h-3.5" />
+          <span>{showEn ? 'Training Chart' : 'ತರಬೇತಿ ನಕ್ಷೆ'}</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderStepCard = (item: FlowStep, isPrint: boolean) => {
+    const Icon = item.icon;
+    return (
+      <div
+        className={`flex flex-col justify-between rounded-xl border border-slate-300 border-t-4 ${item.accent} ${
+          isPrint ? 'p-2.5' : 'p-3'
+        } min-w-0`}
+      >
+        <div>
+          <div className="flex items-center gap-2 mb-1.5">
+            <span
+              className={`${
+                isPrint ? 'w-7 h-7' : 'w-8 h-8'
+              } rounded-full bg-white border border-slate-200 flex items-center justify-center text-teal-700 shrink-0`}
+            >
+              <Icon className={isPrint ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+            </span>
+            <span className="text-[10px] font-mono font-bold text-slate-500 uppercase">
+              Step {item.step}
+            </span>
+          </div>
+          {showEn && (
+            <h3
+              className={`${
+                isPrint ? 'text-[10px]' : 'text-xs'
+              } font-bold text-slate-900 leading-tight`}
+            >
+              {item.step}. {item.enTitle}
+            </h3>
+          )}
+          {showKn && (
+            <p
+              className={`${
+                isPrint ? 'text-[9.5px]' : 'text-[11.5px]'
+              } font-bold text-teal-900 leading-snug mt-0.5`}
+            >
+              {item.knTitle}
+            </p>
+          )}
+          {showEn && (
+            <p
+              className={`${
+                isPrint ? 'text-[8px] leading-[1.3]' : 'text-[11px] leading-snug'
+              } text-slate-700 mt-1`}
+            >
+              {item.enDesc}
+            </p>
+          )}
+          {showKn && (
+            <p
+              className={`${
+                isPrint ? 'text-[7.8px] leading-[1.32]' : 'text-[11px] leading-snug'
+              } text-slate-600 mt-0.5`}
+            >
+              {item.knDesc}
+            </p>
+          )}
+        </div>
+        <div
+          className={`mt-2 pt-1.5 border-t border-slate-200/80 flex items-center justify-between gap-1 ${
+            isPrint ? 'text-[7.5px]' : 'text-[10px]'
+          } font-semibold text-slate-600`}
+        >
+          <span>
+            {showEn ? item.roleEn : ''}
+            {showEn && showKn ? ' · ' : ''}
+            {showKn ? item.roleKn : ''}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  const renderWorkflowPoster = (isPrint: boolean) => (
+    <section
+      className={`bg-white ${
+        isPrint ? 'p-1' : 'border border-slate-200 rounded-xl p-4 sm:p-5'
+      }`}
+    >
+      {renderPosterHeader(isPrint)}
+
+      {/* Row 1 */}
+      <div
+        className={`grid ${
+          isPrint
+            ? 'grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] gap-1.5 items-stretch'
+            : 'grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] gap-2 items-stretch'
+        }`}
+      >
+        {FLOW_ROW_1.map((item, idx) => (
+          <React.Fragment key={item.step}>
+            {renderStepCard(item, isPrint)}
+            {idx < FLOW_ROW_1.length - 1 && (
+              <div
+                className={`flex items-center justify-center text-teal-700 ${
+                  isPrint ? '' : 'py-0.5 md:py-0'
+                }`}
+              >
+                <ArrowRight
+                  className={`${
+                    isPrint ? 'w-4 h-4' : 'w-4 h-4 rotate-90 md:rotate-0'
+                  } shrink-0`}
+                />
+              </div>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+
+      {/* Transition Divider */}
+      <div className={`flex items-center gap-3 ${isPrint ? 'my-2.5' : 'my-3.5'}`}>
+        <div className="flex-1 border-t border-slate-300" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-700 text-white text-[10px] font-bold tracking-wide">
+          <ArrowDown className="w-3.5 h-3.5" />
+          <span>
+            {showEn ? 'PROCEED TO VERIFICATION' : ''}
+            {showEn && showKn ? '  ·  ' : ''}
+            {showKn ? 'ಪರಿಶೀಲನಾ ಹಂತಕ್ಕೆ ಮುಂದುವರೆಯಿರಿ' : ''}
+          </span>
+          <ArrowDown className="w-3.5 h-3.5" />
+        </div>
+        <div className="flex-1 border-t border-slate-300" />
+      </div>
+
+      {/* Row 2 */}
+      <div
+        className={`grid ${
+          isPrint
+            ? 'grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] gap-1.5 items-stretch'
+            : 'grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] gap-2 items-stretch'
+        }`}
+      >
+        {FLOW_ROW_2.map((item, idx) => (
+          <React.Fragment key={item.step}>
+            {renderStepCard(item, isPrint)}
+            {idx < FLOW_ROW_2.length - 1 && (
+              <div
+                className={`flex items-center justify-center text-teal-700 ${
+                  isPrint ? '' : 'py-0.5 md:py-0'
+                }`}
+              >
+                <ArrowRight
+                  className={`${
+                    isPrint ? 'w-4 h-4' : 'w-4 h-4 rotate-90 md:rotate-0'
+                  } shrink-0`}
+                />
+              </div>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+
+      {/* Objection Loop Callout */}
+      <div
+        className={`${
+          isPrint ? 'mt-2.5 px-3 py-2' : 'mt-4 px-3.5 py-2.5'
+        } rounded-lg bg-amber-50 border border-amber-300 flex items-start sm:items-center gap-2.5`}
+      >
+        <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+        <div className={`${isPrint ? 'text-[8.5px]' : 'text-xs'} text-amber-950 leading-snug`}>
+          {showEn && (
+            <p className="font-semibold">
+              <span className="inline-flex items-center gap-1 mr-1">
+                <RotateCcw className="w-3 h-3 inline" />
+                Objection Loop:
+              </span>
+              If an issue is found at Step 5 (VERIFIER), raise an Objection → Bill returns to Step 2 (BILL RECEIVE) → Fix details &amp; Re-send to Step 5. Do not enter a duplicate bill.
+            </p>
+          )}
+          {showKn && (
+            <p className="font-medium mt-0.5">
+              <strong>ಆಕ್ಷೇಪಣೆ ಪ್ರಕ್ರಿಯೆ:</strong> ಹಂತ 5 ರಲ್ಲಿ ತೊಂದರೆ ಕಂಡುಬಂದರೆ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ → ಬಿಲ್ ಹಂತ 2 (ಬಿಲ್ ಸ್ವೀಕರಿಸಿ) ಗೆ ಹಿಂತಿರುಗುತ್ತದೆ → ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಹಂತ 5 ಕ್ಕೆ ಕಳುಹಿಸಿ (ಹೊಸ ಬಿಲ್ ದಾಖಲಿಸಬೇಡಿ).
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Compact Roles Legend */}
+      <div
+        className={`${
+          isPrint ? 'mt-2 pt-1.5 text-[8px]' : 'mt-3 pt-2.5 text-[11px]'
+        } border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-slate-600 font-medium`}
+      >
+        <span>
+          {showEn
+            ? 'Roles: Office Administrator • Case Worker (SDA/FDA) • VERIFIER (Pharmacy Officer) • MIS Report'
+            : 'ಪಾತ್ರಗಳು: ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ • ಕೇಸ್ ವರ್ಕರ್ • ಪರಿಶೀಲಕರು (ಫಾರ್ಮಸಿ ಅಧಿಕಾರಿ) • MIS ವರದಿ'}
+        </span>
+        {showEn && showKn && (
+          <span className="text-slate-500">
+            ₹10,000 &amp; Below = Red Sanction Seal · Above ₹10,000 = No Seal
+          </span>
+        )}
+      </div>
+    </section>
+  );
+
+  const renderRoleGuideAndImage = (isPrint: boolean) => (
+    <section
+      className={`bg-white ${
+        isPrint ? 'p-1 break-before-page' : 'border border-slate-200 rounded-xl p-4 sm:p-5'
+      } space-y-4`}
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+        <div>
+          <h2 className={`${isPrint ? 'text-sm' : 'text-sm sm:text-base'} font-bold text-slate-900`}>
+            {showEn ? 'Role-by-Role Staff Checklist' : ''}
+            {showEn && showKn ? ' · ' : ''}
+            {showKn ? 'ಪಾತ್ರವಾರು ಸಿಬ್ಬಂದಿ ಜವಾಬ್ದಾರಿಗಳು' : ''}
+          </h2>
+          <p className="text-[11px] text-slate-500">
+            {showEn
+              ? 'Each login only shows the tools needed for that role.'
+              : 'ಪ್ರತಿ ಲಾಗಿನ್‌ನಲ್ಲಿ ಸಂಬಂಧಿತ ಪಾತ್ರಕ್ಕೆ ಬೇಕಾದ ವಿಭಾಗಗಳು ಮಾತ್ರ ಕಾಣಿಸುತ್ತವೆ.'}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {ROLE_CARDS.map((card) => (
+          <div
+            key={card.roleEn}
+            className={`border border-slate-200 border-l-4 ${card.color} rounded-lg p-3 bg-slate-50/40 break-inside-avoid`}
+          >
+            <h3 className="text-xs font-bold text-slate-900">
+              {showEn ? card.roleEn : ''}
+              {showEn && showKn ? ' / ' : ''}
+              {showKn ? card.roleKn : ''}
+            </h3>
+            <ul className="mt-2 space-y-1.5 text-[11px] text-slate-700 leading-snug">
+              {card.items.map((it, i) => (
+                <li key={i} className="flex items-start gap-1.5">
+                  <ClipboardCheck className="w-3.5 h-3.5 text-teal-700 shrink-0 mt-0.5" />
+                  <span>
+                    {showEn && <span className="block font-medium text-slate-800">{it.en}</span>}
+                    {showKn && <span className="block text-slate-600">{it.kn}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <div className="border border-slate-200 rounded-lg overflow-hidden break-inside-avoid">
+        <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-700">
+          <span>
+            {showEn ? 'Visual Quick-Reference Poster (English — ready for PowerPoint)' : 'ಚಿತ್ರ ರೂಪದ ಮಾರ್ಗದರ್ಶಿ (PowerPoint ಬಳಕೆಗೆ)'}
+          </span>
+        </div>
+        <div className="bg-white p-2 flex justify-center">
+          <img
+            src={trainingPosterImg}
+            alt="ESIS Staff Training Workflow Overview Poster"
+            className={`w-full ${isPrint ? 'max-h-[340px]' : 'max-w-4xl'} object-contain rounded`}
+          />
+        </div>
+      </div>
+    </section>
+  );
+
+  const renderFormatsReference = (isPrint: boolean) => (
+    <section
+      className={`bg-white ${
+        isPrint ? 'p-1 break-before-page' : 'border border-slate-200 rounded-xl p-4 sm:p-5'
+      } space-y-4`}
+    >
+      <div className="border-b border-slate-200 pb-2">
+        <h2 className={`${isPrint ? 'text-sm' : 'text-sm sm:text-base'} font-bold text-slate-900`}>
+          {showEn ? 'Updated DC Bill Format & Straight-Cut A4 Receipt Slip' : ''}
+          {showEn && showKn ? ' · ' : ''}
+          {showKn ? 'ಡಿ.ಸಿ. ಬಿಲ್ ಸ್ವರೂಪ ಮತ್ತು A4 ಸ್ವೀಕೃತಿ ರಸೀದಿ' : ''}
+        </h2>
+      </div>
+
+      {/* DC Bill Columns mini diagram */}
+      <div className="border border-slate-200 rounded-lg p-3 space-y-2.5 break-inside-avoid">
+        <h3 className="text-xs font-bold text-slate-900">
+          {showEn ? 'A. DC Bill Table Columns (applies to BOTH ≤ ₹10,000 & > ₹10,000)' : 'A. ಡಿ.ಸಿ. ಬಿಲ್ ಕಾಲಮ್ ಕ್ರಮ (₹10,000 ಒಳಗೆ ಮತ್ತು ಮೇಲೆ ಎರಡಕ್ಕೂ)'}
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px] border-collapse text-[10px]">
+            <thead>
+              <tr className="bg-slate-100 text-slate-900">
+                {[
+                  ['1', 'Sl. No.', 'ಕ್ರ.ಸಂ.'],
+                  ['2', 'Bill Rec. Sl. & Date', 'ಸ್ವೀಕೃತಿ ಕ್ರ.ಸಂ.'],
+                  ['3', 'IP No. & Name', 'ವಿಮಾ ಸಂ. & ಹೆಸರು'],
+                  ['4', 'Patient & Rel.', 'ರೋಗಿ & ಸಂಬಂಧ'],
+                  ['5', 'Bill No. & Date', 'ಬಿಲ್ ಸಂ. & ದಿನಾಂಕ'],
+                  ['6', 'Claim Amt. (Rs.)', 'ಕ್ಲೈಮ್ ಮೊತ್ತ'],
+                  ['7', 'Bill Type', 'ಬಿಲ್ ವಿಧ'],
+                  ['8', 'Sanction Amt. (Rs.)', 'ಮಂಜೂರಾತಿ ಮೊತ್ತ'],
+                  ['9', 'NET AMOUNT (Rs.)', 'ನಿವ್ವಳ ಮೊತ್ತ'],
+                ].map(([num, en, kn]) => (
+                  <th
+                    key={num}
+                    className={`border border-slate-300 px-1.5 py-1.5 text-center align-middle ${
+                      num === '7'
+                        ? 'bg-amber-50 text-amber-950'
+                        : num === '9'
+                          ? 'bg-teal-50 text-teal-950'
+                          : ''
+                    }`}
+                  >
+                    <div className="font-mono text-[9px] text-slate-500">({num})</div>
+                    {showKn && <div className="font-bold">{kn}</div>}
+                    {showEn && <div className="font-semibold">{en}</div>}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+          </table>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+          <div className="rounded-lg border border-red-200 bg-red-50/40 p-2.5">
+            <p className="font-bold text-red-900">
+              {showEn ? '₹10,000 & Below Slab' : '₹10,000 ಮತ್ತು ಕಡಿಮೆ'}
+            </p>
+            <p className="text-red-800 mt-0.5">
+              {showEn
+                ? 'Includes the red double-border Sanction Stamp Seal at the bottom.'
+                : 'ಕೆಳಭಾಗದಲ್ಲಿ ಕೆಂಪು ಮಂಜೂರಾತಿ ಮುದ್ರೆ (Seal) ಬರುತ್ತದೆ.'}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+            <p className="font-bold text-slate-900">
+              {showEn ? 'Above ₹10,000 Slab' : '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು'}
+            </p>
+            <p className="text-slate-700 mt-0.5">
+              {showEn
+                ? 'Same 9-column table & Net Amount total, without the red stamp seal.'
+                : 'ಅದೇ 9 ಕಾಲಮ್‌ಗಳು ಮತ್ತು ನಿವ್ವಳ ಮೊತ್ತ; ಕೆಂಪು ಮುದ್ರೆ ಇರುವುದಿಲ್ಲ.'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Straight-cut A4 strip guide */}
+      <div className="border border-slate-200 rounded-lg p-3 space-y-2 break-inside-avoid">
+        <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+          <Scissors className="w-3.5 h-3.5 text-teal-700" />
+          <span>
+            {showEn ? 'B. Straight-Cut A4 Reusable Acknowledgement Slips' : 'B. ನೇರ-ಕಟ್ A4 ಮರುಬಳಕೆ ಸ್ವೀಕೃತಿ ರಸೀದಿ'}
+          </span>
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
+          {[
+            {
+              titleEn: 'Straight Strip (1)',
+              titleKn: 'ಒಂದು ಪ್ರತಿ ಸ್ಟ್ರಿಪ್ (1)',
+              descEn: 'Prints 1 clean 190×32 mm slip across the A4 width. Make 1 straight cut and reuse Rows 2–8.',
+              descKn: 'A4 ಅಗಲದಲ್ಲಿ 1 ನೇರ ಸ್ಟ್ರಿಪ್ ಮುದ್ರಿಸುತ್ತದೆ. 1 ಕಟ್ ಮಾಡಿ ಸಾಲು 2–8 ಮರುಬಳಕೆ ಮಾಡಿ.',
+            },
+            {
+              titleEn: 'IP + Office (2)',
+              titleKn: 'ವಿಮಾದಾರರ + ಕಚೇರಿ ಪ್ರತಿ (2)',
+              descEn: 'Prints both IP Copy & Office Copy side-by-side in a single straight cut.',
+              descKn: 'ವಿಮಾದಾರರ ಪ್ರತಿ ಮತ್ತು ಕಚೇರಿ ಪ್ರತಿಯನ್ನು ಒಂದೇ ಕಟ್‌ನಲ್ಲಿ ಮುದ್ರಿಸುತ್ತದೆ.',
+            },
+            {
+              titleEn: 'Full Sheet (8)',
+              titleKn: 'ಪೂರ್ಣ A4 ಹಾಳೆ (8)',
+              descEn: 'Prints 8 slips filling one full A4 sheet for busy days or batch printing.',
+              descKn: 'ಒಂದು A4 ಹಾಳೆಯಲ್ಲಿ 8 ರಸೀದಿಗಳನ್ನು ಒಟ್ಟಿಗೆ ಮುದ್ರಿಸುತ್ತದೆ.',
+            },
+          ].map((m) => (
+            <div key={m.titleEn} className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+              {showEn && <p className="font-bold text-slate-900">{m.titleEn}</p>}
+              {showKn && <p className="font-bold text-teal-800">{m.titleKn}</p>}
+              {showEn && <p className="text-slate-700 mt-1">{m.descEn}</p>}
+              {showKn && <p className="text-slate-600 mt-0.5">{m.descKn}</p>}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  const renderDosDontsAndQuiz = (isPrint: boolean, revealAnswers: boolean) => (
+    <section
+      className={`bg-white ${
+        isPrint ? 'p-1 break-before-page' : 'border border-slate-200 rounded-xl p-4 sm:p-5'
+      } space-y-4`}
+    >
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 break-inside-avoid">
+        <div className="border border-emerald-200 bg-emerald-50/40 rounded-lg p-3">
+          <h3 className="text-xs font-bold text-emerald-900 flex items-center gap-1.5 mb-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+            <span>
+              {showEn ? "DO's — Best Practices" : ''}
+              {showEn && showKn ? ' · ' : ''}
+              {showKn ? 'ಮಾಡಬೇಕಾದ್ದು' : ''}
+            </span>
+          </h3>
+          <ul className="space-y-1.5 text-[11px] text-slate-800 leading-snug">
+            {DOS_LIST.map((item, i) => (
+              <li key={i} className="flex items-start gap-1.5">
+                <span className="text-emerald-700 font-bold shrink-0">✓</span>
+                <span>
+                  {showEn && <span className="block font-medium">{item.en}</span>}
+                  {showKn && <span className="block text-slate-600">{item.kn}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="border border-red-200 bg-red-50/40 rounded-lg p-3">
+          <h3 className="text-xs font-bold text-red-900 flex items-center gap-1.5 mb-2">
+            <XCircle className="w-4 h-4 text-red-700" />
+            <span>
+              {showEn ? "DON'Ts — Avoid These" : ''}
+              {showEn && showKn ? ' · ' : ''}
+              {showKn ? 'ಮಾಡಬಾರದ್ದು' : ''}
+            </span>
+          </h3>
+          <ul className="space-y-1.5 text-[11px] text-slate-800 leading-snug">
+            {DONTS_LIST.map((item, i) => (
+              <li key={i} className="flex items-start gap-1.5">
+                <span className="text-red-700 font-bold shrink-0">✕</span>
+                <span>
+                  {showEn && <span className="block font-medium">{item.en}</span>}
+                  {showKn && <span className="block text-slate-600">{item.kn}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* Staff Practice Quiz */}
+      <div className="border border-slate-200 rounded-lg p-3 space-y-2.5 break-inside-avoid">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+            <HelpCircle className="w-4 h-4 text-teal-700" />
+            <span>
+              {showEn ? 'Staff Training Quick Quiz' : ''}
+              {showEn && showKn ? ' · ' : ''}
+              {showKn ? 'ಸಿಬ್ಬಂದಿ ಅಭ್ಯಾಸ ಪ್ರಶ್ನೆಗಳು' : ''}
+            </span>
+          </h3>
+          {!isPrint && (
+            <button
+              type="button"
+              onClick={() => setShowQuizAnswers((v) => !v)}
+              className="px-2.5 py-1 text-[11px] font-semibold rounded-md border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
+            >
+              {showQuizAnswers ? 'Hide Answers' : 'Show Answers'}
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {QUIZ_ITEMS.map((item, i) => (
+            <div key={i} className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 text-[11px]">
+              {showEn && (
+                <p className="font-bold text-slate-900">
+                  Q{i + 1}. {item.qEn}
+                </p>
+              )}
+              {showKn && (
+                <p className="font-semibold text-teal-900 mt-0.5">{item.qKn}</p>
+              )}
+              {revealAnswers && (
+                <div className="mt-1.5 pt-1.5 border-t border-slate-200 text-emerald-900">
+                  {showEn && <p className="font-medium">Ans: {item.aEn}</p>}
+                  {showKn && <p className="text-slate-700">{item.aKn}</p>}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-4">
+      {/* Top Action Toolbar */}
+      <div className="no-print bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <GraduationCap className="w-5 h-5 text-teal-700 shrink-0" />
+            <h1 className="text-sm sm:text-base font-bold text-slate-900">
+              Training Guide &amp; Workflow Chart
+            </h1>
+          </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Bilingual English &amp; Kannada printable poster and staff training pack.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+            role="group"
+            aria-label="Guide language"
+          >
+            {(
+              [
+                ['both', 'EN + KN'],
+                ['en', 'English'],
+                ['kn', 'ಕನ್ನಡ'],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setDisplayLang(val)}
+                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
+                  displayLang === val
+                    ? 'bg-white text-teal-800 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            disabled={downloadingPdf}
+            onClick={() => void handleDownloadPosterPdf()}
+            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60 inline-flex items-center gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{downloadingPdf ? 'Saving...' : 'Poster PDF (A4)'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={downloadingPackPdf}
+            onClick={() => void handleDownloadFullPackPdf()}
+            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-white text-teal-800 hover:bg-teal-50 disabled:opacity-60 inline-flex items-center gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{downloadingPackPdf ? 'Saving...' : 'Full Pack PDF'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handlePrint('poster')}
+            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Print Poster (A4)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handlePrint('full_pack')}
+            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Print Full Pack</span>
+          </button>
+        </div>
+      </div>
+
+      {printNotice && (
+        <div className="no-print bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+          <span>
+            If the browser print dialog did not open inside this preview or mobile screen, download the print-ready PDF instead:
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                void (printNotice === 'poster'
+                  ? handleDownloadPosterPdf()
+                  : handleDownloadFullPackPdf())
+              }
+              className="px-2.5 py-1 text-[11px] font-bold rounded-md bg-teal-700 text-white hover:bg-teal-800 inline-flex items-center gap-1"
+            >
+              <Download className="w-3 h-3" />
+              <span>
+                {printNotice === 'poster' ? 'Save Poster PDF (A4)' : 'Save Full Pack PDF'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPrintNotice(null)}
+              className="px-2 py-1 text-[11px] font-semibold text-amber-900 hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Screen Preview */}
+      {renderWorkflowPoster(false)}
+      {renderRoleGuideAndImage(false)}
+      {renderFormatsReference(false)}
+      {renderDosDontsAndQuiz(false, showQuizAnswers)}
+
+      {/* Always-mounted isolated Print Portal so window.print() fires synchronously */}
+      {createPortal(
+        <div
+          id="a4-training-print-portal"
+          className="hidden print:block bg-white text-slate-900"
+        >
+          {renderWorkflowPoster(true)}
+          <div className="training-extra-pages">
+            {renderRoleGuideAndImage(true)}
+            {renderFormatsReference(true)}
+            {renderDosDontsAndQuiz(true, showQuizAnswers)}
+          </div>
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+};

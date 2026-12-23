@@ -15,6 +15,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FilePlus2,
+  GraduationCap,
   Landmark,
   LogOut,
   Menu,
@@ -122,6 +123,11 @@ const ReportsView = lazyWithRetry(loadReportsView);
 const TeamRolesView = lazyWithRetry(() =>
   import('./components/TeamRolesView').then((m) => ({
     default: m.TeamRolesView,
+  }))
+);
+const TrainingGuideView = lazyWithRetry(() =>
+  import('./components/TrainingGuideView').then((m) => ({
+    default: m.TrainingGuideView,
   }))
 );
 
@@ -269,13 +275,14 @@ type NavTab =
   | 'intake'
   | 'bank'
   | 'reports'
-  | 'team';
+  | 'team'
+  | 'training';
 
 function getAllowedTabsForProfile(
   profile: Pick<StaffPublic, 'role' | 'roles'>
 ): NavTab[] {
   if (hasAdminAccess(profile)) {
-    return ['queue', 'casework', 'payment', 'intake', 'bank', 'reports', 'team'];
+    return ['queue', 'casework', 'payment', 'intake', 'bank', 'reports', 'team', 'training'];
   }
   const tabs: NavTab[] = ['queue'];
   if (hasVerifierAccess(profile)) {
@@ -290,7 +297,7 @@ function getAllowedTabsForProfile(
   if (hasMisReportAccess(profile)) {
     tabs.push('reports');
   }
-  tabs.push('team');
+  tabs.push('team', 'training');
   return tabs;
 }
 
@@ -317,6 +324,7 @@ function WorkspaceApp() {
     bank: labels.navBank,
     reports: labels.navReports,
     team: labels.navTeam,
+    training: labels.navTraining,
   };
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -696,6 +704,11 @@ function WorkspaceApp() {
       id: 'queue',
       label: labels.navQueue,
       icon: <ClipboardList className="w-4 h-4 shrink-0" />,
+    },
+    {
+      id: 'training',
+      label: labels.navTraining,
+      icon: <GraduationCap className="w-4 h-4 shrink-0" />,
     },
   ];
   const navItems = allNavItems.filter((item) => allowedTabs.includes(item.id));
@@ -1087,6 +1100,8 @@ function WorkspaceApp() {
                   setActiveTab('casework');
                 }}
               />
+            ) : effectiveTab === 'training' ? (
+              <TrainingGuideView />
             ) : (
               <TeamRolesView
                 currentUser={profile}
