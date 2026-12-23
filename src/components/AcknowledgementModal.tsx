@@ -1,6 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, Printer, Scissors, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  Download,
+  Layers,
+  Printer,
+  Scissors,
+  SplitSquareVertical,
+  X,
+} from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { CreatedClaimReceipt } from '../services/claimsService';
 import { formatRs, OFFICE_INFO } from '../types/claims';
@@ -9,19 +18,33 @@ import { buildPrintPageStyle } from '../utils/printLayout';
 interface AcknowledgementModalProps {
   receipts: CreatedClaimReceipt[];
   onClose: () => void;
+  onSlipsOutput?: (claimIds: string[]) => void;
 }
 
 type AckPrintFormat = 'single_strip' | 'double_copy' | 'full_sheet';
+type AckBatchMode = 'separate' | 'combine_same_ip';
+
+interface AckSlipEntry {
+  key: string;
+  serialLabel: string;
+  billCount: number;
+  receivedDate: string;
+  insuredFullName: string;
+  insuredNumber: string;
+  metaLine: string;
+  amount: number;
+}
 
 const ACK_FORMAT_STORAGE_KEY = 'ack_straight_format_v2';
 const ACK_ROW_STORAGE_KEY = 'ack_straight_row_v2';
 
+// A4 height is 297mm: 6mm top + 6mm bottom + 8*32mm + 7*1.5mm = 278.5mm (18.5mm safe margin)
 const ROWS_PER_A4 = 8;
 const STRIP_WIDTH_MM = 190;
 const STRIP_HEIGHT_MM = 32;
-const STRIP_GAP_MM = 2;
+const STRIP_GAP_MM = 1.5;
 const PAGE_MARGIN_X_MM = 10;
-const PAGE_MARGIN_TOP_MM = 8;
+const PAGE_MARGIN_TOP_MM = 6;
 
 const KN_OFFICE_TITLE = 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ಕಚೇರಿ';
 const KN_OFFICE_DISP = 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು';
@@ -40,21 +63,21 @@ const FORMAT_LABELS: Record<
 > = {
   single_strip: {
     short: 'Straight Strip (1)',
-    title: 'Straight-Cut A4 Strip (1 Slip)',
-    subtitle: '190mm × 32mm · 1 straight cut across A4',
-    printLabel: 'Print Strip',
+    title: 'Straight-Cut A4 Strip (1 per row)',
+    subtitle: '190mm × 32mm · 1 straight horizontal cut per slip',
+    printLabel: 'Print',
   },
   double_copy: {
     short: 'IP + Office (2)',
     title: 'Double-Copy Strip (IP + Office)',
-    subtitle: '190mm × 32mm · IP & Office copy in 1 cut',
-    printLabel: 'Print 2-Copy Strip',
+    subtitle: '190mm × 32mm · IP & Office copy side-by-side',
+    printLabel: 'Print 2-Copy',
   },
   full_sheet: {
     short: 'Full Sheet (8)',
-    title: 'Full A4 Sheet (8 Slips)',
-    subtitle: '8 straight-cut strips filling one A4 sheet',
-    printLabel: 'Print 8 Strips',
+    title: 'Full A4 Sheet',
+    subtitle: 'Up to 8 straight-cut strips per A4 sheet',
+    printLabel: 'Print Sheet',
   },
 };
 
@@ -78,6 +101,142 @@ function loadSavedRow(): number {
     // Ignore storage errors
   }
   return 1;
+}
+
+function normalizeIpKey(ip: string): string {
+  return (ip || '').trim().toUpperCase().replace(/\s+/g, '');
+}
+
+/** Compact serial list: keeps shared prefix once when combining (e.g. "26-27/012, 013, 014") */
+function formatCombinedSerials(serials: string[]): string {
+  if (serials.length === 0) return '';
+  if (serials.length === 1) return serials[0];
+
+  const firstSlash = serials[0].lastIndexOf('/');
+  const prefix = firstSlash > 0 ? serials[0].slice(0, firstSlash + 1) : '';
+  const allSharePrefix =
+    Boolean(prefix) && serials.every((s) => s.startsWith(prefix));
+
+  const parts = allSharePrefix
+    ? serials.map((s) => s.slice(prefix.length))
+    : serials;
+
+  if (parts.length <= 4) {
+    return allSharePrefix ? `${prefix}${parts.join(', ')}` : parts.join(', ');
+  }
+  const head = allSharePrefix
+    ? `${prefix}${parts.slice(0, 3).join(', ')}`
+    : parts.slice(0, 3).join(', ');
+  return `${head} +${parts.length - 3}`;
+}
+
+function buildSlipMetaLine(items: CreatedClaimReceipt[]): string {
+  const billTypes = Array.from(
+    new Set(items.map((i) => (i.billType || '').trim()).filter(Boolean))
+  );
+  const relations = Array.from(
+    new Set(items.map((i) => (i.patientRelation || '').trim()).filter(Boolean))
+  );
+  const typeText =
+    billTypes.length === 1
+      ? billTypes[0]
+      : billTypes.length > 1
+        ? `${billTypes.length} Bill Types`
+        : '';
+  const relText =
+    relations.length === 1 && relations[0].toLowerCase() !== 'self'
+      ? relations[0]
+      : relations.length > 1
+        ? relations.join('/')
+        : '';
+  return [typeText, relText].filter(Boolean).join(' · ');
+}
+
+function buildSlipsFromReceipts(
+  receipts: CreatedClaimReceipt[],
+  batchMode: AckBatchMode
+): AckSlipEntry[] {
+  if (receipts.length === 0) return [];
+
+  if (batchMode === 'separate' || receipts.length === 1) {
+    return receipts.map((r, idx) => ({
+      key: `sep-${r.id || r.serialNumber}-${idx}`,
+      serialLabel: r.serialNumber,
+      billCount: 1,
+      receivedDate: r.receivedDate,
+      insuredFullName: r.insuredFullName,
+      insuredNumber: r.insuredNumber,
+      metaLine: buildSlipMetaLine([r]),
+      amount: r.claimedAmount,
+    }));
+  }
+
+  // Combine bills that share the same IP number into 1 slip; keep different IPs separate
+  const groupOrder: string[] = [];
+  const groups = new Map<string, CreatedClaimReceipt[]>();
+
+  receipts.forEach((r, idx) => {
+    const key = normalizeIpKey(r.insuredNumber) || `__noip_${idx}`;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.push(r);
+    } else {
+      groupOrder.push(key);
+      groups.set(key, [r]);
+    }
+  });
+
+  return groupOrder.map((key) => {
+    const items = groups.get(key)!;
+    const first = items[0];
+    const total = items.reduce((sum, r) => sum + r.claimedAmount, 0);
+    const uniqueDates = Array.from(
+      new Set(items.map((i) => i.receivedDate).filter(Boolean))
+    );
+    const dateLabel =
+      uniqueDates.length === 1
+        ? uniqueDates[0]
+        : uniqueDates.length > 1
+          ? `${uniqueDates[0]}*`
+          : first.receivedDate;
+
+    return {
+      key: `grp-${key}-${items.map((i) => i.serialNumber).join('-')}`,
+      serialLabel: formatCombinedSerials(items.map((i) => i.serialNumber)),
+      billCount: items.length,
+      receivedDate: dateLabel,
+      insuredFullName: first.insuredFullName,
+      insuredNumber: first.insuredNumber,
+      metaLine: buildSlipMetaLine(items),
+      amount: total,
+    };
+  });
+}
+
+function paginateSlips(
+  slips: AckSlipEntry[],
+  startRow: number
+): Array<{ pageIndex: number; offsetRow: number; items: AckSlipEntry[] }> {
+  if (slips.length === 0) return [];
+  const pages: Array<{ pageIndex: number; offsetRow: number; items: AckSlipEntry[] }> = [];
+  let cursor = 0;
+  let currentStart = Math.max(1, Math.min(ROWS_PER_A4, startRow));
+  let pageIndex = 0;
+
+  while (cursor < slips.length) {
+    const capacity = ROWS_PER_A4 - (currentStart - 1);
+    const slice = slips.slice(cursor, cursor + capacity);
+    pages.push({
+      pageIndex,
+      offsetRow: currentStart,
+      items: slice,
+    });
+    cursor += slice.length;
+    currentStart = 1;
+    pageIndex += 1;
+  }
+
+  return pages;
 }
 
 function loadImageAsDataUrl(src: string): Promise<string | null> {
@@ -146,13 +305,11 @@ function renderKannadaTextPng(
 
 /** Single full-width straight-cut strip (190mm × 32mm) — NO round seal, crisp B&W-friendly */
 const SingleStraightStrip: React.FC<{
-  receipt: CreatedClaimReceipt;
-  amount: number;
-  batchCount: number;
+  slip: AckSlipEntry;
   showTopCut?: boolean;
-}> = ({ receipt, amount, batchCount, showTopCut = false }) => (
+}> = ({ slip, showTopCut = false }) => (
   <div
-    className={`relative bg-white text-slate-900 border border-slate-900 px-3 py-2 flex flex-col justify-between box-border overflow-hidden ${
+    className={`relative bg-white text-slate-900 border border-slate-900 px-3 py-1.5 flex flex-col justify-between box-border overflow-hidden ${
       showTopCut ? 'border-t border-t-dashed border-t-slate-500' : ''
     } border-b border-b-dashed border-b-slate-600`}
     style={{
@@ -167,54 +324,59 @@ const SingleStraightStrip: React.FC<{
         <img
           src={OFFICE_INFO.logoPath}
           alt="ESIS Logo"
-          className="w-[6mm] h-[6mm] object-contain shrink-0"
+          className="w-[5.5mm] h-[5.5mm] object-contain shrink-0"
         />
-        <p className="text-[8.5px] font-bold text-slate-900 leading-none truncate">
+        <p className="text-[8px] font-bold text-slate-900 leading-none truncate">
           {KN_OFFICE_TITLE} · {KN_OFFICE_DISP}
         </p>
       </div>
-      <div className="flex items-center gap-3 shrink-0 text-[8.5px] text-slate-900 leading-none">
+      <div className="flex items-center gap-2.5 shrink-0 text-[8px] text-slate-900 leading-none">
         <span>
           <span className="font-semibold text-slate-600">{KN_LABEL_BILL_NO} </span>
-          <strong className="font-mono">{receipt.serialNumber}</strong>
-          {batchCount > 1 && (
-            <span className="ml-1 font-semibold text-slate-700">
-              (+{batchCount - 1})
+          <strong className="font-mono">{slip.serialLabel}</strong>
+          {slip.billCount > 1 && (
+            <span className="ml-1 font-semibold text-teal-800">
+              ({slip.billCount} bills)
             </span>
           )}
         </span>
         <span>
           <span className="font-semibold text-slate-600">{KN_LABEL_DATE}: </span>
-          <strong className="font-mono">{receipt.receivedDate}</strong>
+          <strong className="font-mono">{slip.receivedDate}</strong>
         </span>
         <Scissors aria-hidden="true" className="w-3 h-3 text-slate-400" />
       </div>
     </div>
 
     {/* Main Horizontal Data Row */}
-    <div className="flex-1 grid grid-cols-[1.6fr_0.95fr_0.85fr_0.55fr] items-center gap-2.5 pt-1">
+    <div className="flex-1 grid grid-cols-[1.6fr_0.9fr_0.85fr_0.55fr] items-center gap-2.5 pt-1">
       <div className="min-w-0 pr-2 border-r border-slate-200">
-        <p className="text-[7.5px] font-bold text-slate-600 leading-tight">
+        <p className="text-[7px] font-bold text-slate-600 leading-tight">
           {KN_LABEL_IP_NAME}
         </p>
-        <p className="mt-0.5 text-[11px] font-bold text-slate-900 uppercase leading-tight truncate">
-          {receipt.insuredFullName}
+        <p className="mt-0.5 text-[10.5px] font-bold text-slate-900 uppercase leading-tight truncate">
+          {slip.insuredFullName}
         </p>
+        {slip.metaLine && (
+          <p className="text-[6.8px] text-slate-500 leading-tight truncate">
+            {slip.metaLine}
+          </p>
+        )}
       </div>
       <div className="min-w-0 pr-2 border-r border-slate-200">
-        <p className="text-[7.5px] font-bold text-slate-600 leading-tight">
+        <p className="text-[7px] font-bold text-slate-600 leading-tight">
           {KN_LABEL_IP_NUMBER}
         </p>
-        <p className="mt-0.5 text-[11px] font-mono font-bold text-slate-900 leading-tight truncate">
-          {receipt.insuredNumber}
+        <p className="mt-0.5 text-[10.5px] font-mono font-bold text-slate-900 leading-tight truncate">
+          {slip.insuredNumber}
         </p>
       </div>
       <div className="min-w-0 pr-2 border-r border-slate-200">
-        <p className="text-[7.5px] font-bold text-slate-600 leading-tight">
+        <p className="text-[7px] font-bold text-slate-600 leading-tight">
           {KN_LABEL_CLAIM_AMOUNT}
         </p>
-        <p className="mt-0.5 text-[12px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
-          ₹{formatRs(amount)}
+        <p className="mt-0.5 text-[11.5px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
+          ₹{formatRs(slip.amount)}
         </p>
       </div>
       <div className="h-full flex flex-col justify-between items-center text-center">
@@ -229,11 +391,9 @@ const SingleStraightStrip: React.FC<{
 
 /** Double-Copy Strip (190mm × 32mm): IP Copy (left) + Office Copy (right) in 1 straight horizontal cut */
 const DoubleCopyStrip: React.FC<{
-  receipt: CreatedClaimReceipt;
-  amount: number;
-  batchCount: number;
+  slip: AckSlipEntry;
   showTopCut?: boolean;
-}> = ({ receipt, amount, batchCount, showTopCut = false }) => {
+}> = ({ slip, showTopCut = false }) => {
   const renderHalf = (copyLabel: string, isLeft: boolean) => (
     <div
       className={`flex-1 min-w-0 px-2.5 py-1.5 flex flex-col justify-between ${
@@ -256,41 +416,53 @@ const DoubleCopyStrip: React.FC<{
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-[7.2px] text-slate-700 leading-none pt-0.5">
-        <span>
+      <div className="flex items-center justify-between gap-2 text-[7px] text-slate-700 leading-none pt-0.5">
+        <span className="truncate">
           {KN_LABEL_BILL_NO}{' '}
-          <strong className="font-mono text-slate-900">{receipt.serialNumber}</strong>
-          {batchCount > 1 && <span className="ml-0.5">(+{batchCount - 1})</span>}
+          <strong className="font-mono text-slate-900">{slip.serialLabel}</strong>
+          {slip.billCount > 1 && (
+            <span className="ml-0.5 text-teal-800">({slip.billCount})</span>
+          )}
         </span>
-        <span className="font-mono font-semibold text-slate-800">
-          {receipt.receivedDate}
+        <span className="font-mono font-semibold text-slate-800 shrink-0">
+          {slip.receivedDate}
         </span>
       </div>
 
-      <div className="grid grid-cols-[1.35fr_0.9fr_0.75fr] items-end gap-1.5 pt-0.5">
+      <div className="grid grid-cols-[1.3fr_0.9fr_0.75fr] items-end gap-1.5 pt-0.5">
         <div className="min-w-0">
-          <p className="text-[6.5px] font-bold text-slate-500 leading-none">
+          <p className="text-[6.2px] font-bold text-slate-500 leading-none">
             {KN_LABEL_IP_NAME}
           </p>
-          <p className="mt-0.5 text-[8.8px] font-bold text-slate-900 uppercase leading-tight truncate">
-            {receipt.insuredFullName}
+          <p className="mt-0.5 text-[8.5px] font-bold text-slate-900 uppercase leading-tight truncate">
+            {slip.insuredFullName}
           </p>
         </div>
         <div className="min-w-0">
-          <p className="text-[6.5px] font-bold text-slate-500 leading-none">
+          <p className="text-[6.2px] font-bold text-slate-500 leading-none">
             {KN_LABEL_IP_NUMBER}
           </p>
-          <p className="mt-0.5 text-[8.5px] font-mono font-bold text-slate-900 leading-tight truncate">
-            {receipt.insuredNumber}
+          <p className="mt-0.5 text-[8.2px] font-mono font-bold text-slate-900 leading-tight truncate">
+            {slip.insuredNumber}
           </p>
         </div>
         <div className="min-w-0 text-right">
-          <p className="text-[6.5px] font-bold text-slate-500 leading-none">
+          <p className="text-[6.2px] font-bold text-slate-500 leading-none">
             {KN_LABEL_CLAIM_AMOUNT}
           </p>
-          <p className="mt-0.5 text-[9.5px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
-            ₹{formatRs(amount)}
+          <p className="mt-0.5 text-[9.2px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
+            ₹{formatRs(slip.amount)}
           </p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <span className="text-[6.2px] text-slate-500 truncate">
+          {slip.metaLine || ' '}
+        </span>
+        <div className="flex items-center gap-1 shrink-0">
+          <span className="text-[6px] text-slate-500">{KN_LABEL_SIGN}:</span>
+          <span className="inline-block w-14 border-b border-dotted border-slate-400" />
         </div>
       </div>
     </div>
@@ -313,42 +485,40 @@ const DoubleCopyStrip: React.FC<{
   );
 };
 
-function buildFullSheetRows(receipts: CreatedClaimReceipt[]): Array<{
-  receipt: CreatedClaimReceipt;
-  amount: number;
-  batchCount: number;
-  key: string;
-}> {
-  const first = receipts[0];
-  const combinedTotal = receipts.reduce((sum, r) => sum + r.claimedAmount, 0);
-  if (receipts.length >= 2) {
-    return Array.from({ length: ROWS_PER_A4 }, (_, idx) => {
-      const r = receipts[idx % receipts.length];
-      return {
-        receipt: r,
-        amount: r.claimedAmount,
-        batchCount: 1,
-        key: `row-${idx}-${r.serialNumber}`,
-      };
-    });
-  }
-  return Array.from({ length: ROWS_PER_A4 }, (_, idx) => ({
-    receipt: first,
-    amount: combinedTotal,
-    batchCount: 1,
-    key: `row-${idx}-${first.serialNumber}`,
-  }));
-}
-
 export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
   receipts,
   onClose,
+  onSlipsOutput,
 }) => {
   const confirmAction = useConfirm();
   const [format, setFormat] = useState<AckPrintFormat>(loadSavedFormat);
   const [rowSlot, setRowSlot] = useState<number>(loadSavedRow);
+  const [excludedKeys, setExcludedKeys] = useState<Set<string>>(() => new Set());
   const [downloadingPdf, setDownloadingPdf] = useState(false);
-  const [lastPrintedRow, setLastPrintedRow] = useState<number | null>(null);
+  const [printNotice, setPrintNotice] = useState(false);
+  const [lastAdvancedFrom, setLastAdvancedFrom] = useState<number | null>(null);
+
+  // Detect whether selected receipts share any duplicate IP number
+  const ipStats = useMemo(() => {
+    const counts = new Map<string, number>();
+    receipts.forEach((r) => {
+      const k = normalizeIpKey(r.insuredNumber);
+      if (k) counts.set(k, (counts.get(k) || 0) + 1);
+    });
+    const duplicateGroups = Array.from(counts.values()).filter((n) => n > 1).length;
+    const uniqueIps = counts.size;
+    return { duplicateGroups, uniqueIps, hasSameIp: duplicateGroups > 0 };
+  }, [receipts]);
+
+  // Default smart mode: separate slip per bill (users can toggle Combine Same IP when available)
+  const [batchMode, setBatchMode] = useState<AckBatchMode>('separate');
+
+  useEffect(() => {
+    setExcludedKeys(new Set());
+    setPrintNotice(false);
+    setLastAdvancedFrom(null);
+    setBatchMode('separate');
+  }, [receipts]);
 
   useEffect(() => {
     const handleAfterPrint = () => {
@@ -361,13 +531,51 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     };
   }, []);
 
+  const activeReceipts = useMemo(
+    () =>
+      receipts.filter((r, idx) => !excludedKeys.has(r.id || `${r.serialNumber}-${idx}`)),
+    [receipts, excludedKeys]
+  );
+
+  const builtSlips = useMemo(
+    () => buildSlipsFromReceipts(activeReceipts, batchMode),
+    [activeReceipts, batchMode]
+  );
+
+  // Full Sheet mode repeats only if a single slip is passed; otherwise prints only the actual slips (no accidental duplicates!)
+  const printableSlips = useMemo(() => {
+    if (format === 'full_sheet' && builtSlips.length === 1) {
+      return Array.from({ length: ROWS_PER_A4 }, (_, idx) => ({
+        ...builtSlips[0],
+        key: `${builtSlips[0].key}-rep-${idx}`,
+      }));
+    }
+    return builtSlips;
+  }, [builtSlips, format]);
+
+  const effectiveStartRow = format === 'full_sheet' ? 1 : rowSlot;
+  const pages = useMemo(
+    () => paginateSlips(printableSlips, effectiveStartRow),
+    [printableSlips, effectiveStartRow]
+  );
+
   if (receipts.length === 0) return null;
 
-  const first = receipts[0];
-  const totalAmount = receipts.reduce((sum, r) => sum + r.claimedAmount, 0);
-  const batchCount = receipts.length;
+  const totalAmount = activeReceipts.reduce((sum, r) => sum + r.claimedAmount, 0);
   const meta = FORMAT_LABELS[format];
-  const fullSheetRows = buildFullSheetRows(receipts);
+  const lastPage = pages[pages.length - 1];
+  const nextFreeRowAfterCurrent = lastPage
+    ? lastPage.offsetRow + lastPage.items.length <= ROWS_PER_A4
+      ? lastPage.offsetRow + lastPage.items.length
+      : 1
+    : rowSlot;
+
+  const firstPageUsedRows = new Set<number>();
+  if (pages[0]) {
+    pages[0].items.forEach((_, idx) => {
+      firstPageUsedRows.add(pages[0].offsetRow + idx);
+    });
+  }
 
   const selectFormat = (next: AckPrintFormat) => {
     setFormat(next);
@@ -388,31 +596,62 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     }
   };
 
-  const advanceRowAfterOutput = () => {
+  const advanceToNextFreeRow = () => {
     if (format === 'full_sheet') return;
-    setLastPrintedRow(rowSlot);
-    const nextRow = rowSlot < ROWS_PER_A4 ? rowSlot + 1 : 1;
-    selectRowSlot(nextRow);
+    setLastAdvancedFrom(rowSlot);
+    selectRowSlot(nextFreeRowAfterCurrent);
+  };
+
+  const toggleReceiptIncluded = (key: string) => {
+    setExcludedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        // Keep at least 1 receipt included
+        if (receipts.length - next.size <= 1) return prev;
+        next.add(key);
+      }
+      return next;
+    });
   };
 
   const handlePrint = async () => {
+    if (printableSlips.length === 0) return;
+
     const ok = await confirmAction({
       tone: 'print',
-      title: `Print ${meta.title}?`,
+      title: `Print ${printableSlips.length} Acknowledgement Slip${
+        printableSlips.length === 1 ? '' : 's'
+      }?`,
       message:
-        format === 'full_sheet'
-          ? 'Prints 8 full-width straight-cut strips across one A4 sheet.'
-          : `Prints on A4 Row ${rowSlot} of ${ROWS_PER_A4} with a single straight horizontal cut line so you can reuse the rest of the sheet.`,
+        pages.length > 1
+          ? `Prints across ${pages.length} A4 pages starting on Row ${effectiveStartRow} with straight horizontal cut lines.`
+          : format === 'full_sheet' && builtSlips.length === 1
+            ? 'Prints 8 copies filling one A4 sheet with straight horizontal cut lines.'
+            : `Prints on A4 Row${printableSlips.length > 1 ? 's' : ''} ${effectiveStartRow}${
+                printableSlips.length > 1
+                  ? `–${effectiveStartRow + printableSlips.length - 1}`
+                  : ''
+              } of ${ROWS_PER_A4}. Unused rows stay blank to reuse.`,
       details: [
         { label: 'Layout', value: meta.short },
-        ...(format !== 'full_sheet'
-          ? [{ label: 'A4 Position', value: `Row ${rowSlot} of ${ROWS_PER_A4}` }]
+        ...(receipts.length > 1
+          ? [
+              {
+                label: 'Mode',
+                value:
+                  batchMode === 'combine_same_ip'
+                    ? 'Combine Same IP'
+                    : 'Separate Slip per Bill',
+              },
+            ]
           : []),
-        { label: 'S.No', value: first.serialNumber },
-        { label: 'IP Name', value: first.insuredFullName },
-        { label: 'Amount', value: `₹${formatRs(totalAmount)}` },
+        { label: 'Bills', value: `${activeReceipts.length} selected` },
+        { label: 'Total Slips', value: `${printableSlips.length}` },
+        { label: 'Total Amount', value: `₹${formatRs(totalAmount)}` },
       ],
-      confirmLabel: meta.printLabel,
+      confirmLabel: `${meta.printLabel} (${printableSlips.length})`,
     });
     if (!ok) return;
 
@@ -425,27 +664,26 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     }
 
     styleEl.textContent = buildPrintPageStyle(
-      '210mm 297mm',
+      'a4',
       'portrait',
       `${PAGE_MARGIN_TOP_MM}mm ${PAGE_MARGIN_X_MM}mm ${PAGE_MARGIN_TOP_MM}mm ${PAGE_MARGIN_X_MM}mm`,
       7
     );
 
+    setPrintNotice(true);
     document.body.classList.add('printing-a7-ack');
-    window.print();
-    window.setTimeout(() => {
+    try {
+      window.print();
+    } catch {
       document.body.classList.remove('printing-a7-ack');
-    }, 1000);
-    advanceRowAfterOutput();
+    }
   };
 
   const drawStraightSingleOnPdf = (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     doc: any,
     y: number,
-    receipt: CreatedClaimReceipt,
-    amount: number,
-    count: number,
+    slip: AckSlipEntry,
     logoDataUrl: string | null,
     pngCache: Map<string, { dataUrl: string; aspect: number }>
   ) => {
@@ -463,12 +701,12 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
       return entry;
     };
 
-    // Crisp outer box + dashed horizontal cut line at bottom
+    // Crisp outer box
     doc.setDrawColor(15, 23, 42);
     doc.setLineWidth(0.3);
     doc.rect(x, y, w, h);
 
-    // Light dashed cut guide right below bottom edge
+    // Light dashed horizontal cut guides
     doc.setDrawColor(100, 116, 139);
     doc.setLineWidth(0.25);
     if (typeof doc.setLineDashPattern === 'function') {
@@ -487,40 +725,45 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     doc.setLineWidth(0.2);
     doc.line(x + 3, y + 9.2, x + w - 3, y + 9.2);
 
-    // Tiny logo + Kannada office title
+    // Logo + Kannada office title (capped width so Serial/Date always have generous space)
     if (logoDataUrl) {
-      doc.addImage(logoDataUrl, 'PNG', x + 3, y + 1.8, 6.2, 6.2);
+      doc.addImage(logoDataUrl, 'PNG', x + 3, y + 1.8, 6.0, 6.0);
     }
-    const headerTxt = getLabel(`${KN_OFFICE_TITLE} · ${KN_OFFICE_DISP}`, 26, '#0f172a');
+    const headerTxt = getLabel(`${KN_OFFICE_TITLE} · ${KN_OFFICE_DISP}`, 24, '#0f172a');
     if (headerTxt.dataUrl) {
-      const th = 3.8;
+      const th = 3.5;
       doc.addImage(
         headerTxt.dataUrl,
         'PNG',
-        x + (logoDataUrl ? 10.5 : 3),
+        x + (logoDataUrl ? 10.2 : 3),
         y + 3.0,
-        Math.min(108, th * headerTxt.aspect),
+        Math.min(86, th * headerTxt.aspect),
         th
       );
     }
 
-    // Top-right Bill No & Date
-    const snoLabel = getLabel(KN_LABEL_BILL_NO, 22, '#475569');
-    const dateLabel = getLabel(KN_LABEL_DATE, 22, '#475569');
-    const rightStartX = x + 124;
+    // Top-right Bill No & Date (plenty of room so long serial lists never touch date)
+    const snoLabel = getLabel(KN_LABEL_BILL_NO, 21, '#475569');
+    const dateLabel = getLabel(KN_LABEL_DATE, 21, '#475569');
+    const snoX = x + 99;
     if (snoLabel.dataUrl) {
-      doc.addImage(snoLabel.dataUrl, 'PNG', rightStartX, y + 3.2, Math.min(20, 3.2 * snoLabel.aspect), 3.2);
+      doc.addImage(snoLabel.dataUrl, 'PNG', snoX, y + 3.1, Math.min(18, 3.0 * snoLabel.aspect), 3.0);
     }
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    const serialText = count > 1 ? `${receipt.serialNumber} (+${count - 1})` : receipt.serialNumber;
-    doc.text(serialText, rightStartX + 16, y + 5.9);
+    doc.setFontSize(6.8);
+    const serialText =
+      slip.billCount > 1
+        ? `${slip.serialLabel} (${slip.billCount})`
+        : slip.serialLabel;
+    doc.text(serialText, snoX + 14.5, y + 5.7, { maxWidth: 42 });
 
+    const dateLabelX = x + 159;
     if (dateLabel.dataUrl) {
-      doc.addImage(dateLabel.dataUrl, 'PNG', x + 160, y + 3.2, Math.min(14, 3.2 * dateLabel.aspect), 3.2);
+      doc.addImage(dateLabel.dataUrl, 'PNG', dateLabelX, y + 3.1, Math.min(12, 3.0 * dateLabel.aspect), 3.0);
     }
-    doc.text(receipt.receivedDate, x + 170.5, y + 5.9);
+    doc.setFontSize(7.0);
+    doc.text(slip.receivedDate, x + w - 3, y + 5.7, { align: 'right' });
 
     // Main horizontal columns
     const colNameX = x + 3;
@@ -539,42 +782,49 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     const lblSign = getLabel(KN_LABEL_SIGN, 20, '#64748b');
 
     if (lblName.dataUrl) {
-      doc.addImage(lblName.dataUrl, 'PNG', colNameX, y + 12, Math.min(60, 3.3 * lblName.aspect), 3.3);
+      doc.addImage(lblName.dataUrl, 'PNG', colNameX, y + 11.8, Math.min(60, 3.2 * lblName.aspect), 3.2);
     }
-    const hasNonAsciiName = /[^\x20-\x7E]/.test(receipt.insuredFullName);
+    const hasNonAsciiName = /[^\x20-\x7E]/.test(slip.insuredFullName);
     if (hasNonAsciiName) {
-      const nameImg = renderKannadaTextPng(receipt.insuredFullName, {
+      const nameImg = renderKannadaTextPng(slip.insuredFullName, {
         fontPx: 30,
         weight: '700',
         color: '#0f172a',
         maxWidthPx: 680,
       });
       if (nameImg.dataUrl) {
-        doc.addImage(nameImg.dataUrl, 'PNG', colNameX, y + 17.5, Math.min(68, 5.8 * nameImg.aspect), 5.8);
+        doc.addImage(nameImg.dataUrl, 'PNG', colNameX, y + 16.5, Math.min(68, 5.4 * nameImg.aspect), 5.4);
       }
     } else {
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9.5);
-      doc.text(receipt.insuredFullName.toUpperCase(), colNameX, y + 21.5, { maxWidth: 68 });
+      doc.setFontSize(9.2);
+      doc.text(slip.insuredFullName.toUpperCase(), colNameX, y + 20.8, { maxWidth: 68 });
+    }
+    if (slip.metaLine) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.4);
+      doc.setTextColor(100, 116, 139);
+      doc.text(slip.metaLine, colNameX, y + 26.8, { maxWidth: 68 });
+      doc.setTextColor(15, 23, 42);
     }
 
     if (lblIp.dataUrl) {
-      doc.addImage(lblIp.dataUrl, 'PNG', colIpX, y + 12, Math.min(38, 3.3 * lblIp.aspect), 3.3);
+      doc.addImage(lblIp.dataUrl, 'PNG', colIpX, y + 11.8, Math.min(38, 3.2 * lblIp.aspect), 3.2);
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
-    doc.text(receipt.insuredNumber, colIpX, y + 21.5);
+    doc.text(slip.insuredNumber, colIpX, y + 21.0, { maxWidth: 41 });
 
     if (lblAmt.dataUrl) {
-      doc.addImage(lblAmt.dataUrl, 'PNG', colAmtX, y + 12, Math.min(34, 3.3 * lblAmt.aspect), 3.3);
+      doc.addImage(lblAmt.dataUrl, 'PNG', colAmtX, y + 11.8, Math.min(34, 3.2 * lblAmt.aspect), 3.2);
     }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.5);
-    doc.text(`Rs. ${formatRs(amount)}`, colAmtX, y + 21.5);
+    doc.setFontSize(10.2);
+    doc.text(`Rs. ${formatRs(slip.amount)}`, colAmtX, y + 21.0);
 
     if (lblSign.dataUrl) {
-      doc.addImage(lblSign.dataUrl, 'PNG', colSignX + 8, y + 12, Math.min(12, 3.0 * lblSign.aspect), 3.0);
+      doc.addImage(lblSign.dataUrl, 'PNG', colSignX + 8, y + 11.8, Math.min(12, 3.0 * lblSign.aspect), 3.0);
     }
     doc.setDrawColor(148, 163, 184);
     if (typeof doc.setLineDashPattern === 'function') {
@@ -590,9 +840,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     doc: any,
     y: number,
-    receipt: CreatedClaimReceipt,
-    amount: number,
-    count: number,
+    slip: AckSlipEntry,
     logoDataUrl: string | null,
     pngCache: Map<string, { dataUrl: string; aspect: number }>
   ) => {
@@ -623,7 +871,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     }
     doc.line(x - 4, y + h, x + w + 4, y + h);
     if (y > PAGE_MARGIN_TOP_MM + 1) doc.line(x - 4, y, x + w + 4, y);
-    doc.line(x + halfW, y, x + halfW, y + h);
+    doc.line(x + halfW, y - 1.5, x + halfW, y + h + 1.5);
     if (typeof doc.setLineDashPattern === 'function') {
       doc.setLineDashPattern([], 0);
     }
@@ -634,7 +882,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
       doc.line(hx + 2.5, y + 7.5, hx + halfW - 2.5, y + 7.5);
 
       if (logoDataUrl) {
-        doc.addImage(logoDataUrl, 'PNG', hx + 2.5, y + 1.5, 4.8, 4.8);
+        doc.addImage(logoDataUrl, 'PNG', hx + 2.5, y + 1.4, 4.8, 4.8);
       }
       const dispImg = getLabel(KN_OFFICE_DISP, 22, '#0f172a');
       if (dispImg.dataUrl) {
@@ -643,65 +891,81 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
           'PNG',
           hx + (logoDataUrl ? 8.2 : 2.5),
           y + 2.2,
-          Math.min(54, 3.0 * dispImg.aspect),
-          3.0
+          Math.min(54, 2.9 * dispImg.aspect),
+          2.9
         );
       }
       const copyImg = getLabel(copyText, 20, '#334155');
       if (copyImg.dataUrl) {
-        const cw = Math.min(24, 2.9 * copyImg.aspect);
-        doc.addImage(copyImg.dataUrl, 'PNG', hx + halfW - cw - 2.5, y + 2.3, cw, 2.9);
+        const cw = Math.min(24, 2.8 * copyImg.aspect);
+        doc.addImage(copyImg.dataUrl, 'PNG', hx + halfW - cw - 2.5, y + 2.3, cw, 2.8);
       }
 
+      // Kannada Receipt No label (matches screen!) + date
+      const snoLbl = getLabel(KN_LABEL_BILL_NO, 19, '#475569');
+      if (snoLbl.dataUrl) {
+        doc.addImage(snoLbl.dataUrl, 'PNG', hx + 2.5, y + 9.0, Math.min(16, 2.6 * snoLbl.aspect), 2.6);
+      }
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.5);
-      const snoStr = count > 1 ? `${receipt.serialNumber} (+${count - 1})` : receipt.serialNumber;
-      doc.text(`S.No: ${snoStr}`, hx + 2.5, y + 11.4);
-      doc.text(receipt.receivedDate, hx + halfW - 2.5, y + 11.4, { align: 'right' });
+      doc.setFontSize(6.2);
+      const snoStr =
+        slip.billCount > 1
+          ? `${slip.serialLabel} (${slip.billCount})`
+          : slip.serialLabel;
+      doc.text(snoStr, hx + 16.5, y + 11.2, { maxWidth: 50 });
+      doc.text(slip.receivedDate, hx + halfW - 2.5, y + 11.2, { align: 'right' });
 
       const lblName = getLabel(KN_LABEL_IP_NAME, 19, '#64748b');
       const lblIp = getLabel(KN_LABEL_IP_NUMBER, 19, '#64748b');
       const lblAmt = getLabel(KN_LABEL_CLAIM_AMOUNT, 19, '#64748b');
 
+      // Fixed non-overlapping columns inside 95mm half width
       if (lblName.dataUrl) {
-        doc.addImage(lblName.dataUrl, 'PNG', hx + 2.5, y + 14.2, Math.min(34, 2.7 * lblName.aspect), 2.7);
+        doc.addImage(lblName.dataUrl, 'PNG', hx + 2.5, y + 13.8, Math.min(34, 2.6 * lblName.aspect), 2.6);
       }
-      const hasNonAsciiName = /[^\x20-\x7E]/.test(receipt.insuredFullName);
+      const hasNonAsciiName = /[^\x20-\x7E]/.test(slip.insuredFullName);
       if (hasNonAsciiName) {
-        const nameImg = renderKannadaTextPng(receipt.insuredFullName, {
-          fontPx: 26,
+        const nameImg = renderKannadaTextPng(slip.insuredFullName, {
+          fontPx: 25,
           weight: '700',
           color: '#0f172a',
-          maxWidthPx: 420,
+          maxWidthPx: 360,
         });
         if (nameImg.dataUrl) {
-          doc.addImage(nameImg.dataUrl, 'PNG', hx + 2.5, y + 17.5, Math.min(38, 4.4 * nameImg.aspect), 4.4);
+          doc.addImage(nameImg.dataUrl, 'PNG', hx + 2.5, y + 17.0, Math.min(36, 4.2 * nameImg.aspect), 4.2);
         }
       } else {
-        doc.setFontSize(7.5);
-        doc.text(receipt.insuredFullName.toUpperCase(), hx + 2.5, y + 21, { maxWidth: 42 });
+        doc.setFontSize(7.2);
+        doc.text(slip.insuredFullName.toUpperCase(), hx + 2.5, y + 20.6, { maxWidth: 36 });
       }
 
       if (lblIp.dataUrl) {
-        doc.addImage(lblIp.dataUrl, 'PNG', hx + 43, y + 14.2, Math.min(26, 2.7 * lblIp.aspect), 2.7);
+        doc.addImage(lblIp.dataUrl, 'PNG', hx + 42, y + 13.8, Math.min(25, 2.6 * lblIp.aspect), 2.6);
       }
-      doc.setFontSize(7.5);
-      doc.text(receipt.insuredNumber, hx + 43, y + 21);
+      doc.setFontSize(7.2);
+      doc.text(slip.insuredNumber, hx + 42, y + 20.6, { maxWidth: 28 });
 
       if (lblAmt.dataUrl) {
-        doc.addImage(lblAmt.dataUrl, 'PNG', hx + halfW - 22, y + 14.2, Math.min(20, 2.7 * lblAmt.aspect), 2.7);
+        doc.addImage(lblAmt.dataUrl, 'PNG', hx + halfW - 21, y + 13.8, Math.min(19, 2.6 * lblAmt.aspect), 2.6);
       }
-      doc.setFontSize(8.2);
-      doc.text(`Rs. ${formatRs(amount)}`, hx + halfW - 2.5, y + 21, { align: 'right' });
+      doc.setFontSize(8.0);
+      doc.text(`Rs. ${formatRs(slip.amount)}`, hx + halfW - 2.5, y + 20.6, { align: 'right' });
 
-      // Bottom signature line inside copy
+      // Meta line + bottom signature line inside copy
+      if (slip.metaLine) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(5.6);
+        doc.setTextColor(100, 116, 139);
+        doc.text(slip.metaLine, hx + 2.5, y + 28.0, { maxWidth: 46 });
+        doc.setTextColor(15, 23, 42);
+      }
       const signImg = getLabel(KN_LABEL_SIGN, 18, '#64748b');
       if (signImg.dataUrl) {
-        doc.addImage(signImg.dataUrl, 'PNG', hx + 2.5, y + 26.2, Math.min(10, 2.5 * signImg.aspect), 2.5);
+        doc.addImage(signImg.dataUrl, 'PNG', hx + 58, y + 26.0, Math.min(10, 2.4 * signImg.aspect), 2.4);
       }
       doc.setDrawColor(148, 163, 184);
-      doc.line(hx + 11, y + 28.5, hx + 36, y + 28.5);
+      doc.line(hx + 66, y + 28.4, hx + halfW - 2.5, y + 28.4);
     };
 
     drawHalf(x, KN_COPY_IP);
@@ -709,20 +973,25 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
   };
 
   const handleDownloadPdf = async () => {
+    if (printableSlips.length === 0) return;
+
     const ok = await confirmAction({
       tone: 'export',
-      title: `Download ${meta.title} PDF?`,
+      title: `Download PDF (${printableSlips.length} Slip${
+        printableSlips.length === 1 ? '' : 's'
+      })?`,
       message:
-        format === 'full_sheet'
-          ? 'Exports all 8 straight-cut strips onto one A4 PDF sheet.'
-          : `Exports the straight-cut strip onto A4 Row ${rowSlot} of ${ROWS_PER_A4}.`,
+        pages.length > 1
+          ? `Exports ${pages.length} A4 pages starting on Row ${effectiveStartRow}.`
+          : `Exports onto A4 Row${printableSlips.length > 1 ? 's' : ''} ${effectiveStartRow}${
+              printableSlips.length > 1
+                ? `–${effectiveStartRow + printableSlips.length - 1}`
+                : ''
+            } of ${ROWS_PER_A4}.`,
       details: [
         { label: 'Layout', value: meta.short },
-        ...(format !== 'full_sheet'
-          ? [{ label: 'A4 Position', value: `Row ${rowSlot} of ${ROWS_PER_A4}` }]
-          : []),
-        { label: 'S.No', value: first.serialNumber },
-        { label: 'Amount', value: `₹${formatRs(totalAmount)}` },
+        { label: 'Total Slips', value: `${printableSlips.length}` },
+        { label: 'Total Amount', value: `₹${formatRs(totalAmount)}` },
       ],
       confirmLabel: 'Download PDF',
     });
@@ -739,89 +1008,96 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
         loadImageAsDataUrl(OFFICE_INFO.logoPath),
       ]);
       const pngCache = new Map<string, { dataUrl: string; aspect: number }>();
-      const slug = first.serialNumber.replace(/[^a-zA-Z0-9_-]+/g, '-');
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
-      if (format === 'full_sheet') {
-        fullSheetRows.forEach((item, idx) => {
-          const y = PAGE_MARGIN_TOP_MM + idx * (STRIP_HEIGHT_MM + STRIP_GAP_MM);
-          drawStraightSingleOnPdf(
-            doc,
-            y,
-            item.receipt,
-            item.amount,
-            item.batchCount,
-            logoDataUrl,
-            pngCache
-          );
+      pages.forEach((page, pIdx) => {
+        if (pIdx > 0) doc.addPage('a4', 'portrait');
+        page.items.forEach((slip, itemIdx) => {
+          const rowIndex = page.offsetRow - 1 + itemIdx;
+          const y = PAGE_MARGIN_TOP_MM + rowIndex * (STRIP_HEIGHT_MM + STRIP_GAP_MM);
+          if (format === 'double_copy') {
+            drawDoubleCopyOnPdf(doc, y, slip, logoDataUrl, pngCache);
+          } else {
+            drawStraightSingleOnPdf(doc, y, slip, logoDataUrl, pngCache);
+          }
         });
-        doc.save(`esi-acknowledgement-a4-8strips-${slug}.pdf`);
-      } else {
-        const y =
-          PAGE_MARGIN_TOP_MM + (rowSlot - 1) * (STRIP_HEIGHT_MM + STRIP_GAP_MM);
-        if (format === 'double_copy') {
-          drawDoubleCopyOnPdf(doc, y, first, totalAmount, batchCount, logoDataUrl, pngCache);
-          doc.save(`esi-acknowledgement-a4-row${rowSlot}-2copy-${slug}.pdf`);
-        } else {
-          drawStraightSingleOnPdf(doc, y, first, totalAmount, batchCount, logoDataUrl, pngCache);
-          doc.save(`esi-acknowledgement-a4-row${rowSlot}-${slug}.pdf`);
-        }
-        advanceRowAfterOutput();
+      });
+
+      const firstSlug = (printableSlips[0]?.serialLabel || 'receipt')
+        .replace(/[^a-zA-Z0-9_-]+/g, '-')
+        .slice(0, 28);
+      const fileLabel =
+        printableSlips.length > 1
+          ? `esi-ack-${printableSlips.length}slips-${firstSlug}.pdf`
+          : `esi-ack-row${effectiveStartRow}-${firstSlug}.pdf`;
+      doc.save(fileLabel);
+
+      // Mark bills as printed and advance reuse row only on guaranteed PDF save
+      if (onSlipsOutput) {
+        onSlipsOutput(
+          activeReceipts.map((r) => r.id).filter((id): id is string => Boolean(id))
+        );
+      }
+      if (format !== 'full_sheet') {
+        advanceToNextFreeRow();
       }
     } finally {
       setDownloadingPdf(false);
     }
   };
 
-  // Exact vertical offset for printing at selected A4 row (1..8)
-  const topOffsetMm =
-    format === 'full_sheet' ? 0 : (rowSlot - 1) * (STRIP_HEIGHT_MM + STRIP_GAP_MM);
-
-  const printContent =
-    format === 'full_sheet' ? (
-      <div className="flex flex-col" style={{ gap: `${STRIP_GAP_MM}mm` }}>
-        {fullSheetRows.map((item, idx) => (
-          <SingleStraightStrip
-            key={item.key}
-            receipt={item.receipt}
-            amount={item.amount}
-            batchCount={item.batchCount}
-            showTopCut={idx > 0}
-          />
-        ))}
-      </div>
-    ) : (
-      <div style={{ paddingTop: `${topOffsetMm}mm` }}>
-        {format === 'double_copy' ? (
-          <DoubleCopyStrip
-            receipt={first}
-            amount={totalAmount}
-            batchCount={batchCount}
-            showTopCut={rowSlot > 1}
-          />
-        ) : (
-          <SingleStraightStrip
-            receipt={first}
-            amount={totalAmount}
-            batchCount={batchCount}
-            showTopCut={rowSlot > 1}
-          />
-        )}
-      </div>
-    );
+  // Multi-page isolated print portal
+  const printContent = (
+    <div>
+      {pages.map((page, pIdx) => {
+        const topOffsetMm = (page.offsetRow - 1) * (STRIP_HEIGHT_MM + STRIP_GAP_MM);
+        return (
+          <div
+            key={`ack-page-${page.pageIndex}`}
+            style={{
+              paddingTop: `${topOffsetMm}mm`,
+              pageBreakAfter: pIdx < pages.length - 1 ? 'always' : 'auto',
+              breakAfter: pIdx < pages.length - 1 ? 'page' : 'auto',
+            }}
+          >
+            <div className="flex flex-col" style={{ gap: `${STRIP_GAP_MM}mm` }}>
+              {page.items.map((slip, idx) =>
+                format === 'double_copy' ? (
+                  <DoubleCopyStrip
+                    key={slip.key}
+                    slip={slip}
+                    showTopCut={page.offsetRow > 1 || idx > 0}
+                  />
+                ) : (
+                  <SingleStraightStrip
+                    key={slip.key}
+                    slip={slip}
+                    showTopCut={page.offsetRow > 1 || idx > 0}
+                  />
+                )
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
     <>
       <div className="no-print fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-        <div className="bg-white border border-slate-200 rounded-xl max-w-2xl w-full overflow-hidden shadow-xl my-auto">
+        <div className="bg-white border border-slate-200 rounded-xl max-w-3xl w-full overflow-hidden shadow-xl my-auto">
           <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <h2 className="text-sm font-bold text-slate-900">
-                Acknowledgement Slip (Straight-Cut A4)
+                Acknowledgement Slip{printableSlips.length > 1 ? 's' : ''} (Straight-Cut A4)
               </h2>
               <p className="text-xs text-slate-500 truncate">
-                {meta.subtitle} · Bill {first.serialNumber}
-                {batchCount > 1 ? ` (+${batchCount - 1})` : ''} · ₹
+                {activeReceipts.length} bill{activeReceipts.length === 1 ? '' : 's'} →{' '}
+                <strong className="text-slate-700">
+                  {printableSlips.length} slip{printableSlips.length === 1 ? '' : 's'}
+                </strong>
+                {pages.length > 1 ? ` across ${pages.length} A4 pages` : ''} · ₹
                 {formatRs(totalAmount)}
               </p>
             </div>
@@ -835,8 +1111,9 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
             </button>
           </div>
 
-          {/* Layout Switcher */}
-          <div className="px-4 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-200 space-y-2.5">
+          {/* Layout + Smart Mode Controls */}
+          <div className="px-4 sm:px-5 py-3 bg-slate-50 border-b border-slate-200 space-y-2.5">
+            {/* Layout Switcher */}
             <div
               role="tablist"
               aria-label="Acknowledgement print layout"
@@ -865,96 +1142,233 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
               )}
             </div>
 
-            {/* A4 Sheet Reuse Row Selector (1–8) */}
-            {format !== 'full_sheet' && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-slate-600">
-                  A4 Reuse Row (feed same sheet 8 times):
-                </span>
-                <div className="flex items-center gap-1 flex-wrap">
-                  {Array.from({ length: ROWS_PER_A4 }, (_, i) => i + 1).map(
-                    (num) => (
+            {/* 2 Smart Modes when Multiple Bills Are Selected */}
+            {receipts.length > 1 && (
+              <div className="p-2 bg-white border border-slate-200 rounded-lg space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setBatchMode('separate')}
+                    className={`px-2.5 py-2 rounded-md border text-left transition-colors flex items-start gap-2 ${
+                      batchMode === 'separate'
+                        ? 'bg-teal-50 border-teal-600 text-teal-950'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <SplitSquareVertical className="w-4 h-4 shrink-0 mt-0.5 text-teal-700" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold leading-tight">
+                        Separate Slip per Bill
+                      </p>
+                      <p className="text-[10px] text-slate-500 leading-snug mt-0.5">
+                        Each ticked bill gets its own row with IP name, No., date &amp; amount.
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!ipStats.hasSameIp}
+                    onClick={() => setBatchMode('combine_same_ip')}
+                    className={`px-2.5 py-2 rounded-md border text-left transition-colors flex items-start gap-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+                      batchMode === 'combine_same_ip'
+                        ? 'bg-teal-50 border-teal-600 text-teal-950'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Layers className="w-4 h-4 shrink-0 mt-0.5 text-teal-700" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold leading-tight">
+                        Combine Same IP into 1 Slip
+                      </p>
+                      <p className="text-[10px] text-slate-500 leading-snug mt-0.5">
+                        {ipStats.hasSameIp
+                          ? `Merges matching IP bills (${ipStats.duplicateGroups} group${
+                              ipStats.duplicateGroups === 1 ? '' : 's'
+                            }) with total & bill numbers.`
+                          : 'Select 2+ bills from the same IP number to combine.'}
+                      </p>
+                    </div>
+                  </button>
+                </div>
+
+                {/* Quick toggle chips to include/exclude individual bills */}
+                <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-100">
+                  <span className="text-[10px] font-semibold text-slate-500 mr-1">
+                    Included:
+                  </span>
+                  {receipts.map((r, idx) => {
+                    const rKey = r.id || `${r.serialNumber}-${idx}`;
+                    const included = !excludedKeys.has(rKey);
+                    return (
                       <button
-                        key={num}
+                        key={rKey}
                         type="button"
-                        onClick={() => selectRowSlot(num)}
-                        aria-label={`Print on row ${num}`}
-                        className={`w-7 h-7 text-xs font-mono font-semibold rounded-md border transition-colors ${
-                          rowSlot === num
-                            ? 'bg-teal-700 text-white border-teal-700'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                        onClick={() => toggleReceiptIncluded(rKey)}
+                        className={`px-2 py-0.5 text-[10px] font-mono rounded-full border inline-flex items-center gap-1 transition-colors ${
+                          included
+                            ? 'bg-teal-50 border-teal-300 text-teal-900'
+                            : 'bg-slate-100 border-slate-200 text-slate-400 line-through'
                         }`}
                       >
-                        {num}
+                        {included && <Check className="w-2.5 h-2.5" />}
+                        <span>
+                          {r.serialNumber} · ₹{formatRs(r.claimedAmount)}
+                        </span>
                       </button>
-                    )
-                  )}
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            {lastPrintedRow !== null && format !== 'full_sheet' && (
+            {/* A4 Sheet Reuse Starting Row Selector (1–8) */}
+            {format !== 'full_sheet' && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-slate-600">
+                  {printableSlips.length > 1
+                    ? 'Starting A4 Row (auto-fills downward):'
+                    : 'A4 Reuse Row (feed same sheet 8 times):'}
+                </span>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {Array.from({ length: ROWS_PER_A4 }, (_, i) => i + 1).map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => selectRowSlot(num)}
+                      aria-label={`Start on row ${num}`}
+                      className={`w-7 h-7 text-xs font-mono font-semibold rounded-md border transition-colors ${
+                        rowSlot === num
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : firstPageUsedRows.has(num)
+                            ? 'bg-teal-50 text-teal-800 border-teal-300'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {lastAdvancedFrom !== null && format !== 'full_sheet' && (
               <p className="text-[11px] text-emerald-700 font-medium">
-                Sent Row {lastPrintedRow}. Next slot is ready on Row {rowSlot} (tap
-                Row 1 if cutting from the top or using a fresh sheet).
+                PDF saved from Row {lastAdvancedFrom}. Next free slot is set to Row{' '}
+                {rowSlot}.
               </p>
+            )}
+
+            {printNotice && (
+              <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-900">
+                <div className="flex items-start gap-1.5 min-w-0 flex-1">
+                  <AlertCircle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                  <span>
+                    If the print window didn&apos;t open inside this preview or mobile
+                    browser, click <strong>Download PDF</strong>. When finished printing,
+                    you can advance the saved row slot.
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onSlipsOutput) {
+                        onSlipsOutput(
+                          activeReceipts
+                            .map((r) => r.id)
+                            .filter((id): id is string => Boolean(id))
+                        );
+                      }
+                      if (format !== 'full_sheet') {
+                        advanceToNextFreeRow();
+                      }
+                      setPrintNotice(false);
+                    }}
+                    className="px-2 py-1 text-[11px] font-semibold text-amber-950 bg-white border border-amber-300 rounded hover:bg-amber-100"
+                  >
+                    {format !== 'full_sheet'
+                      ? `Mark Printed & Move to Row ${nextFreeRowAfterCurrent}`
+                      : 'Mark Printed'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadPdf()}
+                    className="px-2 py-1 text-[11px] font-semibold text-white bg-amber-700 rounded hover:bg-amber-800"
+                  >
+                    Download PDF
+                  </button>
+                </div>
+              </div>
             )}
           </div>
 
           {/* Crisp Live Preview */}
-          <div className="p-4 bg-slate-100 flex flex-col items-center gap-3 overflow-x-auto">
-            {format === 'single_strip' && (
-              <div className="shadow-sm bg-white p-1 rounded">
-                <SingleStraightStrip
-                  receipt={first}
-                  amount={totalAmount}
-                  batchCount={batchCount}
-                  showTopCut={rowSlot > 1}
-                />
-              </div>
-            )}
-
-            {format === 'double_copy' && (
-              <div className="shadow-sm bg-white p-1 rounded">
-                <DoubleCopyStrip
-                  receipt={first}
-                  amount={totalAmount}
-                  batchCount={batchCount}
-                  showTopCut={rowSlot > 1}
-                />
-              </div>
-            )}
+          <div className="p-4 bg-slate-100 flex flex-col items-center gap-3 overflow-x-auto max-h-[50vh]">
+            <div className="space-y-1.5">
+              {printableSlips.slice(0, 4).map((slip, idx) => (
+                <div key={`prev-${slip.key}`} className="shadow-sm bg-white p-1 rounded">
+                  {format === 'double_copy' ? (
+                    <DoubleCopyStrip
+                      slip={slip}
+                      showTopCut={effectiveStartRow > 1 || idx > 0}
+                    />
+                  ) : (
+                    <SingleStraightStrip
+                      slip={slip}
+                      showTopCut={effectiveStartRow > 1 || idx > 0}
+                    />
+                  )}
+                </div>
+              ))}
+              {printableSlips.length > 4 && (
+                <p className="text-[11px] font-medium text-slate-600 text-center pt-1">
+                  + {printableSlips.length - 4} more slip
+                  {printableSlips.length - 4 === 1 ? '' : 's'} included in print &amp; PDF
+                </p>
+              )}
+            </div>
 
             {/* Mini A4 Page Position Map */}
-            <div className="w-full max-w-[160px] bg-white border border-slate-300 rounded-sm p-1.5 shadow-2xs space-y-[3px]">
+            <div className="w-full max-w-[175px] bg-white border border-slate-300 rounded-sm p-1.5 shadow-2xs space-y-[3px]">
               {Array.from({ length: ROWS_PER_A4 }, (_, idx) => {
                 const num = idx + 1;
-                const isTarget = format === 'full_sheet' || num === rowSlot;
+                const isTarget = firstPageUsedRows.has(num);
+                const page1Slip =
+                  isTarget && pages[0]
+                    ? pages[0].items[num - pages[0].offsetRow]
+                    : null;
                 return (
                   <button
                     key={num}
                     type="button"
                     disabled={format === 'full_sheet'}
                     onClick={() => selectRowSlot(num)}
-                    className={`w-full h-3 rounded-[2px] border border-dashed text-[8px] font-mono leading-none flex items-center justify-center transition-colors ${
+                    className={`w-full h-3.5 rounded-[2px] border border-dashed text-[7.5px] font-mono leading-none flex items-center justify-center px-1 truncate transition-colors ${
                       isTarget
                         ? 'bg-teal-100 border-teal-600 text-teal-900 font-bold'
                         : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100'
                     }`}
                   >
-                    {format === 'full_sheet'
-                      ? num
-                      : isTarget
-                        ? `Row ${num} ✂`
-                        : ''}
+                    {page1Slip
+                      ? `R${num}: ${page1Slip.serialLabel}`
+                      : `R${num} (blank)`}
                   </button>
                 );
               })}
             </div>
             <p className="text-[11px] text-slate-500 text-center">
-              {format === 'full_sheet'
-                ? 'All 8 rows print with straight dashed cut lines across one A4 sheet.'
-                : `One straight horizontal cut on Row ${rowSlot} — remaining A4 sheet stays a clean rectangle to reuse.`}
+              {pages.length > 1
+                ? `Page 1 shown above — continues cleanly onto ${pages.length} A4 pages.`
+                : format === 'full_sheet' && builtSlips.length > 1
+                  ? `Prints only your ${builtSlips.length} selected slip${
+                      builtSlips.length === 1 ? '' : 's'
+                    } — unused rows stay blank to reuse.`
+                  : format === 'full_sheet'
+                    ? 'Prints 8 copies filling one A4 sheet with straight dashed cut lines.'
+                    : `Straight horizontal cut line${
+                        printableSlips.length > 1 ? 's' : ''
+                      } — remaining A4 sheet stays clean to reuse.`}
             </p>
           </div>
 
@@ -968,20 +1382,27 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
             </button>
             <button
               type="button"
-              disabled={downloadingPdf}
+              disabled={downloadingPdf || printableSlips.length === 0}
               onClick={() => void handleDownloadPdf()}
-              className="px-3.5 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"
+              className="px-3.5 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>{downloadingPdf ? 'Saving...' : 'Download PDF'}</span>
+              <span>
+                {downloadingPdf
+                  ? 'Saving...'
+                  : `Download PDF (${printableSlips.length})`}
+              </span>
             </button>
             <button
               type="button"
+              disabled={printableSlips.length === 0}
               onClick={() => void handlePrint()}
-              className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
+              className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5 disabled:opacity-60"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>{meta.printLabel}</span>
+              <span>
+                {meta.printLabel} ({printableSlips.length})
+              </span>
             </button>
           </div>
         </div>

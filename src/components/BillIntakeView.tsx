@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   FileText,
   Landmark,
   Lock,
@@ -144,6 +145,21 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const [ackReceipts, setAckReceipts] = useState<CreatedClaimReceipt[] | null>(
     null
   );
+  const [selectedAckIds, setSelectedAckIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [printedAckIds, setPrintedAckIds] = useState<Set<string>>(() => {
+    try {
+      const raw = window.localStorage.getItem('ack_printed_ids_v1');
+      if (!raw) return new Set();
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr)
+        ? new Set(arr.filter((v): v is string => typeof v === 'string'))
+        : new Set();
+    } catch {
+      return new Set();
+    }
+  });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -641,12 +657,32 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     return c.receivedByUid === actor.uid || isReviewerRole(actor.role);
   };
 
+  const toClaimReceipt = (c: ReimbursementClaim): CreatedClaimReceipt => ({
+    id: c.id,
+    serialNumber: c.serialNumber,
+    receivedDate: c.receivedDate,
+    insuredFullName: c.insuredFullName,
+    insuredNumber: c.insuredNumber,
+    mobileNumber: c.mobileNumber,
+    patientRelation: (c.patientRelation as PatientRelation) || 'Self',
+    billType: (c.billType as BillType) || 'Medicine',
+    claimedAmount: c.claimedAmount,
+    receivedByUsername: c.receivedByUsername,
+    receivedByName: c.receivedByName,
+  });
+
   const handleDeleteWrongBill = async (c: ReimbursementClaim) => {
     setError(null);
     setDeletingId(c.id);
     try {
       await deleteReimbursementClaim(c.id);
       setConfirmDeleteId(null);
+      setSelectedAckIds((prev) => {
+        if (!prev.has(c.id)) return prev;
+        const next = new Set(prev);
+        next.delete(c.id);
+        return next;
+      });
       onClaimDeleted();
     } catch (err) {
       setError(
@@ -658,21 +694,65 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   };
 
   const openReceiptForClaim = (c: ReimbursementClaim) => {
-    setAckReceipts([
-      {
-        id: c.id,
-        serialNumber: c.serialNumber,
-        receivedDate: c.receivedDate,
-        insuredFullName: c.insuredFullName,
-        insuredNumber: c.insuredNumber,
-        mobileNumber: c.mobileNumber,
-        patientRelation: (c.patientRelation as PatientRelation) || 'Self',
-        billType: (c.billType as BillType) || 'Medicine',
-        claimedAmount: c.claimedAmount,
-        receivedByUsername: c.receivedByUsername,
-        receivedByName: c.receivedByName,
-      },
-    ]);
+    setAckReceipts([toClaimReceipt(c)]);
+  };
+
+  const toggleAckSelection = (claimId: string) => {
+    setSelectedAckIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(claimId)) {
+        next.delete(claimId);
+      } else {
+        next.add(claimId);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAllIds = (ids: string[]) => {
+    if (ids.length === 0) return;
+    setSelectedAckIds((prev) => {
+      const allSelected = ids.every((id) => prev.has(id));
+      const next = new Set(prev);
+      if (allSelected) {
+        ids.forEach((id) => next.delete(id));
+      } else {
+        ids.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
+
+  const selectedAckClaims = useMemo(() => {
+    if (selectedAckIds.size === 0) return [];
+    const seen = new Set<string>();
+    const list: ReimbursementClaim[] = [];
+    for (const c of [...pendingIntakeClaims, ...filteredObjectedClaims]) {
+      if (selectedAckIds.has(c.id) && !seen.has(c.id)) {
+        seen.add(c.id);
+        list.push(c);
+      }
+    }
+    return list;
+  }, [selectedAckIds, pendingIntakeClaims, filteredObjectedClaims]);
+
+  const selectedAckTotal = useMemo(
+    () => selectedAckClaims.reduce((sum, c) => sum + (Number(c.claimedAmount) || 0), 0),
+    [selectedAckClaims]
+  );
+
+  const selectedAckHasSameIp = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of selectedAckClaims) {
+      const k = (c.insuredNumber || '').trim().toUpperCase().replace(/\s+/g, '');
+      if (k) counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    return Array.from(counts.values()).some((n) => n > 1);
+  }, [selectedAckClaims]);
+
+  const openSelectedAcknowledgements = () => {
+    if (selectedAckClaims.length === 0) return;
+    setAckReceipts(selectedAckClaims.map(toClaimReceipt));
   };
 
   return (
@@ -1279,6 +1359,41 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           </div>
         )}
 
+        {selectedAckClaims.length > 0 && (
+          <div className="mx-3.5 sm:mx-5 mt-3 px-3 py-2 bg-teal-50 border border-teal-200 rounded-lg flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs text-teal-950 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <strong className="font-bold">
+                {selectedAckClaims.length} Selected
+              </strong>
+              <span className="font-mono font-semibold text-teal-800">
+                ₹{formatRs(selectedAckTotal)}
+              </span>
+              {selectedAckHasSameIp && (
+                <span className="text-[11px] text-teal-700 font-medium">
+                  · Matching IP found (can combine into 1 slip)
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedAckIds(new Set())}
+                className="px-2.5 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={openSelectedAcknowledgements}
+                className="px-3 py-1 text-[11px] font-semibold text-white bg-teal-700 rounded-md hover:bg-teal-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Acknowledgements ({selectedAckClaims.length})</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {pendingIntakeClaims.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-500">
             {existingClaims.length === 0
@@ -1290,6 +1405,24 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                  <th className="py-2.5 pl-3 pr-1 w-9">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all visible received bills for acknowledgement"
+                      checked={
+                        pendingIntakeClaims.slice(0, 50).length > 0 &&
+                        pendingIntakeClaims
+                          .slice(0, 50)
+                          .every((item) => selectedAckIds.has(item.id))
+                      }
+                      onChange={() =>
+                        toggleSelectAllIds(
+                          pendingIntakeClaims.slice(0, 50).map((item) => item.id)
+                        )
+                      }
+                      className="w-3.5 h-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600 cursor-pointer align-middle"
+                    />
+                  </th>
                   <th className="py-2.5 px-3">S.No</th>
                   <th className="py-2.5 px-3">Date</th>
                   <th className="py-2.5 px-3">Insured Person (IP)</th>
@@ -1306,6 +1439,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                   const allowDelete = canDeleteClaim(c);
                   const isConfirming = confirmDeleteId === c.id;
                   const isDeleting = deletingId === c.id;
+                  const isSelected = selectedAckIds.has(c.id);
                   const canSendCasework =
                     c.status === 'received' &&
                     (c.receivedByUid === actor.uid ||
@@ -1315,8 +1449,22 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                     <tr
                       key={c.id}
                       onClick={() => onOpenClaim(c.id)}
-                      className="hover:bg-slate-50 cursor-pointer transition-colors"
+                      className={`hover:bg-slate-50 cursor-pointer transition-colors ${
+                        isSelected ? 'bg-teal-50/50' : ''
+                      }`}
                     >
+                      <td
+                        className="py-2.5 pl-3 pr-1 w-9"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`Select bill ${c.serialNumber}`}
+                          checked={isSelected}
+                          onChange={() => toggleAckSelection(c.id)}
+                          className="w-3.5 h-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600 cursor-pointer align-middle"
+                        />
+                      </td>
                       <td className="py-2.5 px-3 font-mono font-semibold text-teal-800 whitespace-nowrap">
                         {c.serialNumber}
                       </td>
@@ -1417,11 +1565,23 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openReceiptForClaim(c)}
-                            title="Print Acknowledgement Receipt"
-                            className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-100 inline-flex items-center gap-1"
+                            title={
+                              printedAckIds.has(c.id)
+                                ? 'Acknowledgement already printed — click to reprint'
+                                : 'Print Acknowledgement Receipt'
+                            }
+                            className={`px-2 py-1 text-[11px] font-medium rounded border inline-flex items-center gap-1 ${
+                              printedAckIds.has(c.id)
+                                ? 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
+                                : 'text-slate-700 bg-white border-slate-200 hover:bg-slate-100'
+                            }`}
                           >
-                            <Printer className="w-3 h-3" />
-                            <span>Slip</span>
+                            {printedAckIds.has(c.id) ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <Printer className="w-3 h-3" />
+                            )}
+                            <span>{printedAckIds.has(c.id) ? 'Printed' : 'Slip'}</span>
                           </button>
 
                           {allowDelete ? (
@@ -1537,6 +1697,24 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-medium">
+                  <th className="py-2.5 pl-3 pr-1 w-9">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all objection bills for acknowledgement"
+                      checked={
+                        filteredObjectedClaims.length > 0 &&
+                        filteredObjectedClaims.every((item) =>
+                          selectedAckIds.has(item.id)
+                        )
+                      }
+                      onChange={() =>
+                        toggleSelectAllIds(
+                          filteredObjectedClaims.map((item) => item.id)
+                        )
+                      }
+                      className="w-3.5 h-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600 cursor-pointer align-middle"
+                    />
+                  </th>
                   <th className="py-2.5 px-3 whitespace-nowrap">S.No / Date</th>
                   <th className="py-2.5 px-3">Insured Person (IP)</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">IP Number</th>
@@ -1566,13 +1744,28 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                   const allowDelete = canDeleteClaim(c);
                   const isConfirming = confirmDeleteId === c.id;
                   const isDeleting = deletingId === c.id;
+                  const isSelected = selectedAckIds.has(c.id);
 
                   return (
                     <tr
                       key={`obj-${c.id}`}
                       onClick={() => onOpenClaim(c.id)}
-                      className="hover:bg-rose-50/40 cursor-pointer transition-colors"
+                      className={`hover:bg-rose-50/40 cursor-pointer transition-colors ${
+                        isSelected ? 'bg-teal-50/50' : ''
+                      }`}
                     >
+                      <td
+                        className="py-2.5 pl-3 pr-1 w-9"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`Select objection bill ${c.serialNumber}`}
+                          checked={isSelected}
+                          onChange={() => toggleAckSelection(c.id)}
+                          className="w-3.5 h-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600 cursor-pointer align-middle"
+                        />
+                      </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <div className="font-mono font-semibold text-rose-800">
                           {c.serialNumber}
@@ -1643,11 +1836,23 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openReceiptForClaim(c)}
-                            title="Print Acknowledgement Receipt"
-                            className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-100 inline-flex items-center gap-1"
+                            title={
+                              printedAckIds.has(c.id)
+                                ? 'Acknowledgement already printed — click to reprint'
+                                : 'Print Acknowledgement Receipt'
+                            }
+                            className={`px-2 py-1 text-[11px] font-medium rounded border inline-flex items-center gap-1 ${
+                              printedAckIds.has(c.id)
+                                ? 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
+                                : 'text-slate-700 bg-white border-slate-200 hover:bg-slate-100'
+                            }`}
                           >
-                            <Printer className="w-3 h-3" />
-                            <span>Slip</span>
+                            {printedAckIds.has(c.id) ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <Printer className="w-3 h-3" />
+                            )}
+                            <span>{printedAckIds.has(c.id) ? 'Printed' : 'Slip'}</span>
                           </button>
                           {allowDelete &&
                             (isConfirming ? (
@@ -1696,6 +1901,22 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         <AcknowledgementModal
           receipts={ackReceipts}
           onClose={() => setAckReceipts(null)}
+          onSlipsOutput={(ids) => {
+            if (ids.length === 0) return;
+            setPrintedAckIds((prev) => {
+              const next = new Set(prev);
+              ids.forEach((id) => next.add(id));
+              try {
+                window.localStorage.setItem(
+                  'ack_printed_ids_v1',
+                  JSON.stringify(Array.from(next).slice(-1000))
+                );
+              } catch {
+                // Ignore storage errors
+              }
+              return next;
+            });
+          }}
         />
       )}
 
