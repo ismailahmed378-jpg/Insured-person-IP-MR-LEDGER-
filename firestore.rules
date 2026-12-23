@@ -1018,9 +1018,55 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPublicStatusSetting(data) {
+      return data.keys().hasAll([
+          'enabled', 'updatedByUid', 'updatedByUsername', 'updatedAtIso', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'enabled', 'publicQrBaseUrl', 'updatedByUid', 'updatedByUsername', 'updatedAtIso', 'updatedAt'
+        ]) &&
+        data.enabled is bool &&
+        (!('publicQrBaseUrl' in data) || (
+          data.publicQrBaseUrl is string &&
+          data.publicQrBaseUrl.size() <= 200 &&
+          data.publicQrBaseUrl.matches('^(https?://.*)?$')
+        )) &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUsername is string && data.updatedByUsername.size() >= 2 && data.updatedByUsername.size() <= 40 &&
+        data.updatedAtIso is string && data.updatedAtIso.size() <= 40 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isPublicBillStatusEnabled() {
+      return !exists(/databases/$(database)/documents/appSettings/publicStatus) ||
+        get(/databases/$(database)/documents/appSettings/publicStatus).data.enabled == true;
+    }
+
+    match /appSettings/{settingId} {
+      // Single non-PII feature flag doc readable by visitors; only admins may toggle it or set office QR URL
+      allow get: if settingId == 'publicStatus';
+      allow list: if false;
+      allow create: if isVerified() &&
+        settingId == 'publicStatus' &&
+        isValidPublicStatusSetting(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        settingId == 'publicStatus' &&
+        isValidPublicStatusSetting(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'publicQrBaseUrl', 'updatedByUid', 'updatedByUsername', 'updatedAtIso', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
     match /publicBillStatus/{lookupId} {
-      // Exact 2-factor SHA-256 hash lookup only; listing/scraping is completely blocked
-      allow get: if isValidPublicStatusId(lookupId);
+      // Exact 3-factor SHA-256 hash lookup only; listing/scraping blocked AND gated by Admin ON/OFF switch
+      allow get: if isValidPublicStatusId(lookupId) && isPublicBillStatusEnabled();
       allow list: if false;
       allow create: if isVerified() &&
         isValidPublicStatusId(lookupId) &&

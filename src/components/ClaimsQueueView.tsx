@@ -8,6 +8,8 @@ import {
   ClipboardCheck,
   FilePlus2,
   Landmark,
+  Power,
+  PowerOff,
   QrCode,
   RefreshCw,
   RotateCcw,
@@ -16,7 +18,11 @@ import { useNudi } from '../contexts/NudiContext';
 import { useLiveCalendar } from '../hooks/useLiveCalendar';
 import { fetchDcBills } from '../services/dcBillService';
 import { fetchPaymentPrints } from '../services/paymentPrintService';
-import { syncAllClaimsToPublicStatus } from '../services/publicBillStatusService';
+import {
+  fetchPublicStatusSettings,
+  setPublicStatusEnabled,
+  syncAllClaimsToPublicStatus,
+} from '../services/publicBillStatusService';
 import {
   DcBillRecord,
   formatRs,
@@ -38,7 +44,11 @@ import {
   PipelineStage,
   toPaise,
 } from '../utils/ledgerStore';
-import { QrLinkSettingsModal } from './AcknowledgementModal';
+import {
+  ACK_PUBLIC_URL_STORAGE_KEY,
+  normalizeBaseUrl,
+  QrLinkSettingsModal,
+} from './AcknowledgementModal';
 import { OfficeLetterhead } from './OfficeLetterhead';
 
 export type DashboardNavTarget =
@@ -100,12 +110,76 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   const [paymentPrints, setPaymentPrints] = useState<PaymentPrintRecord[]>([]);
   const [syncingStatus, setSyncingStatus] = useState(false);
   const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
+  const [syncStatusTone, setSyncStatusTone] = useState<'ok' | 'warn'>('ok');
   const [showQrLinkModal, setShowQrLinkModal] = useState(false);
+  const [publicStatusEnabled, setPublicStatusEnabledState] = useState<boolean>(true);
+  const [togglingPublicStatus, setTogglingPublicStatus] = useState(false);
+  const isAdmin = hasAdminAccess(actor);
+
+  useEffect(() => {
+    if (!canVerifier && !isAdmin) return;
+    let active = true;
+    void fetchPublicStatusSettings()
+      .then((settings) => {
+        if (!active) return;
+        setPublicStatusEnabledState(settings.enabled);
+        if (settings.publicQrBaseUrl) {
+          const normalized = normalizeBaseUrl(settings.publicQrBaseUrl);
+          if (normalized) {
+            try {
+              window.localStorage.setItem(ACK_PUBLIC_URL_STORAGE_KEY, normalized);
+            } catch {
+              // Ignore storage errors
+            }
+          }
+        }
+      })
+      .catch(() => {
+        // Leave default true on transient read error
+      });
+    return () => {
+      active = false;
+    };
+  }, [canVerifier, isAdmin]);
+
+  const handleTogglePublicStatus = async () => {
+    if (!isAdmin || togglingPublicStatus) return;
+    const next = !publicStatusEnabled;
+    setTogglingPublicStatus(true);
+    setSyncStatusMessage(null);
+    try {
+      await setPublicStatusEnabled(next, {
+        uid: actor.uid,
+        username: actor.username,
+      });
+      setPublicStatusEnabledState(next);
+      setSyncStatusTone(next ? 'ok' : 'warn');
+      setSyncStatusMessage(
+        next
+          ? isKn
+            ? 'ಸಾರ್ವಜನಿಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಸೇವೆಯನ್ನು ಆನ್ (ON) ಮಾಡಲಾಗಿದೆ.'
+            : 'Public Bill Status Check is now ON — QR codes and lookups are live.'
+          : isKn
+            ? 'ಸಾರ್ವಜನಿಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಸೇವೆಯನ್ನು ಆಫ್ (OFF) ಮಾಡಲಾಗಿದೆ. ಯಾವುದೇ ಬಿಲ್ ಡೇಟಾ ಅಳಿಸಲಾಗಿಲ್ಲ.'
+            : 'Public Bill Status Check is now OFF — visitors see a paused notice. No bill data was deleted.'
+      );
+    } catch {
+      setSyncStatusTone('warn');
+      setSyncStatusMessage(
+        isKn
+          ? 'ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಬದಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಆಡಳಿತಾಧಿಕಾರಿ ಅನುಮತಿ ಪರಿಶೀಲಿಸಿ.'
+          : 'Unable to update Public Bill Status setting right now.'
+      );
+    } finally {
+      setTogglingPublicStatus(false);
+    }
+  };
 
   const handleSyncStatusTracker = async () => {
     if (syncingStatus || claims.length === 0) return;
     setSyncingStatus(true);
     setSyncStatusMessage(null);
+    setSyncStatusTone('ok');
     try {
       const extraMap: Record<string, { dcBillNumber?: string }> = {};
       for (const b of dcBills) {
@@ -473,7 +547,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               </span>
             </button>
           )}
-          {(canVerifier || hasAdminAccess(actor)) && (
+          {(canVerifier || isAdmin) && (
             <button
               type="button"
               onClick={() => setShowQrLinkModal(true)}
@@ -484,20 +558,75 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               <span>{isKn ? 'QR ಲಿಂಕ್' : 'QR Link'}</span>
             </button>
           )}
+          {isAdmin && (
+            <button
+              type="button"
+              disabled={togglingPublicStatus}
+              onClick={() => void handleTogglePublicStatus()}
+              title={
+                publicStatusEnabled
+                  ? 'Turn OFF public QR / bill status lookup immediately'
+                  : 'Turn ON public QR / bill status lookup'
+              }
+              className={`shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap border disabled:opacity-60 ${
+                publicStatusEnabled
+                  ? 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
+                  : 'text-rose-800 bg-rose-50 border-rose-200 hover:bg-rose-100'
+              }`}
+            >
+              {publicStatusEnabled ? (
+                <Power className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <PowerOff className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>
+                {togglingPublicStatus
+                  ? isKn
+                    ? 'ಬದಲಿಸುತ್ತಿದೆ...'
+                    : 'Updating...'
+                  : publicStatusEnabled
+                    ? isKn
+                      ? 'ಸ್ಥಿತಿ: ಆನ್'
+                      : 'Status: ON'
+                    : isKn
+                      ? 'ಸ್ಥಿತಿ: ಆಫ್'
+                      : 'Status: OFF'}
+              </span>
+            </button>
+          )}
+          {!isAdmin && canVerifier && !publicStatusEnabled && (
+            <span className="shrink-0 px-2.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap text-rose-800 bg-rose-50 border border-rose-200">
+              <PowerOff className="w-3.5 h-3.5 shrink-0" />
+              <span>{isKn ? 'ಸ್ಥಿತಿ: ಆಫ್' : 'Status: OFF'}</span>
+            </span>
+          )}
         </div>
       )}
 
       {showQrLinkModal && (
-        <QrLinkSettingsModal onClose={() => setShowQrLinkModal(false)} />
+        <QrLinkSettingsModal
+          actor={actor}
+          onClose={() => setShowQrLinkModal(false)}
+        />
       )}
 
       {syncStatusMessage && (
-        <div className="px-3.5 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-800 flex items-center justify-between gap-2">
+        <div
+          className={`px-3.5 py-2 border rounded-lg text-xs font-medium flex items-center justify-between gap-2 ${
+            syncStatusTone === 'warn'
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
           <span>{syncStatusMessage}</span>
           <button
             type="button"
             onClick={() => setSyncStatusMessage(null)}
-            className="text-emerald-700 hover:text-emerald-900 font-bold text-xs"
+            className={`font-bold text-xs ${
+              syncStatusTone === 'warn'
+                ? 'text-amber-800 hover:text-amber-950'
+                : 'text-emerald-700 hover:text-emerald-900'
+            }`}
           >
             ✕
           </button>

@@ -13,8 +13,17 @@ import {
 import QRCode from 'qrcode';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { CreatedClaimReceipt } from '../services/claimsService';
-import { encodeSerialsForQr } from '../services/publicBillStatusService';
-import { formatRs, OFFICE_INFO } from '../types/claims';
+import {
+  encodeSerialsForQr,
+  fetchPublicStatusSettings,
+  setPublicQrBaseUrl,
+} from '../services/publicBillStatusService';
+import {
+  formatRs,
+  hasAdminAccess,
+  OFFICE_INFO,
+  StaffPublic,
+} from '../types/claims';
 import { buildPrintPageStyle } from '../utils/printLayout';
 
 interface AcknowledgementModalProps {
@@ -644,6 +653,30 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
   const [editingQrUrl, setEditingQrUrl] = useState(false);
   const [qrUrlDraft, setQrUrlDraft] = useState(loadSavedPublicBaseUrl);
   const [qrUrlError, setQrUrlError] = useState<string | null>(null);
+
+  // Sync office-wide separate QR web URL from Firestore when available
+  useEffect(() => {
+    let active = true;
+    void fetchPublicStatusSettings()
+      .then((settings) => {
+        if (!active || !settings.publicQrBaseUrl) return;
+        const normalized = normalizeBaseUrl(settings.publicQrBaseUrl);
+        if (!normalized) return;
+        setPublicBaseUrl(normalized);
+        setQrUrlDraft(normalized);
+        try {
+          window.localStorage.setItem(ACK_PUBLIC_URL_STORAGE_KEY, normalized);
+        } catch {
+          // Ignore storage errors
+        }
+      })
+      .catch(() => {
+        // Keep local/default URL on transient read failure
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Detect whether selected receipts share any duplicate IP number
   const ipStats = useMemo(() => {
@@ -1752,47 +1785,106 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 };
 
 interface QrLinkSettingsModalProps {
+  actor?: StaffPublic;
   onClose: () => void;
 }
 
 export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
+  actor,
   onClose,
 }) => {
+  const isAdmin = Boolean(actor && hasAdminAccess(actor));
   const [currentUrl, setCurrentUrl] = useState<string>(loadSavedPublicBaseUrl);
   const [draft, setDraft] = useState<string>(loadSavedPublicBaseUrl);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedOk, setSavedOk] = useState(false);
+  const [savedScope, setSavedScope] = useState<'office' | 'browser' | null>(null);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    void fetchPublicStatusSettings()
+      .then((settings) => {
+        if (!active || !settings.publicQrBaseUrl) return;
+        const normalized = normalizeBaseUrl(settings.publicQrBaseUrl);
+        if (!normalized) return;
+        setCurrentUrl(normalized);
+        setDraft(normalized);
+        try {
+          window.localStorage.setItem(ACK_PUBLIC_URL_STORAGE_KEY, normalized);
+        } catch {
+          // Ignore storage errors
+        }
+      })
+      .catch(() => {
+        // Keep local value
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const normalized = normalizeBaseUrl(draft);
     if (!normalized) {
-      setError('Enter a valid web address (e.g. https://your-app.run.app).');
-      setSavedOk(false);
+      setError('Enter a valid web address (e.g. https://status.your-office.in).');
+      setSavedScope(null);
       return;
     }
     setError(null);
-    setCurrentUrl(normalized);
-    setDraft(normalized);
+    setSaving(true);
     try {
-      window.localStorage.setItem(ACK_PUBLIC_URL_STORAGE_KEY, normalized);
+      try {
+        window.localStorage.setItem(ACK_PUBLIC_URL_STORAGE_KEY, normalized);
+      } catch {
+        // Ignore storage errors
+      }
+      if (isAdmin && actor) {
+        await setPublicQrBaseUrl(normalized, {
+          uid: actor.uid,
+          username: actor.username,
+        });
+        setSavedScope('office');
+      } else {
+        setSavedScope('browser');
+      }
+      setCurrentUrl(normalized);
+      setDraft(normalized);
     } catch {
-      // Ignore storage errors
+      setError('Unable to save QR link centrally. Please try again.');
+      setSavedScope(null);
+    } finally {
+      setSaving(false);
     }
-    setSavedOk(true);
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
     const def = getDefaultPublicBaseUrl();
     setError(null);
-    setCurrentUrl(def);
-    setDraft(def);
+    setSaving(true);
     try {
-      window.localStorage.removeItem(ACK_PUBLIC_URL_STORAGE_KEY);
+      try {
+        window.localStorage.removeItem(ACK_PUBLIC_URL_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+      if (isAdmin && actor) {
+        await setPublicQrBaseUrl('', {
+          uid: actor.uid,
+          username: actor.username,
+        });
+        setSavedScope('office');
+      } else {
+        setSavedScope('browser');
+      }
+      setCurrentUrl(def);
+      setDraft(def);
     } catch {
-      // Ignore storage errors
+      setError('Unable to reset the office QR link right now.');
+      setSavedScope(null);
+    } finally {
+      setSaving(false);
     }
-    setSavedOk(true);
   };
 
   return (
@@ -1804,7 +1896,9 @@ export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
               Public QR Link Settings
             </h2>
             <p className="text-xs text-slate-500">
-              Set the published web address used inside every Acknowledgement QR code.
+              {isAdmin
+                ? 'Set a separate public web URL once — applies automatically to all office computers.'
+                : 'View or override the public web address used inside Acknowledgement QR codes.'}
             </p>
           </div>
           <button
@@ -1817,13 +1911,13 @@ export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="p-5 space-y-3.5">
+        <form onSubmit={(e) => void handleSave(e)} className="p-5 space-y-3.5">
           <div>
             <label
               htmlFor="qr-public-base-url"
               className="block text-xs font-semibold text-slate-700 mb-1"
             >
-              Published App Web Address (URL)
+              Separate Public Status Web Address (URL)
             </label>
             <input
               id="qr-public-base-url"
@@ -1832,9 +1926,9 @@ export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);
-                setSavedOk(false);
+                setSavedScope(null);
               }}
-              placeholder="https://your-published-app.run.app"
+              placeholder="https://status.your-office.in"
               className="w-full h-10 px-3 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
             />
             <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
@@ -1849,9 +1943,9 @@ export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
                 <span className="font-mono">ais-pre-...</span> /{' '}
                 <span className="font-mono">ais-dev-...</span>) is not publicly
                 reachable on phones yet and will show <strong>404</strong> or{' '}
-                <strong>no access</strong>. Publish your app first, copy its live{' '}
-                <span className="font-mono">https://...</span> URL, paste it
-                above, and click <strong>Save QR Link</strong>.
+                <strong>no access</strong>. Publish your app (or host a separate
+                status page), paste its live <span className="font-mono">https://...</span>{' '}
+                URL above, and click <strong>Save QR Link</strong>.
               </div>
             )}
           </div>
@@ -1862,12 +1956,13 @@ export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
             </div>
           )}
 
-          {savedOk && (
+          {savedScope && (
             <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-800 flex items-center gap-1.5">
               <Check className="w-3.5 h-3.5 shrink-0" />
               <span>
-                Saved! Every Acknowledgement Slip &amp; PDF on this browser will now
-                use this QR link.
+                {savedScope === 'office'
+                  ? 'Saved centrally! Every staff computer in the office will now print this QR link.'
+                  : 'Saved on this browser! Only an Administrator can change the shared link for all office computers.'}
               </span>
             </div>
           )}
@@ -1875,8 +1970,9 @@ export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
           <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              onClick={handleReset}
-              className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              disabled={saving}
+              onClick={() => void handleReset()}
+              className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60"
             >
               Reset to Default
             </button>
@@ -1890,9 +1986,14 @@ export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800"
+                disabled={saving}
+                className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 disabled:opacity-60"
               >
-                Save QR Link
+                {saving
+                  ? 'Saving...'
+                  : isAdmin
+                    ? 'Save for All Computers'
+                    : 'Save QR Link'}
               </button>
             </div>
           </div>

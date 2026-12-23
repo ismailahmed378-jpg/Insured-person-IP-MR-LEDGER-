@@ -13,12 +13,18 @@ import {
   FilePlus2,
   GraduationCap,
   HelpCircle,
+  Layers,
+  Link2,
   Lock,
   Printer,
+  QrCode,
+  RefreshCw,
   RotateCcw,
   Scissors,
   Send,
   ShieldCheck,
+  Smartphone,
+  Users,
   XCircle,
 } from 'lucide-react';
 import trainingPosterImg from '../assets/images/esis_training_chart_1798027262839.jpg';
@@ -27,7 +33,8 @@ import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
 import { buildPrintPageStyle } from '../utils/printLayout';
 
 type DisplayLang = 'both' | 'en' | 'kn';
-type PrintMode = 'poster' | 'full_pack';
+type GuideTab = 'staff' | 'ip';
+type PrintMode = 'poster' | 'full_pack' | 'ip_guide';
 
 interface FlowStep {
   step: number;
@@ -58,8 +65,8 @@ const FLOW_ROW_1: FlowStep[] = [
     icon: FilePlus2,
     enTitle: 'BILL RECEIVE',
     knTitle: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಿ',
-    enDesc: 'Enter 10-digit IP No., Name, Mobile, Bill Type, Claim Amt & Bank Details. Auto serial no.',
-    knDesc: '10 ಅಂಕಿಯ IP ಸಂಖ್ಯೆ, ಹೆಸರು, ಮೊಬೈಲ್, ಬಿಲ್ ವಿಧ, ಮೊತ್ತ ಮತ್ತು ಬ್ಯಾಂಕ್ ವಿವರ ನಮೂದಿಸಿ.',
+    enDesc: 'Enter 10-digit IP No., Name, Mobile (needed for QR check), Bill Type, Amt & Bank. Auto serial.',
+    knDesc: '10 ಅಂಕಿಯ IP ಸಂ., ಹೆಸರು, ಮೊಬೈಲ್ (QR ಸುರಕ್ಷತೆಗೆ ಅಗತ್ಯ), ವಿಧ, ಮೊತ್ತ, ಬ್ಯಾಂಕ್ ನಮೂದಿಸಿ.',
     roleEn: 'Case Worker',
     roleKn: 'ಕೇಸ್ ವರ್ಕರ್',
     accent: 'border-t-teal-600 bg-teal-50/50',
@@ -67,10 +74,10 @@ const FLOW_ROW_1: FlowStep[] = [
   {
     step: 3,
     icon: Scissors,
-    enTitle: 'RECEIPT SLIP',
-    knTitle: 'ಸ್ವೀಕೃತಿ ರಸೀದಿ',
-    enDesc: 'Print straight-cut reusable A4 strip (1, 2-copy, or 8; Row 1–8). Grievance form if needed.',
-    knDesc: 'ಮರುಬಳಕೆ A4 ಸ್ಟ್ರಿಪ್ (1, 2 ಅಥವಾ 8 ಪ್ರತಿ; ಸಾಲು 1–8) ಮುದ್ರಿಸಿ.',
+    enTitle: 'ACK SLIP & QR CODE',
+    knTitle: 'ಸ್ವೀಕೃತಿ ರಸೀದಿ ಮತ್ತು QR',
+    enDesc: 'Print single or combined multi-bill Ack Slip with Scan All QR (Row 1–8). Reprint anytime.',
+    knDesc: 'ಒಂದು ಅಥವಾ ಒಟ್ಟಿಗೆ ಹಲವು ಬಿಲ್‌ಗಳ Ack Slip (Scan All QR, ಸಾಲು 1–8). ಯಾವಾಗಲೂ ಮರುಮುದ್ರಿಸಿ.',
     roleEn: 'Case Worker',
     roleKn: 'ಕೇಸ್ ವರ್ಕರ್',
     accent: 'border-t-cyan-600 bg-cyan-50/50',
@@ -146,8 +153,8 @@ const ROLE_CARDS = [
         kn: 'ಬಳಕೆದಾರರ ಲಾಗಿನ್, ಪಾತ್ರಗಳು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವಿಕೆ ನಿರ್ವಹಿಸಿ.',
       },
       {
-        en: 'Full visibility of Dashboard, bills, DC Bills, payments, and recovery tools.',
-        kn: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್, ಎಲ್ಲಾ ಬಿಲ್‌ಗಳು, ಪಾವತಿ ಮತ್ತು ವರದಿಗಳ ಪೂರ್ಣ ನಿಯಂತ್ರಣ.',
+        en: 'Set live web address once via QR Link and click Sync IP Status after updates.',
+        kn: 'QR Link ನಲ್ಲಿ ಲೈವ್ ವೆಬ್ ವಿಳಾಸವನ್ನು ಒಮ್ಮೆ ಸೆಟ್ ಮಾಡಿ ಮತ್ತು Sync IP Status ಒತ್ತಿ.',
       },
     ],
   },
@@ -157,12 +164,12 @@ const ROLE_CARDS = [
     color: 'border-l-teal-600',
     items: [
       {
-        en: 'Receive bills, verify/update IP bank details, and check duplicate warnings.',
-        kn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಿ, ಬ್ಯಾಂಕ್ ವಿವರ ಪರಿಶೀಲಿಸಿ, ನಕಲಿ ಎಚ್ಚರಿಕೆ ಗಮನಿಸಿ.',
+        en: 'Receive bills with IP mobile number (for Last-4 Mobile QR check) and verify bank details.',
+        kn: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (ಕೊನೆಯ 4 ಅಂಕಿಗಳ QR ಸುರಕ್ಷತೆಗೆ) ಮತ್ತು ಬ್ಯಾಂಕ್ ವಿವರ ಸಹಿತ ಬಿಲ್ ಸ್ವೀಕರಿಸಿ.',
       },
       {
-        en: 'Print reusable A4 receipt strips, fill Grievance forms, clear objections, and re-send.',
-        kn: 'A4 ಸ್ವೀಕೃತಿ ರಸೀದಿ ಮುದ್ರಿಸಿ, ಆಕ್ಷೇಪಣೆ ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಪರಿಶೀಲಕರಿಗೆ ಕಳುಹಿಸಿ.',
+        en: 'Print single or combined Ack Slips (Scan All QR), reprint via Ack Printed, and clear objections.',
+        kn: 'ಒಂದು ಅಥವಾ ಒಟ್ಟಿಗೆ Ack Slip (Scan All QR) ಮುದ್ರಿಸಿ, ಮರುಮುದ್ರಿಸಿ, ಆಕ್ಷೇಪಣೆ ಸರಿಪಡಿಸಿ.',
       },
     ],
   },
@@ -198,18 +205,71 @@ const ROLE_CARDS = [
   },
 ];
 
+const QR_GUIDE_CARDS: Array<{
+  icon: React.ComponentType<{ className?: string }>;
+  titleEn: string;
+  titleKn: string;
+  descEn: string;
+  descKn: string;
+}> = [
+  {
+    icon: Smartphone,
+    titleEn: 'Last-4 Mobile Security Lock',
+    titleKn: 'ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿಗಳ ಸುರಕ್ಷತೆ',
+    descEn:
+      'Scanning the QR pre-fills IP No. & Serial No. The IP must enter the last 4 digits of their registered mobile number to unlock status. No mobile digits are stored publicly.',
+    descKn:
+      'QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿದಾಗ IP ಮತ್ತು ಕ್ರಮ ಸಂಖ್ಯೆ ತಾನಾಗಿಯೇ ಬರುತ್ತದೆ. ಸ್ಥಿತಿ ನೋಡಲು ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಬೇಕು.',
+  },
+  {
+    icon: Layers,
+    titleEn: 'Combined Multi-Bill Slip (Scan All)',
+    titleKn: 'ಒಂದೇ ಸ್ವೀಕೃತಿಯಲ್ಲಿ ಹಲವು ಬಿಲ್‌ಗಳು (Scan All)',
+    descEn:
+      'When an IP submits 2–4 (up to 20) bills on one day, select them together and print one combined Ack Slip. One Scan All QR shows all bills and totals together.',
+    descKn:
+      'ಒಂದೇ ದಿನದಲ್ಲಿ 2–4 (20 ರವರೆಗೆ) ಬಿಲ್‌ಗಳನ್ನು ನೀಡಿದರೆ ಒಟ್ಟಿಗೆ ಆಯ್ಕೆಮಾಡಿ ಒಂದೇ Ack Slip ಮುದ್ರಿಸಿ. ಒಂದೇ QR ನಲ್ಲಿ ಎಲ್ಲಾ ಬಿಲ್ ಸ್ಥಿತಿ ಕಾಣಿಸುತ್ತದೆ.',
+  },
+  {
+    icon: QrCode,
+    titleEn: 'Repeat Download & Reprint Anytime',
+    titleKn: 'ಯಾವಾಗ ಬೇಕಾದರೂ ಮರುಡೌನ್‌ಲೋಡ್ / ಮರುಮುದ್ರಣ',
+    descEn:
+      'Use Ack Slip (first time) or Ack Printed (repeat) in Bill Receive or on any bill page to reprint or re-download a lost slip with the live QR code.',
+    descKn:
+      'ಕಳೆದುಹೋದ ರಸೀದಿಯನ್ನು Bill Receive ಅಥವಾ ಬಿಲ್ ಪುಟದಲ್ಲಿನ Ack Slip / Ack Printed ಬಟನ್‌ನಿಂದ ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಡೌನ್‌ಲೋಡ್ / ಮುದ್ರಿಸಬಹುದು.',
+  },
+  {
+    icon: RefreshCw,
+    titleEn: 'QR Link Setup & Sync IP Status',
+    titleKn: 'QR Link ಸೆಟಪ್ ಮತ್ತು Sync IP Status',
+    descEn:
+      'Set your published public web address once via QR Link (Dashboard or Bill Receive). Click Sync IP Status on the Dashboard to update existing bills to the Last-4 Mobile lock.',
+    descKn:
+      'QR Link ಬಟನ್‌ನಲ್ಲಿ ಪ್ರಕಟಿಸಿದ ಲೈವ್ ವೆಬ್ ವಿಳಾಸವನ್ನು ಒಮ್ಮೆ ಸೆಟ್ ಮಾಡಿ. ಹಳೆಯ ಬಿಲ್‌ಗಳನ್ನು ನವೀಕರಿಸಲು ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ Sync IP Status ಒತ್ತಿ.',
+  },
+];
+
 const DOS_LIST = [
   {
-    en: 'Always verify saved IP bank account number and IFSC before saving a bill.',
-    kn: 'ಬಿಲ್ ಉಳಿಸುವ ಮೊದಲು IP ಬ್ಯಾಂಕ್ ಖಾತೆ ಮತ್ತು IFSC ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ.',
+    en: 'Always enter the IP mobile number and verify bank account & IFSC before saving a bill.',
+    kn: 'ಬಿಲ್ ಉಳಿಸುವ ಮೊದಲು IP ಮೊಬೈಲ್ ಸಂಖ್ಯೆ, ಬ್ಯಾಂಕ್ ಖಾತೆ ಮತ್ತು IFSC ಪರಿಶೀಲಿಸಿ.',
   },
   {
     en: 'Read duplicate bill warnings (same IP + same Amount) carefully before confirming.',
     kn: 'ಒಂದೇ IP + ಒಂದೇ ಮೊತ್ತದ ನಕಲಿ ಎಚ್ಚರಿಕೆಯನ್ನು ಗಮನದಿಂದ ಓದಿ ಮುಂದುವರೆಯಿರಿ.',
   },
   {
-    en: 'Pick the next Strip Row (1–8) when printing acknowledgements to reuse one A4 sheet.',
+    en: 'Pick the next Strip Row (1–8) when printing Ack Slips to reuse one A4 sheet.',
     kn: 'ಒಂದೇ A4 ಹಾಳೆ ಮರುಬಳಕೆ ಮಾಡಲು ಮುಂದಿನ ಸಾಲು (1–8) ಆಯ್ಕೆಮಾಡಿ ಮುದ್ರಿಸಿ.',
+  },
+  {
+    en: 'Select same-day bills from one IP together to print one combined Ack Slip (Scan All QR).',
+    kn: 'ಒಂದೇ ದಿನ ಒಂದೇ IP ನೀಡಿದ ಹಲವು ಬಿಲ್‌ಗಳನ್ನು ಒಟ್ಟಿಗೆ ಆಯ್ಕೆಮಾಡಿ Scan All QR ರಸೀದಿ ನೀಡಿ.',
+  },
+  {
+    en: 'Click Sync IP Status on the Dashboard after updates so old bills get the Last-4 Mobile lock.',
+    kn: 'ಹಳೆಯ ಬಿಲ್‌ಗಳು ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿ ಸುರಕ್ಷತೆಯೊಂದಿಗೆ ಕಾಣಲು ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ Sync IP Status ಒತ್ತಿ.',
   },
   {
     en: 'Enter Amount Sanctioned Date & Bank UTR after bank payment to mark bills Settled.',
@@ -223,12 +283,16 @@ const DONTS_LIST = [
     kn: 'ನಿಮ್ಮ ಲಾಗಿನ್ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಯಾರೊಂದಿಗೂ ಹಂಚಿಕೊಳ್ಳಬೇಡಿ.',
   },
   {
-    en: 'Do not create a new bill for an objected claim — correct it and re-send to VERIFIER.',
-    kn: 'ಆಕ್ಷೇಪಣೆಯಾದ ಬಿಲ್‌ಗೆ ಹೊಸ ಬಿಲ್ ಮಾಡಬೇಡಿ — ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಿ.',
+    en: 'Do not leave the IP mobile number blank — those bills are skipped in public QR status.',
+    kn: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ಖಾಲಿ ಬಿಡಬೇಡಿ — ಅಂತಹ ಬಿಲ್‌ಗಳು ಆನ್‌ಲೈನ್ QR ಸ್ಥಿತಿಯಲ್ಲಿ ಕಾಣಿಸುವುದಿಲ್ಲ.',
   },
   {
-    en: 'Do not double-click Save or Print buttons while a request is processing.',
-    kn: 'ಉಳಿಸುವಾಗ ಅಥವಾ ಮುದ್ರಿಸುವಾಗ Save ಬಟನ್ ಎರಡು ಬಾರಿ ಒತ್ತಬೇಡಿ.',
+    en: 'Do not print QR codes pointing to a private dev link — set your published URL in QR Link once.',
+    kn: 'ಖಾಸಗಿ dev ಲಿಂಕ್ QR ಮುದ್ರಿಸಬೇಡಿ — QR Link ನಲ್ಲಿ ಪ್ರಕಟಿಸಿದ ಲೈವ್ ವಿಳಾಸ ಒಮ್ಮೆ ಸೆಟ್ ಮಾಡಿ.',
+  },
+  {
+    en: 'Do not create a new bill for an objected claim — correct it and re-send to VERIFIER.',
+    kn: 'ಆಕ್ಷೇಪಣೆಯಾದ ಬಿಲ್‌ಗೆ ಹೊಸ ಬಿಲ್ ಮಾಡಬೇಡಿ — ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಿ.',
   },
   {
     en: 'Do not skip the ≤ ₹10,000 vs > ₹10,000 slab rule — only ≤ ₹10,000 gets the red seal.',
@@ -256,10 +320,159 @@ const QUIZ_ITEMS = [
     aKn: 'ಪ್ರತಿ ಬಿಲ್‌ನ ಮಂಜೂರಾತಿ ಮೊತ್ತದಿಂದ (Sanction Amt.) ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಒಟ್ಟು ಮಾಡುತ್ತದೆ.',
   },
   {
-    qEn: 'How do you avoid wasting A4 paper when printing Bill Receive acknowledgements?',
+    qEn: 'How do you avoid wasting A4 paper when printing Ack Slips?',
     qKn: 'ಸ್ವೀಕೃತಿ ರಸೀದಿ ಮುದ್ರಿಸುವಾಗ A4 ಹಾಳೆ ವ್ಯರ್ಥವಾಗದಂತೆ ಏನು ಮಾಡಬೇಕು?',
     aEn: 'Use Straight-Cut A4 Strips and pick the next Row (1–8) to reuse the same sheet.',
     aKn: 'ನೇರ-ಕಟ್ A4 ಸ್ಟ್ರಿಪ್ ಆಯ್ಕೆಮಾಡಿ ಮುಂದಿನ ಸಾಲು (1–8) ಬಳಸಿ ಅದೇ ಹಾಳೆ ಮರುಬಳಕೆ ಮಾಡಿ.',
+  },
+  {
+    qEn: 'What must an IP enter after scanning a receipt QR code to view bill status?',
+    qKn: 'QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ನಂತರ ಬಿಲ್ ಸ್ಥಿತಿ ನೋಡಲು IP ಏನು ನಮೂದಿಸಬೇಕು?',
+    aEn: 'The last 4 digits of their registered mobile number (IP & Serial pre-fill automatically).',
+    aKn: 'ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಬೇಕು.',
+  },
+  {
+    qEn: 'What should staff do when an IP submits 3 bills on the same day?',
+    qKn: 'ಒಂದೇ ದಿನ IP 3 ಬಿಲ್‌ಗಳನ್ನು ನೀಡಿದರೆ ಸಿಬ್ಬಂದಿ ಏನು ಮಾಡಬೇಕು?',
+    aEn: 'Select all 3 bills and print one combined Ack Slip with a single Scan All QR code.',
+    aKn: '3 ಬಿಲ್‌ಗಳನ್ನು ಒಟ್ಟಿಗೆ ಆಯ್ಕೆಮಾಡಿ ಒಂದೇ Scan All QR ಇರುವ Ack Slip ಮುದ್ರಿಸಿ.',
+  },
+  {
+    qEn: 'Why must staff click Sync IP Status on the Dashboard after updates?',
+    qKn: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ Sync IP Status ಏಕೆ ಒತ್ತಬೇಕು?',
+    aEn: 'To publish existing bills under the Last-4 Mobile lock and remove old unlocked links.',
+    aKn: 'ಹಳೆಯ ಬಿಲ್‌ಗಳನ್ನು ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿ ಸುರಕ್ಷತೆಯೊಂದಿಗೆ ನವೀಕರಿಸಲು.',
+  },
+];
+
+const IP_GUIDE_STEPS: Array<{
+  step: number;
+  icon: React.ComponentType<{ className?: string }>;
+  titleEn: string;
+  titleKn: string;
+  descEn: string;
+  descKn: string;
+  accent: string;
+}> = [
+  {
+    step: 1,
+    icon: QrCode,
+    titleEn: 'Scan the QR Code',
+    titleKn: 'QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ',
+    descEn: 'Open your phone camera and point it at the QR code printed on your Ack Slip. No app download is needed.',
+    descKn: 'ನಿಮ್ಮ ಫೋನ್ ಕ್ಯಾಮೆರಾ ತೆರೆದು Ack Slip ಮೇಲಿರುವ QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ. ಯಾವುದೇ ಆ್ಯಪ್ ಅಗತ್ಯವಿಲ್ಲ.',
+    accent: 'border-t-teal-600 bg-teal-50/40',
+  },
+  {
+    step: 2,
+    icon: FileCheck2,
+    titleEn: 'Check Pre-filled Details',
+    titleKn: 'ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ',
+    descEn: 'The status page opens with your IP Number and Receipt / Serial Number(s) filled in automatically.',
+    descKn: 'ನಿಮ್ಮ IP ಸಂಖ್ಯೆ ಮತ್ತು ಸ್ವೀಕೃತಿ / ಕ್ರಮ ಸಂಖ್ಯೆ ತಾನಾಗಿಯೇ ಭರ್ತಿಯಾಗಿ ಪುಟ ತೆರೆಯುತ್ತದೆ.',
+    accent: 'border-t-cyan-600 bg-cyan-50/40',
+  },
+  {
+    step: 3,
+    icon: Smartphone,
+    titleEn: 'Enter Last 4 Digits of Mobile',
+    titleKn: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿ ನಮೂದಿಸಿ',
+    descEn: 'For your privacy, type the last 4 digits of the mobile number you gave at the counter, then tap Check Status.',
+    descKn: 'ನಿಮ್ಮ ಗೌಪ್ಯತೆಗಾಗಿ, ಕೌಂಟರ್‌ನಲ್ಲಿ ನೀಡಿದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಿ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ ಒತ್ತಿ.',
+    accent: 'border-t-sky-600 bg-sky-50/40',
+  },
+  {
+    step: 4,
+    icon: CheckCircle2,
+    titleEn: 'View Live Bill Status',
+    titleKn: 'ನಿಮ್ಮ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ನೋಡಿ',
+    descEn: 'See your current stage, claimed & sanctioned amounts, any document objection, and payment status.',
+    descKn: 'ಪ್ರಸ್ತುತ ಹಂತ, ಕ್ಲೈಮ್ ಮತ್ತು ಮಂಜೂರು ಮೊತ್ತ, ಆಕ್ಷೇಪಣೆ ಹಾಗೂ ಪಾವತಿ ವಿವರಗಳನ್ನು ತಕ್ಷಣ ನೋಡಿ.',
+    accent: 'border-t-emerald-600 bg-emerald-50/40',
+  },
+];
+
+const IP_STATUS_MEANINGS: Array<{
+  en: string;
+  kn: string;
+  noteEn: string;
+  noteKn: string;
+  badgeClass: string;
+  pdfBg: readonly [number, number, number];
+  pdfBorder: readonly [number, number, number];
+}> = [
+  {
+    en: 'Bill Received',
+    kn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಲಾಗಿದೆ',
+    noteEn: 'Your bill is entered and Ack Slip issued.',
+    noteKn: 'ನಿಮ್ಮ ಬಿಲ್ ದಾಖಲಾಗಿದ್ದು ರಸೀದಿ ನೀಡಲಾಗಿದೆ.',
+    badgeClass: 'bg-sky-50 text-sky-900 border-sky-200',
+    pdfBg: [240, 249, 255],
+    pdfBorder: [186, 230, 253],
+  },
+  {
+    en: 'Under Verification',
+    kn: 'ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ',
+    noteEn: 'Staff are checking bills & prescriptions.',
+    noteKn: 'ಸಿಬ್ಬಂದಿ ಬಿಲ್ ಮತ್ತು ದಾಖಲೆ ಪರಿಶೀಲಿಸುತ್ತಿದ್ದಾರೆ.',
+    badgeClass: 'bg-indigo-50 text-indigo-900 border-indigo-200',
+    pdfBg: [238, 242, 255],
+    pdfBorder: [199, 210, 254],
+  },
+  {
+    en: 'Objection / Document Needed',
+    kn: 'ಆಕ್ಷೇಪಣೆ / ದಾಖಲೆ ಅಗತ್ಯವಿದೆ',
+    noteEn: 'Please bring the missing document to the counter.',
+    noteKn: 'ಕೊರತೆಯಿರುವ ದಾಖಲೆಯನ್ನು ಚಿಕಿತ್ಸಾಲಯಕ್ಕೆ ತನ್ನಿ.',
+    badgeClass: 'bg-rose-50 text-rose-900 border-rose-200',
+    pdfBg: [255, 241, 242],
+    pdfBorder: [254, 205, 211],
+  },
+  {
+    en: 'DC Bill Prepared',
+    kn: 'ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ',
+    noteEn: 'Approved bill sanction DC Bill is ready.',
+    noteKn: 'ಮಂಜೂರಾತಿ ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ.',
+    badgeClass: 'bg-teal-50 text-teal-900 border-teal-200',
+    pdfBg: [240, 253, 250],
+    pdfBorder: [153, 246, 228],
+  },
+  {
+    en: 'Sent to Payment Section',
+    kn: 'ಪಾವತಿ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ',
+    noteEn: 'Forwarded for bank payment release.',
+    noteKn: 'ಬ್ಯಾಂಕ್ ಪಾವತಿಗಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ.',
+    badgeClass: 'bg-amber-50 text-amber-900 border-amber-200',
+    pdfBg: [255, 251, 235],
+    pdfBorder: [253, 230, 138],
+  },
+  {
+    en: 'Paid / Settled',
+    kn: 'ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ',
+    noteEn: 'Amount processed to your bank account.',
+    noteKn: 'ಮೊತ್ತವು ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ಜಮೆಯಾಗಿದೆ.',
+    badgeClass: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+    pdfBg: [236, 253, 245],
+    pdfBorder: [167, 243, 208],
+  },
+];
+
+const IP_HELP_TIPS: Array<{ en: string; kn: string }> = [
+  {
+    en: 'Multiple bills on one day? One "Scan All" QR code shows every bill submitted together — tap any bill card to view its progress.',
+    kn: 'ಒಂದೇ ದಿನ ಹಲವು ಬಿಲ್ ನೀಡಿದ್ದರೆ, ಒಂದೇ "Scan All" QR ನಲ್ಲಿ ಎಲ್ಲಾ ಬಿಲ್‌ಗಳ ಸ್ಥಿತಿ ಕಾಣಿಸುತ್ತದೆ — ಪ್ರತಿ ಬಿಲ್ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ ನೋಡಿ.',
+  },
+  {
+    en: 'Private & Secure: Your full mobile number, bank account number, and personal records are never shown publicly.',
+    kn: 'ಗೌಪ್ಯ ಮತ್ತು ಸುರಕ್ಷಿತ: ನಿಮ್ಮ ಪೂರ್ಣ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ, ಬ್ಯಾಂಕ್ ಖಾತೆ ಸಂಖ್ಯೆ ಮತ್ತು ವೈಯಕ್ತಿಕ ವಿವರಗಳನ್ನು ಸಾರ್ವಜನಿಕವಾಗಿ ತೋರಿಸುವುದಿಲ್ಲ.',
+  },
+  {
+    en: 'Lost your slip or status not found? Visit the dispensary counter with your IP Number to reprint your Ack Slip or update your mobile number.',
+    kn: 'ರಸೀದಿ ಕಳೆದುಹೋದರೆ ಅಥವಾ ಸ್ಥಿತಿ ಕಾಣಿಸದಿದ್ದರೆ, ನಿಮ್ಮ IP ಸಂಖ್ಯೆಯೊಂದಿಗೆ ಚಿಕಿತ್ಸಾಲಯದ ಕೌಂಟರ್‌ಗೆ ಭೇಟಿ ನೀಡಿ.',
+  },
+  {
+    en: 'Manual check: Open the status page and enter your IP Number, Receipt / Serial No., and the last 4 digits of your registered mobile number.',
+    kn: 'QR ಇಲ್ಲದಿದ್ದರೆ, ಸ್ಥಿತಿ ಪುಟದಲ್ಲಿ IP ಸಂಖ್ಯೆ, ಸ್ವೀಕೃತಿ ಸಂಖ್ಯೆ ಮತ್ತು ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಿ ಪರಿಶೀಲಿಸಿ.',
   },
 ];
 
@@ -342,10 +555,12 @@ function renderWrappedTextPng(
 }
 
 export const TrainingGuideView: React.FC = () => {
+  const [guideTab, setGuideTab] = useState<GuideTab>('staff');
   const [displayLang, setDisplayLang] = useState<DisplayLang>('both');
   const [showQuizAnswers, setShowQuizAnswers] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [downloadingPackPdf, setDownloadingPackPdf] = useState(false);
+  const [downloadingIpPdf, setDownloadingIpPdf] = useState(false);
   const [printNotice, setPrintNotice] = useState<PrintMode | null>(null);
 
   const showEn = displayLang === 'both' || displayLang === 'en';
@@ -356,7 +571,8 @@ export const TrainingGuideView: React.FC = () => {
       document.body.classList.remove(
         'printing-a4-training',
         'printing-training-poster',
-        'printing-training-full'
+        'printing-training-full',
+        'printing-training-ip'
       );
     };
     window.addEventListener('afterprint', cleanup);
@@ -385,12 +601,16 @@ export const TrainingGuideView: React.FC = () => {
     document.body.classList.remove(
       'printing-a4-training',
       'printing-training-poster',
-      'printing-training-full'
+      'printing-training-full',
+      'printing-training-ip'
     );
-    document.body.classList.add(
-      'printing-a4-training',
-      mode === 'poster' ? 'printing-training-poster' : 'printing-training-full'
-    );
+    const modeClass =
+      mode === 'poster'
+        ? 'printing-training-poster'
+        : mode === 'ip_guide'
+          ? 'printing-training-ip'
+          : 'printing-training-full';
+    document.body.classList.add('printing-a4-training', modeClass);
 
     setPrintNotice(mode);
     try {
@@ -588,10 +808,10 @@ export const TrainingGuideView: React.FC = () => {
     doc.addImage(objPng.dataUrl, 'PNG', marginX + 4, callY + (14 - objPng.heightMm) / 2, objPng.widthMm, Math.min(objPng.heightMm, 11.5));
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.8);
+    doc.setFontSize(7.6);
     doc.setTextColor(71, 85, 105);
-    doc.text('Roles: Office Administrator  •  Case Worker (SDA/FDA)  •  VERIFIER (Pharmacy Officer)  •  MIS Report', marginX, 201);
-    doc.text('Rs. 10,000 & Below = Red Sanction Seal  |  Above Rs. 10,000 = No Seal', pageW - marginX, 201, { align: 'right' });
+    doc.text('Roles: Admin  •  Case Worker  •  VERIFIER  •  MIS  |  Use QR Link once & Sync IP Status', marginX, 201);
+    doc.text('QR Status = Last 4 Mobile Digits  |  Rs. 10,000 & Below = Red Seal', pageW - marginX, 201, { align: 'right' });
   };
 
   const handleDownloadPosterPdf = async () => {
@@ -796,30 +1016,77 @@ export const TrainingGuideView: React.FC = () => {
         doc.text(doc.splitTextToSize(desc, mW - 6), x + 3, py + 12);
       });
 
+      py += 34;
+
+      py = drawTitle(
+        'QR Status, Last-4 Mobile & Combined Slips',
+        'QR ಸ್ಥಿತಿ, ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿ ಮತ್ತು ಸಂಯುಕ್ತ ರಸೀದಿ',
+        py
+      );
+      QR_GUIDE_CARDS.forEach((card, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const x = marginX + col * (cardW + colGap);
+        const y = py + row * 47;
+        doc.setFillColor(240, 253, 250);
+        doc.setDrawColor(153, 246, 228);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(x, y, cardW, 43, 2, 2, 'FD');
+        doc.setFillColor(15, 118, 110);
+        doc.rect(x, y, 1.8, 43, 'F');
+        const qHdr = showEn && showKn ? `${card.titleEn} / ${card.titleKn}` : showEn ? card.titleEn : card.titleKn;
+        const qHdrPng = renderWrappedTextPng(qHdr, { widthPx: textPx, fontPx: 10.5, color: '#0f172a', bold: true });
+        doc.addImage(qHdrPng.dataUrl, 'PNG', x + 3.5, y + 2.5, qHdrPng.widthMm, Math.min(qHdrPng.heightMm, 9.5));
+        let iy = y + 3.5 + Math.min(qHdrPng.heightMm, 9.5) + 1.2;
+        if (showEn) {
+          const enPng = renderWrappedTextPng(card.descEn, { widthPx: textPx, fontPx: 8.6, color: '#1e293b', lineHeight: 1.32 });
+          doc.addImage(enPng.dataUrl, 'PNG', x + 3.5, iy, enPng.widthMm, Math.min(enPng.heightMm, 15));
+          iy += Math.min(enPng.heightMm, 15) + 1.2;
+        }
+        if (showKn && iy < y + 40) {
+          const knPng = renderWrappedTextPng(card.descKn, { widthPx: textPx, fontPx: 8.5, color: '#115e59', lineHeight: 1.32 });
+          doc.addImage(knPng.dataUrl, 'PNG', x + 3.5, iy, knPng.widthMm, Math.min(knPng.heightMm, y + 41 - iy));
+        }
+      });
+      py += 98;
+      doc.setFillColor(15, 118, 110);
+      doc.roundedRect(marginX, py, usableW, 15, 2, 2, 'F');
+      const portalBanner = renderWrappedTextPng(
+        'Public Status Portal Title: Insured Person (IP) Medical Reimbursement Bill Status  |  ವಿಮಾದಾರರ (IP) ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ',
+        {
+          widthPx: Math.round((usableW - 8) * 3.7795),
+          fontPx: 9.8,
+          color: '#ffffff',
+          bold: true,
+          align: 'center',
+        }
+      );
+      doc.addImage(portalBanner.dataUrl, 'PNG', marginX + 4, py + (15 - Math.min(portalBanner.heightMm, 12)) / 2, portalBanner.widthMm, Math.min(portalBanner.heightMm, 12));
+
       // Page 4: Do's & Don'ts + Staff Quick Quiz
       doc.addPage('a4', 'portrait');
       py = drawTitle("DO's & DON'Ts  ·  ಮಾಡಬೇಕಾದ್ದು ಮತ್ತು ಮಾಡಬಾರದ್ದು", '', 12);
       const drawListCard = (x: number, title: string, items: Array<{ en: string; kn: string }>, bg: readonly [number, number, number], border: readonly [number, number, number]) => {
         doc.setFillColor(bg[0], bg[1], bg[2]);
         doc.setDrawColor(border[0], border[1], border[2]);
-        doc.roundedRect(x, py, cardW, 74, 2, 2, 'FD');
+        doc.roundedRect(x, py, cardW, 78, 2, 2, 'FD');
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(9.5);
         doc.setTextColor(15, 23, 42);
         doc.text(title, x + 3.5, py + 7);
-        let ly = py + 11;
+        let ly = py + 10.5;
         items.forEach((it) => {
           const txt = showEn && showKn ? `• ${it.en} (${it.kn})` : showEn ? `• ${it.en}` : `• ${it.kn}`;
-          const png = renderWrappedTextPng(txt, { widthPx: Math.round((cardW - 7) * 3.7795), fontPx: 9.2, color: '#1e293b', lineHeight: 1.32 });
-          if (ly + png.heightMm < py + 71) {
+          const png = renderWrappedTextPng(txt, { widthPx: Math.round((cardW - 7) * 3.7795), fontPx: 8.1, color: '#1e293b', lineHeight: 1.28 });
+          if (ly + png.heightMm < py + 76.5) {
             doc.addImage(png.dataUrl, 'PNG', x + 3.5, ly, png.widthMm, png.heightMm);
-            ly += png.heightMm + 2.2;
+            ly += png.heightMm + 1.5;
           }
         });
       };
       drawListCard(marginX, "DO's — Best Practices", DOS_LIST, [236, 253, 245], [16, 185, 129]);
       drawListCard(marginX + cardW + colGap, "DON'Ts — Avoid These", DONTS_LIST, [254, 242, 242], [239, 68, 68]);
-      py += 82;
+      py += 85;
 
       py = drawTitle('Staff Training Quick Quiz', 'ಸಿಬ್ಬಂದಿ ಅಭ್ಯಾಸ ಪ್ರಶ್ನೆಗಳು', py);
       QUIZ_ITEMS.forEach((q, i) => {
@@ -829,24 +1096,260 @@ export const TrainingGuideView: React.FC = () => {
         const lines = blockText.split('\n');
         doc.setFillColor(248, 250, 252);
         doc.setDrawColor(203, 213, 225);
-        doc.roundedRect(marginX, py, usableW, 21, 2, 2, 'FD');
-        let qy = py + 2.5;
+        doc.roundedRect(marginX, py, usableW, 18.5, 2, 2, 'FD');
+        let qy = py + 2;
         lines.forEach((l, li) => {
           const png = renderWrappedTextPng(l, {
             widthPx: Math.round((usableW - 7) * 3.7795),
-            fontPx: li === 0 ? 10.2 : 9.4,
+            fontPx: li === 0 ? 9.1 : 8.5,
             color: li === 0 ? '#0f172a' : '#0f766e',
             bold: li === 0,
           });
-          doc.addImage(png.dataUrl, 'PNG', marginX + 3.5, qy, png.widthMm, Math.min(png.heightMm, 8));
-          qy += Math.min(png.heightMm, 8) + 1;
+          doc.addImage(png.dataUrl, 'PNG', marginX + 3.5, qy, png.widthMm, Math.min(png.heightMm, 7.2));
+          qy += Math.min(png.heightMm, 7.2) + 0.8;
         });
-        py += 24;
+        py += 21;
       });
 
       doc.save('ESIS_Training_Full_Pack.pdf');
     } finally {
       setDownloadingPackPdf(false);
+    }
+  };
+
+  const handleDownloadIpGuidePdf = async () => {
+    setDownloadingIpPdf(true);
+    try {
+      const [{ jsPDF }, logoUrl] = await Promise.all([
+        import('jspdf'),
+        loadLogoDataUrl(OFFICE_INFO.logoPath),
+      ]);
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+      });
+      const pageW = 210;
+      const marginX = 12;
+      const usableW = pageW - marginX * 2; // 186mm
+
+      doc.setFillColor(255, 255, 255);
+      doc.rect(0, 0, pageW, 297, 'F');
+      doc.setFillColor(15, 118, 110);
+      doc.rect(0, 0, pageW, 4, 'F');
+
+      if (logoUrl) {
+        doc.addImage(logoUrl, 'PNG', marginX, 9, 15, 15);
+      }
+      const titleX = logoUrl ? marginX + 19 : marginX;
+      let hy = 9;
+      if (showKn) {
+        const knH = renderWrappedTextPng(
+          `${KANNADA_OFFICE_INFO.title} · ${KANNADA_OFFICE_INFO.dispensary}`,
+          { widthPx: 620, fontPx: 14, color: '#115e59', bold: true }
+        );
+        doc.addImage(knH.dataUrl, 'PNG', titleX, hy, knH.widthMm, knH.heightMm);
+        hy += knH.heightMm + 0.5;
+      }
+      if (showEn) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(`${OFFICE_INFO.title} · ${OFFICE_INFO.dispensary}`, titleX, hy + 3.2);
+        hy += 5.2;
+      }
+      doc.setDrawColor(15, 118, 110);
+      doc.setLineWidth(0.6);
+      doc.line(marginX, 27, pageW - marginX, 27);
+
+      // Main Title Banner
+      let py = 31;
+      doc.setFillColor(240, 253, 250);
+      doc.setDrawColor(153, 246, 228);
+      doc.setLineWidth(0.4);
+      doc.roundedRect(marginX, py, usableW, 23, 2.5, 2.5, 'FD');
+      const mainText =
+        showEn && showKn
+          ? 'Insured Person (IP) Medical Reimbursement Bill Status'
+          : showEn
+            ? 'Insured Person (IP) Medical Reimbursement Bill Status'
+            : 'ವಿಮಾದಾರರ (IP) ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ';
+      const mainPng = renderWrappedTextPng(mainText, {
+        widthPx: Math.round((usableW - 10) * 3.7795),
+        fontPx: 15.5,
+        color: '#0f172a',
+        bold: true,
+        align: 'center',
+      });
+      doc.addImage(mainPng.dataUrl, 'PNG', marginX + 5, py + 3, mainPng.widthMm, Math.min(mainPng.heightMm, 9));
+      if (showEn && showKn) {
+        const subKn = renderWrappedTextPng(
+          'ವಿಮಾದಾರರ (IP) ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ — ಹಂತ ಹಂತದ ಮಾರ್ಗದರ್ಶಿ',
+          {
+            widthPx: Math.round((usableW - 10) * 3.7795),
+            fontPx: 12,
+            color: '#115e59',
+            bold: true,
+            align: 'center',
+          }
+        );
+        doc.addImage(subKn.dataUrl, 'PNG', marginX + 5, py + 12.2, subKn.widthMm, Math.min(subKn.heightMm, 8.5));
+      } else {
+        const subGuide = renderWrappedTextPng(
+          showEn ? 'How to Check Your Bill Status Online (QR Code Guide)' : 'QR ಕೋಡ್ ಮೂಲಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ',
+          {
+            widthPx: Math.round((usableW - 10) * 3.7795),
+            fontPx: 11,
+            color: '#115e59',
+            bold: true,
+            align: 'center',
+          }
+        );
+        doc.addImage(subGuide.dataUrl, 'PNG', marginX + 5, py + 12.5, subGuide.widthMm, Math.min(subGuide.heightMm, 8));
+      }
+      py += 29;
+
+      // 4 Steps 2x2 Grid
+      const gap = 5;
+      const cardW = (usableW - gap) / 2;
+      const textPx = Math.round((cardW - 8) * 3.7795);
+      IP_GUIDE_STEPS.forEach((st, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const x = marginX + col * (cardW + gap);
+        const y = py + row * 48;
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.35);
+        doc.roundedRect(x, y, cardW, 44, 2.5, 2.5, 'FD');
+        doc.setFillColor(15, 118, 110);
+        doc.rect(x, y, cardW, 2.5, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(15, 118, 110);
+        doc.text(`STEP ${st.step}`, x + 4, y + 7.5);
+        let cy = y + 9.5;
+        if (showEn) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10.5);
+          doc.setTextColor(15, 23, 42);
+          doc.text(st.titleEn, x + 4, cy + 3.2);
+          cy += 5;
+        }
+        if (showKn) {
+          const knT = renderWrappedTextPng(st.titleKn, {
+            widthPx: textPx,
+            fontPx: 11.5,
+            color: '#115e59',
+            bold: true,
+          });
+          doc.addImage(knT.dataUrl, 'PNG', x + 4, cy, knT.widthMm, Math.min(knT.heightMm, 7.5));
+          cy += Math.min(knT.heightMm, 7.5) + 1.2;
+        }
+        if (showEn) {
+          const enD = renderWrappedTextPng(st.descEn, {
+            widthPx: textPx,
+            fontPx: 9,
+            color: '#1e293b',
+            lineHeight: 1.3,
+          });
+          doc.addImage(enD.dataUrl, 'PNG', x + 4, cy, enD.widthMm, Math.min(enD.heightMm, 12));
+          cy += Math.min(enD.heightMm, 12) + 1;
+        }
+        if (showKn && cy < y + 42) {
+          const knD = renderWrappedTextPng(st.descKn, {
+            widthPx: textPx,
+            fontPx: 8.8,
+            color: '#475569',
+            lineHeight: 1.3,
+          });
+          doc.addImage(knD.dataUrl, 'PNG', x + 4, cy, knD.widthMm, Math.min(knD.heightMm, y + 42 - cy));
+        }
+      });
+      py += 101;
+
+      // Status Legend
+      const legTitle =
+        showEn && showKn
+          ? 'What Each Status Means  ·  ಪ್ರತಿ ಸ್ಥಿತಿಯ ಅರ್ಥ'
+          : showEn
+            ? 'What Each Status Means'
+            : 'ಪ್ರತಿ ಸ್ಥಿತಿಯ ಅರ್ಥ';
+      const legPng = renderWrappedTextPng(legTitle, {
+        widthPx: Math.round(usableW * 3.7795),
+        fontPx: 13,
+        color: '#0f172a',
+        bold: true,
+      });
+      doc.addImage(legPng.dataUrl, 'PNG', marginX, py, legPng.widthMm, legPng.heightMm);
+      py += legPng.heightMm + 1.5;
+      doc.setDrawColor(15, 118, 110);
+      doc.setLineWidth(0.5);
+      doc.line(marginX, py, pageW - marginX, py);
+      py += 4;
+
+      const sW = (usableW - gap) / 2;
+      const sTextPx = Math.round((sW - 6) * 3.7795);
+      IP_STATUS_MEANINGS.forEach((st, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const x = marginX + col * (sW + gap);
+        const y = py + row * 22;
+        doc.setFillColor(st.pdfBg[0], st.pdfBg[1], st.pdfBg[2]);
+        doc.setDrawColor(st.pdfBorder[0], st.pdfBorder[1], st.pdfBorder[2]);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(x, y, sW, 19, 2, 2, 'FD');
+        const label = showEn && showKn ? `${st.en} · ${st.kn}` : showEn ? st.en : st.kn;
+        const lPng = renderWrappedTextPng(label, { widthPx: sTextPx, fontPx: 9.8, color: '#0f172a', bold: true });
+        doc.addImage(lPng.dataUrl, 'PNG', x + 3, y + 2, lPng.widthMm, Math.min(lPng.heightMm, 6.8));
+        const note = showEn && showKn ? `${st.noteEn} / ${st.noteKn}` : showEn ? st.noteEn : st.noteKn;
+        const nPng = renderWrappedTextPng(note, { widthPx: sTextPx, fontPx: 8.5, color: '#334155', lineHeight: 1.25 });
+        doc.addImage(nPng.dataUrl, 'PNG', x + 3, y + 9, nPng.widthMm, Math.min(nPng.heightMm, 9));
+      });
+      py += 70;
+
+      // Privacy & Helpful Tips Box
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(148, 163, 184);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(marginX, py, usableW, 47, 2.5, 2.5, 'FD');
+      const tipHdr =
+        showEn && showKn
+          ? 'Important Information for Insured Persons  ·  ವಿಮಾದಾರರಿಗೆ ಪ್ರಮುಖ ಮಾಹಿತಿ'
+          : showEn
+            ? 'Important Information for Insured Persons'
+            : 'ವಿಮಾದಾರರಿಗೆ ಪ್ರಮುಖ ಮಾಹಿತಿ';
+      const tipHdrPng = renderWrappedTextPng(tipHdr, {
+        widthPx: Math.round((usableW - 8) * 3.7795),
+        fontPx: 11.2,
+        color: '#0f766e',
+        bold: true,
+      });
+      doc.addImage(tipHdrPng.dataUrl, 'PNG', marginX + 4, py + 3, tipHdrPng.widthMm, tipHdrPng.heightMm);
+      let ty = py + 4 + tipHdrPng.heightMm + 1.5;
+      IP_HELP_TIPS.forEach((tip) => {
+        const txt = showEn && showKn ? `• ${tip.en}  (${tip.kn})` : showEn ? `• ${tip.en}` : `• ${tip.kn}`;
+        const tPng = renderWrappedTextPng(txt, {
+          widthPx: Math.round((usableW - 8) * 3.7795),
+          fontPx: 8.2,
+          color: '#1e293b',
+          lineHeight: 1.28,
+        });
+        if (ty + tPng.heightMm < py + 45.5) {
+          doc.addImage(tPng.dataUrl, 'PNG', marginX + 4, ty, tPng.widthMm, tPng.heightMm);
+          ty += tPng.heightMm + 1.4;
+        }
+      });
+
+      // Footer
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`${OFFICE_INFO.dispensary}  •  ${OFFICE_INFO.address}`, pageW / 2, 289, { align: 'center' });
+
+      doc.save('ESIS_IP_Bill_Status_Guide.pdf');
+    } finally {
+      setDownloadingIpPdf(false);
     }
   };
 
@@ -1087,7 +1590,7 @@ export const TrainingGuideView: React.FC = () => {
         </span>
         {showEn && showKn && (
           <span className="text-slate-500">
-            ₹10,000 &amp; Below = Red Sanction Seal · Above ₹10,000 = No Seal
+            QR Status = Last 4 Mobile Digits · Use QR Link once &amp; Sync IP Status · ≤ ₹10,000 = Red Seal
           </span>
         )}
       </div>
@@ -1273,6 +1776,61 @@ export const TrainingGuideView: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* QR Code Public Status, Last-4 Mobile Lock & Combined Slips */}
+      <div className="border border-teal-200 bg-teal-50/30 rounded-lg p-3 space-y-2.5 break-inside-avoid">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+            <QrCode className="w-3.5 h-3.5 text-teal-700" />
+            <span>
+              {showEn
+                ? 'C. QR Code Public Status, Last-4 Mobile Lock & Combined Slips'
+                : 'C. QR ಕೋಡ್ ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ, ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿ ಮತ್ತು ಸಂಯುಕ್ತ ರಸೀದಿ'}
+            </span>
+          </h3>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-700 text-white text-[10px] font-semibold">
+            <Link2 className="w-3 h-3" />
+            <span>QR Link + Sync IP Status</span>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
+          {QR_GUIDE_CARDS.map((card) => {
+            const Icon = card.icon;
+            return (
+              <div
+                key={card.titleEn}
+                className="rounded-lg border border-teal-200/80 border-l-4 border-l-teal-700 bg-white p-2.5 space-y-1"
+              >
+                <div className="flex items-start gap-2">
+                  <span className="w-6 h-6 rounded-md bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700 shrink-0 mt-0.5">
+                    <Icon className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    {showEn && <p className="font-bold text-slate-900 leading-snug">{card.titleEn}</p>}
+                    {showKn && <p className="font-bold text-teal-800 leading-snug">{card.titleKn}</p>}
+                  </div>
+                </div>
+                {showEn && <p className="text-slate-700 leading-snug">{card.descEn}</p>}
+                {showKn && <p className="text-slate-600 leading-snug">{card.descKn}</p>}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="rounded-lg bg-teal-800 text-white px-3 py-2 text-center text-[11px] leading-snug">
+          {showEn && (
+            <p className="font-bold">
+              Public Status Portal: Insured Person (IP) Medical Reimbursement Bill Status
+            </p>
+          )}
+          {showKn && (
+            <p className="font-semibold text-teal-100">
+              ವಿಮಾದಾರರ (IP) ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ
+            </p>
+          )}
+        </div>
+      </div>
     </section>
   );
 
@@ -1373,23 +1931,218 @@ export const TrainingGuideView: React.FC = () => {
     </section>
   );
 
+  const renderIpGuide = (isPrint: boolean) => (
+    <section
+      className={`bg-white ${
+        isPrint ? 'p-1' : 'border border-slate-200 rounded-xl p-4 sm:p-6'
+      } space-y-5`}
+    >
+      {/* Dispensary Header */}
+      <div
+        className={`flex items-center justify-between gap-3 border-b-2 border-teal-700 ${
+          isPrint ? 'pb-2' : 'pb-3'
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <img
+            src={OFFICE_INFO.logoPath}
+            alt="ESIS Logo"
+            className={`${isPrint ? 'w-12 h-12' : 'w-12 h-12 sm:w-14 sm:h-14'} object-contain shrink-0`}
+          />
+          <div className="min-w-0">
+            {showKn && (
+              <p className={`${isPrint ? 'text-xs' : 'text-xs sm:text-sm'} font-bold text-teal-800 leading-tight`}>
+                {KANNADA_OFFICE_INFO.title} · {KANNADA_OFFICE_INFO.dispensary}
+              </p>
+            )}
+            {showEn && (
+              <p className={`${isPrint ? 'text-[10.5px]' : 'text-[11px] sm:text-xs'} font-bold text-slate-900 uppercase tracking-tight leading-tight`}>
+                {OFFICE_INFO.title} · {OFFICE_INFO.dispensary}
+              </p>
+            )}
+            <p className="text-[11px] text-slate-500 mt-0.5 truncate">{OFFICE_INFO.address}</p>
+          </div>
+        </div>
+        <div className="text-right shrink-0">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-teal-50 border border-teal-200 text-teal-900 text-[10px] font-bold uppercase tracking-wide">
+            <Users className="w-3.5 h-3.5" />
+            <span>{showEn ? 'IP Guide' : 'IP ಮಾರ್ಗದರ್ಶಿ'}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Title Banner */}
+      <div className="rounded-xl bg-teal-50 border border-teal-200 px-4 py-3.5 text-center space-y-1">
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-teal-200 text-teal-800 text-[10.5px] font-semibold">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>{showEn ? 'How to Check Your Bill Status Online' : 'ಆನ್‌ಲೈನ್ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ'}</span>
+        </div>
+        {showEn && (
+          <h2 className={`${isPrint ? 'text-base' : 'text-base sm:text-xl'} font-bold text-slate-900 leading-snug`}>
+            Insured Person (IP) Medical Reimbursement Bill Status
+          </h2>
+        )}
+        {showKn && (
+          <p className={`${isPrint ? 'text-sm' : 'text-sm sm:text-base'} font-bold text-teal-800 leading-snug`}>
+            ವಿಮಾದಾರರ (IP) ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ
+          </p>
+        )}
+      </div>
+
+      {/* 4 Simple Visual Steps */}
+      <div className={`grid ${isPrint ? 'grid-cols-2 gap-3' : 'grid-cols-1 md:grid-cols-2 gap-3.5'}`}>
+        {IP_GUIDE_STEPS.map((st) => {
+          const Icon = st.icon;
+          return (
+            <div
+              key={st.step}
+              className={`rounded-xl border border-slate-200 border-t-4 ${st.accent} ${
+                isPrint ? 'p-3' : 'p-4'
+              } space-y-1.5 break-inside-avoid`}
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-teal-700 shrink-0">
+                  <Icon className="w-4 h-4" />
+                </span>
+                <div>
+                  <span className="text-[10px] font-mono font-bold text-teal-700 uppercase block">
+                    Step {st.step}
+                  </span>
+                  {showEn && (
+                    <h3 className={`${isPrint ? 'text-xs' : 'text-sm'} font-bold text-slate-900 leading-tight`}>
+                      {st.titleEn}
+                    </h3>
+                  )}
+                </div>
+              </div>
+              {showKn && (
+                <p className={`${isPrint ? 'text-[11px]' : 'text-xs'} font-bold text-teal-900 leading-snug`}>
+                  {st.titleKn}
+                </p>
+              )}
+              {showEn && (
+                <p className={`${isPrint ? 'text-[10px]' : 'text-xs'} text-slate-700 leading-relaxed`}>
+                  {st.descEn}
+                </p>
+              )}
+              {showKn && (
+                <p className={`${isPrint ? 'text-[10px]' : 'text-xs'} text-slate-600 leading-relaxed`}>
+                  {st.descKn}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Status Meanings Legend */}
+      <div className="space-y-2.5 break-inside-avoid">
+        <h3 className={`${isPrint ? 'text-xs' : 'text-sm'} font-bold text-slate-900 border-b border-slate-200 pb-1.5`}>
+          {showEn ? 'What Each Status Means' : ''}
+          {showEn && showKn ? ' · ' : ''}
+          {showKn ? 'ಪ್ರತಿ ಸ್ಥಿತಿಯ ಅರ್ಥ' : ''}
+        </h3>
+        <div className={`grid ${isPrint ? 'grid-cols-2 gap-2' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5'}`}>
+          {IP_STATUS_MEANINGS.map((st) => (
+            <div key={st.en} className={`rounded-lg border p-2.5 ${st.badgeClass}`}>
+              {showEn && <p className="text-xs font-bold leading-snug">{st.en}</p>}
+              {showKn && <p className="text-[11.5px] font-bold leading-snug">{st.kn}</p>}
+              {showEn && <p className="text-[11px] opacity-90 mt-0.5 leading-snug">{st.noteEn}</p>}
+              {showKn && <p className="text-[10.5px] opacity-85 leading-snug">{st.noteKn}</p>}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Helpful Tips & Privacy Reassurance */}
+      <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 sm:p-4 space-y-2 break-inside-avoid">
+        <h3 className="text-xs sm:text-sm font-bold text-teal-900 flex items-center gap-1.5">
+          <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0" />
+          <span>
+            {showEn ? 'Important Information for Insured Persons' : ''}
+            {showEn && showKn ? ' · ' : ''}
+            {showKn ? 'ವಿಮಾದಾರರಿಗೆ ಪ್ರಮುಖ ಮಾಹಿತಿ' : ''}
+          </span>
+        </h3>
+        <ul className="space-y-1.5 text-[11px] sm:text-xs text-slate-700 leading-snug">
+          {IP_HELP_TIPS.map((tip, idx) => (
+            <li key={idx} className="flex items-start gap-2">
+              <span className="text-teal-700 font-bold shrink-0">•</span>
+              <span>
+                {showEn && <span className="block font-medium text-slate-900">{tip.en}</span>}
+                {showKn && <span className="block text-slate-600">{tip.kn}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+
   return (
     <div className="max-w-6xl mx-auto space-y-4">
       {/* Top Action Toolbar */}
-      <div className="no-print bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <GraduationCap className="w-5 h-5 text-teal-700 shrink-0" />
-            <h1 className="text-sm sm:text-base font-bold text-slate-900">
-              Training Guide &amp; Workflow Chart
-            </h1>
+      <div className="no-print bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <GraduationCap className="w-5 h-5 text-teal-700 shrink-0" />
+              <h1 className="text-sm sm:text-base font-bold text-slate-900">
+                {guideTab === 'staff'
+                  ? 'Training Guide & Workflow Chart'
+                  : 'IP Guide — How to Check Bill Status'}
+              </h1>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {guideTab === 'staff'
+                ? 'Bilingual English & Kannada printable poster and staff training pack.'
+                : 'Simple bilingual A4 notice-board poster for Insured Persons (ವಿಮಾದಾರರಿಗೆ ಮಾರ್ಗದರ್ಶಿ).'}
+            </p>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Bilingual English &amp; Kannada printable poster and staff training pack.
-          </p>
+
+          <div
+            className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+            role="tablist"
+            aria-label="Training section"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={guideTab === 'staff'}
+              onClick={() => {
+                setGuideTab('staff');
+                setPrintNotice(null);
+              }}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors inline-flex items-center gap-1.5 ${
+                guideTab === 'staff'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-900'
+              }`}
+            >
+              <GraduationCap className="w-3.5 h-3.5" />
+              <span>Staff Training</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={guideTab === 'ip'}
+              onClick={() => {
+                setGuideTab('ip');
+                setPrintNotice(null);
+              }}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors inline-flex items-center gap-1.5 ${
+                guideTab === 'ip'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-900'
+              }`}
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>IP Guide (Check Status)</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
           <div
             className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
             role="group"
@@ -1417,43 +2170,70 @@ export const TrainingGuideView: React.FC = () => {
             ))}
           </div>
 
-          <button
-            type="button"
-            disabled={downloadingPdf}
-            onClick={() => void handleDownloadPosterPdf()}
-            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60 inline-flex items-center gap-1.5"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>{downloadingPdf ? 'Saving...' : 'Poster PDF (A4)'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {guideTab === 'staff' ? (
+              <>
+                <button
+                  type="button"
+                  disabled={downloadingPdf}
+                  onClick={() => void handleDownloadPosterPdf()}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60 inline-flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{downloadingPdf ? 'Saving...' : 'Poster PDF (A4)'}</span>
+                </button>
 
-          <button
-            type="button"
-            disabled={downloadingPackPdf}
-            onClick={() => void handleDownloadFullPackPdf()}
-            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-white text-teal-800 hover:bg-teal-50 disabled:opacity-60 inline-flex items-center gap-1.5"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>{downloadingPackPdf ? 'Saving...' : 'Full Pack PDF'}</span>
-          </button>
+                <button
+                  type="button"
+                  disabled={downloadingPackPdf}
+                  onClick={() => void handleDownloadFullPackPdf()}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-white text-teal-800 hover:bg-teal-50 disabled:opacity-60 inline-flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{downloadingPackPdf ? 'Saving...' : 'Full Pack PDF'}</span>
+                </button>
 
-          <button
-            type="button"
-            onClick={() => handlePrint('poster')}
-            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Print Poster (A4)</span>
-          </button>
+                <button
+                  type="button"
+                  onClick={() => handlePrint('poster')}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Poster (A4)</span>
+                </button>
 
-          <button
-            type="button"
-            onClick={() => handlePrint('full_pack')}
-            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Print Full Pack</span>
-          </button>
+                <button
+                  type="button"
+                  onClick={() => handlePrint('full_pack')}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Full Pack</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={downloadingIpPdf}
+                  onClick={() => void handleDownloadIpGuidePdf()}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60 inline-flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{downloadingIpPdf ? 'Saving...' : 'Download IP Poster PDF (A4)'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handlePrint('ip_guide')}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print IP Poster (A4)</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1468,13 +2248,19 @@ export const TrainingGuideView: React.FC = () => {
               onClick={() =>
                 void (printNotice === 'poster'
                   ? handleDownloadPosterPdf()
-                  : handleDownloadFullPackPdf())
+                  : printNotice === 'ip_guide'
+                    ? handleDownloadIpGuidePdf()
+                    : handleDownloadFullPackPdf())
               }
               className="px-2.5 py-1 text-[11px] font-bold rounded-md bg-teal-700 text-white hover:bg-teal-800 inline-flex items-center gap-1"
             >
               <Download className="w-3 h-3" />
               <span>
-                {printNotice === 'poster' ? 'Save Poster PDF (A4)' : 'Save Full Pack PDF'}
+                {printNotice === 'poster'
+                  ? 'Save Poster PDF (A4)'
+                  : printNotice === 'ip_guide'
+                    ? 'Save IP Poster PDF (A4)'
+                    : 'Save Full Pack PDF'}
               </span>
             </button>
             <button
@@ -1489,10 +2275,16 @@ export const TrainingGuideView: React.FC = () => {
       )}
 
       {/* Screen Preview */}
-      {renderWorkflowPoster(false)}
-      {renderRoleGuideAndImage(false)}
-      {renderFormatsReference(false)}
-      {renderDosDontsAndQuiz(false, showQuizAnswers)}
+      {guideTab === 'staff' ? (
+        <>
+          {renderWorkflowPoster(false)}
+          {renderRoleGuideAndImage(false)}
+          {renderFormatsReference(false)}
+          {renderDosDontsAndQuiz(false, showQuizAnswers)}
+        </>
+      ) : (
+        renderIpGuide(false)
+      )}
 
       {/* Always-mounted isolated Print Portal so window.print() fires synchronously */}
       {createPortal(
@@ -1500,11 +2292,16 @@ export const TrainingGuideView: React.FC = () => {
           id="a4-training-print-portal"
           className="hidden print:block bg-white text-slate-900"
         >
-          {renderWorkflowPoster(true)}
-          <div className="training-extra-pages">
-            {renderRoleGuideAndImage(true)}
-            {renderFormatsReference(true)}
-            {renderDosDontsAndQuiz(true, showQuizAnswers)}
+          <div className="training-staff-pages">
+            {renderWorkflowPoster(true)}
+            <div className="training-extra-pages">
+              {renderRoleGuideAndImage(true)}
+              {renderFormatsReference(true)}
+              {renderDosDontsAndQuiz(true, showQuizAnswers)}
+            </div>
+          </div>
+          <div className="training-ip-pages">
+            {renderIpGuide(true)}
           </div>
         </div>,
         document.body

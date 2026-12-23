@@ -1932,7 +1932,10 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       )}
 
       {showQrLinkModal && (
-        <QrLinkSettingsModal onClose={() => setShowQrLinkModal(false)} />
+        <QrLinkSettingsModal
+          actor={actor}
+          onClose={() => setShowQrLinkModal(false)}
+        />
       )}
 
       {showGrievanceModal && (

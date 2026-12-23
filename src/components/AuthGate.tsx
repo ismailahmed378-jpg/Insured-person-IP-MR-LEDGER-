@@ -18,6 +18,7 @@ import {
   normalizeUsername,
   saveMyStaffProfile,
 } from '../services/claimsService';
+import { fetchPublicStatusEnabled } from '../services/publicBillStatusService';
 import {
   FIREBASE_AUTH_PROVIDERS_URL,
   isStaffAliasEmail,
@@ -75,6 +76,22 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     }
     return { open: false, ip: '', serial: '' };
   });
+  const [publicStatusEnabled, setPublicStatusEnabled] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (user) return;
+    let active = true;
+    void fetchPublicStatusEnabled()
+      .then((enabled) => {
+        if (active) setPublicStatusEnabled(enabled);
+      })
+      .catch(() => {
+        // Keep button visible on transient error
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const defaultUsername = user?.email
     ? normalizeUsername(user.email.split('@')[0])
@@ -470,17 +487,30 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </p>
 
                 <div className="mt-4 pt-3.5 border-t border-slate-200/80 w-full text-center">
-                  <p className="text-[11px] font-medium text-slate-600 mb-2">
-                    Insured Person (IP)? Track your reimbursement bill without signing in:
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setStatusLookup({ open: true, ip: '', serial: '' })}
-                    className="w-full h-10 px-4 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <Search className="w-3.5 h-3.5 text-teal-700" />
-                    <span>Check Bill Status / ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ</span>
-                  </button>
+                  {publicStatusEnabled ? (
+                    <>
+                      <p className="text-[11px] font-medium text-slate-600 mb-2">
+                        Insured Person (IP)? Track your reimbursement bill without signing in:
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setStatusLookup({ open: true, ip: '', serial: '' })}
+                        className="w-full h-10 px-4 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <Search className="w-3.5 h-3.5 text-teal-700" />
+                        <span>Check Bill Status / ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ</span>
+                      </button>
+                    </>
+                  ) : (
+                    <div className="px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 leading-snug">
+                      <p className="font-bold">
+                        Bill Status Check Is Temporarily Paused
+                      </p>
+                      <p className="text-amber-800">
+                        ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಸೇವೆಯನ್ನು ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಲ್ಲಿಸಲಾಗಿದೆ
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

@@ -38,6 +38,91 @@ export interface PublicBillStatusRecord {
 }
 
 const PUBLIC_STATUS_COLLECTION = 'publicBillStatus';
+const APP_SETTINGS_COLLECTION = 'appSettings';
+const PUBLIC_STATUS_SETTING_ID = 'publicStatus';
+
+export interface PublicStatusSettings {
+  enabled: boolean;
+  publicQrBaseUrl: string;
+}
+
+/**
+ * Reads the admin-controlled public status settings doc (`enabled` flag + optional separate QR web URL).
+ * Defaults to `{ enabled: true, publicQrBaseUrl: '' }` when the settings doc does not exist yet.
+ */
+export async function fetchPublicStatusSettings(): Promise<PublicStatusSettings> {
+  const snap = await getDoc(
+    doc(db, APP_SETTINGS_COLLECTION, PUBLIC_STATUS_SETTING_ID)
+  );
+  if (!snap.exists()) return { enabled: true, publicQrBaseUrl: '' };
+  const data = snap.data();
+  return {
+    enabled: data?.enabled !== false,
+    publicQrBaseUrl:
+      typeof data?.publicQrBaseUrl === 'string'
+        ? data.publicQrBaseUrl.trim()
+        : '',
+  };
+}
+
+/** Reads the admin-controlled ON/OFF switch for public bill status checks. */
+export async function fetchPublicStatusEnabled(): Promise<boolean> {
+  const settings = await fetchPublicStatusSettings();
+  return settings.enabled;
+}
+
+/** Admin-only write toggling the public bill status lookup feature ON or OFF (preserves saved QR URL). */
+export async function setPublicStatusEnabled(
+  enabled: boolean,
+  actor: { uid: string; username: string }
+): Promise<void> {
+  if (!actor.uid) {
+    throw new Error('Please sign in as Administrator to change this setting.');
+  }
+  const current = await fetchPublicStatusSettings().catch(() => ({
+    enabled: true,
+    publicQrBaseUrl: '',
+  }));
+  const cleanUsername = String(actor.username || 'admin').trim().slice(0, 40);
+  const payload: Record<string, unknown> = {
+    enabled: Boolean(enabled),
+    updatedByUid: actor.uid,
+    updatedByUsername: cleanUsername.length >= 2 ? cleanUsername : 'admin',
+    updatedAtIso: new Date().toISOString().slice(0, 30),
+    updatedAt: serverTimestamp(),
+  };
+  if (current.publicQrBaseUrl) {
+    payload.publicQrBaseUrl = current.publicQrBaseUrl.slice(0, 200);
+  }
+  await setDoc(doc(db, APP_SETTINGS_COLLECTION, PUBLIC_STATUS_SETTING_ID), payload);
+}
+
+/** Admin-only write setting a single office-wide separate web URL for all Acknowledgement Slip QR codes. */
+export async function setPublicQrBaseUrl(
+  publicQrBaseUrl: string,
+  actor: { uid: string; username: string }
+): Promise<void> {
+  if (!actor.uid) {
+    throw new Error('Please sign in as Administrator to update the office QR link.');
+  }
+  const current = await fetchPublicStatusSettings().catch(() => ({
+    enabled: true,
+    publicQrBaseUrl: '',
+  }));
+  const cleanUrl = String(publicQrBaseUrl || '').trim().slice(0, 200);
+  if (cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
+    throw new Error('Enter a valid https:// web address.');
+  }
+  const cleanUsername = String(actor.username || 'admin').trim().slice(0, 40);
+  await setDoc(doc(db, APP_SETTINGS_COLLECTION, PUBLIC_STATUS_SETTING_ID), {
+    enabled: current.enabled,
+    publicQrBaseUrl: cleanUrl,
+    updatedByUid: actor.uid,
+    updatedByUsername: cleanUsername.length >= 2 ? cleanUsername : 'admin',
+    updatedAtIso: new Date().toISOString().slice(0, 30),
+    updatedAt: serverTimestamp(),
+  });
+}
 
 export function normalizeLookupToken(raw: string): string {
   return (raw || '')

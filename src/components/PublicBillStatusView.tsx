@@ -9,12 +9,14 @@ import {
   FileText,
   Landmark,
   Loader2,
+  PauseCircle,
   Search,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import {
   decodeSerialsFromQr,
+  fetchPublicStatusEnabled,
   lookupMultiplePublicBillStatuses,
   PublicBillStage,
   PublicBillStatusRecord,
@@ -159,6 +161,25 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
   const [results, setResults] = useState<PublicBillStatusRecord[]>([]);
   const [missingSerials, setMissingSerials] = useState<string[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [serviceEnabled, setServiceEnabled] = useState<boolean>(true);
+  const [checkingService, setCheckingService] = useState<boolean>(true);
+
+  useEffect(() => {
+    let active = true;
+    void fetchPublicStatusEnabled()
+      .then((enabled) => {
+        if (active) setServiceEnabled(enabled);
+      })
+      .catch(() => {
+        // Keep accessible if setting doc cannot be read momentarily
+      })
+      .finally(() => {
+        if (active) setCheckingService(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const runSearch = async (ipVal: string, snVal: string, mobVal: string) => {
     setError(null);
@@ -188,9 +209,15 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
       const raw = err instanceof Error ? err.message : '';
       const lower = raw.toLowerCase();
       if (lower.includes('permission') || lower.includes('insufficient')) {
-        setError(
-          'Public bill status lookup is temporarily unavailable. Please ask the dispensary office to check access settings. / ಸಾರ್ವಜನಿಕ ಬಿಲ್ ಸ್ಥಿತಿ ಸೇವೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ.'
-        );
+        const stillEnabled = await fetchPublicStatusEnabled().catch(() => true);
+        if (!stillEnabled) {
+          setServiceEnabled(false);
+          setError(null);
+        } else {
+          setError(
+            'Public bill status lookup is temporarily unavailable. Please ask the dispensary office to check access settings. / ಸಾರ್ವಜನಿಕ ಬಿಲ್ ಸ್ಥಿತಿ ಸೇವೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ.'
+          );
+        }
       } else if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network')) {
         setError(
           'Unable to connect right now. Please check your internet connection and try again. / ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
@@ -273,19 +300,48 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Private &amp; Secure Status Check</span>
               </div>
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-                Check Medical Bill Status
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+                Insured Person (IP) Medical Reimbursement Bill Status
               </h1>
-              <p className="text-sm font-semibold text-teal-800">
-                ವೈದ್ಯಕೀಯ ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ
+              <p className="text-sm font-semibold text-teal-800 leading-snug">
+                ವಿಮಾದಾರರ (IP) ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ
               </p>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Enter your <strong>IP Number</strong>,{' '}
-                <strong>Receipt / Serial No.</strong>, and the{' '}
-                <strong>last 4 digits of your registered mobile number</strong>.
-              </p>
+              {serviceEnabled && !checkingService && (
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Enter your <strong>IP Number</strong>,{' '}
+                  <strong>Receipt / Serial No.</strong>, and the{' '}
+                  <strong>last 4 digits of your registered mobile number</strong>.
+                </p>
+              )}
             </div>
 
+            {checkingService ? (
+              <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-500">
+                <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
+                <span>Checking service availability...</span>
+              </div>
+            ) : !serviceEnabled ? (
+              <div className="p-5 bg-amber-50 border border-amber-200 rounded-xl text-center space-y-2">
+                <PauseCircle className="w-8 h-8 text-amber-700 mx-auto" />
+                <p className="text-sm font-bold text-amber-950">
+                  Bill Status Check Is Temporarily Paused
+                </p>
+                <p className="text-xs font-semibold text-amber-900">
+                  ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲನೆ ಸೇವೆಯನ್ನು ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಲ್ಲಿಸಲಾಗಿದೆ
+                </p>
+                <p className="text-xs text-amber-900/90 max-w-md mx-auto leading-relaxed">
+                  Online bill status lookup has been temporarily turned off by the
+                  dispensary office. Please enquire at the{' '}
+                  <strong>{OFFICE_INFO.dispensary}</strong> counter with your IP
+                  Number and Ack Slip.
+                </p>
+                <p className="text-[11px] text-amber-800 max-w-md mx-auto leading-relaxed">
+                  ದಯವಿಟ್ಟು ನಿಮ್ಮ IP ಸಂಖ್ಯೆ ಮತ್ತು Ack Slip ನೊಂದಿಗೆ ಚಿಕಿತ್ಸಾಲಯದ
+                  ಕೌಂಟರ್‌ನಲ್ಲಿ ವಿಚಾರಿಸಿ.
+                </p>
+              </div>
+            ) : (
+            <>
             <form onSubmit={handleSubmit} className="space-y-3.5 pt-1">
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_0.75fr] gap-3">
                 <div>
@@ -398,6 +454,8 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                   <strong>Sync IP Status</strong>.
                 </p>
               </div>
+            )}
+            </>
             )}
           </div>
         </section>

@@ -572,7 +572,10 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  body.printing-a4-training.printing-training-poster .training-extra-pages {
+  body.printing-a4-training.printing-training-poster .training-extra-pages,
+  body.printing-a4-training.printing-training-poster .training-ip-pages,
+  body.printing-a4-training.printing-training-full .training-ip-pages,
+  body.printing-a4-training.printing-training-ip .training-staff-pages {
     display: none !important;
   }
   body.printing-a4-training .break-before-page {
