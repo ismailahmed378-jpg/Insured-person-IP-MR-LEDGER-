@@ -384,7 +384,7 @@ export const NUDI_QUICK_CHARS: Array<{ label: string; value: string }> = [
 
 export const KANNADA_OFFICE_INFO = {
   government: 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ',
-  title: 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು ಕಚೇರಿ',
+  title: 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ಕಚೇರಿ',
   dispensary: 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು',
   address: 'ಹುಣಸೂರು ಮುಖ್ಯ ರಸ್ತೆ, ಎಸ್.ಆರ್.ಎಸ್. ಹೂಟಗಳ್ಳಿ, ಮೈಸೂರು 570018.',
   acknowledgementTitle: 'ಬಿಲ್ ಸ್ವೀಕೃತಿ ರಸೀದಿ',
@@ -431,6 +431,6 @@ export const UI_LABELS = {
     bankSection: 'ವಿಮಾದಾರರ (IP) ಬ್ಯಾಂಕ್ ವಿವರಗಳು',
     billsSection: '02. ಈ ಭೇಟಿಯಲ್ಲಿ ಸಲ್ಲಿಸಿದ ಬಿಲ್‌ಗಳು (IP Relationship)',
     addBillRow: 'ಮತ್ತೊಂದು ಬಿಲ್ ಸೇರಿಸಿ',
-    recordBills: 'ದಾಖಲಿಸಿ ಮತ್ತು A7 ಸ್ವೀಕೃತಿ ಪಡೆಯಿರಿ',
+    recordBills: 'ದಾಖಲಿಸಿ ಮತ್ತು ಸ್ವೀಕೃತಿ ರಸೀದಿ ಪಡೆಯಿರಿ',
   },
 } as const;

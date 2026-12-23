@@ -8,6 +8,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -295,7 +296,7 @@ export async function saveDcBill(
     : /^[0-9]{4}-[0-9]{2}$/.test(input.financialYearShort)
       ? input.financialYearShort
       : getDcFinancialYearShort();
-  const safeSeq = Math.max(
+  let resolvedSeq = Math.max(
     1,
     Math.min(
       99999,
@@ -304,24 +305,67 @@ export async function saveDcBill(
         : Math.floor(input.dcBillSeq || 1)
     )
   );
-  const safeNumber = inputNumMatch
-    ? `${String(safeSeq).padStart(2, '0')}/${safeFy}`
-    : `${String(safeSeq).padStart(2, '0')}/${safeFy}`;
+  let safeNumber = `${String(resolvedSeq).padStart(2, '0')}/${safeFy}`;
   const safeDate = /^[0-9]{2}\/[0-9]{2}\/[0-9]{4}$/.test(input.billDate.trim())
     ? input.billDate.trim()
     : formatSlashDate();
 
+  // Check fresh DC Bill numbers in the same financial year to prevent concurrent duplicates
+  try {
+    const existingSnap = await getDocs(
+      query(collection(db, 'dcBills'), where('financialYearShort', '==', safeFy))
+    );
+    let maxExistingSeq = 0;
+    let collidesWithOther = false;
+    existingSnap.forEach((d) => {
+      const data = d.data();
+      if (
+        typeof data.dcBillSeq === 'number' &&
+        Number.isFinite(data.dcBillSeq) &&
+        data.dcBillSeq > maxExistingSeq
+      ) {
+        maxExistingSeq = data.dcBillSeq;
+      }
+      if (
+        d.id !== input.existingId &&
+        typeof data.dcBillNumber === 'string' &&
+        data.dcBillNumber.trim() === safeNumber
+      ) {
+        collidesWithOther = true;
+      }
+    });
+    if (collidesWithOther) {
+      if (input.existingId) {
+        throw new Error(
+          `DC Bill number ${safeNumber} is already used by another saved DC Bill.`
+        );
+      }
+      resolvedSeq = Math.max(1, Math.min(99999, Math.floor(maxExistingSeq) + 1));
+      safeNumber = `${String(resolvedSeq).padStart(2, '0')}/${safeFy}`;
+    }
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      err.message.includes('already used by another saved DC Bill')
+    ) {
+      throw err;
+    }
+    // Otherwise ignore transient offline check failure and proceed with provided number
+  }
+  const safeSeq = resolvedSeq;
+
+  const uniqueClaimIds = Array.from(
+    new Set(input.includedClaimIds.filter(Boolean))
+  ).slice(0, 200);
   const splitColumnsJson = JSON.stringify(input.splitColumns.slice(0, 12)).slice(
     0,
     4000
   );
-  const rowsList = input.includedClaimIds
-    .map((id) => input.rows[id] || { claimId: id, sanctionAmount: '', splits: {} })
-    .slice(0, 200);
+  const rowsList = uniqueClaimIds.map(
+    (id) => input.rows[id] || { claimId: id, sanctionAmount: '', splits: {} }
+  );
   const rowsJson = JSON.stringify(rowsList).slice(0, 200000);
-  const includedClaimIdsJson = JSON.stringify(
-    input.includedClaimIds.slice(0, 200)
-  ).slice(0, 10000);
+  const includedClaimIdsJson = JSON.stringify(uniqueClaimIds).slice(0, 10000);
   const grossSanctionTotal = Math.max(
     0,
     Math.min(100000000, Math.round((input.grossSanctionTotal || 0) * 100) / 100)

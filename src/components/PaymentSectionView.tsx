@@ -1879,7 +1879,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
         [],
         [],
         ['', '', '', '', '', 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ'],
-        ['', '', '', '', '', 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ,ಮೈಸೂರು.'],
+        ['', '', '', '', '', 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.'],
       ];
 
       const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -2974,7 +2974,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
               }`}
             >
               <p>ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ</p>
-              <p>ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ,ಮೈಸೂರು.</p>
+              <p>ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.</p>
             </div>
           </div>
         )}

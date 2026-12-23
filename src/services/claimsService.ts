@@ -964,7 +964,42 @@ export async function createBatchReimbursementClaims(
 
   const now = new Date();
   const fy = getFinancialYear(now);
-  const firstSerial = computeNextSerial(existingClaims, fy);
+  let maxSerialSeq = computeNextSerial(existingClaims, fy).serialSeq - 1;
+  if (auth.currentUser) {
+    try {
+      const canListAll =
+        isBootstrappedAdmin(auth.currentUser.email) ||
+        actor.roles?.some((r) =>
+          ['admin', 'pharmacist', 'verifier', 'casework', 'mis_report', 'payment'].includes(
+            String(r)
+          )
+        ) ||
+        ['admin', 'pharmacist', 'verifier', 'casework', 'mis_report', 'payment'].includes(
+          String(actor.role)
+        );
+      const q = canListAll
+        ? query(collection(db, 'claims'), where('financialYear', '==', fy))
+        : query(
+            collection(db, 'claims'),
+            where('receivedByUid', '==', auth.currentUser.uid)
+          );
+      const freshSnap = await getDocs(q);
+      freshSnap.forEach((d) => {
+        const data = d.data();
+        if (
+          data.financialYear === fy &&
+          typeof data.serialSeq === 'number' &&
+          Number.isFinite(data.serialSeq) &&
+          data.serialSeq > maxSerialSeq
+        ) {
+          maxSerialSeq = data.serialSeq;
+        }
+      });
+    } catch {
+      // Fallback to cached existingClaims if offline or restricted
+    }
+  }
+  const firstSerialSeq = Math.max(1, Math.min(99999, Math.floor(maxSerialSeq) + 1));
   const receivedDate = formatDdMmYyyy(now);
   const receivedDateIso = formatIsoDate(now);
 
@@ -1040,8 +1075,8 @@ export async function createBatchReimbursementClaims(
       ? sanitizeStr(actor.displayName, VALIDATION_LIMITS.DISPLAY_NAME_MAX)
       : 'Office Staff';
 
-  validBills.forEach((bill) => {
-    const seq = Math.max(1, Math.min(99999, Math.floor(firstSerial.serialSeq)));
+  validBills.forEach((bill, index) => {
+    const seq = Math.max(1, Math.min(99999, firstSerialSeq + index));
     const serialNumber = `${String(seq).padStart(2, '0')}/${fy}`;
     const cleanRelation = sanitizePatientRelations(bill.patientRelation);
     const cleanBillType: BillType = (

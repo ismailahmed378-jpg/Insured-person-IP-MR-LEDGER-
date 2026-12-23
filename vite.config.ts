@@ -57,7 +57,6 @@ export default defineConfig(() => {
             '**/sw.js',
             '**/workbox-*.js',
             '**/registerSW.js',
-            '**/assets/aistudio/Screenshot_*.jpg',
             '**/assets/aistudio/IMG_*.jpg',
             '**/assets/xlsx-*.js',
             '**/assets/jspdf*.js',

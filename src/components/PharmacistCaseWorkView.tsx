@@ -139,9 +139,9 @@ function hasKannadaChars(text?: string): boolean {
 }
 
 const DC_DEFAULT_CERTIFICATIONS = [
-  '1.ಈ ವಿವರಣಾ ಪಟ್ಟಿಯಲ್ಲಿರುವ ವಿಮಾದಾರರು ಚಾಲ್ತಿಯಲ್ಲಿರುವ ವಿಮಾದಾರರಾಗಿರುತ್ತಾರೆಂದು ದೃಢೀಕರಿಸಿದೆ.',
-  '2.ವಿಮಾದಾರರು ಹಾಗೂ ಕುಟುಂಬ ವರ್ಗದವರು ತಜ್ಞವೈದ್ಯರಿಂದ ಹೆಚ್ಚಿನ ಚಿಕಿತ್ಸೆ ಪಡೆಯಲು ಸಂಬಂಧ ಪಟ್ಟ ಚಿಕಿತ್ಸಾಲಯದ ವೈದ್ಯರಿಂದ ಉಲ್ಲೇಖ ಪತ್ರವನ್ನು ಪಡೆದಿರುತ್ತಾರೆಂದು ದೃಢೀಕರಿಸಿದೆ.',
-  '3.ಈ ಬಿಲ್ಲಿನ ಹಣವನ್ನು ಹಿಂದಿನ ಯಾವ ಬಿಲ್ಲಿನಲ್ಲೂ ಡ್ರಾ ಮಾಡಿರುವುದಿಲ್ಲ ಎಂದು ದೃಢೀಕರಿಸಿದೆ.',
+  '1. ಈ ವಿವರಣಾ ಪಟ್ಟಿಯಲ್ಲಿರುವ ವಿಮಾದಾರರು ಚಾಲ್ತಿಯಲ್ಲಿರುವ ವಿಮಾದಾರರಾಗಿರುತ್ತಾರೆಂದು ದೃಢೀಕರಿಸಿದೆ.',
+  '2. ವಿಮಾದಾರರು ಹಾಗೂ ಕುಟುಂಬ ವರ್ಗದವರು ತಜ್ಞ ವೈದ್ಯರಿಂದ ಹೆಚ್ಚಿನ ಚಿಕಿತ್ಸೆ ಪಡೆಯಲು ಸಂಬಂಧಪಟ್ಟ ಚಿಕಿತ್ಸಾಲಯದ ವೈದ್ಯರಿಂದ ಉಲ್ಲೇಖ ಪತ್ರವನ್ನು ಪಡೆದಿರುತ್ತಾರೆಂದು ದೃಢೀಕರಿಸಿದೆ.',
+  '3. ಈ ಬಿಲ್ಲಿನ ಹಣವನ್ನು ಹಿಂದಿನ ಯಾವ ಬಿಲ್ಲಿನಲ್ಲೂ ಡ್ರಾ ಮಾಡಿರುವುದಿಲ್ಲ ಎಂದು ದೃಢೀಕರಿಸಿದೆ.',
 ] as const;
 
 function numberToIndianWords(num: number): string {
@@ -387,7 +387,8 @@ const DC_BILL_COL_MIN_PCT: [
   number,
   number,
   number,
-] = [4, 11.5, 14.5, 11.5, 11.5, 9.5, 10.5, 10.5];
+  number,
+] = [3.5, 10, 13, 10.5, 10, 8.5, 8.5, 8.5, 8.5];
 
 const DC_BILL_COL_MAX_PCT: [
   number,
@@ -398,7 +399,8 @@ const DC_BILL_COL_MAX_PCT: [
   number,
   number,
   number,
-] = [6.5, 13.5, 25, 19, 17, 17.5, 13.5, 14.5];
+  number,
+] = [5.5, 12.5, 22, 16.5, 14.5, 11.5, 14, 12, 12];
 
 function estimateTextLen(val: string | number | undefined | null): number {
   if (val === undefined || val === null) return 0;
@@ -414,7 +416,8 @@ function computeDcBillColumnWidths(
   includeActions: boolean
 ): { colWidths: number[]; actionWidth: number; estimatedLines: number } {
   // Base header lengths (bilingual headers wrap naturally)
-  const maxLens: number[] = [6, 11, 16, 14, 12, 11, 10, 11];
+  // 0: Sl.No, 1: Rec Sn/Date, 2: IP, 3: Patient/Rel, 4: Bill No/Date, 5: Claim Amt, 6: Bill Type, 7: Sanction Amt, 8: Net Amount
+  const maxLens: number[] = [6, 11, 16, 14, 12, 10, 10, 11, 11];
 
   for (let i = 0; i < claims.length; i++) {
     const c = claims[i];
@@ -459,28 +462,30 @@ function computeDcBillColumnWidths(
       Math.min(22, estimateTextLen(billNumberVal)),
       estimateTextLen(billDateVal)
     );
-    maxLens[5] = Math.max(
-      maxLens[5],
+    maxLens[5] = Math.max(maxLens[5], estimateTextLen(formatRs(c.claimedAmount)));
+    maxLens[6] = Math.max(
+      maxLens[6],
       estimateTextLen(btEn),
       estimateTextLen(btKn)
     );
-    maxLens[6] = Math.max(maxLens[6], estimateTextLen(formatRs(c.claimedAmount)));
     maxLens[7] = Math.max(
       maxLens[7],
       estimateTextLen(sancNum !== null ? formatRs(sancNum) : sancVal)
     );
 
+    let groupSanctionSum = sancNum !== null && sancNum >= 0 ? sancNum : 0;
     for (const ln of extraLines) {
       const lnBtEn = ln.billType || '';
       const lnBtKn = lnBtEn ? BILL_TYPE_KN_MAP[lnBtEn] || '' : '';
       const lnAmtNum = parseNumeric(ln.sanctionAmount);
+      if (lnAmtNum !== null && lnAmtNum >= 0) groupSanctionSum += lnAmtNum;
       maxLens[4] = Math.max(
         maxLens[4],
         Math.min(22, estimateTextLen(ln.billNumber)),
         estimateTextLen(ln.billDate)
       );
-      maxLens[5] = Math.max(
-        maxLens[5],
+      maxLens[6] = Math.max(
+        maxLens[6],
         estimateTextLen(lnBtEn),
         estimateTextLen(lnBtKn)
       );
@@ -489,24 +494,30 @@ function computeDcBillColumnWidths(
         estimateTextLen(lnAmtNum !== null ? formatRs(lnAmtNum) : ln.sanctionAmount)
       );
     }
+    maxLens[8] = Math.max(maxLens[8], estimateTextLen(formatRs(groupSanctionSum)));
   }
 
-  maxLens[6] = Math.max(maxLens[6], estimateTextLen(formatRs(totals.claimTotal)));
+  maxLens[5] = Math.max(maxLens[5], estimateTextLen(formatRs(totals.claimTotal)));
   maxLens[7] = Math.max(
     maxLens[7],
+    estimateTextLen(formatRs(totals.sanctionTotal))
+  );
+  maxLens[8] = Math.max(
+    maxLens[8],
     estimateTextLen(formatRs(totals.sanctionTotal))
   );
 
   // Give slightly higher weight to readable text columns vs tiny numeric columns
   const weights = [
-    Math.max(4, maxLens[0] * 0.8),
+    Math.max(3.5, maxLens[0] * 0.75),
     Math.max(9, maxLens[1] * 0.95),
-    Math.max(14, maxLens[2] * 1.15),
-    Math.max(11, maxLens[3] * 1.05),
-    Math.max(10, maxLens[4] * 1.0),
-    Math.max(10, maxLens[5] * 1.05),
-    Math.max(9, maxLens[6] * 1.0),
-    Math.max(9.5, maxLens[7] * 1.05),
+    Math.max(13, maxLens[2] * 1.12),
+    Math.max(10.5, maxLens[3] * 1.02),
+    Math.max(9.5, maxLens[4] * 1.0),
+    Math.max(8.5, maxLens[5] * 0.98),
+    Math.max(8.5, maxLens[6] * 1.0),
+    Math.max(8.5, maxLens[7] * 1.0),
+    Math.max(8.5, maxLens[8] * 1.0),
   ];
 
   const actionWidth = includeActions ? 4.5 : 0;
@@ -2669,7 +2680,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               : 'text-[9.2px] leading-tight py-[3px] border-x border-t border-black bg-white text-black'
           }`}
         >
-          ವಿಮಾದಾರರಿಂದ ಪಡೆದಿರುವ ವೈದೈಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಮಾಡಬೇಕಾದ ವಿವರಣೆ ಪಟ್ಟಿ.
+          ವಿಮಾದಾರರಿಂದ ಪಡೆದಿರುವ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಮಾಡಬೇಕಾದ ವಿವರಣೆ ಪಟ್ಟಿ.
         </p>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 py-0.5">
@@ -2684,7 +2695,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             </div>
           ) : (
             <p className="text-xs sm:text-sm font-bold text-slate-900">
-              ವಿಮಾದಾರರಿಂದ ಪಡೆದಿರುವ ವೈದೈಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಮಾಡಬೇಕಾದ ವಿವರಣೆ ಪಟ್ಟಿ.
+              ವಿಮಾದಾರರಿಂದ ಪಡೆದಿರುವ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಮಾಡಬೇಕಾದ ವಿವರಣೆ ಪಟ್ಟಿ.
             </p>
           )}
           <div className="no-print inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg shrink-0">
@@ -3346,7 +3357,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
         <div className="w-full max-w-full overflow-x-auto">
           <table
             className={`w-full table-fixed border-collapse ${
-              isPrintView ? density.bodyText : 'min-w-[1040px] text-left text-xs'
+              isPrintView ? density.bodyText : 'min-w-[1140px] text-left text-xs'
             }`}
           >
           <colgroup>
@@ -3374,7 +3385,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     : 'border-slate-300 px-1.5 py-2 text-center align-middle'
                 }`}
               >
-                {renderHeaderPair('ಕ್ರ.ಸಂ.', 'Sn. No.', isPrintView)}
+                {renderHeaderPair('ಕ್ರ.ಸಂ.', 'Sl. No.', isPrintView)}
               </th>
               <th
                 className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
@@ -3385,7 +3396,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               >
                 {renderHeaderPair(
                   'ಸ್ವೀಕೃತಿ ಕ್ರ.ಸಂ. & ದಿನಾಂಕ',
-                  'Bill Rec. Sn. & Date',
+                  'Bill Rec. Sl. No. & Date',
                   isPrintView
                 )}
               </th>
@@ -3411,7 +3422,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               >
                 {renderHeaderPair(
                   'ರೋಗಿಯ ಹೆಸರು ಮತ್ತು ಸಂಬಂಧ',
-                  "Patient's name and relationship",
+                  "Patient's Name and Relationship",
                   isPrintView
                 )}
               </th>
@@ -3432,15 +3443,6 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                 className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
                   isPrintView
                     ? `border-black ${density.headPad} text-center align-middle`
-                    : 'border-slate-300 px-1.5 py-1.5 text-center align-middle'
-                }`}
-              >
-                {renderHeaderPair('ಬಿಲ್ ವಿಧ', 'Bill Type', isPrintView)}
-              </th>
-              <th
-                className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
-                  isPrintView
-                    ? `border-black ${density.headPad} text-center align-middle`
                     : 'border-slate-300 px-1.5 py-2 text-right align-middle'
                 }`}
               >
@@ -3454,12 +3456,34 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                 className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
                   isPrintView
                     ? `border-black ${density.headPad} text-center align-middle`
+                    : 'border-slate-300 px-1.5 py-1.5 text-center align-middle'
+                }`}
+              >
+                {renderHeaderPair('ಬಿಲ್ ವಿಧ', 'Bill Type', isPrintView)}
+              </th>
+              <th
+                className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
+                  isPrintView
+                    ? `border-black ${density.headPad} text-center align-middle`
                     : 'border-slate-300 px-1.5 py-1.5 text-right align-middle'
                 }`}
               >
                 {renderHeaderPair(
                   'ಮಂಜೂರಾತಿ ಮೊತ್ತ (ರೂ.)',
                   'Sanction Amt. (Rs.)',
+                  isPrintView
+                )}
+              </th>
+              <th
+                className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
+                  isPrintView
+                    ? `border-black ${density.headPad} text-center align-middle`
+                    : 'border-slate-300 px-1.5 py-1.5 text-right align-middle'
+                }`}
+              >
+                {renderHeaderPair(
+                  'ನಿವ್ವಳ ಮೊತ್ತ (ರೂ.)',
+                  'NET AMOUNT (Rs.)',
                   isPrintView
                 )}
               </th>
@@ -3476,7 +3500,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                   : 'bg-slate-100/80 text-slate-700'
               }
             >
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((num) => (
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
                 <th
                   key={`col-num-${num}`}
                   scope="col"
@@ -3499,7 +3523,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             {!isPrintView && loading ? (
               <tr>
                 <td
-                  colSpan={9}
+                  colSpan={10}
                   className="border border-slate-300 p-6 text-center text-slate-500"
                 >
                   Loading received bills / ಸ್ವೀಕೃತ ಬಿಲ್‌ಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ...
@@ -3508,7 +3532,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             ) : activeClaims.length === 0 ? (
               <tr>
                 <td
-                  colSpan={isPrintView ? 8 : 9}
+                  colSpan={isPrintView ? 9 : 10}
                   className={`border ${
                     isPrintView
                       ? 'border-black p-4'
@@ -3568,6 +3592,9 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     const n = parseNumeric(ln.sanctionAmount);
                     return acc + (n !== null && n >= 0 ? n : 0);
                   }, 0);
+                const hasAnySanction =
+                  sancNum !== null ||
+                  extraLines.some((ln) => parseNumeric(ln.sanctionAmount) !== null);
 
                 return (
                   <React.Fragment key={c.id}>
@@ -3576,7 +3603,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                         isPrintView ? '' : 'hover:bg-slate-50/70'
                       }`}
                     >
-                      {/* 1. Sn. No. */}
+                      {/* 1. Sl. No. */}
                       <td
                         rowSpan={rowSpan}
                         className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
@@ -3588,7 +3615,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                         {idx + 1}
                       </td>
 
-                      {/* 2. Bill Receiving Sn. No. & Date */}
+                      {/* 2. Bill Receiving Sl. No. & Date */}
                       <td
                         rowSpan={rowSpan}
                         className={`border whitespace-nowrap ${
@@ -3781,7 +3808,19 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                         )}
                       </td>
 
-                      {/* 5. Bill Type (All Types Editable Dropdown + Add Below Option) */}
+                      {/* 6. Claim Amount */}
+                      <td
+                        rowSpan={rowSpan}
+                        className={`border whitespace-nowrap ${
+                          isPrintView
+                            ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums font-medium`
+                            : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums font-medium'
+                        }`}
+                      >
+                        {formatRs(c.claimedAmount)}
+                      </td>
+
+                      {/* 7. Bill Type (Shifted before Sanction Amt. — Editable Dropdown + Add Below Option) */}
                       <td
                         className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
                           isPrintView
@@ -3833,19 +3872,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                         )}
                       </td>
 
-                      {/* 6. Claim Amount */}
-                      <td
-                        rowSpan={rowSpan}
-                        className={`border whitespace-nowrap ${
-                          isPrintView
-                            ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums font-medium`
-                            : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums font-medium'
-                        }`}
-                      >
-                        {formatRs(c.claimedAmount)}
-                      </td>
-
-                      {/* 7. Sanction Amount (Editable + Add Row Below Option) */}
+                      {/* 8. Sanction Amount (Editable + Add Row Below Option) */}
                       <td
                         className={`border whitespace-nowrap ${
                           isPrintView
@@ -3890,6 +3917,22 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                             )}
                           </div>
                         )}
+                      </td>
+
+                      {/* 9. Net Amount (Synced total from Sanction Amt. for this bill) */}
+                      <td
+                        rowSpan={rowSpan}
+                        className={`border whitespace-nowrap ${
+                          isPrintView
+                            ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums font-bold`
+                            : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums font-bold text-teal-900 bg-teal-50/40'
+                        }`}
+                      >
+                        {isPrintView
+                          ? hasAnySanction
+                            ? formatRs(groupSanctionSum)
+                            : ''
+                          : formatRs(groupSanctionSum)}
                       </td>
 
                       {!isPrintView && (
@@ -4162,7 +4205,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               {isPrintView ? (
                 <>
                   <td
-                    colSpan={7}
+                    colSpan={5}
                     className={`border border-black ${density.totalPad} text-right align-middle`}
                   >
                     <span
@@ -4170,8 +4213,23 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                         isPortraitPrint ? 'text-[8.5px]' : 'text-[9.5px]'
                       } font-bold tracking-wide`}
                     >
-                      ಒಟ್ಟು ಮೊತ್ತ ರೂ
+                      ಒಟ್ಟು ಮೊತ್ತ (ರೂ.)
                     </span>
+                  </td>
+                  <td
+                    className={`border border-black ${density.totalPad} ${density.totalAmtText} text-right align-middle font-mono tabular-nums font-bold`}
+                  >
+                    {totals.claimTotal > 0 ? formatRs(totals.claimTotal) : ''}
+                  </td>
+                  <td
+                    className={`border border-black ${density.totalPad}`}
+                  />
+                  <td
+                    className={`border border-black ${density.totalPad} ${density.totalAmtText} text-right align-middle font-mono tabular-nums font-bold`}
+                  >
+                    {totals.sanctionTotal > 0
+                      ? formatRs(totals.sanctionTotal)
+                      : ''}
                   </td>
                   <td
                     className={`border border-black ${density.totalPad} ${density.totalAmtText} text-right align-middle font-mono tabular-nums font-bold`}
@@ -4184,13 +4242,17 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               ) : (
                 <>
                   <td
-                    colSpan={6}
+                    colSpan={5}
                     className="border border-slate-300 px-3 py-2.5 text-right align-middle"
                   >
-                    <span className="text-xs font-bold">ಒಟ್ಟು ಮೊತ್ತ ರೂ</span>
+                    <span className="text-xs font-bold">ಒಟ್ಟು ಮೊತ್ತ (ರೂ.)</span>
                   </td>
                   <td className="border border-slate-300 px-2 py-2.5 text-right align-middle font-mono tabular-nums text-xs text-slate-600">
                     {formatRs(totals.claimTotal)}
+                  </td>
+                  <td className="border border-slate-300 px-1 py-2" />
+                  <td className="border border-slate-300 px-2 py-2.5 text-right align-middle font-mono tabular-nums text-sm text-teal-900 bg-teal-50/70">
+                    {formatRs(totals.sanctionTotal)}
                   </td>
                   <td className="border border-slate-300 px-2 py-2.5 text-right align-middle font-mono tabular-nums text-sm text-teal-900 bg-teal-50/70">
                     {formatRs(totals.sanctionTotal)}
@@ -4292,7 +4354,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                   : 'text-xs leading-snug'
               } font-semibold mt-0.5`}
             >
-              ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ,ಮೈಸೂರು
+              ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು
             </p>
           </div>
 
@@ -4328,7 +4390,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     : 'text-xs leading-snug'
                 } font-semibold mt-0.5`}
               >
-                ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ,ಮೈಸೂರು.
+                ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.
               </p>
             </div>
           </div>
@@ -4400,7 +4462,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                   >
                     <p className="font-bold">ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ</p>
                     <p className="font-bold">
-                      ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ,ಮೈಸೂರು.
+                      ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.
                     </p>
                   </div>
                 </div>

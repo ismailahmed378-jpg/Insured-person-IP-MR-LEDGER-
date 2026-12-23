@@ -871,7 +871,7 @@ export const MrIpBillBookReportSection: React.FC<
         aoa.push(['', '', '', '', '', '', '', '', '', 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ', '', '', '']);
         merges.push({ s: { r: sigRow1, c: 9 }, e: { r: sigRow1, c: 12 } });
         const sigRow2 = aoa.length;
-        aoa.push(['', '', '', '', '', '', '', '', '', 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ,ಮೈಸೂರು.', '', '', '']);
+        aoa.push(['', '', '', '', '', '', '', '', '', 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.', '', '', '']);
         merges.push({ s: { r: sigRow2, c: 9 }, e: { r: sigRow2, c: 12 } });
         aoa.push([]);
       }
@@ -1653,7 +1653,7 @@ export const MrIpBillBookReportSection: React.FC<
                   }`}
                 >
                   <p>ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ</p>
-                  <p>ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ,ಮೈಸೂರು.</p>
+                  <p>ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.</p>
                 </div>
               </div>
             </div>

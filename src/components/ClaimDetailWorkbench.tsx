@@ -496,7 +496,7 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
             className="px-3.5 py-2 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>A7 Receipt</span>
+            <span>Receipt Slip</span>
           </button>
           <button
             type="button"
