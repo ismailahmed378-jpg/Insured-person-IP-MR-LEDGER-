@@ -353,11 +353,11 @@ function WorkspaceApp() {
   }>(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
-      if (sp.get('status') === '1') {
+      if (sp.get('status') === '1' || sp.get('s') === '1') {
         return {
           open: true,
-          ip: sp.get('ip') || '',
-          serial: sp.get('sn') || '',
+          ip: sp.get('ip') || sp.get('i') || '',
+          serial: sp.get('sn') || sp.get('n') || '',
         };
       }
     } catch {
@@ -628,6 +628,9 @@ function WorkspaceApp() {
             url.searchParams.delete('status');
             url.searchParams.delete('ip');
             url.searchParams.delete('sn');
+            url.searchParams.delete('s');
+            url.searchParams.delete('i');
+            url.searchParams.delete('n');
             window.history.replaceState({}, '', url.pathname + url.search + url.hash);
           } catch {
             // Ignore history errors

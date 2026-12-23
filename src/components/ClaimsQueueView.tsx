@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   FilePlus2,
   Landmark,
+  QrCode,
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ import {
   PipelineStage,
   toPaise,
 } from '../utils/ledgerStore';
+import { QrLinkSettingsModal } from './AcknowledgementModal';
 import { OfficeLetterhead } from './OfficeLetterhead';
 
 export type DashboardNavTarget =
@@ -98,6 +100,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   const [paymentPrints, setPaymentPrints] = useState<PaymentPrintRecord[]>([]);
   const [syncingStatus, setSyncingStatus] = useState(false);
   const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
+  const [showQrLinkModal, setShowQrLinkModal] = useState(false);
 
   const handleSyncStatusTracker = async () => {
     if (syncingStatus || claims.length === 0) return;
@@ -456,7 +459,22 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               </span>
             </button>
           )}
+          {(canVerifier || hasAdminAccess(actor)) && (
+            <button
+              type="button"
+              onClick={() => setShowQrLinkModal(true)}
+              title="Set the published web address used inside every Acknowledgement QR code"
+              className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-slate-700 bg-white border border-slate-300 hover:bg-slate-50"
+            >
+              <QrCode className="w-3.5 h-3.5 shrink-0 text-teal-700" />
+              <span>{isKn ? 'QR ಲಿಂಕ್' : 'QR Link'}</span>
+            </button>
+          )}
         </div>
+      )}
+
+      {showQrLinkModal && (
+        <QrLinkSettingsModal onClose={() => setShowQrLinkModal(false)} />
       )}
 
       {syncStatusMessage && (

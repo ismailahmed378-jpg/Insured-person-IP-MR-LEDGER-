@@ -63,11 +63,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   }>(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
-      if (sp.get('status') === '1') {
+      if (sp.get('status') === '1' || sp.get('s') === '1') {
         return {
           open: true,
-          ip: sp.get('ip') || '',
-          serial: sp.get('sn') || '',
+          ip: sp.get('ip') || sp.get('i') || '',
+          serial: sp.get('sn') || sp.get('n') || '',
         };
       }
     } catch {

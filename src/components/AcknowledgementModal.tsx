@@ -37,11 +37,11 @@ interface AckSlipEntry {
   amount: number;
 }
 
-const SHARED_PUBLIC_APP_URL =
+export const SHARED_PUBLIC_APP_URL =
   'https://ais-pre-5wnhjxve5v6fg4vz7vwkri-815168811203.asia-northeast1.run.app';
-const ACK_PUBLIC_URL_STORAGE_KEY = 'ack_public_base_url_v1';
+export const ACK_PUBLIC_URL_STORAGE_KEY = 'ack_public_base_url_v1';
 
-function normalizeBaseUrl(raw: string): string | null {
+export function normalizeBaseUrl(raw: string): string | null {
   const trimmed = (raw || '').trim();
   if (!trimmed) return null;
   try {
@@ -61,7 +61,7 @@ function normalizeBaseUrl(raw: string): string | null {
   }
 }
 
-function getDefaultPublicBaseUrl(): string {
+export function getDefaultPublicBaseUrl(): string {
   if (typeof window === 'undefined' || !window.location?.origin) {
     return SHARED_PUBLIC_APP_URL;
   }
@@ -75,7 +75,7 @@ function getDefaultPublicBaseUrl(): string {
   return normalizeBaseUrl(window.location.origin) || SHARED_PUBLIC_APP_URL;
 }
 
-function loadSavedPublicBaseUrl(): string {
+export function loadSavedPublicBaseUrl(): string {
   try {
     const saved = window.localStorage.getItem(ACK_PUBLIC_URL_STORAGE_KEY);
     const normalized = saved ? normalizeBaseUrl(saved) : null;
@@ -94,11 +94,20 @@ function buildStatusQrUrl(
   const origin =
     normalizeBaseUrl(baseUrl || '') || getDefaultPublicBaseUrl();
   const params = new URLSearchParams({
-    status: '1',
-    ip: (insuredNumber || '').trim(),
-    sn: (serialNumber || '').trim(),
+    s: '1',
+    i: (insuredNumber || '').trim(),
+    n: (serialNumber || '').trim(),
   });
   return `${origin}/?${params.toString()}`;
+}
+
+function isUnpublishedPreviewHost(urlStr: string): boolean {
+  try {
+    const host = new URL(urlStr).hostname.toLowerCase();
+    return host.startsWith('ais-pre-') || host.startsWith('ais-dev-');
+  } catch {
+    return false;
+  }
 }
 
 async function generateQrDataUrl(
@@ -110,10 +119,10 @@ async function generateQrDataUrl(
   try {
     const url = buildStatusQrUrl(insuredNumber, serialNumber, baseUrl);
     return await QRCode.toDataURL(url, {
-      width: 240,
-      margin: 1,
+      width: 480,
+      margin: 2,
       errorCorrectionLevel: 'M',
-      color: { dark: '#0f172a', light: '#ffffff' },
+      color: { dark: '#000000', light: '#ffffff' },
     });
   } catch {
     return null;
@@ -478,7 +487,8 @@ const SingleStraightStrip: React.FC<{
           <img
             src={qrUrl}
             alt={`QR status for ${slip.primarySerial}`}
-            className="w-[16.5mm] h-[16.5mm] object-contain bg-white"
+            className="w-[17mm] h-[17mm] object-contain bg-white"
+            style={{ imageRendering: 'pixelated' }}
           />
         ) : (
           <div className="w-[16.5mm] h-[16.5mm] border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[6px] text-slate-400">
@@ -579,7 +589,8 @@ const DoubleCopyStrip: React.FC<{
             <img
               src={qrUrl}
               alt={`QR status for ${slip.primarySerial}`}
-              className="w-[13.5mm] h-[13.5mm] object-contain bg-white"
+              className="w-[14.2mm] h-[14.2mm] object-contain bg-white"
+              style={{ imageRendering: 'pixelated' }}
             />
           ) : (
             <div className="w-[13.5mm] h-[13.5mm] border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[5px] text-slate-400">
@@ -1497,11 +1508,13 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
             )}
 
             {/* Public QR Status Link (uses Shared/Published URL, never private ais-dev URL) */}
-            <div className="pt-1.5 border-t border-slate-200/70 space-y-1.5">
+            <div className="px-2.5 py-2 bg-teal-50/70 border border-teal-200 rounded-lg space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span className="text-slate-600 min-w-0 truncate">
+                <span className="text-teal-950 font-medium min-w-0 truncate">
                   QR Link:{' '}
-                  <span className="font-mono text-slate-800">{publicBaseUrl}</span>
+                  <span className="font-mono font-semibold text-teal-900">
+                    {publicBaseUrl}
+                  </span>
                 </span>
                 <button
                   type="button"
@@ -1510,7 +1523,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
                     setQrUrlError(null);
                     setEditingQrUrl((prev) => !prev);
                   }}
-                  className="text-[11px] font-semibold text-teal-700 hover:text-teal-900 shrink-0"
+                  className="px-2 py-0.5 text-[11px] font-semibold text-teal-800 bg-white border border-teal-300 rounded hover:bg-teal-100 shrink-0"
                 >
                   {editingQrUrl ? 'Cancel' : 'Change URL'}
                 </button>
@@ -1542,6 +1555,11 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
               )}
               {qrUrlError && (
                 <p className="text-[10.5px] text-red-700">{qrUrlError}</p>
+              )}
+              {isUnpublishedPreviewHost(publicBaseUrl) && (
+                <p className="text-[10.5px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-2 py-1 leading-snug">
+                  This preview address is <strong>not public yet</strong> (shows &ldquo;no access&rdquo; or 404 on phones). Click <strong>Publish</strong> in AI Studio, then paste your live <span className="font-mono">https://...</span> URL using <strong>Change URL</strong> above.
+                </p>
               )}
             </div>
 
@@ -1711,5 +1729,156 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
         document.body
       )}
     </>
+  );
+};
+
+interface QrLinkSettingsModalProps {
+  onClose: () => void;
+}
+
+export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
+  onClose,
+}) => {
+  const [currentUrl, setCurrentUrl] = useState<string>(loadSavedPublicBaseUrl);
+  const [draft, setDraft] = useState<string>(loadSavedPublicBaseUrl);
+  const [error, setError] = useState<string | null>(null);
+  const [savedOk, setSavedOk] = useState(false);
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const normalized = normalizeBaseUrl(draft);
+    if (!normalized) {
+      setError('Enter a valid web address (e.g. https://your-app.run.app).');
+      setSavedOk(false);
+      return;
+    }
+    setError(null);
+    setCurrentUrl(normalized);
+    setDraft(normalized);
+    try {
+      window.localStorage.setItem(ACK_PUBLIC_URL_STORAGE_KEY, normalized);
+    } catch {
+      // Ignore storage errors
+    }
+    setSavedOk(true);
+  };
+
+  const handleReset = () => {
+    const def = getDefaultPublicBaseUrl();
+    setError(null);
+    setCurrentUrl(def);
+    setDraft(def);
+    try {
+      window.localStorage.removeItem(ACK_PUBLIC_URL_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    setSavedOk(true);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full overflow-hidden shadow-xl">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Public QR Link Settings
+            </h2>
+            <p className="text-xs text-slate-500">
+              Set the published web address used inside every Acknowledgement QR code.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close QR link settings"
+            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="p-5 space-y-3.5">
+          <div>
+            <label
+              htmlFor="qr-public-base-url"
+              className="block text-xs font-semibold text-slate-700 mb-1"
+            >
+              Published App Web Address (URL)
+            </label>
+            <input
+              id="qr-public-base-url"
+              type="url"
+              required
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setSavedOk(false);
+              }}
+              placeholder="https://your-published-app.run.app"
+              className="w-full h-10 px-3 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+            />
+            <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
+              Current active QR link:{' '}
+              <strong className="font-mono text-slate-800 break-all">
+                {currentUrl}
+              </strong>
+            </p>
+            {isUnpublishedPreviewHost(currentUrl) && (
+              <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900 leading-relaxed">
+                <strong>Important:</strong> The preview address above (
+                <span className="font-mono">ais-pre-...</span> /{' '}
+                <span className="font-mono">ais-dev-...</span>) is not publicly
+                reachable on phones yet and will show <strong>404</strong> or{' '}
+                <strong>no access</strong>. Publish your app first, copy its live{' '}
+                <span className="font-mono">https://...</span> URL, paste it
+                above, and click <strong>Save QR Link</strong>.
+              </div>
+            )}
+          </div>
+
+          {error && (
+            <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+              {error}
+            </div>
+          )}
+
+          {savedOk && (
+            <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-800 flex items-center gap-1.5">
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                Saved! Every Acknowledgement Slip &amp; PDF on this browser will now
+                use this QR link.
+              </span>
+            </div>
+          )}
+
+          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={handleReset}
+              className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+            >
+              Reset to Default
+            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800"
+              >
+                Save QR Link
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 };
