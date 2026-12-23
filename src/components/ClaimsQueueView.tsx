@@ -122,11 +122,25 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           // Ignore malformed JSON
         }
       }
-      const count = await syncAllClaimsToPublicStatus(claims, actor.uid, extraMap);
+      const { synced, skippedNoMobile } = await syncAllClaimsToPublicStatus(
+        claims,
+        actor.uid,
+        extraMap
+      );
       setSyncStatusMessage(
         isKn
-          ? `${count} ಬಿಲ್‌ಗಳನ್ನು IP ಸ್ಥಿತಿ ಪರಿಶೀಲನೆಗೆ ನವೀಕರಿಸಲಾಗಿದೆ.`
-          : `Published ${count} bill${count === 1 ? '' : 's'} to IP Status Check.`
+          ? `${synced} ಬಿಲ್‌ಗಳನ್ನು ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ ಭದ್ರತೆಯೊಂದಿಗೆ ನವೀಕರಿಸಲಾಗಿದೆ${
+              skippedNoMobile > 0
+                ? ` (${skippedNoMobile} ಬಿಲ್‌ಗಳಲ್ಲಿ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಇಲ್ಲ)`
+                : ''
+            }.`
+          : `Published ${synced} bill${
+              synced === 1 ? '' : 's'
+            } with Last-4 Mobile lock${
+              skippedNoMobile > 0
+                ? `. ${skippedNoMobile} skipped (missing mobile number — add mobile no. to enable public status).`
+                : '.'
+            }`
       );
     } catch {
       setSyncStatusMessage(

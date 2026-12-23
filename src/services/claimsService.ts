@@ -1226,6 +1226,7 @@ export async function createBatchReimbursementClaims(
           receivedDate: r.receivedDate,
           insuredFullName: r.insuredFullName,
           insuredNumber: r.insuredNumber,
+          mobileNumber: r.mobileNumber || input.mobileNumber || '',
           billType: r.billType,
           patientRelation: r.patientRelation,
           status: 'received',
@@ -2088,7 +2089,8 @@ export async function deleteReimbursementClaim(
       const data = claimSnap.data();
       void deletePublicBillStatus(
         String(data.insuredNumber || ''),
-        String(data.serialNumber || '')
+        String(data.serialNumber || ''),
+        String(data.mobileNumber || '')
       );
     }
   } catch (error) {

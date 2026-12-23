@@ -13,6 +13,7 @@ import {
 import QRCode from 'qrcode';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { CreatedClaimReceipt } from '../services/claimsService';
+import { encodeSerialsForQr } from '../services/publicBillStatusService';
 import { formatRs, OFFICE_INFO } from '../types/claims';
 import { buildPrintPageStyle } from '../utils/printLayout';
 
@@ -28,6 +29,7 @@ type AckBatchMode = 'separate' | 'combine_same_ip';
 interface AckSlipEntry {
   key: string;
   primarySerial: string;
+  serialNumbers: string[];
   serialLabel: string;
   billCount: number;
   receivedDate: string;
@@ -88,15 +90,16 @@ export function loadSavedPublicBaseUrl(): string {
 
 function buildStatusQrUrl(
   insuredNumber: string,
-  serialNumber: string,
+  serialNumbers: string[],
   baseUrl?: string
 ): string {
   const origin =
     normalizeBaseUrl(baseUrl || '') || getDefaultPublicBaseUrl();
+  const encodedSerials = encodeSerialsForQr(serialNumbers);
   const params = new URLSearchParams({
     s: '1',
     i: (insuredNumber || '').trim(),
-    n: (serialNumber || '').trim(),
+    n: encodedSerials,
   });
   return `${origin}/?${params.toString()}`;
 }
@@ -112,12 +115,13 @@ function isUnpublishedPreviewHost(urlStr: string): boolean {
 
 async function generateQrDataUrl(
   insuredNumber: string,
-  serialNumber: string,
+  serialNumbers: string[],
   baseUrl?: string
 ): Promise<string | null> {
-  if (!insuredNumber.trim() || !serialNumber.trim()) return null;
+  const encodedSerials = encodeSerialsForQr(serialNumbers);
+  if (!insuredNumber.trim() || !encodedSerials) return null;
   try {
-    const url = buildStatusQrUrl(insuredNumber, serialNumber, baseUrl);
+    const url = buildStatusQrUrl(insuredNumber, serialNumbers, baseUrl);
     return await QRCode.toDataURL(url, {
       width: 480,
       margin: 2,
@@ -256,6 +260,7 @@ function buildSlipsFromReceipts(
     return receipts.map((r, idx) => ({
       key: `sep-${r.id || r.serialNumber}-${idx}`,
       primarySerial: r.serialNumber,
+      serialNumbers: [r.serialNumber],
       serialLabel: r.serialNumber,
       billCount: 1,
       receivedDate: r.receivedDate,
@@ -298,6 +303,7 @@ function buildSlipsFromReceipts(
     return {
       key: `grp-${key}-${items.map((i) => i.serialNumber).join('-')}`,
       primarySerial: first.serialNumber,
+      serialNumbers: items.map((i) => i.serialNumber),
       serialLabel: formatCombinedSerials(items.map((i) => i.serialNumber)),
       billCount: items.length,
       receivedDate: dateLabel,
@@ -496,7 +502,7 @@ const SingleStraightStrip: React.FC<{
           </div>
         )}
         <span className="mt-[0.5mm] text-[5.5px] font-semibold text-slate-600 tracking-tight whitespace-nowrap">
-          Scan Status
+          {slip.billCount > 1 ? `Scan All (${slip.billCount})` : 'Scan Status'}
         </span>
       </div>
     </div>
@@ -598,7 +604,7 @@ const DoubleCopyStrip: React.FC<{
             </div>
           )}
           <span className="mt-[0.4mm] text-[4.8px] font-semibold text-slate-600 whitespace-nowrap">
-            Status
+            {slip.billCount > 1 ? `All (${slip.billCount})` : 'Status'}
           </span>
         </div>
       </div>
@@ -685,16 +691,19 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
 
-  const getQrKey = (ip: string, sn: string) => `${publicBaseUrl}||${ip}||${sn}`;
+  const getQrKey = (ip: string, serialNumbers: string[]) =>
+    `${publicBaseUrl}||${ip}||${encodeSerialsForQr(serialNumbers)}`;
 
   useEffect(() => {
     let cancelled = false;
     const uniqueTargets = Array.from(
       new Map(
-        builtSlips.map((s) => [
-          `${publicBaseUrl}||${s.insuredNumber}||${s.primarySerial}`,
-          { ip: s.insuredNumber, sn: s.primarySerial },
-        ])
+        builtSlips.map((s) => {
+          const k = `${publicBaseUrl}||${s.insuredNumber}||${encodeSerialsForQr(
+            s.serialNumbers
+          )}`;
+          return [k, { ip: s.insuredNumber, serials: s.serialNumbers }];
+        })
       ).entries()
     );
     if (uniqueTargets.length === 0) return;
@@ -702,7 +711,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     void Promise.all(
       uniqueTargets.map(async ([k, t]) => ({
         key: k,
-        dataUrl: await generateQrDataUrl(t.ip, t.sn, publicBaseUrl),
+        dataUrl: await generateQrDataUrl(t.ip, t.serials, publicBaseUrl),
       }))
     ).then((results) => {
       if (cancelled) return;
@@ -721,7 +730,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
   }, [builtSlips, publicBaseUrl]);
 
   const getSlipQr = (slip: AckSlipEntry): string | null =>
-    qrMap[getQrKey(slip.insuredNumber, slip.primarySerial)] || null;
+    qrMap[getQrKey(slip.insuredNumber, slip.serialNumbers)] || null;
 
   const handleSavePublicQrUrl = () => {
     const normalized = normalizeBaseUrl(qrUrlDraft);
@@ -1056,7 +1065,12 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(5.0);
     doc.setTextColor(71, 85, 105);
-    doc.text('Scan Status', colQrX + 9.25, y + 30.1, { align: 'center' });
+    doc.text(
+      slip.billCount > 1 ? `Scan All (${slip.billCount})` : 'Scan Status',
+      colQrX + 9.25,
+      y + 30.1,
+      { align: 'center' }
+    );
     doc.setTextColor(15, 23, 42);
   };
 
@@ -1199,7 +1213,12 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(4.6);
       doc.setTextColor(71, 85, 105);
-      doc.text('Status', hx + 84.0, y + 30.1, { align: 'center' });
+      doc.text(
+        slip.billCount > 1 ? `All (${slip.billCount})` : 'Status',
+        hx + 84.0,
+        y + 30.1,
+        { align: 'center' }
+      );
       doc.setTextColor(15, 23, 42);
     };
 
@@ -1247,14 +1266,14 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 
       const pdfQrCache = new Map<string, string | null>();
       for (const slip of printableSlips) {
-        const k = getQrKey(slip.insuredNumber, slip.primarySerial);
+        const k = getQrKey(slip.insuredNumber, slip.serialNumbers);
         if (!pdfQrCache.has(k)) {
           pdfQrCache.set(
             k,
             qrMap[k] ||
               (await generateQrDataUrl(
                 slip.insuredNumber,
-                slip.primarySerial,
+                slip.serialNumbers,
                 publicBaseUrl
               ))
           );
@@ -1267,7 +1286,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
           const rowIndex = page.offsetRow - 1 + itemIdx;
           const y = PAGE_MARGIN_TOP_MM + rowIndex * (STRIP_HEIGHT_MM + STRIP_GAP_MM);
           const qrDataUrl =
-            pdfQrCache.get(getQrKey(slip.insuredNumber, slip.primarySerial)) || null;
+            pdfQrCache.get(getQrKey(slip.insuredNumber, slip.serialNumbers)) || null;
           if (format === 'double_copy') {
             drawDoubleCopyOnPdf(doc, y, slip, logoDataUrl, pngCache, qrDataUrl);
           } else {

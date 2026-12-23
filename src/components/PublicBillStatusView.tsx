@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -14,7 +14,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
-  lookupPublicBillStatus,
+  decodeSerialsFromQr,
+  lookupMultiplePublicBillStatuses,
   PublicBillStage,
   PublicBillStatusRecord,
 } from '../services/publicBillStatusService';
@@ -145,24 +146,43 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
   backLabel = 'Staff Login',
   onBackToLogin,
 }) => {
+  const formattedInitialSerial = decodeSerialsFromQr(initialSerial).join(', ');
   const [ipNumber, setIpNumber] = useState(initialIp);
-  const [serialNumber, setSerialNumber] = useState(initialSerial);
+  const [serialNumber, setSerialNumber] = useState(
+    formattedInitialSerial || initialSerial
+  );
+  const [mobileLast4, setMobileLast4] = useState('');
+  const mobileInputRef = useRef<HTMLInputElement | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [result, setResult] = useState<PublicBillStatusRecord | null>(null);
+  const [results, setResults] = useState<PublicBillStatusRecord[]>([]);
+  const [missingSerials, setMissingSerials] = useState<string[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
 
-  const runSearch = async (ipVal: string, snVal: string) => {
+  const runSearch = async (ipVal: string, snVal: string, mobVal: string) => {
     setError(null);
     setNotFound(false);
-    setResult(null);
+    setResults([]);
+    setMissingSerials([]);
+    setActiveIndex(0);
     setSearching(true);
     try {
-      const found = await lookupPublicBillStatus(ipVal, snVal);
-      if (!found) {
+      const decoded = decodeSerialsFromQr(snVal);
+      const { found, missing } = await lookupMultiplePublicBillStatuses(
+        ipVal,
+        decoded.length > 0 ? decoded : [snVal],
+        mobVal
+      );
+      if (found.length === 0) {
         setNotFound(true);
+        setMissingSerials(missing);
       } else {
-        setResult(found);
+        setResults(found);
+        setMissingSerials(missing);
+        // Auto-select the first objected bill if any, otherwise the first bill
+        const objIdx = found.findIndex((b) => b.stage === 'objected');
+        setActiveIndex(objIdx >= 0 ? objIdx : 0);
       }
     } catch (err) {
       const raw = err instanceof Error ? err.message : '';
@@ -188,16 +208,31 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
 
   useEffect(() => {
     if (initialIp.trim() && initialSerial.trim()) {
-      void runSearch(initialIp, initialSerial);
+      const decodedStr = decodeSerialsFromQr(initialSerial).join(', ');
+      setIpNumber(initialIp);
+      setSerialNumber(decodedStr || initialSerial);
+      // Do NOT auto-submit before the IP enters the last 4 digits of their mobile number
+      setTimeout(() => mobileInputRef.current?.focus(), 100);
     }
   }, [initialIp, initialSerial]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    void runSearch(ipNumber, serialNumber);
+    void runSearch(ipNumber, serialNumber, mobileLast4);
   };
 
+  const result = results[activeIndex] || results[0] || null;
   const stageInfo = result ? STAGE_META[result.stage] : null;
+  const isMultiBill = results.length > 1 || (results.length === 1 && missingSerials.length > 0);
+  const totalClaimed = results.reduce((s, r) => s + r.claimedAmount, 0);
+  const totalSanctioned = results.reduce((s, r) => s + r.sanctionedAmount, 0);
+  const stageCounts = results.reduce<Partial<Record<PublicBillStage, number>>>(
+    (acc, r) => {
+      acc[r.stage] = (acc[r.stage] || 0) + 1;
+      return acc;
+    },
+    {}
+  );
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/40 flex flex-col text-slate-900">
@@ -245,14 +280,14 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                 ವೈದ್ಯಕೀಯ ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ
               </p>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Enter both your <strong>IP Number</strong> and{' '}
-                <strong>Receipt / Serial No.</strong> printed on your
-                Acknowledgement Slip.
+                Enter your <strong>IP Number</strong>,{' '}
+                <strong>Receipt / Serial No.</strong>, and the{' '}
+                <strong>last 4 digits of your registered mobile number</strong>.
               </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3.5 pt-1">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_0.75fr] gap-3">
                 <div>
                   <label
                     htmlFor="public-status-ip"
@@ -285,12 +320,44 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                     required
                     value={serialNumber}
                     onChange={(e) => setSerialNumber(e.target.value)}
-                    placeholder="e.g. 26-27/012"
-                    maxLength={40}
+                    placeholder="e.g. 12/2026-2027"
+                    maxLength={240}
                     className="w-full h-11 px-3 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   />
                 </div>
+                <div>
+                  <label
+                    htmlFor="public-status-mobile4"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Last 4 Mobile /{' '}
+                    <span className="text-slate-600">ಕೊನೆಯ 4</span>
+                  </label>
+                  <input
+                    ref={mobileInputRef}
+                    id="public-status-mobile4"
+                    type="password"
+                    inputMode="numeric"
+                    pattern="[0-9]{4}"
+                    autoComplete="off"
+                    required
+                    value={mobileLast4}
+                    onChange={(e) =>
+                      setMobileLast4(e.target.value.replace(/\D/g, '').slice(0, 4))
+                    }
+                    placeholder="••••"
+                    maxLength={4}
+                    className="w-full h-11 px-3 text-sm font-mono tracking-[0.25em] text-center bg-white border border-teal-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/25 focus:border-teal-700"
+                  />
+                </div>
               </div>
+              {initialIp.trim() && initialSerial.trim() && results.length === 0 && (
+                <p className="text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg px-3 py-2">
+                  For your privacy, enter the <strong>last 4 digits</strong> of your registered mobile number above and tap <strong>Check Status</strong>.
+                  <br />
+                  ಗೌಪ್ಯತೆಗಾಗಿ, ನಿಮ್ಮ ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಿ <strong>ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ</strong> ಒತ್ತಿ.
+                </p>
+              )}
 
               <button
                 type="submit"
@@ -323,18 +390,138 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                   No matching bill found / ಯಾವುದೇ ಹೊಂದಾಣಿಕೆಯ ಬಿಲ್ ಕಂಡುಬಂದಿಲ್ಲ
                 </p>
                 <p className="leading-relaxed">
-                  Please double-check both the <strong>IP Number</strong> and{' '}
-                  <strong>Receipt / Serial Number</strong> from your
-                  Acknowledgement Slip. If your bill was submitted earlier and
-                  still doesn&apos;t appear, please ask the dispensary counter to
-                  sync it.
+                  Please double-check your <strong>IP Number</strong>,{' '}
+                  <strong>Receipt / Serial Number</strong>, and the{' '}
+                  <strong>last 4 digits of your registered mobile number</strong>. If
+                  your bill was submitted earlier and still doesn&apos;t appear,
+                  please ask the dispensary counter to click{' '}
+                  <strong>Sync IP Status</strong>.
                 </p>
               </div>
             )}
           </div>
         </section>
 
-        {/* Status Result Card */}
+        {/* Combined Slip Multi-Bill Summary & Selector */}
+        {isMultiBill && (
+          <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="px-4 py-3 sm:px-5 border-b border-slate-200 bg-teal-50/60 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Combined Slip — {results.length} Bill{results.length === 1 ? '' : 's'} Found
+                </h2>
+                <p className="text-[11px] font-medium text-teal-800">
+                  ಒಂದೇ ಸ್ವೀಕೃತಿಯ {results.length} ಬಿಲ್‌ಗಳ ಸ್ಥಿತಿ · Tap any bill below to view full timeline
+                </p>
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <div className="text-right">
+                  <p className="text-[10px] text-slate-500">Total Claimed</p>
+                  <p className="font-mono font-bold text-slate-900">
+                    ₹{formatRs(totalClaimed)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[10px] text-slate-500">Total Sanctioned</p>
+                  <p className="font-mono font-bold text-emerald-800">
+                    {totalSanctioned > 0 ? `₹${formatRs(totalSanctioned)}` : 'Pending'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-3.5 sm:p-4 space-y-3">
+              {/* Stage counts strip */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(Object.entries(stageCounts) as Array<[PublicBillStage, number]>).map(
+                  ([stKey, count]) => (
+                    <span
+                      key={stKey}
+                      className={`px-2 py-0.5 rounded-full border text-[10.5px] font-semibold ${STAGE_META[stKey].badgeClass}`}
+                    >
+                      {count} {STAGE_META[stKey].en}
+                    </span>
+                  )
+                )}
+              </div>
+
+              {/* All bills from this slip shown together */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {results.map((b, idx) => {
+                  const meta = STAGE_META[b.stage];
+                  const selected = idx === activeIndex;
+                  return (
+                    <button
+                      key={b.lookupId}
+                      type="button"
+                      onClick={() => setActiveIndex(idx)}
+                      className={`p-3 rounded-xl border text-left transition-all ${
+                        selected
+                          ? 'border-teal-700 bg-teal-50/40 ring-2 ring-teal-700/15'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-mono font-bold text-slate-900 truncate">
+                            {b.serialNumber}
+                          </p>
+                          <p className="text-[10.5px] text-slate-500 truncate">
+                            {b.billType} · {b.patientRelation} · {b.receivedDate}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ${meta.badgeClass}`}
+                        >
+                          {meta.en}
+                        </span>
+                      </div>
+
+                      <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                        <span className="text-slate-600">
+                          Claim:{' '}
+                          <strong className="font-mono text-slate-900">
+                            ₹{formatRs(b.claimedAmount)}
+                          </strong>
+                        </span>
+                        <span className="text-slate-600">
+                          Sanctioned:{' '}
+                          <strong
+                            className={`font-mono ${
+                              b.sanctionedAmount > 0
+                                ? 'text-emerald-800'
+                                : 'text-slate-400'
+                            }`}
+                          >
+                            {b.sanctionedAmount > 0
+                              ? `₹${formatRs(b.sanctionedAmount)}`
+                              : 'Pending'}
+                          </strong>
+                        </span>
+                      </div>
+
+                      {b.stage === 'objected' && b.objectionReason && (
+                        <p className="mt-1.5 px-2 py-1 bg-rose-50 border border-rose-200 rounded text-[10.5px] text-rose-900 line-clamp-2">
+                          <strong>Objection:</strong> {b.objectionReason}
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {missingSerials.length > 0 && (
+                <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
+                  Not yet synced / not found:{' '}
+                  <strong className="font-mono">{missingSerials.join(', ')}</strong>.
+                  Please ask the dispensary counter to sync if submitted recently.
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Status Result Card (full details + 6-step timeline for selected bill) */}
         {result && stageInfo && (
           <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
             <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
