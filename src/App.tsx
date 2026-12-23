@@ -29,6 +29,7 @@ import { ClaimsQueueView } from './components/ClaimsQueueView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Nudi6Toolbar } from './components/NudiInput';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PublicBillStatusView } from './components/PublicBillStatusView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SecurityShieldOverlay } from './components/SecurityShieldOverlay';
 import { SecurityToolbarControl } from './components/SecurityToolbarControl';
@@ -345,6 +346,25 @@ function WorkspaceApp() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [listenerRetryTick, setListenerRetryTick] = useState(0);
   const [pendingDcBillId, setPendingDcBillId] = useState<string | null>(null);
+  const [statusLookup, setStatusLookup] = useState<{
+    open: boolean;
+    ip: string;
+    serial: string;
+  }>(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('status') === '1') {
+        return {
+          open: true,
+          ip: sp.get('ip') || '',
+          serial: sp.get('sn') || '',
+        };
+      }
+    } catch {
+      // Ignore URL parsing issues
+    }
+    return { open: false, ip: '', serial: '' };
+  });
 
   const loadedUidRef = React.useRef<string | null>(null);
 
@@ -590,6 +610,32 @@ function WorkspaceApp() {
     }
     return map;
   }, [bankAccounts]);
+
+  if (statusLookup.open) {
+    return (
+      <PublicBillStatusView
+        initialIp={statusLookup.ip}
+        initialSerial={statusLookup.serial}
+        backLabel={
+          user && isAuthorizedAccount && profile && profile.active
+            ? 'Back to Workspace'
+            : 'Staff Login'
+        }
+        onBackToLogin={() => {
+          setStatusLookup({ open: false, ip: '', serial: '' });
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('status');
+            url.searchParams.delete('ip');
+            url.searchParams.delete('sn');
+            window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+          } catch {
+            // Ignore history errors
+          }
+        }}
+      />
+    );
+  }
 
   if (
     !authReady ||

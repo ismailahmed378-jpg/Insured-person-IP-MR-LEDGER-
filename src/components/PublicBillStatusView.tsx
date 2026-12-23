@@ -24,6 +24,7 @@ import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
 interface PublicBillStatusViewProps {
   initialIp?: string;
   initialSerial?: string;
+  backLabel?: string;
   onBackToLogin: () => void;
 }
 
@@ -141,6 +142,7 @@ const TIMELINE_STEPS: Array<{
 export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
   initialIp = '',
   initialSerial = '',
+  backLabel = 'Staff Login',
   onBackToLogin,
 }) => {
   const [ipNumber, setIpNumber] = useState(initialIp);
@@ -163,11 +165,22 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
         setResult(found);
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to check bill status right now. Please try again. / ಈಗ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.'
-      );
+      const raw = err instanceof Error ? err.message : '';
+      const lower = raw.toLowerCase();
+      if (lower.includes('permission') || lower.includes('insufficient')) {
+        setError(
+          'Public bill status lookup is temporarily unavailable. Please ask the dispensary office to check access settings. / ಸಾರ್ವಜನಿಕ ಬಿಲ್ ಸ್ಥಿತಿ ಸೇವೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ.'
+        );
+      } else if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network')) {
+        setError(
+          'Unable to connect right now. Please check your internet connection and try again. / ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
+        );
+      } else {
+        setError(
+          raw ||
+            'Unable to check bill status right now. Please try again. / ಈಗ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.'
+        );
+      }
     } finally {
       setSearching(false);
     }
@@ -211,7 +224,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
           className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Staff Login</span>
+          <span>{backLabel}</span>
         </button>
       </header>
 

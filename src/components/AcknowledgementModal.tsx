@@ -37,11 +37,62 @@ interface AckSlipEntry {
   amount: number;
 }
 
-function buildStatusQrUrl(insuredNumber: string, serialNumber: string): string {
+const SHARED_PUBLIC_APP_URL =
+  'https://ais-pre-5wnhjxve5v6fg4vz7vwkri-815168811203.asia-northeast1.run.app';
+const ACK_PUBLIC_URL_STORAGE_KEY = 'ack_public_base_url_v1';
+
+function normalizeBaseUrl(raw: string): string | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return null;
+  try {
+    const candidate = /^https?:\/\//i.test(trimmed)
+      ? trimmed
+      : `https://${trimmed}`;
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    // Never allow private dev preview URLs to be saved as the public QR link
+    const cleanHost = parsed.hostname.startsWith('ais-dev-')
+      ? parsed.hostname.replace(/^ais-dev-/, 'ais-pre-')
+      : parsed.hostname;
+    const hostPort = parsed.port ? `${cleanHost}:${parsed.port}` : cleanHost;
+    return `${parsed.protocol}//${hostPort}`;
+  } catch {
+    return null;
+  }
+}
+
+function getDefaultPublicBaseUrl(): string {
+  if (typeof window === 'undefined' || !window.location?.origin) {
+    return SHARED_PUBLIC_APP_URL;
+  }
+  const host = (window.location.hostname || '').toLowerCase();
+  if (!host || host === 'localhost' || host === '127.0.0.1') {
+    return SHARED_PUBLIC_APP_URL;
+  }
+  if (host.startsWith('ais-dev-')) {
+    return normalizeBaseUrl(window.location.origin) || SHARED_PUBLIC_APP_URL;
+  }
+  return normalizeBaseUrl(window.location.origin) || SHARED_PUBLIC_APP_URL;
+}
+
+function loadSavedPublicBaseUrl(): string {
+  try {
+    const saved = window.localStorage.getItem(ACK_PUBLIC_URL_STORAGE_KEY);
+    const normalized = saved ? normalizeBaseUrl(saved) : null;
+    if (normalized) return normalized;
+  } catch {
+    // Ignore storage errors
+  }
+  return getDefaultPublicBaseUrl();
+}
+
+function buildStatusQrUrl(
+  insuredNumber: string,
+  serialNumber: string,
+  baseUrl?: string
+): string {
   const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://ais-pre-5wnhjxve5v6fg4vz7vwkri-815168811203.asia-northeast1.run.app';
+    normalizeBaseUrl(baseUrl || '') || getDefaultPublicBaseUrl();
   const params = new URLSearchParams({
     status: '1',
     ip: (insuredNumber || '').trim(),
@@ -52,11 +103,12 @@ function buildStatusQrUrl(insuredNumber: string, serialNumber: string): string {
 
 async function generateQrDataUrl(
   insuredNumber: string,
-  serialNumber: string
+  serialNumber: string,
+  baseUrl?: string
 ): Promise<string | null> {
   if (!insuredNumber.trim() || !serialNumber.trim()) return null;
   try {
-    const url = buildStatusQrUrl(insuredNumber, serialNumber);
+    const url = buildStatusQrUrl(insuredNumber, serialNumber, baseUrl);
     return await QRCode.toDataURL(url, {
       width: 240,
       margin: 1,
@@ -571,6 +623,10 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [printNotice, setPrintNotice] = useState(false);
   const [lastAdvancedFrom, setLastAdvancedFrom] = useState<number | null>(null);
+  const [publicBaseUrl, setPublicBaseUrl] = useState<string>(loadSavedPublicBaseUrl);
+  const [editingQrUrl, setEditingQrUrl] = useState(false);
+  const [qrUrlDraft, setQrUrlDraft] = useState(loadSavedPublicBaseUrl);
+  const [qrUrlError, setQrUrlError] = useState<string | null>(null);
 
   // Detect whether selected receipts share any duplicate IP number
   const ipStats = useMemo(() => {
@@ -618,12 +674,14 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
 
+  const getQrKey = (ip: string, sn: string) => `${publicBaseUrl}||${ip}||${sn}`;
+
   useEffect(() => {
     let cancelled = false;
     const uniqueTargets = Array.from(
       new Map(
         builtSlips.map((s) => [
-          `${s.insuredNumber}||${s.primarySerial}`,
+          `${publicBaseUrl}||${s.insuredNumber}||${s.primarySerial}`,
           { ip: s.insuredNumber, sn: s.primarySerial },
         ])
       ).entries()
@@ -633,7 +691,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     void Promise.all(
       uniqueTargets.map(async ([k, t]) => ({
         key: k,
-        dataUrl: await generateQrDataUrl(t.ip, t.sn),
+        dataUrl: await generateQrDataUrl(t.ip, t.sn, publicBaseUrl),
       }))
     ).then((results) => {
       if (cancelled) return;
@@ -649,10 +707,40 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [builtSlips]);
+  }, [builtSlips, publicBaseUrl]);
 
   const getSlipQr = (slip: AckSlipEntry): string | null =>
-    qrMap[`${slip.insuredNumber}||${slip.primarySerial}`] || null;
+    qrMap[getQrKey(slip.insuredNumber, slip.primarySerial)] || null;
+
+  const handleSavePublicQrUrl = () => {
+    const normalized = normalizeBaseUrl(qrUrlDraft);
+    if (!normalized) {
+      setQrUrlError('Enter a valid web address (e.g. https://your-app.run.app).');
+      return;
+    }
+    setQrUrlError(null);
+    setPublicBaseUrl(normalized);
+    setQrUrlDraft(normalized);
+    setEditingQrUrl(false);
+    try {
+      window.localStorage.setItem(ACK_PUBLIC_URL_STORAGE_KEY, normalized);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleResetPublicQrUrl = () => {
+    const def = getDefaultPublicBaseUrl();
+    setQrUrlError(null);
+    setPublicBaseUrl(def);
+    setQrUrlDraft(def);
+    setEditingQrUrl(false);
+    try {
+      window.localStorage.removeItem(ACK_PUBLIC_URL_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   // Full Sheet mode repeats only if a single slip is passed; otherwise prints only the actual slips (no accidental duplicates!)
   const printableSlips = useMemo(() => {
@@ -1148,11 +1236,16 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 
       const pdfQrCache = new Map<string, string | null>();
       for (const slip of printableSlips) {
-        const k = `${slip.insuredNumber}||${slip.primarySerial}`;
+        const k = getQrKey(slip.insuredNumber, slip.primarySerial);
         if (!pdfQrCache.has(k)) {
           pdfQrCache.set(
             k,
-            qrMap[k] || (await generateQrDataUrl(slip.insuredNumber, slip.primarySerial))
+            qrMap[k] ||
+              (await generateQrDataUrl(
+                slip.insuredNumber,
+                slip.primarySerial,
+                publicBaseUrl
+              ))
           );
         }
       }
@@ -1163,7 +1256,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
           const rowIndex = page.offsetRow - 1 + itemIdx;
           const y = PAGE_MARGIN_TOP_MM + rowIndex * (STRIP_HEIGHT_MM + STRIP_GAP_MM);
           const qrDataUrl =
-            pdfQrCache.get(`${slip.insuredNumber}||${slip.primarySerial}`) || null;
+            pdfQrCache.get(getQrKey(slip.insuredNumber, slip.primarySerial)) || null;
           if (format === 'double_copy') {
             drawDoubleCopyOnPdf(doc, y, slip, logoDataUrl, pngCache, qrDataUrl);
           } else {
@@ -1402,6 +1495,55 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
                 </div>
               </div>
             )}
+
+            {/* Public QR Status Link (uses Shared/Published URL, never private ais-dev URL) */}
+            <div className="pt-1.5 border-t border-slate-200/70 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-600 min-w-0 truncate">
+                  QR Link:{' '}
+                  <span className="font-mono text-slate-800">{publicBaseUrl}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQrUrlDraft(publicBaseUrl);
+                    setQrUrlError(null);
+                    setEditingQrUrl((prev) => !prev);
+                  }}
+                  className="text-[11px] font-semibold text-teal-700 hover:text-teal-900 shrink-0"
+                >
+                  {editingQrUrl ? 'Cancel' : 'Change URL'}
+                </button>
+              </div>
+              {editingQrUrl && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="url"
+                    value={qrUrlDraft}
+                    onChange={(e) => setQrUrlDraft(e.target.value)}
+                    placeholder="https://your-published-app.run.app"
+                    className="flex-1 min-w-[200px] px-2 py-1 text-[11px] font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSavePublicQrUrl}
+                    className="px-2.5 py-1 text-[11px] font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-md"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetPublicQrUrl}
+                    className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md"
+                  >
+                    Reset
+                  </button>
+                </div>
+              )}
+              {qrUrlError && (
+                <p className="text-[10.5px] text-red-700">{qrUrlError}</p>
+              )}
+            </div>
 
             {lastAdvancedFrom !== null && format !== 'full_sheet' && (
               <p className="text-[11px] text-emerald-700 font-medium">
