@@ -227,8 +227,14 @@
   }
   body.printing-a7-ack #a7-ack-print-portal {
     display: block !important;
-    width: 68mm !important;
-    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   body.printing-a4-report #root {
     display: none !important;
