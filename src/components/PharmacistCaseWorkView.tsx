@@ -555,12 +555,12 @@ function getPrintDensity(
   if (isPortrait) {
     if (veryCrowded) {
       return {
-        headerKn: 'text-[6.8px] leading-[1.1] font-bold',
-        headerEn: 'text-[6.1px] leading-[1.08] font-semibold tracking-tight',
-        colNumText: 'text-[6.4px] leading-[1.05] font-bold',
-        bodyText: 'text-[6.8px] leading-[1.12]',
-        subText: 'text-[6px] leading-[1.08]',
-        amtText: 'text-[6.9px] leading-[1.12]',
+        headerKn: 'text-[7px] leading-[1.1] font-bold',
+        headerEn: 'text-[6.8px] leading-[1.08] font-semibold tracking-tight',
+        colNumText: 'text-[6.8px] leading-[1.05] font-bold',
+        bodyText: 'text-[7px] leading-[1.12]',
+        subText: 'text-[6.8px] leading-[1.08]',
+        amtText: 'text-[7px] leading-[1.12]',
         totalAmtText: 'text-[7.5px] leading-[1.14]',
         cellPad: 'px-[2px] py-[2px]',
         headPad: 'px-[2px] py-[2.5px]',
@@ -570,11 +570,11 @@ function getPrintDensity(
     }
     if (crowded) {
       return {
-        headerKn: 'text-[7.1px] leading-[1.12] font-bold',
-        headerEn: 'text-[6.4px] leading-[1.1] font-semibold tracking-tight',
-        colNumText: 'text-[6.7px] leading-[1.08] font-bold',
+        headerKn: 'text-[7.2px] leading-[1.12] font-bold',
+        headerEn: 'text-[6.8px] leading-[1.1] font-semibold tracking-tight',
+        colNumText: 'text-[6.8px] leading-[1.08] font-bold',
         bodyText: 'text-[7.3px] leading-[1.14]',
-        subText: 'text-[6.4px] leading-[1.1]',
+        subText: 'text-[6.8px] leading-[1.1]',
         amtText: 'text-[7.3px] leading-[1.14]',
         totalAmtText: 'text-[8px] leading-[1.16]',
         cellPad: 'px-[2.5px] py-[2.5px]',
@@ -2074,7 +2074,10 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     setNotice(`Loaded saved DC Bill ${found.dcBillNumber}.`);
   };
 
+  const savingRef = React.useRef(false);
+
   const handleSave = async () => {
+    if (saving || savingRef.current) return;
     setError(null);
     setNotice(null);
     if (!canSaveToCloud) {
@@ -2134,6 +2137,8 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     });
     if (!confirmedForward) return;
 
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       let saveNumber = dcBillNumber.trim();
@@ -2246,6 +2251,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     } catch (err) {
       setError(formatFriendlyError(err, 'Unable to save DC Bill.'));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -4544,7 +4550,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     ? 'Saved DC Bill'
                     : canVerifyOrForward
                       ? 'Ready to verify'
-                      : 'Verifier role only'}
+                      : 'VERIFIER role only'}
                 </p>
               </div>
             </li>
@@ -4916,7 +4922,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                                   setObjectionError(null);
                                   setObjectionTargetClaims([c]);
                                 }}
-                                title="Raise bill objection and return to Bill Receive"
+                                title="Raise bill objection and return to BILL RECEIVE"
                                 className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
                               >
                                 <AlertTriangle className="w-3 h-3" />
@@ -5066,48 +5072,6 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             <Send className="w-3.5 h-3.5" />
             <span>{saving ? 'Forwarding...' : 'Forward to Payment'}</span>
           </button>
-
-          <select
-            aria-label="Paper size"
-            value={printPaperSize}
-            onChange={(e) =>
-              setPrintPaperSize(e.target.value as PaperSizeOption)
-            }
-            className="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 shrink-0"
-          >
-            {PAPER_SIZE_OPTIONS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Print orientation"
-            value={printOrientation}
-            onChange={(e) =>
-              setPrintOrientation(e.target.value as 'landscape' | 'portrait')
-            }
-            className="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 shrink-0"
-          >
-            <option value="portrait">Portrait</option>
-            <option value="landscape">Landscape</option>
-          </select>
-
-          <select
-            aria-label="Duplex binding edge"
-            value={printDuplexEdge}
-            onChange={(e) =>
-              setPrintDuplexEdge(e.target.value as DuplexEdgeOption)
-            }
-            className="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 shrink-0"
-          >
-            {DUPLEX_EDGE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
 
           <button
             type="button"

@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#0f766e"/>
-  <path d="M27 16h10v11h11v10H37v11H27V37H16V27h11V16z" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="#ffffff" stroke="#1e293b" stroke-width="6"/>
+  <!-- Blue Roof Chevron -->
+  <path d="M20 74 L64 26 L108 74" fill="none" stroke="#1f1698" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Blue Emblem Dot -->
+  <circle cx="64" cy="57" r="12" fill="#2312d4"/>
+  <!-- Red Medical Cross -->
+  <path d="M64 78 V106 M50 92 H78" fill="none" stroke="#b91c1c" stroke-width="10" stroke-linecap="round"/>
 </svg>

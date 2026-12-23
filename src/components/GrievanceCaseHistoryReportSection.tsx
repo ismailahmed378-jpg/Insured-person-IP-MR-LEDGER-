@@ -696,7 +696,7 @@ export const GrievanceCaseHistoryReportSection: React.FC<
                       <div className="font-mono font-bold text-teal-800">
                         {r.claim.serialNumber}
                       </div>
-                      <div className="text-[10px] font-mono text-slate-500">
+                      <div className="text-[11px] font-mono text-slate-500">
                         {r.claim.receivedDate}
                       </div>
                     </td>

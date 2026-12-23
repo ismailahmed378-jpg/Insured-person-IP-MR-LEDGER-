@@ -187,7 +187,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
                   </div>
                   <p
                     id="rx-confirm-message"
-                    className="mt-1.5 text-xs sm:text-[13px] text-slate-600 leading-relaxed"
+                    className="mt-1.5 text-xs sm:text-xs text-slate-600 leading-relaxed"
                   >
                     {request.message}
                   </p>

@@ -259,7 +259,7 @@ export const PharmacyOfficerDashboard: React.FC<
         { label: 'Bills Count', value: String(visibleSelectedVerify.length) },
         {
           label: 'Total Claim',
-          value: `Rs. ${formatRs(selectedVerifyTotal)}`,
+          value: `₹${formatRs(selectedVerifyTotal)}`,
         },
       ],
       confirmLabel: 'Forward to DC Bill',
@@ -360,7 +360,7 @@ export const PharmacyOfficerDashboard: React.FC<
         { label: 'Bills Count', value: String(visibleSelectedStmt.length) },
         {
           label: 'Total Claim',
-          value: `Rs. ${formatRs(selectedStmtTotal)}`,
+          value: `₹${formatRs(selectedStmtTotal)}`,
         },
       ],
       confirmLabel: 'Send to Statement',
@@ -431,7 +431,7 @@ export const PharmacyOfficerDashboard: React.FC<
       });
       setObjectionTargetClaims([]);
       setForwardNotice(
-        `Raised objection on ${count} bill${count === 1 ? '' : 's'} on ${dateLabel}. Returned to Bill Receive → Objection Bills.`
+        `Raised objection on ${count} bill${count === 1 ? '' : 's'} on ${dateLabel}. Returned to BILL RECEIVE → Objection Bills.`
       );
       onCaseMutated();
     } catch (err) {
@@ -485,7 +485,7 @@ export const PharmacyOfficerDashboard: React.FC<
           className="p-3.5 sm:p-5 text-left hover:bg-amber-50/50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
         >
           <p className="text-[11px] sm:text-xs text-slate-500">
-            Awaiting Pharmacist
+            Awaiting VERIFIER
           </p>
           <p className="mt-1 sm:mt-1.5 text-2xl sm:text-3xl font-bold font-mono text-amber-700 leading-none">
             {loading ? '—' : stats.awaitingCount}
@@ -524,10 +524,10 @@ export const PharmacyOfficerDashboard: React.FC<
             Pending Claim Total
           </p>
           <p className="mt-1 sm:mt-1.5 text-base sm:text-lg font-bold font-mono text-slate-900 leading-tight">
-            {loading ? '—' : `Rs. ${formatRs(stats.awaitingClaimedSum)}`}
+            {loading ? '—' : `₹${formatRs(stats.awaitingClaimedSum)}`}
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            {stats.awaitingAbove10k} above Rs. 10,000
+            {stats.awaitingAbove10k} above ₹10,000
           </p>
         </div>
       </div>
@@ -541,7 +541,7 @@ export const PharmacyOfficerDashboard: React.FC<
             </div>
           ) : stats.awaitingClaims.length === 0 ? (
             <div className="p-6 text-center text-xs text-slate-500">
-              No bills are currently awaiting Pharmacist statement.
+              No bills are currently awaiting VERIFIER statement.
             </div>
           ) : (
             <div className="overflow-x-auto max-h-64 overflow-y-auto">
@@ -553,7 +553,7 @@ export const PharmacyOfficerDashboard: React.FC<
                     <th className="py-2 px-3">Insured Person (IP)</th>
                     <th className="py-2 px-3">IP Number</th>
                     <th className="py-2 px-3">Bill Type</th>
-                    <th className="py-2 px-3 text-right">Claim (Rs.)</th>
+                    <th className="py-2 px-3 text-right">Claim (₹)</th>
                     <th className="py-2 px-3">Status</th>
                   </tr>
                 </thead>
@@ -644,7 +644,7 @@ export const PharmacyOfficerDashboard: React.FC<
                   : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              ≤ Rs. 10,000 ({stats.verifyBelow.length})
+              ≤ ₹10,000 ({stats.verifyBelow.length})
             </button>
             <button
               type="button"
@@ -660,7 +660,7 @@ export const PharmacyOfficerDashboard: React.FC<
                   : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              &gt; Rs. 10,000 ({stats.verifyAbove.length})
+              &gt; ₹10,000 ({stats.verifyAbove.length})
             </button>
           </div>
         </div>
@@ -675,7 +675,7 @@ export const PharmacyOfficerDashboard: React.FC<
               verified bill{visibleSelectedVerify.length === 1 ? '' : 's'}{' '}
               selected · Total:{' '}
               <span className="font-bold font-mono">
-                Rs. {formatRs(selectedVerifyTotal)}
+                ₹{formatRs(selectedVerifyTotal)}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -768,7 +768,7 @@ export const PharmacyOfficerDashboard: React.FC<
                   </th>
                   <th className="py-2 px-3 whitespace-nowrap">Bill Type</th>
                   <th className="py-2 px-3 text-right whitespace-nowrap">
-                    Claim (Rs.)
+                    Claim (₹)
                   </th>
                   <th className="py-2 px-3 whitespace-nowrap">Status</th>
                   <th className="py-2 px-3 text-right whitespace-nowrap">
@@ -835,7 +835,7 @@ export const PharmacyOfficerDashboard: React.FC<
                           above ? 'text-amber-800' : 'text-teal-800'
                         }`}
                       >
-                        {above ? '> Rs. 10,000' : '≤ Rs. 10,000'}
+                        {above ? '> ₹10,000' : '≤ ₹10,000'}
                       </td>
                       <td
                         onClick={() => onSelectClaim(c.id)}
@@ -873,7 +873,7 @@ export const PharmacyOfficerDashboard: React.FC<
                             setObjectionError(null);
                             setObjectionTargetClaims([c]);
                           }}
-                          title="Raise bill objection and return to Bill Receive"
+                          title="Raise bill objection and return to BILL RECEIVE"
                           className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
                         >
                           <AlertTriangle className="w-3 h-3" />
@@ -939,7 +939,7 @@ export const PharmacyOfficerDashboard: React.FC<
                   : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              ≤ Rs. 10,000 ({stats.stmtBelow.length})
+              ≤ ₹10,000 ({stats.stmtBelow.length})
             </button>
             <button
               type="button"
@@ -955,7 +955,7 @@ export const PharmacyOfficerDashboard: React.FC<
                   : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              &gt; Rs. 10,000 ({stats.stmtAbove.length})
+              &gt; ₹10,000 ({stats.stmtAbove.length})
             </button>
           </div>
         </div>
@@ -970,7 +970,7 @@ export const PharmacyOfficerDashboard: React.FC<
               bill{visibleSelectedStmt.length === 1 ? '' : 's'} selected ·
               Total:{' '}
               <span className="font-bold font-mono">
-                Rs. {formatRs(selectedStmtTotal)}
+                ₹{formatRs(selectedStmtTotal)}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -1065,7 +1065,7 @@ export const PharmacyOfficerDashboard: React.FC<
                   </th>
                   <th className="py-2 px-3 whitespace-nowrap">Bill Type</th>
                   <th className="py-2 px-3 text-right whitespace-nowrap">
-                    Claim (Rs.)
+                    Claim (₹)
                   </th>
                   <th className="py-2 px-3 whitespace-nowrap">Status</th>
                   <th className="py-2 px-3 text-right whitespace-nowrap">
@@ -1132,7 +1132,7 @@ export const PharmacyOfficerDashboard: React.FC<
                           above ? 'text-amber-800' : 'text-teal-800'
                         }`}
                       >
-                        {above ? '> Rs. 10,000' : '≤ Rs. 10,000'}
+                        {above ? '> ₹10,000' : '≤ ₹10,000'}
                       </td>
                       <td
                         onClick={() => onSelectClaim(c.id)}
@@ -1170,7 +1170,7 @@ export const PharmacyOfficerDashboard: React.FC<
                             setObjectionError(null);
                             setObjectionTargetClaims([c]);
                           }}
-                          title="Raise bill objection and return to Bill Receive"
+                          title="Raise bill objection and return to BILL RECEIVE"
                           className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
                         >
                           <AlertTriangle className="w-3 h-3" />

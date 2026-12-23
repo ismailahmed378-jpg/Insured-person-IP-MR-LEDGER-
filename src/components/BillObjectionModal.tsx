@@ -92,7 +92,7 @@ export const BillObjectionModal: React.FC<BillObjectionModalProps> = ({
               </h2>
               <p className="mt-0.5 text-[11px] sm:text-xs text-rose-900/80">
                 Selected bill{claims.length === 1 ? '' : 's'} will return to{' '}
-                <strong>Bill Receive → Objection Bills</strong> and record the
+                <strong>BILL RECEIVE → Objection Bills</strong> and record the
                 objection in <strong>MIS REPORT</strong>.
               </p>
             </div>
@@ -182,11 +182,11 @@ export const BillObjectionModal: React.FC<BillObjectionModalProps> = ({
                 setReason(e.target.value);
                 if (localError) setLocalError(null);
               }}
-              placeholder="Enter clear reason for returning this bill to Bill Receive..."
+              placeholder="Enter clear reason for returning this bill to BILL RECEIVE..."
               className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-600/20 focus:border-rose-600 disabled:opacity-60"
             />
             <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
-              <span>Visible in Bill Receive and MIS REPORT.</span>
+              <span>Visible in BILL RECEIVE and MIS REPORT.</span>
               <span className="font-mono">
                 {reason.length}/{VALIDATION_LIMITS.OBJECTION_REASON_MAX}
               </span>
@@ -217,7 +217,7 @@ export const BillObjectionModal: React.FC<BillObjectionModalProps> = ({
               <span>
                 {submitting
                   ? 'Returning...'
-                  : 'Raise Objection & Return to Bill Receive'}
+                  : 'Raise Objection & Return to BILL RECEIVE'}
               </span>
             </button>
           </div>

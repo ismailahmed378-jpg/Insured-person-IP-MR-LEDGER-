@@ -370,7 +370,7 @@ function loadImageAsDataUrl(src: string): Promise<string | null> {
           return;
         }
         ctx.drawImage(img, 0, 0);
-        resolve(canvas.toDataURL('image/jpeg', 0.92));
+        resolve(canvas.toDataURL('image/png'));
       } catch {
         resolve(null);
       }
@@ -447,7 +447,7 @@ export async function exportBillReportToPdf(
   const logoDataUrl = await loadImageAsDataUrl(OFFICE_INFO.logoPath);
 
   if (logoDataUrl) {
-    doc.addImage(logoDataUrl, 'JPEG', marginX, 5, 13, 13);
+    doc.addImage(logoDataUrl, 'PNG', marginX, 5, 13, 13);
   }
 
   const textStartX = logoDataUrl ? marginX + 16 : marginX;

@@ -1,8 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
+  Banknote,
+  BarChart3,
   CheckCircle2,
+  ClipboardCheck,
   FilePlus2,
+  Landmark,
+  RotateCcw,
 } from 'lucide-react';
 import { useNudi } from '../contexts/NudiContext';
 import { useLiveCalendar } from '../hooks/useLiveCalendar';
@@ -11,17 +17,34 @@ import { fetchPaymentPrints } from '../services/paymentPrintService';
 import {
   DcBillRecord,
   formatRs,
+  getClaimDisplayStatus,
+  hasAdminAccess,
+  hasIntakeAccess,
+  hasMisReportAccess,
+  hasVerifierAccess,
   IpBankAccount,
-  isReviewerRole,
+  isStaffReviewer,
   PaymentPrintRecord,
   ReimbursementClaim,
   StaffPublic,
 } from '../types/claims';
 import {
   buildNormalizedLedger,
+  fromPaise,
   PIPELINE_STAGE_LABELS,
+  PipelineStage,
+  toPaise,
 } from '../utils/ledgerStore';
 import { OfficeLetterhead } from './OfficeLetterhead';
+
+export type DashboardNavTarget =
+  | 'intake'
+  | 'casework'
+  | 'payment'
+  | 'reports'
+  | 'bank';
+
+type DateRangeMode = 'all' | 'month' | 'today';
 
 interface ClaimsQueueViewProps {
   claims: ReimbursementClaim[];
@@ -32,8 +55,17 @@ interface ClaimsQueueViewProps {
   canCreateBill?: boolean;
   onSelectClaim: (claimId: string) => void;
   onNewBill: () => void;
+  onNavigate?: (tab: DashboardNavTarget) => void;
   onBankUpdated: () => void;
 }
+
+const KN_STAGE_LABELS: Record<PipelineStage, string> = {
+  received: 'ಸ್ವೀಕರಿಸಲಾಗಿದೆ',
+  verified: 'ಪರಿಶೀಲಿಸಲಾಗಿದೆ',
+  annexure_ready: 'ಅನುಬಂಧ ಸಿದ್ಧ',
+  utr_settled: 'ಯುಟಿಆರ್ ಇತ್ಯರ್ಥ',
+  rejected: 'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ',
+};
 
 export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   claims,
@@ -42,12 +74,24 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   actor,
   refreshTick = 0,
   canCreateBill = true,
+  onSelectClaim,
   onNewBill,
+  onNavigate,
 }) => {
   const { uiLang } = useNudi();
-  const { currentFyShort } = useLiveCalendar();
+  const { todayIso, currentMonthStr, currentFyShort } = useLiveCalendar();
   const isKn = uiLang === 'kn';
-  const canViewDcBills = isReviewerRole(actor.role);
+
+  // Check ALL assigned roles (not just primary actor.role) so multi-role staff get full reconciliation
+  const canViewDcBills = isStaffReviewer(actor);
+  const canIntake = canCreateBill || hasIntakeAccess(actor);
+  const canVerifier = hasVerifierAccess(actor);
+  const canPayment = hasVerifierAccess(actor) || hasAdminAccess(actor);
+  const canReports =
+    hasMisReportAccess(actor) || hasVerifierAccess(actor) || hasAdminAccess(actor);
+  const canBank = hasIntakeAccess(actor) || hasVerifierAccess(actor) || hasAdminAccess(actor);
+
+  const [dateRange, setDateRange] = useState<DateRangeMode>('all');
   const [dcBills, setDcBills] = useState<DcBillRecord[]>([]);
   const [paymentPrints, setPaymentPrints] = useState<PaymentPrintRecord[]>([]);
 
@@ -75,13 +119,26 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
     };
   }, [canViewDcBills, refreshTick]);
 
+  // Filter claims by selected date window
+  const scopedClaims = useMemo(() => {
+    if (dateRange === 'today') {
+      return claims.filter((c) => c.receivedDateIso === todayIso);
+    }
+    if (dateRange === 'month') {
+      return claims.filter((c) =>
+        (c.receivedDateIso || '').startsWith(currentMonthStr)
+      );
+    }
+    return claims;
+  }, [claims, dateRange, todayIso, currentMonthStr]);
+
   // Single Source of Truth for every KPI, pipeline count, slab total, and discrepancy
   const ledger = useMemo(
-    () => buildNormalizedLedger(claims, bankMap, dcBills, paymentPrints),
-    [claims, bankMap, dcBills, paymentPrints]
+    () => buildNormalizedLedger(scopedClaims, bankMap, dcBills, paymentPrints),
+    [scopedClaims, bankMap, dcBills, paymentPrints]
   );
 
-  const { kpis, slabs, reconciliation } = ledger;
+  const { kpis, slabs, reconciliation, sentInDcBillIds } = ledger;
   const hasPending = kpis.receivedCount > 0;
   const isUrgentPending = kpis.receivedCount >= 10;
   const hasErrors = reconciliation.discrepancies.some(
@@ -89,72 +146,298 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   );
   const hasDiscrepancies = reconciliation.discrepancies.length > 0;
 
-  const pipelineStages = [
+  // Objection / returned bills count
+  const objectedClaims = useMemo(
+    () => scopedClaims.filter((c) => Boolean(c.isObjected)),
+    [scopedClaims]
+  );
+
+  // Recent bills needing attention (objected first, then pending/received, then newest received date)
+  const recentActionClaims = useMemo(() => {
+    return [...scopedClaims]
+      .sort((a, b) => {
+        const score = (c: ReimbursementClaim) => {
+          if (c.isObjected) return 0;
+          if (c.status === 'received') return 1;
+          if (c.status === 'under_review') return 2;
+          if (c.status === 'statement_ready') return 3;
+          return 4;
+        };
+        const diff = score(a) - score(b);
+        if (diff !== 0) return diff;
+        const dateDiff = (b.receivedDateIso || '').localeCompare(
+          a.receivedDateIso || ''
+        );
+        if (dateDiff !== 0) return dateDiff;
+        return (b.serialNumber || '').localeCompare(a.serialNumber || '');
+      })
+      .slice(0, 6);
+  }, [scopedClaims]);
+
+  // Bill Type breakdown
+  const billTypeBreakdown = useMemo(() => {
+    const map = new Map<string, { label: string; count: number; claimedPaise: number }>();
+    for (const c of scopedClaims) {
+      const label = (c.billType || 'Medicine').trim() || 'Medicine';
+      const entry = map.get(label) || { label, count: 0, claimedPaise: 0 };
+      entry.count += 1;
+      entry.claimedPaise += toPaise(c.claimedAmount);
+      map.set(label, entry);
+    }
+    const items = Array.from(map.values())
+      .map((item) => ({
+        ...item,
+        claimed: fromPaise(item.claimedPaise),
+      }))
+      .sort((a, b) => b.count - a.count || b.claimed - a.claimed);
+    const maxCount = Math.max(1, items[0]?.count || 1);
+    return { items, maxCount };
+  }, [scopedClaims]);
+
+  // Exact integer-paise slab difference and grand totals
+  const aboveDiff = fromPaise(
+    Math.max(0, toPaise(slabs.above10k.claimed) - toPaise(slabs.above10k.approved))
+  );
+  const belowDiff = fromPaise(
+    Math.max(0, toPaise(slabs.below10k.claimed) - toPaise(slabs.below10k.approved))
+  );
+  const slabTotalCount = slabs.above10k.count + slabs.below10k.count;
+  const slabTotalClaimed = fromPaise(
+    toPaise(slabs.above10k.claimed) + toPaise(slabs.below10k.claimed)
+  );
+  const slabTotalApproved = fromPaise(
+    toPaise(slabs.above10k.approved) + toPaise(slabs.below10k.approved)
+  );
+  const slabTotalDiff = fromPaise(
+    Math.max(0, toPaise(slabTotalClaimed) - toPaise(slabTotalApproved))
+  );
+
+  const stageLabel = (key: PipelineStage) =>
+    isKn ? KN_STAGE_LABELS[key] : PIPELINE_STAGE_LABELS[key];
+
+  const handleGo = (tab: DashboardNavTarget) => {
+    if (tab === 'intake' && !onNavigate) {
+      onNewBill();
+      return;
+    }
+    onNavigate?.(tab);
+  };
+
+  const pipelineStages: Array<{
+    key: PipelineStage;
+    label: string;
+    count: number;
+    barClass: string;
+    target?: DashboardNavTarget;
+  }> = [
     {
-      key: 'received' as const,
-      label: PIPELINE_STAGE_LABELS.received,
+      key: 'received',
+      label: stageLabel('received'),
       count: kpis.receivedCount,
       barClass: 'bg-slate-400',
+      target: canVerifier ? 'casework' : canIntake ? 'intake' : undefined,
     },
     {
-      key: 'verified' as const,
-      label: PIPELINE_STAGE_LABELS.verified,
+      key: 'verified',
+      label: stageLabel('verified'),
       count: kpis.verifiedCount,
       barClass: 'bg-sky-600',
+      target: canVerifier ? 'casework' : canReports ? 'reports' : undefined,
     },
     {
-      key: 'annexure_ready' as const,
-      label: PIPELINE_STAGE_LABELS.annexure_ready,
+      key: 'annexure_ready',
+      label: stageLabel('annexure_ready'),
       count: kpis.annexureReadyCount,
       barClass: 'bg-[#0F3D5E]',
+      target: canPayment ? 'payment' : canReports ? 'reports' : undefined,
     },
     {
-      key: 'utr_settled' as const,
-      label: PIPELINE_STAGE_LABELS.utr_settled,
+      key: 'utr_settled',
+      label: stageLabel('utr_settled'),
       count: kpis.utrSettledCount,
       barClass: 'bg-emerald-600',
+      target: canPayment ? 'payment' : canReports ? 'reports' : undefined,
     },
   ];
+
   const pipelineTotal = Math.max(
     1,
     pipelineStages.reduce((acc, s) => acc + s.count, 0)
   );
 
+  const quickActionItems: Array<{
+    key: DashboardNavTarget;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+    primary?: boolean;
+    visible: boolean;
+  }> = [
+    {
+      key: 'intake',
+      label: isKn ? 'ಹೊಸ ಬಿಲ್ ಸ್ವೀಕರಿಸಿ' : 'Receive Bill',
+      icon: FilePlus2,
+      primary: true,
+      visible: canIntake,
+    },
+    {
+      key: 'casework',
+      label: isKn ? 'ಪರಿಶೀಲನೆ' : 'VERIFIER',
+      icon: ClipboardCheck,
+      visible: canVerifier,
+    },
+    {
+      key: 'payment',
+      label: isKn ? 'ಪಾವತಿ ವಿಭಾಗ' : 'PAYMENT SECTION',
+      icon: Banknote,
+      visible: canPayment,
+    },
+    {
+      key: 'reports',
+      label: isKn ? 'ಎಂಐಎಸ್ ವರದಿ' : 'MIS REPORT',
+      icon: BarChart3,
+      visible: canReports,
+    },
+    {
+      key: 'bank',
+      label: isKn ? 'ಬ್ಯಾಂಕ್ ವಿವರಗಳು' : 'Bank Details',
+      icon: Landmark,
+      visible: canBank,
+    },
+  ];
+  const quickActions = quickActionItems.filter((a) => a.visible);
+
+  const dateFilterOptions: Array<{ id: DateRangeMode; label: string }> = [
+    { id: 'today', label: isKn ? 'ಇಂದು' : 'Today' },
+    { id: 'month', label: isKn ? 'ಈ ತಿಂಗಳು' : 'This Month' },
+    {
+      id: 'all',
+      label: isKn ? `ಎಲ್ಲಾ (${currentFyShort})` : `All FY ${currentFyShort}`,
+    },
+  ];
+
+  const totalCardTarget: DashboardNavTarget | undefined = canReports
+    ? 'reports'
+    : canIntake
+      ? 'intake'
+      : undefined;
+  const awaitingCardTarget: DashboardNavTarget | undefined = canVerifier
+    ? 'casework'
+    : canIntake
+      ? 'intake'
+      : undefined;
+  const annexureCardTarget: DashboardNavTarget | undefined = canPayment
+    ? 'payment'
+    : canReports
+      ? 'reports'
+      : undefined;
+
   return (
     <div className="max-w-7xl mx-auto space-y-3.5 sm:space-y-5">
       <OfficeLetterhead />
 
-      {/* Section Header */}
-      <div className="flex flex-wrap items-end justify-between gap-2.5 sm:gap-4 pt-0.5">
+      {/* Section Header + Date Range Switch */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4 pt-0.5">
         <div className="min-w-0">
           <h1 className="text-lg sm:text-xl font-bold text-[#0F3D5E] tracking-tight leading-snug">
             {isKn ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard'}
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
             {isKn
-              ? 'ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು, ಪೈಪ್‌ಲೈನ್ ಸ್ಥಿತಿ ಮತ್ತು ಸ್ವಯಂಚಾಲಿತ ₹10,000 ಸ್ಲ್ಯಾಬ್ ಮೊತ್ತ.'
-              : `Single-source ledger summary for FY ${currentFyShort} with exact paise rounding and live pipeline reconciliation.`}
+              ? `ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು, ಹಂತವಾರು ಸ್ಥಿತಿ ಮತ್ತು ₹10,000 ಸ್ಲ್ಯಾಬ್ ಮೊತ್ತದ ಲೈವ್ ಸಾರಾಂಶ (FY ${currentFyShort}).`
+              : `Live summary of received bills, status progress, and ₹10,000 slab totals (FY ${currentFyShort}).`}
           </p>
         </div>
 
-        {canCreateBill && (
-          <button
-            type="button"
-            onClick={onNewBill}
-            className="hidden sm:inline-flex px-4 py-2 text-xs font-semibold text-white bg-[#0F3D5E] rounded-lg hover:bg-[#0B2E47] transition-colors items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <FilePlus2 className="w-3.5 h-3.5" />
-            <span>{isKn ? 'ಹೊಸ ಬಿಲ್ ಸ್ವೀಕರಿಸಿ' : 'Receive New Bill'}</span>
-          </button>
-        )}
+        <div
+          role="tablist"
+          aria-label={isKn ? 'ದಿನಾಂಕ ವ್ಯಾಪ್ತಿ' : 'Date range'}
+          className="inline-flex items-center self-start sm:self-auto rounded-lg border border-slate-200 bg-white p-0.5 shrink-0"
+        >
+          {dateFilterOptions.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              role="tab"
+              aria-selected={dateRange === opt.id}
+              onClick={() => setDateRange(opt.id)}
+              className={`px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                dateRange === opt.id
+                  ? 'bg-[#0F3D5E] text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {/* Role-based Quick Actions Bar (visible on both mobile & desktop) */}
+      {quickActions.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+          {quickActions.map((action) => {
+            const Icon = action.icon;
+            return (
+              <button
+                key={action.key}
+                type="button"
+                onClick={() => handleGo(action.key)}
+                className={`shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                  action.primary
+                    ? 'text-white bg-[#0F3D5E] hover:bg-[#0B2E47]'
+                    : 'text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{action.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Objection / Returned Bills Alert Banner */}
+      {objectedClaims.length > 0 && (
+        <button
+          type="button"
+          onClick={() => handleGo(canIntake ? 'intake' : 'casework')}
+          className="w-full text-left bg-rose-50 border border-rose-200 hover:bg-rose-100/70 transition-colors rounded-xl px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <RotateCcw className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-semibold text-rose-900">
+                {isKn
+                  ? `${objectedClaims.length} ಆಕ್ಷೇಪಣೆ ಬಿಲ್‌ಗಳು BILL RECEIVE ಗೆ ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ`
+                  : `${objectedClaims.length} objected bill${objectedClaims.length === 1 ? '' : 's'} returned to BILL RECEIVE`}
+              </p>
+              <p className="text-xs text-rose-700/90 mt-0.5">
+                {isKn
+                  ? 'ಪರಿಶೀಲಿಸಲು ಮತ್ತು ಸರಿಪಡಿಸಲು ಇಲ್ಲಿ ಟ್ಯಾಪ್ ಮಾಡಿ.'
+                  : 'Tap to review, correct, and re-send to VERIFIER.'}
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-rose-700 shrink-0" />
+        </button>
+      )}
 
       {/* 2x2 Rounded KPI Strip (4-col on desktop) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <article className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 flex flex-col justify-between">
-          <p className="text-[11px] sm:text-xs font-medium text-slate-500 leading-snug">
-            {isKn ? 'ಒಟ್ಟು ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು' : 'Total Bills Received'}
-          </p>
+        <button
+          type="button"
+          disabled={!totalCardTarget || !onNavigate}
+          onClick={() => totalCardTarget && handleGo(totalCardTarget)}
+          className="text-left bg-white border border-slate-200 hover:border-slate-300 hover:shadow-xs rounded-xl p-3.5 sm:p-5 flex flex-col justify-between transition-all disabled:cursor-default disabled:hover:shadow-none"
+        >
+          <div className="w-full flex items-start justify-between gap-1.5">
+            <p className="text-xs font-medium text-slate-500 leading-snug">
+              {isKn ? 'ಒಟ್ಟು ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು' : 'Total Bills Received'}
+            </p>
+            {totalCardTarget && onNavigate && (
+              <ArrowRight className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
+            )}
+          </div>
           <div className="mt-2 sm:mt-3">
             <p className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums leading-none">
               {loading && claims.length === 0 ? '—' : kpis.totalCount}
@@ -164,28 +447,44 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               {isKn ? 'ಯುಟಿಆರ್ ಇತ್ಯರ್ಥ' : 'UTR settled'}
             </p>
           </div>
-        </article>
+        </button>
 
-        <article
-          className={`rounded-xl p-3.5 sm:p-5 flex flex-col justify-between border transition-colors ${
+        <button
+          type="button"
+          disabled={!awaitingCardTarget || !onNavigate}
+          onClick={() => awaitingCardTarget && handleGo(awaitingCardTarget)}
+          className={`text-left rounded-xl p-3.5 sm:p-5 flex flex-col justify-between border transition-all disabled:cursor-default hover:shadow-xs disabled:hover:shadow-none ${
             isUrgentPending
-              ? 'bg-red-50/70 border-red-200'
+              ? 'bg-red-50/70 border-red-200 hover:border-red-300'
               : hasPending
-                ? 'bg-amber-50/70 border-amber-200'
-                : 'bg-white border-slate-200'
+                ? 'bg-amber-50/70 border-amber-200 hover:border-amber-300'
+                : 'bg-white border-slate-200 hover:border-slate-300'
           }`}
         >
-          <p
-            className={`text-[11px] sm:text-xs font-medium leading-snug ${
-              isUrgentPending
-                ? 'text-red-800'
-                : hasPending
-                  ? 'text-amber-800'
-                  : 'text-slate-500'
-            }`}
-          >
-            {isKn ? 'ಪರಿಶೀಲನೆ ಬಾಕಿ' : 'Awaiting Verification'}
-          </p>
+          <div className="w-full flex items-start justify-between gap-1.5">
+            <p
+              className={`text-xs font-medium leading-snug ${
+                isUrgentPending
+                  ? 'text-red-800'
+                  : hasPending
+                    ? 'text-amber-800'
+                    : 'text-slate-500'
+              }`}
+            >
+              {isKn ? 'ಪರಿಶೀಲನೆ ಬಾಕಿ' : 'Awaiting Verification'}
+            </p>
+            {awaitingCardTarget && onNavigate && (
+              <ArrowRight
+                className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                  isUrgentPending
+                    ? 'text-red-400'
+                    : hasPending
+                      ? 'text-amber-400'
+                      : 'text-slate-300'
+                }`}
+              />
+            )}
+          </div>
           <div className="mt-2 sm:mt-3">
             <p
               className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${
@@ -216,12 +515,22 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                   : 'Queue clear'}
             </p>
           </div>
-        </article>
+        </button>
 
-        <article className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 flex flex-col justify-between">
-          <p className="text-[11px] sm:text-xs font-medium text-slate-500 leading-snug">
-            {isKn ? 'ಅನುಬಂಧ ಸಿದ್ಧ' : 'Annexure Ready'}
-          </p>
+        <button
+          type="button"
+          disabled={!annexureCardTarget || !onNavigate}
+          onClick={() => annexureCardTarget && handleGo(annexureCardTarget)}
+          className="text-left bg-white border border-slate-200 hover:border-slate-300 hover:shadow-xs rounded-xl p-3.5 sm:p-5 flex flex-col justify-between transition-all disabled:cursor-default disabled:hover:shadow-none"
+        >
+          <div className="w-full flex items-start justify-between gap-1.5">
+            <p className="text-xs font-medium text-slate-500 leading-snug">
+              {isKn ? 'ಅನುಬಂಧ ಸಿದ್ಧ' : 'Annexure Ready'}
+            </p>
+            {annexureCardTarget && onNavigate && (
+              <ArrowRight className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
+            )}
+          </div>
           <div className="mt-2 sm:mt-3">
             <p className="text-2xl sm:text-3xl font-bold text-[#0F3D5E] tabular-nums leading-none">
               {loading && claims.length === 0 ? '—' : kpis.annexureReadyCount}
@@ -230,22 +539,22 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               {kpis.verifiedCount} {isKn ? 'ಪರಿಶೀಲಿಸಲಾಗಿದೆ' : 'verified next'}
             </p>
           </div>
-        </article>
+        </button>
 
-        <article className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 flex flex-col justify-between">
+        <article className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-[11px] sm:text-xs font-medium text-slate-500 leading-snug">
+            <p className="text-xs font-medium text-slate-500 leading-snug">
               {isKn ? 'ಮಂಜೂರಾದ / ಕ್ಲೈಮ್' : 'Approved / Claimed'}
             </p>
             <span className="text-[11px] font-semibold text-[#0F3D5E] tabular-nums shrink-0">
               {kpis.approvalPct}%
             </span>
           </div>
-          <div className="mt-2 sm:mt-2.5">
+          <div className="mt-2 sm:mt-2.5 min-w-0">
             <p className="text-base sm:text-xl font-bold text-slate-900 tabular-nums leading-tight break-words">
               ₹{formatRs(kpis.totalApproved)}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums break-words">
               {isKn ? 'ಒಟ್ಟು' : 'of'} ₹{formatRs(kpis.totalClaimed)}{' '}
               {isKn ? 'ಕ್ಲೈಮ್' : 'claimed'}
             </p>
@@ -266,19 +575,21 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         </article>
       </div>
 
-      {/* Pipeline Reconciliation Bar + Banner */}
+      {/* Pipeline Status Bar + Alerts */}
       <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">
-              {isKn ? 'ಕ್ಲೈಮ್ ಪೈಪ್‌ಲೈನ್ ಮತ್ತು ಹೊಂದಾಣಿಕೆ' : 'Pipeline & Reconciliation'}
+              {isKn ? 'ಬಿಲ್ ಹಂತಗಳು ಮತ್ತು ತಾಳೆ' : 'Bill Status Pipeline'}
             </h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Received → Verified → Annexure Ready → UTR Settled
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isKn
+                ? 'ಸ್ವೀಕರಿಸಲಾಗಿದೆ → ಪರಿಶೀಲಿಸಲಾಗಿದೆ → ಅನುಬಂಧ ಸಿದ್ಧ → ಯುಟಿಆರ್ ಇತ್ಯರ್ಥ'
+                : 'Received → Verified → Annexure Ready → UTR Settled'}
             </p>
           </div>
           <span
-            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
               hasErrors
                 ? 'text-red-700'
                 : hasDiscrepancies
@@ -293,10 +604,16 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             )}
             <span>
               {hasErrors
-                ? `${reconciliation.discrepancies.length} check${reconciliation.discrepancies.length === 1 ? '' : 's'} flagged`
+                ? isKn
+                  ? `${reconciliation.discrepancies.length} ತಪ್ಪುಗಳಿವೆ — ಪರಿಶೀಲಿಸಿ`
+                  : `${reconciliation.discrepancies.length} check${reconciliation.discrepancies.length === 1 ? '' : 's'} flagged`
                 : hasDiscrepancies
-                  ? `${reconciliation.discrepancies.length} data reminder${reconciliation.discrepancies.length === 1 ? '' : 's'}`
-                  : 'All totals reconciled · 0 discrepancies'}
+                  ? isKn
+                    ? `${reconciliation.discrepancies.length} ಮಾಹಿತಿ ಸೂಚನೆಗಳಿವೆ`
+                    : `${reconciliation.discrepancies.length} reminder${reconciliation.discrepancies.length === 1 ? '' : 's'}`
+                  : isKn
+                    ? 'ಎಲ್ಲಾ ಮೊತ್ತಗಳು ಸರಿಯಾಗಿವೆ'
+                    : 'All totals match · 0 issues'}
             </span>
           </span>
         </div>
@@ -321,22 +638,25 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 pt-0.5">
           {pipelineStages.map((s) => (
-            <div
+            <button
               key={s.key}
-              className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[#F6F7F9] border border-slate-200/70"
+              type="button"
+              disabled={!s.target || !onNavigate}
+              onClick={() => s.target && handleGo(s.target)}
+              className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg bg-[#F6F7F9] border border-slate-200/70 hover:bg-slate-100 hover:border-slate-300 transition-colors disabled:cursor-default disabled:hover:bg-[#F6F7F9] text-left"
             >
               <span className="flex items-center gap-1.5 min-w-0">
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${s.barClass}`}
                 />
-                <span className="text-[11px] font-medium text-slate-600 truncate">
+                <span className="text-xs font-medium text-slate-700 truncate">
                   {s.label}
                 </span>
               </span>
               <span className="text-xs font-bold text-slate-900 tabular-nums shrink-0">
                 {s.count}
               </span>
-            </div>
+            </button>
           ))}
         </div>
 
@@ -358,149 +678,427 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         )}
       </section>
 
-      {/* Automatic ₹10,000 Slab Rectification */}
-      <section className="space-y-2.5 sm:space-y-0 sm:bg-white sm:border sm:border-slate-200 sm:rounded-xl sm:overflow-hidden">
-        <div className="px-0.5 sm:px-5 sm:py-3.5 sm:border-b sm:border-slate-200 flex flex-wrap items-center justify-between gap-2">
+      {/* ₹10,000 Slab Summary (with Difference & Grand Total) + Bill Type Breakdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-5">
+        <section className="lg:col-span-2 space-y-2.5 sm:space-y-0 sm:bg-white sm:border sm:border-slate-200 sm:rounded-xl sm:overflow-hidden">
+          <div className="px-0.5 sm:px-5 sm:py-3.5 sm:border-b sm:border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-slate-900">
+                {isKn
+                  ? '₹10,000 ಸ್ಲ್ಯಾಬ್ ಸಾರಾಂಶ'
+                  : '₹10,000 Slab Summary'}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {isKn
+                  ? 'ಕ್ಲೈಮ್ ಮೊತ್ತದ ಆಧಾರದ ಮೇಲೆ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಎರಡು ಗುಂಪುಗಳಾಗಿ ವಿಂಗಡಿಸಲಾಗಿದೆ.'
+                  : 'Bills grouped automatically above and below ₹10,000 with difference and grand total.'}
+              </p>
+            </div>
+            {loading && (
+              <span className="text-xs text-slate-500">
+                {isKn ? 'ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Loading...'}
+              </span>
+            )}
+          </div>
+
+          {/* Mobile (<640px): Stacked Slab Cards + Total Card */}
+          <div className="sm:hidden print:hidden grid grid-cols-1 gap-2.5">
+            {(
+              [
+                {
+                  index: '01',
+                  title: isKn ? '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು' : 'Above ₹10,000',
+                  threshold: isKn
+                    ? 'ಕ್ಲೈಮ್ > ₹10,000.00'
+                    : 'Claimed > ₹10,000.00',
+                  count: slabs.above10k.count,
+                  claimed: slabs.above10k.claimed,
+                  approved: slabs.above10k.approved,
+                  diff: aboveDiff,
+                  pct: slabs.above10k.pct,
+                  barColor: 'bg-slate-800',
+                },
+                {
+                  index: '02',
+                  title: isKn ? '₹10,000 ಮತ್ತು ಕೆಳಗೆ' : '₹10,000 & Below',
+                  threshold: isKn
+                    ? 'ಕ್ಲೈಮ್ ≤ ₹10,000.00'
+                    : 'Claimed ≤ ₹10,000.00',
+                  count: slabs.below10k.count,
+                  claimed: slabs.below10k.claimed,
+                  approved: slabs.below10k.approved,
+                  diff: belowDiff,
+                  pct: slabs.below10k.pct,
+                  barColor: 'bg-[#0F3D5E]',
+                },
+              ] as const
+            ).map((slab) => (
+              <article
+                key={slab.index}
+                className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {slab.index}. {slab.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500 tabular-nums mt-0.5">
+                      {slab.threshold}
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-800 rounded-md tabular-nums whitespace-nowrap shrink-0">
+                    {slab.count}{' '}
+                    {isKn
+                      ? 'ಬಿಲ್'
+                      : slab.count === 1
+                        ? 'bill'
+                        : 'bills'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+                  <div>
+                    <p className="text-[11px] text-slate-500">
+                      {isKn ? 'ಕ್ಲೈಮ್' : 'Claimed'}
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold text-slate-900 tabular-nums">
+                      ₹{formatRs(slab.claimed)}
+                    </p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-[11px] text-slate-500">
+                      {isKn ? 'ಮಂಜೂರು' : 'Approved'}
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold text-emerald-700 tabular-nums">
+                      ₹{formatRs(slab.approved)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] text-slate-500">
+                      {isKn ? 'ವ್ಯತ್ಯಾಸ' : 'Diff.'}
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold text-slate-700 tabular-nums">
+                      ₹{formatRs(slab.diff)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full ${slab.barColor} rounded-full transition-all duration-300`}
+                    style={{ width: `${slab.pct}%` }}
+                  />
+                </div>
+              </article>
+            ))}
+
+            {/* Mobile Grand Total Card */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-slate-900">
+                {isKn ? 'ಒಟ್ಟು ಮೊತ್ತ' : 'Grand Total'} ({slabTotalCount})
+              </span>
+              <div className="flex items-center gap-3 tabular-nums">
+                <span className="text-slate-700">
+                  {isKn ? 'ಕ್ಲೈಮ್:' : 'Clm:'}{' '}
+                  <strong className="text-slate-900">
+                    ₹{formatRs(slabTotalClaimed)}
+                  </strong>
+                </span>
+                <span className="text-emerald-700">
+                  {isKn ? 'ಮಂಜೂರು:' : 'App:'}{' '}
+                  <strong>₹{formatRs(slabTotalApproved)}</strong>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop & Print (>=640px): Full Table with Difference & Grand Total */}
+          <div className="hidden sm:block print:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                  <th className="py-2.5 px-4">
+                    {isKn ? 'ಸ್ಲ್ಯಾಬ್ ವಿಭಾಗ' : 'Slab Group'}
+                  </th>
+                  <th className="py-2.5 px-3 text-right">
+                    {isKn ? 'ಬಿಲ್ ಸಂಖ್ಯೆ' : 'Bills'}
+                  </th>
+                  <th className="py-2.5 px-3 text-right">
+                    {isKn ? 'ಒಟ್ಟು ಕ್ಲೈಮ್ (₹)' : 'Claimed (₹)'}
+                  </th>
+                  <th className="py-2.5 px-3 text-right">
+                    {isKn ? 'ಒಟ್ಟು ಮಂಜೂರು (₹)' : 'Approved (₹)'}
+                  </th>
+                  <th className="py-2.5 px-4 text-right">
+                    {isKn ? 'ವ್ಯತ್ಯಾಸ (₹)' : 'Difference (₹)'}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                <tr className="hover:bg-slate-50 transition-colors">
+                  <td className="py-3 px-4">
+                    <p className="font-semibold text-slate-900">
+                      01. {isKn ? '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು' : 'Above ₹10,000'}
+                    </p>
+                    <p className="text-[11px] text-slate-500 tabular-nums">
+                      {isKn ? 'ಕ್ಲೈಮ್ > ₹10,000.00' : 'Claimed > ₹10,000.00'}
+                    </p>
+                  </td>
+                  <td className="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums">
+                    {slabs.above10k.count}
+                  </td>
+                  <td className="py-3 px-3 text-right font-medium text-slate-900 tabular-nums">
+                    ₹{formatRs(slabs.above10k.claimed)}
+                  </td>
+                  <td className="py-3 px-3 text-right font-medium text-emerald-700 tabular-nums">
+                    ₹{formatRs(slabs.above10k.approved)}
+                  </td>
+                  <td className="py-3 px-4 text-right font-medium text-slate-600 tabular-nums">
+                    ₹{formatRs(aboveDiff)}
+                  </td>
+                </tr>
+                <tr className="hover:bg-slate-50 transition-colors">
+                  <td className="py-3 px-4">
+                    <p className="font-semibold text-slate-900">
+                      02. {isKn ? '₹10,000 ಮತ್ತು ಕೆಳಗೆ' : '₹10,000 & Below'}
+                    </p>
+                    <p className="text-[11px] text-slate-500 tabular-nums">
+                      {isKn ? 'ಕ್ಲೈಮ್ ≤ ₹10,000.00' : 'Claimed ≤ ₹10,000.00'}
+                    </p>
+                  </td>
+                  <td className="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums">
+                    {slabs.below10k.count}
+                  </td>
+                  <td className="py-3 px-3 text-right font-medium text-slate-900 tabular-nums">
+                    ₹{formatRs(slabs.below10k.claimed)}
+                  </td>
+                  <td className="py-3 px-3 text-right font-medium text-emerald-700 tabular-nums">
+                    ₹{formatRs(slabs.below10k.approved)}
+                  </td>
+                  <td className="py-3 px-4 text-right font-medium text-slate-600 tabular-nums">
+                    ₹{formatRs(belowDiff)}
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-900">
+                  <td className="py-2.5 px-4">
+                    {isKn ? 'ಒಟ್ಟು (01 + 02)' : 'Grand Total (01 + 02)'}
+                  </td>
+                  <td className="py-2.5 px-3 text-right tabular-nums">
+                    {slabTotalCount}
+                  </td>
+                  <td className="py-2.5 px-3 text-right tabular-nums">
+                    ₹{formatRs(slabTotalClaimed)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right text-emerald-800 tabular-nums">
+                    ₹{formatRs(slabTotalApproved)}
+                  </td>
+                  <td className="py-2.5 px-4 text-right text-slate-700 tabular-nums">
+                    ₹{formatRs(slabTotalDiff)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        {/* Bill Type Quick Summary */}
+        <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 flex flex-col">
+          <div className="pb-2.5 border-b border-slate-100">
+            <h2 className="text-sm font-semibold text-slate-900">
+              {isKn ? 'ಬಿಲ್ ಪ್ರಕಾರ ವಿಂಗಡಣೆ' : 'Bills by Type'}
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isKn
+                ? 'ಪ್ರತಿ ಪ್ರಕಾರದ ಒಟ್ಟು ಬಿಲ್‌ಗಳು ಮತ್ತು ಮೊತ್ತ.'
+                : 'Count and claimed total by category.'}
+            </p>
+          </div>
+
+          {billTypeBreakdown.items.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center py-6 text-xs text-slate-500">
+              {isKn ? 'ಈ ಅವಧಿಯಲ್ಲಿ ಬಿಲ್‌ಗಳಿಲ್ಲ.' : 'No bills in this period.'}
+            </div>
+          ) : (
+            <div className="mt-3 space-y-3">
+              {billTypeBreakdown.items.map((item) => (
+                <div key={item.label} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-slate-800 truncate">
+                      {item.label}
+                    </span>
+                    <span className="text-slate-600 tabular-nums whitespace-nowrap shrink-0">
+                      <strong className="text-slate-900">{item.count}</strong> · ₹
+                      {formatRs(item.claimed)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-teal-700 rounded-full transition-all duration-300"
+                      style={{
+                        width: `${Math.max(
+                          6,
+                          (item.count / billTypeBreakdown.maxCount) * 100
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Recent Bills / Needs Attention List */}
+      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-3.5 py-3 sm:px-5 sm:py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-slate-900">
               {isKn
-                ? 'ಸ್ವಯಂಚಾಲಿತ ಬಿಲ್ ಸ್ಲ್ಯಾಬ್ ವರ್ಗೀಕರಣ (₹10,000)'
-                : 'Automatic Bill Slab Rectification'}
+                ? 'ಇತ್ತೀಚಿನ ಮತ್ತು ಗಮನ ಅಗತ್ಯವಿರುವ ಬಿಲ್‌ಗಳು'
+                : 'Recent Bills & Action Needed'}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="text-xs text-slate-500 mt-0.5">
               {isKn
-                ? '₹10,000 ಮಿತಿಯ ಆಧಾರದ ಮೇಲೆ ಬಿಲ್‌ಗಳನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಎರಡು ವಿಭಾಗಗಳಾಗಿ ವಿಂಗಡಿಸಲಾಗಿದೆ.'
-                : 'Derived directly from the normalized ledger with exact integer-paise sums.'}
+                ? 'ವಿವರಗಳನ್ನು ತೆರೆಯಲು ಯಾವುದೇ ಬಿಲ್ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ.'
+                : 'Objected and pending bills are listed first. Tap any row to open.'}
             </p>
           </div>
-          {loading && (
-            <span className="text-[11px] text-slate-500">Loading...</span>
+          {canReports && onNavigate && (
+            <button
+              type="button"
+              onClick={() => handleGo('reports')}
+              className="text-xs font-semibold text-[#0F3D5E] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <span>{isKn ? 'ಎಲ್ಲಾ ನೋಡಿ' : 'View MIS REPORT'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           )}
         </div>
 
-        {/* Mobile (<640px): Two Clean Stacked Slab Cards */}
-        <div className="sm:hidden print:hidden grid grid-cols-1 gap-2.5">
-          {(
-            [
-              {
-                index: '01',
-                title: isKn ? '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು' : 'Above ₹10,000',
-                threshold: isKn ? 'ಕ್ಲೈಮ್ > ₹10,000.00' : 'Claimed > ₹10,000.00',
-                count: slabs.above10k.count,
-                claimed: slabs.above10k.claimed,
-                approved: slabs.above10k.approved,
-                pct: slabs.above10k.pct,
-                barColor: 'bg-slate-800',
-              },
-              {
-                index: '02',
-                title: isKn ? '₹10,000 ಮತ್ತು ಕೆಳಗೆ' : 'Below ₹10,000',
-                threshold: isKn ? 'ಕ್ಲೈಮ್ ≤ ₹10,000.00' : 'Claimed ≤ ₹10,000.00',
-                count: slabs.below10k.count,
-                claimed: slabs.below10k.claimed,
-                approved: slabs.below10k.approved,
-                pct: slabs.below10k.pct,
-                barColor: 'bg-[#0F3D5E]',
-              },
-            ] as const
-          ).map((slab) => (
-            <article
-              key={slab.index}
-              className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900">
-                    {slab.index}. {slab.title}
-                  </p>
-                  <p className="text-[11px] text-slate-500 tabular-nums mt-0.5">
-                    {slab.threshold}
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-800 rounded-md tabular-nums whitespace-nowrap shrink-0">
-                  {slab.count} {slab.count === 1 ? 'bill' : 'bills'}
-                </span>
-              </div>
+        {loading && claims.length === 0 ? (
+          <div className="p-6 text-center text-xs text-slate-500">
+            {isKn ? 'ಬಿಲ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...' : 'Loading bills...'}
+          </div>
+        ) : recentActionClaims.length === 0 ? (
+          <div className="p-6 text-center text-xs text-slate-500">
+            {isKn
+              ? 'ಈ ದಿನಾಂಕದ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ ಯಾವುದೇ ಬಿಲ್‌ಗಳಿಲ್ಲ.'
+              : 'No bills found for the selected date range.'}
+          </div>
+        ) : (
+          <>
+            {/* Mobile Compact Rows */}
+            <div className="sm:hidden divide-y divide-slate-100">
+              {recentActionClaims.map((c) => {
+                const statusText = getClaimDisplayStatus(c, sentInDcBillIds);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => onSelectClaim(c.id)}
+                    className="w-full text-left px-3.5 py-3 hover:bg-slate-50 transition-colors space-y-1"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-900 uppercase truncate">
+                          {c.insuredFullName}
+                        </p>
+                        <p className="text-[11px] text-slate-500 font-mono">
+                          {c.serialNumber} · {c.receivedDate}
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold text-slate-900 tabular-nums whitespace-nowrap shrink-0">
+                        ₹{formatRs(c.claimedAmount)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`text-[11px] font-medium truncate ${
+                          c.isObjected
+                            ? 'text-rose-700'
+                            : c.status === 'received'
+                              ? 'text-amber-700'
+                              : 'text-slate-600'
+                        }`}
+                      >
+                        {statusText}
+                      </span>
+                      <span className="text-[11px] text-slate-400 shrink-0">
+                        {c.billType || 'Medicine'}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-                <div>
-                  <p className="text-[11px] text-slate-500">
-                    {isKn ? 'ಒಟ್ಟು ಕ್ಲೈಮ್' : 'Total Claim'}
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
-                    ₹{formatRs(slab.claimed)}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[11px] text-slate-500">
-                    {isKn ? 'ಒಟ್ಟು ಮಂಜೂರು' : 'Total Approved'}
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-emerald-700 tabular-nums">
-                    ₹{formatRs(slab.approved)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                <div
-                  className={`h-full ${slab.barColor} rounded-full transition-all duration-300`}
-                  style={{ width: `${slab.pct}%` }}
-                />
-              </div>
-            </article>
-          ))}
-        </div>
-
-        {/* Desktop & Print (>=640px): Full 5-Column Rectification Table */}
-        <div className="hidden sm:block print:block overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                <th className="py-2.5 px-4">Rectified Slab Row</th>
-                <th className="py-2.5 px-4">Claim Threshold</th>
-                <th className="py-2.5 px-4 text-right">Bills Count</th>
-                <th className="py-2.5 px-4 text-right">Total Claim (₹)</th>
-                <th className="py-2.5 px-4 text-right">Total Approved (₹)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              <tr className="hover:bg-slate-50 transition-colors">
-                <td className="py-3 px-4 font-semibold text-slate-900">
-                  01. Above ₹10,000
-                </td>
-                <td className="py-3 px-4 text-slate-600 tabular-nums">
-                  Claimed &gt; ₹10,000.00
-                </td>
-                <td className="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums">
-                  {slabs.above10k.count}
-                </td>
-                <td className="py-3 px-4 text-right font-medium text-slate-900 tabular-nums">
-                  ₹{formatRs(slabs.above10k.claimed)}
-                </td>
-                <td className="py-3 px-4 text-right font-medium text-emerald-700 tabular-nums">
-                  ₹{formatRs(slabs.above10k.approved)}
-                </td>
-              </tr>
-              <tr className="hover:bg-slate-50 transition-colors">
-                <td className="py-3 px-4 font-semibold text-slate-900">
-                  02. Below ₹10,000 (₹10,000 &amp; Below)
-                </td>
-                <td className="py-3 px-4 text-slate-600 tabular-nums">
-                  Claimed ≤ ₹10,000.00
-                </td>
-                <td className="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums">
-                  {slabs.below10k.count}
-                </td>
-                <td className="py-3 px-4 text-right font-medium text-slate-900 tabular-nums">
-                  ₹{formatRs(slabs.below10k.claimed)}
-                </td>
-                <td className="py-3 px-4 text-right font-medium text-emerald-700 tabular-nums">
-                  ₹{formatRs(slabs.below10k.approved)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+            {/* Desktop Table */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                    <th className="py-2.5 px-4">{isKn ? 'ಕ್ರ.ಸಂ' : 'S.No'}</th>
+                    <th className="py-2.5 px-3">{isKn ? 'ದಿನಾಂಕ' : 'Date'}</th>
+                    <th className="py-2.5 px-3">
+                      {isKn ? 'ವಿಮಾ ವ್ಯಕ್ತಿ' : 'Insured Person'}
+                    </th>
+                    <th className="py-2.5 px-3">
+                      {isKn ? 'ಪ್ರಕಾರ' : 'Bill Type'}
+                    </th>
+                    <th className="py-2.5 px-3 text-right">
+                      {isKn ? 'ಕ್ಲೈಮ್ (₹)' : 'Claimed (₹)'}
+                    </th>
+                    <th className="py-2.5 px-4">
+                      {isKn ? 'ಸ್ಥಿತಿ' : 'Status'}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {recentActionClaims.map((c) => {
+                    const statusText = getClaimDisplayStatus(c, sentInDcBillIds);
+                    return (
+                      <tr
+                        key={c.id}
+                        onClick={() => onSelectClaim(c.id)}
+                        className="cursor-pointer hover:bg-slate-50 transition-colors"
+                      >
+                        <td className="py-2.5 px-4 font-mono font-semibold text-[#0F3D5E] whitespace-nowrap">
+                          {c.serialNumber}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">
+                          {c.receivedDate}
+                        </td>
+                        <td className="py-2.5 px-3 font-medium text-slate-900 uppercase">
+                          {c.insuredFullName}
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
+                          {c.billType || 'Medicine'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                          ₹{formatRs(c.claimedAmount)}
+                        </td>
+                        <td
+                          className={`py-2.5 px-4 font-medium whitespace-nowrap ${
+                            c.isObjected
+                              ? 'text-rose-700'
+                              : c.status === 'received'
+                                ? 'text-amber-700'
+                                : 'text-slate-600'
+                          }`}
+                        >
+                          {statusText}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );

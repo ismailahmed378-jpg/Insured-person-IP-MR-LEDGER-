@@ -59,7 +59,7 @@ export const SecurityShieldOverlay: React.FC<SecurityShieldOverlayProps> = ({
               src={OFFICE_INFO.logoPath}
               alt="ESIS Logo"
               referrerPolicy="no-referrer"
-              className="w-12 h-12 object-contain rounded-lg border border-slate-200 bg-white"
+              className="w-12 h-12 object-contain"
             />
             <div className="w-11 h-11 rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700">
               <Lock className="w-5 h-5" />

@@ -105,7 +105,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             src={OFFICE_INFO.logoPath}
             alt="ESIS Logo"
             referrerPolicy="no-referrer"
-            className="w-11 h-11 mx-auto object-contain rounded border border-slate-200 bg-white"
+            className="w-11 h-11 mx-auto object-contain"
           />
           <p className="text-sm font-bold text-slate-900">
             {OFFICE_INFO.dispensary}
@@ -120,12 +120,29 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     setSigningIn(true);
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const cred = await signInWithPopup(auth, googleProvider);
+      const signedInUser = cred.user;
+      if (!signedInUser.emailVerified) {
+        clearSensitiveLocalData();
+        await signOut(auth);
+        setAuthError(
+          'Access denied. Only a verified Google email ID is allowed to sign in.\nಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಪರಿಶೀಲಿಸಿದ ಗೂಗಲ್ ಇಮೇಲ್ ಐಡಿ ಮೂಲಕ ಮಾತ್ರ ಸೈನ್ ಇನ್ ಮಾಡಲು ಅನುಮತಿ ಇದೆ.'
+        );
+        return;
+      }
+      if (!isBootstrappedAdmin(signedInUser.email)) {
+        clearSensitiveLocalData();
+        await signOut(auth);
+        setAuthError(
+          'This Google account is not allowed. Google Sign-In is restricted strictly to the verified Office Administrator email ID. Staff must sign in with their 7-digit Username & Password.\nಈ ಗೂಗಲ್ ಖಾತೆಗೆ ಅನುಮತಿ ಇಲ್ಲ. ಗೂಗಲ್ ಸೈನ್ ಇನ್ ಕೇವಲ ಪರಿಶೀಲಿಸಿದ ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ ಇಮೇಲ್ ಐಡಿಗೆ ಮಾತ್ರ ಸೀಮಿತವಾಗಿದೆ. ಸಿಬ್ಬಂದಿ ತಮ್ಮ 7 ಅಂಕಿಯ ಬಳಕೆದಾರರ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ ಲಾಗಿನ್ ಆಗಿ.'
+        );
+        return;
+      }
     } catch (err) {
       setAuthError(
         err instanceof Error
           ? err.message
-          : 'Unable to complete sign-in. Please allow popups and try again.'
+          : 'Unable to complete sign-in. Please allow popups and try again.\nಸೈನ್ ಇನ್ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
       );
     } finally {
       setSigningIn(false);
@@ -134,10 +151,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   const handlePasswordSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedUsername = loginUsername.trim();
+    if (trimmedUsername !== loginUsername) {
+      setLoginUsername(trimmedUsername);
+    }
     setSigningInPassword(true);
     setAuthError(null);
     try {
-      await signInWithUsernamePassword(loginUsername, loginPassword);
+      await signInWithUsernamePassword(trimmedUsername, loginPassword);
       setLoginPassword('');
     } catch (err) {
       setAuthError(
@@ -187,8 +208,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/40 flex flex-col justify-between text-slate-900">
-        <header className="border-b border-slate-200/80 bg-white/85 backdrop-blur-md px-5 sm:px-8 py-3 flex items-center justify-between gap-4">
+      <div className="min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/40 flex flex-col justify-between text-slate-900 overflow-x-hidden">
+        <header className="border-b border-slate-200/80 bg-white/85 backdrop-blur-md px-3.5 sm:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <p className="text-sm sm:text-base font-bold tracking-tight text-slate-900 font-display truncate">
               {OFFICE_INFO.dispensary}
@@ -210,203 +231,211 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12">
-          <div className="w-full max-w-[490px] bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_24px_60px_-28px_rgba(15,23,42,0.22)]">
+        <main className="flex-1 flex items-center justify-center px-3 sm:px-6 py-4 sm:py-8">
+          <div className="w-full max-w-[460px] lg:max-w-[920px] bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_24px_60px_-28px_rgba(15,23,42,0.22)]">
             <div className="h-1.5 w-full bg-teal-700" aria-hidden="true" />
 
-            <div className="px-6 pt-7 pb-5 sm:px-9 sm:pt-8 sm:pb-6 text-center border-b border-slate-100">
-              <div className="mx-auto w-20 h-20 rounded-xl bg-white p-1.5 border border-slate-200 shadow-sm flex items-center justify-center">
-                <img
-                  src={OFFICE_INFO.logoPath}
-                  alt="ESIS Medical Services Karnataka Logo"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-
-              <div className="mt-4 space-y-1.5">
-                <div>
-                  <p className="text-xs font-semibold text-teal-800 tracking-wide">
-                    {OFFICE_INFO.government}
-                  </p>
-                  <p className="text-xs font-semibold text-teal-700/90">
-                    {KANNADA_OFFICE_INFO.government}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[14px] sm:text-[15px] font-bold text-slate-900 leading-snug tracking-tight font-display uppercase text-balance">
-                    {OFFICE_INFO.title}
-                  </p>
-                  <p className="text-[13px] font-semibold text-slate-800 leading-snug">
-                    {KANNADA_OFFICE_INFO.title}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-slate-700 leading-snug uppercase">
-                    {OFFICE_INFO.dispensary}
-                  </p>
-                  <p className="text-[11px] font-medium text-slate-600 leading-snug">
-                    {KANNADA_OFFICE_INFO.dispensary}
-                  </p>
-                </div>
-                <div className="pt-0.5">
-                  <p className="text-[11px] text-slate-500 leading-snug uppercase">
-                    {OFFICE_INFO.address}
-                  </p>
-                  <p className="text-[11px] text-slate-500 leading-snug">
-                    {KANNADA_OFFICE_INFO.address}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="px-6 py-6 sm:px-9 sm:py-7 bg-slate-50/50 flex flex-col items-center">
-              <div className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900 font-display text-center">
-                <KeyRound className="w-4 h-4 text-teal-700 shrink-0" />
-                <span>Office Staff Sign-In / ಕಚೇರಿ ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್</span>
-              </div>
-              <p className="mt-1.5 text-xs text-slate-600 leading-relaxed text-center max-w-[42ch]">
-                Sign in with your Admin-issued username and password, or use
-                your verified Google account.
-              </p>
-              <p className="mt-1 text-[11px] text-slate-500 leading-relaxed text-center max-w-[44ch]">
-                ಆಡಳಿತಾಧಿಕಾರಿಗಳು ನೀಡಿದ ಬಳಕೆದಾರರ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್‌ನೊಂದಿಗೆ
-                ಅಥವಾ ನಿಮ್ಮ ದೃಢೀಕೃತ ಗೂಗಲ್ ಖಾತೆಯ ಮೂಲಕ ಸೈನ್ ಇನ್ ಮಾಡಿ.
-              </p>
-
-              {authError && (
-                <div className="mt-4 w-full p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 text-left space-y-2">
-                  <p className="whitespace-pre-line leading-relaxed">{authError}</p>
-                  {authError.includes('not yet enabled in Firebase Console') && (
-                    <a
-                      href={FIREBASE_AUTH_PROVIDERS_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center font-semibold text-red-800 underline underline-offset-2 hover:text-red-900"
-                    >
-                      Open Firebase Sign-in Method Settings →
-                    </a>
-                  )}
-                </div>
-              )}
-
-              <form
-                onSubmit={handlePasswordSignIn}
-                className="mt-5 w-full space-y-3.5 text-left"
-              >
-                <div>
-                  <label
-                    htmlFor="staff-login-username"
-                    className="block text-xs font-medium text-slate-700 mb-1"
-                  >
-                    Username / <span className="text-slate-600">ಬಳಕೆದಾರರ ಹೆಸರು</span>
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-mono select-none">
-                      @
-                    </span>
-                    <input
-                      id="staff-login-username"
-                      type="text"
-                      required
-                      autoComplete="username"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      value={loginUsername}
-                      onChange={(e) => setLoginUsername(e.target.value)}
-                      placeholder="1234567 or username / ಬಳಕೆದಾರರ ಹೆಸರು"
-                      maxLength={VALIDATION_LIMITS.USERNAME_MAX}
-                      disabled={signingInPassword || signingIn}
-                      className="w-full h-10 pl-7 pr-3 text-sm font-mono bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
+            <div className="lg:grid lg:grid-cols-[0.95fr_1.05fr]">
+              {/* Left Identity Panel (compact on mobile, full crest on desktop) */}
+              <div className="px-4 py-4 sm:px-7 sm:py-6 lg:px-10 lg:py-10 text-center border-b lg:border-b-0 lg:border-r border-slate-100 lg:border-slate-200/80 lg:bg-gradient-to-b lg:from-teal-50/60 lg:via-white lg:to-slate-50 flex flex-col items-center justify-center">
+                <div className="flex items-center gap-3 lg:flex-col lg:gap-0">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 lg:w-24 lg:h-24 shrink-0 flex items-center justify-center">
+                    <img
+                      src={OFFICE_INFO.logoPath}
+                      alt="ESIS Medical Services Karnataka Logo"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain"
                     />
                   </div>
-                </div>
 
-                <div>
-                  <label
-                    htmlFor="staff-login-password"
-                    className="block text-xs font-medium text-slate-700 mb-1"
-                  >
-                    Password / <span className="text-slate-600">ಪಾಸ್‌ವರ್ಡ್</span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="staff-login-password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      autoComplete="current-password"
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="Enter password / ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ"
-                      disabled={signingInPassword || signingIn}
-                      className="w-full h-10 pl-3 pr-10 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={
-                        showPassword
-                          ? 'Hide password / ಪಾಸ್‌ವರ್ಡ್ ಮರೆಮಾಡಿ'
-                          : 'Show password / ಪಾಸ್‌ವರ್ಡ್ ತೋರಿಸಿ'
-                      }
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/40"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </button>
+                  <div className="text-left lg:text-center lg:mt-5 space-y-0.5 lg:space-y-2">
+                    <div>
+                      <p className="text-[11px] lg:text-xs font-semibold text-teal-800 tracking-wide">
+                        {OFFICE_INFO.government}
+                      </p>
+                      <p className="text-[11px] lg:text-xs font-semibold text-teal-700/90">
+                        {KANNADA_OFFICE_INFO.government}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs sm:text-sm lg:text-base font-bold text-slate-900 leading-snug tracking-tight font-display uppercase text-balance">
+                        {OFFICE_INFO.title}
+                      </p>
+                      <p className="text-[11px] lg:text-xs font-semibold text-slate-800 leading-snug">
+                        {KANNADA_OFFICE_INFO.title}
+                      </p>
+                    </div>
+                    <div className="hidden lg:block pt-1">
+                      <p className="text-xs font-semibold text-slate-700 leading-snug uppercase">
+                        {OFFICE_INFO.dispensary}
+                      </p>
+                      <p className="text-[11px] font-medium text-slate-600 leading-snug">
+                        {KANNADA_OFFICE_INFO.dispensary}
+                      </p>
+                    </div>
+                    <div className="hidden lg:block pt-0.5">
+                      <p className="text-[11px] text-slate-500 leading-snug uppercase">
+                        {OFFICE_INFO.address}
+                      </p>
+                      <p className="text-[11px] text-slate-500 leading-snug">
+                        {KANNADA_OFFICE_INFO.address}
+                      </p>
+                    </div>
                   </div>
+                </div>
+              </div>
+
+              {/* Right Sign-In Form Panel */}
+              <div className="px-5 py-5 sm:px-8 sm:py-7 lg:px-10 lg:py-9 bg-slate-50/50 flex flex-col items-center justify-center">
+                <div className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900 font-display text-center">
+                  <KeyRound className="w-4 h-4 text-teal-700 shrink-0" />
+                  <span>Office Staff Sign-In / ಕಚೇರಿ ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್</span>
+                </div>
+                <p className="mt-1 text-xs text-slate-600 leading-snug text-center max-w-[40ch]">
+                  Sign in with your Admin-issued username and password, or use
+                  your verified Admin Google account.
+                </p>
+
+                {authError && (
+                  <div className="mt-4 w-full p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 text-left space-y-2">
+                    <p className="whitespace-pre-line leading-relaxed">{authError}</p>
+                    {authError.includes('not yet enabled in Firebase Console') && (
+                      <a
+                        href={FIREBASE_AUTH_PROVIDERS_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center font-semibold text-red-800 underline underline-offset-2 hover:text-red-900"
+                      >
+                        Open Firebase Sign-in Method Settings →
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                <form
+                  onSubmit={handlePasswordSignIn}
+                  className="mt-4 sm:mt-5 w-full space-y-3.5 text-left"
+                >
+                  <div>
+                    <label
+                      htmlFor="staff-login-username"
+                      className="block text-xs font-medium text-slate-700 mb-1"
+                    >
+                      Username / <span className="text-slate-600">ಬಳಕೆದಾರರ ಹೆಸರು</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-mono select-none">
+                        @
+                      </span>
+                      <input
+                        id="staff-login-username"
+                        type="text"
+                        required
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={loginUsername}
+                        onChange={(e) => setLoginUsername(e.target.value)}
+                        onBlur={() => setLoginUsername((prev) => prev.trim())}
+                        placeholder="1234567 or username / ಬಳಕೆದಾರರ ಹೆಸರು"
+                        maxLength={VALIDATION_LIMITS.USERNAME_MAX}
+                        disabled={signingInPassword || signingIn}
+                        className="w-full h-10 pl-7 pr-3 text-sm font-mono bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="staff-login-password"
+                      className="block text-xs font-medium text-slate-700 mb-1"
+                    >
+                      Password / <span className="text-slate-600">ಪಾಸ್‌ವರ್ಡ್</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="staff-login-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        autoComplete="current-password"
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        placeholder="Enter password / ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ"
+                        disabled={signingInPassword || signingIn}
+                        className="w-full h-10 pl-3 pr-10 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={
+                          showPassword
+                            ? 'Hide password / ಪಾಸ್‌ವರ್ಡ್ ಮರೆಮಾಡಿ'
+                            : 'Show password / ಪಾಸ್‌ವರ್ಡ್ ತೋರಿಸಿ'
+                        }
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/40"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">
+                      Forgot username or password? Contact the Office Admin to reset.
+                      <br />
+                      ಬಳಕೆದಾರರ ಹೆಸರು ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದರೆ, ರೀಸೆಟ್ ಮಾಡಲು ಕಚೇರಿ
+                      ಆಡಳಿತಾಧಿಕಾರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={signingInPassword || signingIn}
+                    className="mt-1 w-full h-11 px-5 bg-teal-800 hover:bg-teal-900 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all duration-150 disabled:opacity-60 flex items-center justify-center gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                  >
+                    {signingInPassword
+                      ? 'Signing in... / ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...'
+                      : 'Sign In / ಸೈನ್ ಇನ್'}
+                  </button>
+                </form>
+
+                <div className="my-3.5 w-full flex items-center gap-3">
+                  <div className="flex-1 h-px bg-slate-200" />
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    or / ಅಥವಾ
+                  </span>
+                  <div className="flex-1 h-px bg-slate-200" />
                 </div>
 
                 <button
-                  type="submit"
-                  disabled={signingInPassword || signingIn}
-                  className="mt-1 w-full h-11 px-5 bg-teal-800 hover:bg-teal-900 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all duration-150 disabled:opacity-60 flex items-center justify-center gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={signingIn || signingInPassword}
+                  className="w-full h-10 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-300 text-xs font-semibold rounded-xl transition-all duration-150 disabled:opacity-60 inline-flex items-center justify-center gap-1.5 text-center leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
                 >
-                  {signingInPassword
+                  {signingIn
                     ? 'Signing in... / ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...'
-                    : 'Sign In / ಸೈನ್ ಇನ್'}
+                    : 'Sign in with Google / ಗೂಗಲ್ ಮೂಲಕ ಸೈನ್ ಇನ್'}
                 </button>
-              </form>
 
-              <div className="my-4 w-full flex items-center gap-3">
-                <div className="flex-1 h-px bg-slate-200" />
-                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                  or / ಅಥವಾ
-                </span>
-                <div className="flex-1 h-px bg-slate-200" />
-              </div>
-
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={signingIn || signingInPassword}
-                className="mx-auto max-w-full min-h-9 py-1.5 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-300 text-xs font-semibold rounded-lg transition-all duration-150 disabled:opacity-60 inline-flex items-center justify-center gap-1.5 text-center leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
-              >
-                {signingIn
-                  ? 'Signing in... / ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...'
-                  : 'Sign in with Google / ಗೂಗಲ್ ಮೂಲಕ ಸೈನ್ ಇನ್'}
-              </button>
-
-              <div className="mt-4 text-[11px] text-slate-500 leading-relaxed text-center max-w-[40ch] space-y-0.5">
-                <p>
-                  Staff usernames and passwords are created by the Office
-                  Administrator only.
+                <p className="mt-2 text-[11px] font-medium text-amber-800 text-center leading-snug">
+                  Verified Admin email ID only · Other Google accounts are not allowed.
+                  <br />
+                  ಪರಿಶೀಲಿಸಿದ ಆಡಳಿತಾಧಿಕಾರಿ ಇಮೇಲ್ ಐಡಿ ಮಾತ್ರ · ಇತರ ಖಾತೆಗಳಿಗೆ ಅನುಮತಿ ಇಲ್ಲ.
                 </p>
-                <p>
-                  ಸಿಬ್ಬಂದಿ ಬಳಕೆದಾರರ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಕಚೇರಿ
-                  ಆಡಳಿತಾಧಿಕಾರಿಗಳು ಮಾತ್ರ ರಚಿಸುತ್ತಾರೆ.
+
+                <p className="mt-2.5 text-[11px] text-slate-500 leading-snug text-center max-w-[40ch]">
+                  Staff accounts are created by the Office Administrator only.
                 </p>
               </div>
             </div>
           </div>
         </main>
 
-        <footer className="border-t border-slate-200/70 bg-white/70 px-5 sm:px-8 py-3 text-[11px] sm:text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-1 text-center sm:text-left">
-          <span className="font-medium text-slate-600">
+        <footer className="border-t border-slate-200/70 bg-white/70 px-4 sm:px-8 py-2.5 sm:py-3 text-[11px] sm:text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-1 text-center sm:text-left">
+          <span className="hidden sm:inline font-medium text-slate-600">
             {OFFICE_INFO.dispensary} · {KANNADA_OFFICE_INFO.dispensary}
           </span>
           <span>
@@ -437,12 +466,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 {OFFICE_INFO.dispensary}
               </p>
               <h1 className="mt-1 text-lg font-bold text-slate-900">
-                Verified Email Required
+                Verified Email Required / ಪರಿಶೀಲಿಸಿದ ಇಮೇಲ್ ಅಗತ್ಯವಿದೆ
               </h1>
               <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
                 Your account ({user.email || 'unknown email'}) does not have a
-                verified email address. Please sign in with a verified Google
-                account to access the reimbursement portal.
+                verified email address. Only the verified authorized email ID is
+                allowed to sign in with Google.
+              </p>
+              <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                ಈ ಖಾತೆಯ ಇಮೇಲ್ ವಿಳಾಸ ಪರಿಶೀಲಿಸಲ್ಪಟ್ಟಿಲ್ಲ. ಪರಿಶೀಲಿಸಿದ ಅಧಿಕೃತ ಇಮೇಲ್
+                ಐಡಿ ಮೂಲಕ ಮಾತ್ರ ಗೂಗಲ್ ಸೈನ್ ಇನ್ ಮಾಡಬಹುದು.
               </p>
             </div>
           </div>
@@ -477,14 +510,19 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 {OFFICE_INFO.dispensary}
               </p>
               <h1 className="mt-1 text-lg font-bold text-slate-900">
-                Private Portal — Access Denied
+                Access Denied / ಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ
               </h1>
               <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                This application is private. Your account (
+                Google Sign-In is allowed only for the verified Office
+                Administrator email ID. Your account (
                 <span className="font-mono text-slate-800">
                   {user.email || 'unknown email'}
                 </span>
-                ) does not have permission to access this portal.
+                ) is not allowed. Office staff must use Username &amp; Password.
+              </p>
+              <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                ಗೂಗಲ್ ಸೈನ್ ಇನ್ ಕೇವಲ ಪರಿಶೀಲಿಸಿದ ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ ಇಮೇಲ್ ಐಡಿಗೆ
+                ಮಾತ್ರ ಅನುಮತಿ ಇದೆ. ಇತರ ಖಾತೆಗಳಿಗೆ ಅನುಮತಿ ಇಲ್ಲ.
               </p>
             </div>
           </div>

@@ -40,6 +40,7 @@ try {
 export const db = dbInstance;
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'IsmailAhmed378@gmail.com';
 export const BOOTSTRAPPED_ADMIN_EMAILS = [

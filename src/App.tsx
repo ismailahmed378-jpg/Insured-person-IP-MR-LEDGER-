@@ -732,7 +732,7 @@ function WorkspaceApp() {
             src={OFFICE_INFO.logoPath}
             alt="ESIS Logo"
             referrerPolicy="no-referrer"
-            className="w-9 h-9 object-contain rounded border border-slate-200 bg-white shrink-0"
+            className="w-9 h-9 object-contain shrink-0"
           />
           <span className="text-sm font-bold tracking-tight text-slate-900 font-display whitespace-nowrap truncate">
             {OFFICE_INFO.dispensary}
@@ -789,7 +789,7 @@ function WorkspaceApp() {
                   src={OFFICE_INFO.logoPath}
                   alt="ESIS Logo"
                   referrerPolicy="no-referrer"
-                  className="w-7 h-7 object-contain rounded border border-slate-200 bg-white shrink-0"
+                  className="w-7 h-7 object-contain shrink-0"
                 />
                 <span className="text-sm font-bold text-slate-900 font-display truncate">
                   {OFFICE_INFO.dispensary}
@@ -837,7 +837,7 @@ function WorkspaceApp() {
       )}
 
       {/* Main Content Viewport */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
         <header className="no-print sticky top-0 z-20 lg:static bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 h-14 lg:h-auto lg:px-6 lg:py-3 flex items-center">
           <div className="flex items-center justify-between gap-2 lg:gap-4 w-full min-w-0">
             <div className="flex items-center gap-2 lg:gap-3 min-w-0">
@@ -865,9 +865,9 @@ function WorkspaceApp() {
               </div>
               {/* Tablet & Desktop breadcrumb + active role(s) */}
               <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 min-w-0">
-                <span className="truncate">{OFFICE_INFO.dispensary}</span>
-                <span aria-hidden="true">/</span>
-                <span className="font-semibold text-slate-900 whitespace-nowrap shrink-0">
+                <span className="truncate max-w-[14rem] xl:max-w-none">{OFFICE_INFO.dispensary}</span>
+                <span aria-hidden="true" className="shrink-0">/</span>
+                <span className="font-semibold text-slate-900 truncate">
                   {breadcrumbTitle}
                 </span>
                 <span
@@ -1025,6 +1025,7 @@ function WorkspaceApp() {
                 canCreateBill={canReceiveBills}
                 onSelectClaim={openClaim}
                 onNewBill={() => navigateTo('intake')}
+                onNavigate={(tab) => navigateTo(tab)}
                 onBankUpdated={() => setRefreshTick((t) => t + 1)}
               />
             ) : effectiveTab === 'casework' ? (
@@ -1121,14 +1122,14 @@ function WorkspaceApp() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => navigateTo(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 min-h-[50px] py-1.5 rounded-xl text-[11px] transition-colors ${
+                className={`flex flex-col items-center justify-center gap-1 min-h-[50px] py-1.5 px-1 rounded-xl text-[10px] sm:text-[11px] tracking-tight transition-colors min-w-0 ${
                   active
                     ? 'text-[#0F3D5E] bg-[#0F3D5E]/8 font-semibold'
                     : 'text-slate-500 font-medium hover:text-slate-800 active:bg-slate-100'
                 }`}
               >
                 {item.icon}
-                <span className="leading-none whitespace-nowrap">{item.label}</span>
+                <span className="leading-none whitespace-nowrap truncate max-w-full">{item.label}</span>
               </button>
             );
           })}

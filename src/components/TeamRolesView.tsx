@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  Copy,
   Database,
   Eye,
   EyeOff,
@@ -12,10 +13,14 @@ import {
   Pencil,
   RefreshCw,
   RotateCcw,
+  Search,
   ShieldAlert,
   Trash2,
+  UserCircle,
   UserPlus,
+  Users,
   Wifi,
+  Wrench,
   X,
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
@@ -88,6 +93,8 @@ interface TeamRolesViewProps {
 
 const ROLE_LABELS = STAFF_ROLE_LABELS;
 
+type TeamRolesTab = 'directory' | 'add_user' | 'profile' | 'tools';
+
 export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   currentUser,
   userEmail,
@@ -113,6 +120,18 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+
+  // Navigation & directory filter state
+  const [activeTab, setActiveTab] = useState<TeamRolesTab>(
+    isAdmin ? 'directory' : 'profile'
+  );
+  const [dirSearch, setDirSearch] = useState('');
+  const [dirStatusFilter, setDirStatusFilter] = useState<
+    'all' | 'active' | 'suspended'
+  >('all');
+  const [dirRoleFilter, setDirRoleFilter] = useState<'all' | StaffRole>('all');
+  const [resetCopiedText, setResetCopiedText] = useState<string | null>(null);
+  const [copiedNotice, setCopiedNotice] = useState(false);
 
   // Own profile edit state
   const [myUsername, setMyUsername] = useState(currentUser.username);
@@ -473,6 +492,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     setResetError(null);
     setError(null);
     setDirectoryNotice(null);
+    setResetCopiedText(null);
+    setCopiedNotice(false);
     try {
       const result = await resetStaffCredentials(
         {
@@ -492,6 +513,11 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
             ? `Default password set (${DEFAULT_STAFF_PASSWORD}).`
             : 'Custom password set.'
         } On next sign-in, the user will immediately set their personal 7-digit username and password.`
+      );
+      setResetCopiedText(
+        usedDefaultPwd
+          ? `Username: ${result.member.username}\nPassword: ${DEFAULT_STAFF_PASSWORD}`
+          : null
       );
       setResettingMember(null);
       setResetUsername(DEFAULT_STAFF_USERNAME);
@@ -573,6 +599,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     setEditError(null);
     setError(null);
     setDirectoryNotice(null);
+    setResetCopiedText(null);
+    setCopiedNotice(false);
     try {
       const primaryRole = getPrimaryStaffRole(editRoles);
       if (shouldReissue) {
@@ -760,9 +788,83 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     }
   };
 
+  const effectiveTab: TeamRolesTab = isAdmin ? activeTab : 'profile';
+
+  const normalizedSearch = dirSearch.trim().toLowerCase();
+  const filteredStaffList = staffList.filter((m) => {
+    if (dirStatusFilter === 'active' && !m.active) return false;
+    if (dirStatusFilter === 'suspended' && m.active) return false;
+    const memberRoles = getStaffRoles(m);
+    if (dirRoleFilter !== 'all' && !memberRoles.includes(dirRoleFilter)) {
+      return false;
+    }
+    if (!normalizedSearch) return true;
+    const authEmail = (authEmailsByUid[m.uid] || '').toLowerCase();
+    const roleText = memberRoles
+      .map((r) => ROLE_LABELS[r].toLowerCase())
+      .join(' ');
+    return (
+      m.username.toLowerCase().includes(normalizedSearch) ||
+      m.displayName.toLowerCase().includes(normalizedSearch) ||
+      (m.department || '').toLowerCase().includes(normalizedSearch) ||
+      authEmail.includes(normalizedSearch) ||
+      roleText.includes(normalizedSearch)
+    );
+  });
+
+  const hasActiveDirFilter =
+    normalizedSearch !== '' ||
+    dirStatusFilter !== 'all' ||
+    dirRoleFilter !== 'all';
+
+  const handleCopyDefaultLogin = async () => {
+    if (!resetCopiedText) return;
+    try {
+      await navigator.clipboard.writeText(resetCopiedText);
+      setCopiedNotice(true);
+      window.setTimeout(() => setCopiedNotice(false), 2000);
+    } catch {
+      // Clipboard API may be blocked in restricted contexts
+    }
+  };
+
+  const adminTabs: Array<{
+    id: TeamRolesTab;
+    label: string;
+    shortLabel: string;
+    icon: React.FC<{ className?: string }>;
+    badge?: number;
+  }> = [
+    {
+      id: 'directory',
+      label: 'Directory',
+      shortLabel: 'Directory',
+      icon: Users,
+      badge: staffList.length,
+    },
+    {
+      id: 'add_user',
+      label: 'Add User',
+      shortLabel: 'Add User',
+      icon: UserPlus,
+    },
+    {
+      id: 'profile',
+      label: 'My Profile',
+      shortLabel: 'Profile',
+      icon: UserCircle,
+    },
+    {
+      id: 'tools',
+      label: 'Tools & Recovery',
+      shortLabel: 'Tools',
+      icon: Wrench,
+    },
+  ];
+
   return (
-    <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-6">
-      <div className="pb-3 sm:pb-5 border-b border-slate-200">
+    <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-5">
+      <div className="pb-3 sm:pb-4 border-b border-slate-200">
         <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-snug">
           {isAdmin
             ? 'Office Usernames & Role Permissions'
@@ -773,6 +875,45 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
             ? 'Manage your verified office username, staff logins, and colleague permissions.'
             : 'View your office username, update your designation, and customize your display preferences.'}
         </p>
+
+        {isAdmin && (
+          <nav
+            aria-label="Usernames and Roles sections"
+            className="mt-3 sm:mt-4 -mb-3 sm:-mb-4 flex items-center gap-1 overflow-x-auto no-scrollbar"
+          >
+            {adminTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = effectiveTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`shrink-0 px-3 sm:px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                    isActive
+                      ? 'border-teal-700 text-teal-800 bg-teal-50/50 rounded-t-lg'
+                      : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-t-lg'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  {typeof tab.badge === 'number' && (
+                    <span
+                      className={`ml-0.5 px-1.5 py-0.5 text-[11px] font-mono rounded-full leading-none ${
+                        isActive
+                          ? 'bg-teal-100 text-teal-800'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </div>
 
       {error && (
@@ -782,6 +923,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       )}
 
       {/* Own Profile Section */}
+      {effectiveTab === 'profile' && (
       <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
           <div>
@@ -880,9 +1022,10 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           </div>
         </form>
       </section>
+      )}
 
       {/* Role Appearance: Theme Colours, Fonts & Sizes (Admin Only, Separate Columns) */}
-      {isAdmin && (
+      {isAdmin && effectiveTab === 'profile' && (
       <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
           <div className="flex items-center gap-2.5">
@@ -1042,7 +1185,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       )}
 
       {/* Admin-only Create Staff Login (Username & Password) */}
-      {isAdmin && (
+      {isAdmin && effectiveTab === 'add_user' && (
         <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-6">
           <div className="flex items-start gap-2.5 pb-4 border-b border-slate-200">
             <UserPlus className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
@@ -1108,7 +1251,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                   className="w-full pl-7 pr-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
                 />
               </div>
-              <p className="mt-1 text-[10px] text-slate-400">
+              <p className="mt-1 text-[11px] text-slate-400">
                 7-digit number only (default: {DEFAULT_STAFF_USERNAME}).
               </p>
             </div>
@@ -1144,7 +1287,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                   )}
                 </button>
               </div>
-              <p className="mt-1 text-[10px] text-slate-400">
+              <p className="mt-1 text-[11px] text-slate-400">
                 User must change password on first login.
               </p>
             </div>
@@ -1239,36 +1382,156 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       )}
 
       {/* Office Directory (Admin Only) */}
-      {isAdmin && (
+      {isAdmin && effectiveTab === 'directory' && (
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-3.5 py-3 sm:px-6 sm:py-4 border-b border-slate-200 flex items-center justify-between">
-          <div>
+        <div className="px-3.5 py-3 sm:px-6 sm:py-4 border-b border-slate-200 flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+          <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-slate-900">
               Office Staff Directory
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
               Edit users to assign multiple roles (Case Worker, VERIFIER, MIS
-              Report, Admin), reset username &amp; password (default{' '}
+              REPORT, Admin), reset username &amp; password (default{' '}
               {DEFAULT_STAFF_USERNAME} / {DEFAULT_STAFF_PASSWORD}), or remove
               accounts.
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-500">
-            {staffList.length} users
-          </span>
-        </div>
-
-        {directoryNotice && (
-          <div className="mx-3.5 mt-3 sm:mx-6 sm:mt-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center justify-between gap-2">
-            <span>{directoryNotice}</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-mono text-slate-600 whitespace-nowrap px-2 py-0.5 bg-slate-100 rounded-md">
+              {hasActiveDirFilter
+                ? `${filteredStaffList.length} / ${staffList.length}`
+                : `${staffList.length} users`}
+            </span>
             <button
               type="button"
-              onClick={() => setDirectoryNotice(null)}
-              aria-label="Dismiss notice"
-              className="p-0.5 text-emerald-700 hover:text-emerald-900 rounded shrink-0"
+              onClick={() => setActiveTab('add_user')}
+              className="px-2.5 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
             >
-              <X className="w-3.5 h-3.5" />
+              <UserPlus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Add User</span>
+              <span className="sm:hidden">Add</span>
             </button>
+          </div>
+        </div>
+
+        {/* Search & Quick Filters */}
+        {!loading && staffList.length > 0 && (
+          <div className="px-3.5 py-2.5 sm:px-6 sm:py-3 bg-slate-50/70 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={dirSearch}
+                onChange={(e) => setDirSearch(e.target.value)}
+                placeholder="Search by username, name, designation, or role..."
+                aria-label="Search office staff directory"
+                className="w-full h-9 pl-8 pr-8 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+              />
+              {dirSearch && (
+                <button
+                  type="button"
+                  onClick={() => setDirSearch('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 rounded"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'active', label: 'Active' },
+                    { id: 'suspended', label: 'Suspended' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDirStatusFilter(opt.id)}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                      dirStatusFilter === opt.id
+                        ? 'bg-teal-700 text-white'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                value={dirRoleFilter}
+                onChange={(e) =>
+                  setDirRoleFilter(e.target.value as 'all' | StaffRole)
+                }
+                aria-label="Filter by role"
+                className="h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+              >
+                <option value="all">All Roles</option>
+                {ASSIGNABLE_STAFF_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+
+              {hasActiveDirFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDirSearch('');
+                    setDirStatusFilter('all');
+                    setDirRoleFilter('all');
+                  }}
+                  className="text-xs font-medium text-teal-700 hover:text-teal-900 hover:underline px-1 whitespace-nowrap"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {directoryNotice && (
+          <div className="mx-3.5 mt-3 sm:mx-6 sm:mt-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <span className="leading-relaxed">{directoryNotice}</span>
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              {resetCopiedText && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyDefaultLogin()}
+                  className="px-2.5 py-1.5 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 rounded-md hover:bg-emerald-100 inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  {copiedNotice ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Copy Default Login</span>
+                    </>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setDirectoryNotice(null);
+                  setResetCopiedText(null);
+                  setCopiedNotice(false);
+                }}
+                aria-label="Dismiss notice"
+                className="p-1 text-emerald-700 hover:text-emerald-900 rounded shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
@@ -1278,68 +1541,100 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           <div className="p-6 text-xs text-slate-500">
             No office staff profiles registered yet.
           </div>
+        ) : filteredStaffList.length === 0 ? (
+          <div className="p-6 text-center space-y-2">
+            <p className="text-xs text-slate-600">
+              No staff accounts match your search or filter.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setDirSearch('');
+                setDirStatusFilter('all');
+                setDirRoleFilter('all');
+              }}
+              className="text-xs font-semibold text-teal-700 hover:underline"
+            >
+              Show all {staffList.length} users
+            </button>
+          </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
-                  <th className="py-2.5 px-5">Username</th>
-                  <th className="py-2.5 px-3">Display Name</th>
-                  <th className="py-2.5 px-3">Designation</th>
-                  <th className="py-2.5 px-3">Assigned Roles</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {staffList.map((m) => {
-                  const memberRoles = getStaffRoles(m);
-                  const isSelf = m.uid === currentUser.uid;
-                  const memberAuthEmail = authEmailsByUid[m.uid] || '';
-                  const memberAuthUser = extractAuthUsername(memberAuthEmail);
-                  const isGoogleAccount =
-                    memberAuthEmail !== '' && !isStaffAliasEmail(memberAuthEmail);
-                  const hasLoginMismatch =
-                    memberAuthUser !== null && memberAuthUser !== m.username;
-                  return (
-                  <tr key={m.uid}>
-                    <td className="py-3 px-5 whitespace-nowrap">
-                      <span className="font-mono text-slate-900 block">
-                        @{m.username}
-                      </span>
-                      {isGoogleAccount ? (
-                        <span className="block text-[10px] text-teal-700 font-medium">
-                          Google sign-in
-                        </span>
-                      ) : hasLoginMismatch ? (
-                        <span className="block text-[10px] text-amber-700 font-semibold font-mono">
-                          Login ID: @{memberAuthUser}
-                        </span>
-                      ) : memberAuthUser ? (
-                        <span className="block text-[10px] text-slate-400">
-                          Password login
-                        </span>
-                      ) : null}
-                      {m.requestedUsername &&
-                        m.requestedUsername !== m.username && (
-                          <span className="block text-[10px] text-blue-700 font-semibold font-mono">
-                            Requested: @{m.requestedUsername}
+          <>
+            {/* Mobile Stacked Cards */}
+            <div className="md:hidden divide-y divide-slate-200">
+              {filteredStaffList.map((m) => {
+                const memberRoles = getStaffRoles(m);
+                const isSelf = m.uid === currentUser.uid;
+                const memberAuthEmail = authEmailsByUid[m.uid] || '';
+                const memberAuthUser = extractAuthUsername(memberAuthEmail);
+                const isGoogleAccount =
+                  memberAuthEmail !== '' && !isStaffAliasEmail(memberAuthEmail);
+                const hasLoginMismatch =
+                  memberAuthUser !== null && memberAuthUser !== m.username;
+                return (
+                  <div key={m.uid} className="p-3.5 space-y-2.5 bg-white">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-slate-900 uppercase leading-snug break-words">
+                          {m.displayName}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="font-mono text-xs font-medium text-teal-800">
+                            @{m.username}
                           </span>
+                          {isGoogleAccount ? (
+                            <span className="text-[11px] text-teal-700 font-medium">
+                              Google sign-in
+                            </span>
+                          ) : hasLoginMismatch ? (
+                            <span className="text-[11px] text-amber-700 font-semibold font-mono">
+                              Login ID: @{memberAuthUser}
+                            </span>
+                          ) : memberAuthUser ? (
+                            <span className="text-[11px] text-slate-400">
+                              Password login
+                            </span>
+                          ) : null}
+                        </div>
+                        {m.requestedUsername &&
+                          m.requestedUsername !== m.username && (
+                            <p className="mt-0.5 text-[11px] text-blue-700 font-semibold font-mono">
+                              Requested: @{m.requestedUsername}
+                            </p>
+                          )}
+                        {m.mustChangeCredentials && (
+                          <p className="mt-0.5 text-[11px] font-medium text-amber-700">
+                            First login pending
+                          </p>
                         )}
-                      {m.mustChangeCredentials && (
-                        <span className="block text-[10px] text-amber-700">
-                          First login pending
+                      </div>
+
+                      {!isSelf ? (
+                        <button
+                          type="button"
+                          disabled={savingId === m.uid}
+                          onClick={() => void handleToggleActive(m)}
+                          className={`shrink-0 px-2.5 py-1 text-[11px] font-semibold rounded-md border ${
+                            m.active
+                              ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                              : 'text-red-800 bg-red-50 border-red-200'
+                          }`}
+                        >
+                          {m.active ? 'Active' : 'Suspended'}
+                        </button>
+                      ) : (
+                        <span className="shrink-0 px-2.5 py-1 text-[11px] font-semibold rounded-md border text-emerald-800 bg-emerald-50 border-emerald-200">
+                          Active
                         </span>
                       )}
-                    </td>
-                    <td className="py-3 px-3 font-medium text-slate-900 uppercase">
-                      {m.displayName}
-                    </td>
-                    <td className="py-3 px-3 text-slate-600">
-                      {m.department || '—'}
-                    </td>
-                    <td className="py-3 px-3">
-                      <div className="flex flex-wrap gap-1">
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-slate-600">
+                        <span className="text-slate-400">Designation: </span>
+                        {m.department || '—'}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
                         {memberRoles.map((r) => (
                           <span
                             key={r}
@@ -1349,66 +1644,178 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                           </span>
                         ))}
                       </div>
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      {!isSelf ? (
+                    </div>
+
+                    <div className="pt-1 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={savingId === m.uid}
+                        onClick={() => openEditModal(m)}
+                        className="flex-1 min-w-[92px] min-h-9 px-3 py-2 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center justify-center gap-1.5"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      {!isSelf && !isGoogleAccount && (
                         <button
                           type="button"
                           disabled={savingId === m.uid}
-                          onClick={() => void handleToggleActive(m)}
-                          className={`text-xs font-medium ${
-                            m.active
-                              ? 'text-emerald-700 hover:underline'
-                              : 'text-red-700 hover:underline'
-                          }`}
+                          onClick={() => openResetModal(m)}
+                          className="flex-1 min-w-[116px] min-h-9 px-3 py-2 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                         >
-                          {m.active ? 'Active' : 'Suspended'}
+                          <KeyRound className="w-3.5 h-3.5" />
+                          <span>Reset Login</span>
                         </button>
-                      ) : (
-                        <span className="text-emerald-700">Active</span>
                       )}
-                    </td>
-                    <td className="py-3 px-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2">
+                      {!isSelf && (
                         <button
                           type="button"
                           disabled={savingId === m.uid}
-                          onClick={() => openEditModal(m)}
-                          className="px-2.5 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 inline-flex items-center gap-1"
+                          onClick={() => void handleDeleteMember(m)}
+                          className="flex-1 min-w-[96px] min-h-9 px-3 py-2 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 inline-flex items-center justify-center gap-1.5"
                         >
-                          <Pencil className="w-3 h-3" />
-                          <span>Edit</span>
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
                         </button>
-                        {!isSelf && !isGoogleAccount && (
-                          <button
-                            type="button"
-                            disabled={savingId === m.uid}
-                            onClick={() => openResetModal(m)}
-                            className="px-2.5 py-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 inline-flex items-center gap-1"
-                          >
-                            <KeyRound className="w-3 h-3" />
-                            <span>Reset Login</span>
-                          </button>
-                        )}
-                        {!isSelf && (
-                          <button
-                            type="button"
-                            disabled={savingId === m.uid}
-                            onClick={() => void handleDeleteMember(m)}
-                            className="px-2.5 py-1 text-[11px] font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 inline-flex items-center gap-1"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            <span>Remove</span>
-                          </button>
-                        )}
-                      </div>
-                    </td>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                    <th className="py-2.5 px-5">Username</th>
+                    <th className="py-2.5 px-3">Display Name</th>
+                    <th className="py-2.5 px-3">Designation</th>
+                    <th className="py-2.5 px-3">Assigned Roles</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-5 text-right">Actions</th>
                   </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredStaffList.map((m) => {
+                    const memberRoles = getStaffRoles(m);
+                    const isSelf = m.uid === currentUser.uid;
+                    const memberAuthEmail = authEmailsByUid[m.uid] || '';
+                    const memberAuthUser = extractAuthUsername(memberAuthEmail);
+                    const isGoogleAccount =
+                      memberAuthEmail !== '' && !isStaffAliasEmail(memberAuthEmail);
+                    const hasLoginMismatch =
+                      memberAuthUser !== null && memberAuthUser !== m.username;
+                    return (
+                    <tr key={m.uid} className="hover:bg-slate-50/60">
+                      <td className="py-3 px-5 whitespace-nowrap">
+                        <span className="font-mono text-slate-900 block">
+                          @{m.username}
+                        </span>
+                        {isGoogleAccount ? (
+                          <span className="block text-[11px] text-teal-700 font-medium">
+                            Google sign-in
+                          </span>
+                        ) : hasLoginMismatch ? (
+                          <span className="block text-[11px] text-amber-700 font-semibold font-mono">
+                            Login ID: @{memberAuthUser}
+                          </span>
+                        ) : memberAuthUser ? (
+                          <span className="block text-[11px] text-slate-400">
+                            Password login
+                          </span>
+                        ) : null}
+                        {m.requestedUsername &&
+                          m.requestedUsername !== m.username && (
+                            <span className="block text-[11px] text-blue-700 font-semibold font-mono">
+                              Requested: @{m.requestedUsername}
+                            </span>
+                          )}
+                        {m.mustChangeCredentials && (
+                          <span className="block text-[11px] text-amber-700">
+                            First login pending
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 font-medium text-slate-900 uppercase">
+                        {m.displayName}
+                      </td>
+                      <td className="py-3 px-3 text-slate-600">
+                        {m.department || '—'}
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="flex flex-wrap gap-1">
+                          {memberRoles.map((r) => (
+                            <span
+                              key={r}
+                              className="inline-block px-2 py-0.5 text-[11px] font-medium rounded bg-slate-100 text-slate-700 whitespace-nowrap"
+                            >
+                              {ROLE_LABELS[r]}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        {!isSelf ? (
+                          <button
+                            type="button"
+                            disabled={savingId === m.uid}
+                            onClick={() => void handleToggleActive(m)}
+                            className={`text-xs font-medium ${
+                              m.active
+                                ? 'text-emerald-700 hover:underline'
+                                : 'text-red-700 hover:underline'
+                            }`}
+                          >
+                            {m.active ? 'Active' : 'Suspended'}
+                          </button>
+                        ) : (
+                          <span className="text-emerald-700">Active</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={savingId === m.uid}
+                            onClick={() => openEditModal(m)}
+                            className="px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 inline-flex items-center gap-1.5"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          {!isSelf && !isGoogleAccount && (
+                            <button
+                              type="button"
+                              disabled={savingId === m.uid}
+                              onClick={() => openResetModal(m)}
+                              className="px-3 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 inline-flex items-center gap-1.5"
+                            >
+                              <KeyRound className="w-3 h-3" />
+                              <span>Reset Login</span>
+                            </button>
+                          )}
+                          {!isSelf && (
+                            <button
+                              type="button"
+                              disabled={savingId === m.uid}
+                              onClick={() => void handleDeleteMember(m)}
+                              className="px-3 py-1.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 inline-flex items-center gap-1.5"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Remove</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
       )}
@@ -1419,10 +1826,10 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={`Edit user ${editingMember.username}`}
-          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
         >
-          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="w-full max-w-lg max-h-[90vh] flex flex-col bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden my-auto">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
                   Edit Staff User
@@ -1441,7 +1848,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="p-5 space-y-4">
+            <form onSubmit={handleSaveEdit} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
               {editError && (
                 <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
                   {editError}
@@ -1696,19 +2103,19 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={`Reset login for ${resettingMember.username}`}
-          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
         >
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5">
+          <div className="w-full max-w-md max-h-[90vh] flex flex-col bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden my-auto">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
+              <div className="flex items-start gap-2.5 min-w-0">
                 <div className="p-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 shrink-0">
                   <KeyRound className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-slate-900">
                     Reset Username &amp; Password
                   </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-slate-500 mt-0.5 break-words">
                     {resettingMember.displayName} (currently{' '}
                     <span className="font-mono">@{resettingMember.username}</span>)
                   </p>
@@ -1718,13 +2125,13 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                 type="button"
                 onClick={() => setResettingMember(null)}
                 aria-label="Close reset dialog"
-                className="p-1 text-slate-400 hover:text-slate-700 rounded"
+                className="p-1 text-slate-400 hover:text-slate-700 rounded shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleConfirmReset} className="p-5 space-y-4">
+            <form onSubmit={handleConfirmReset} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
               {resetError && (
                 <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 leading-relaxed">
                   {resetError}
@@ -1741,12 +2148,12 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                 {getStaffRoles(resettingMember).includes('intake') && (
                   <p className="text-amber-800">
                     Note: Existing bills submitted by this user stay in the
-                    ledger for Admin and Verifier review.
+                    ledger for Admin and VERIFIER review.
                   </p>
                 )}
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="text-[11px] font-medium text-slate-600">
                   New Login Credentials
                 </span>
@@ -1757,7 +2164,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                     setResetPassword(DEFAULT_STAFF_PASSWORD);
                     setResetError(null);
                   }}
-                  className="text-[11px] font-medium text-teal-700 hover:underline inline-flex items-center gap-1"
+                  className="text-[11px] font-medium text-teal-700 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>
@@ -1849,7 +2256,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       )}
 
       {/* Admin-Only App Speed & Recovery Options */}
-      {isAdmin && (
+      {isAdmin && effectiveTab === 'tools' && (
         <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-3.5 py-3 sm:px-6 sm:py-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
@@ -2050,7 +2457,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       )}
 
       {/* Admin-Only Clear Data Control Panel */}
-      {isStrictAdmin && (
+      {isStrictAdmin && effectiveTab === 'tools' && (
         <section className="bg-white border border-red-200 rounded-xl overflow-hidden">
           <div className="px-3.5 py-3 sm:px-6 sm:py-4 bg-red-50/70 border-b border-red-200 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
@@ -2113,7 +2520,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                   {
                     target: 'paymentPrints' as const,
                     label: 'Payment Annexures',
-                    desc: 'All saved Payment Section print records',
+                    desc: 'All saved PAYMENT SECTION print records',
                     count: dataCounts?.paymentPrints ?? null,
                   },
                   {

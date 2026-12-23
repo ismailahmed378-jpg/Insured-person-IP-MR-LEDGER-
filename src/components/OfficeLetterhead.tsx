@@ -45,7 +45,7 @@ export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
               compact
                 ? 'w-9 h-9 sm:w-10 sm:h-10'
                 : 'w-9 h-9 sm:w-12 sm:h-12'
-            } object-contain rounded-lg border border-amber-200/80 bg-white shrink-0`}
+            } object-contain shrink-0`}
           />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

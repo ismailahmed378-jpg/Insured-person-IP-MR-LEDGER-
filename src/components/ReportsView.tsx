@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileSpreadsheet,
-  FileText,
   LayoutGrid,
   Printer,
   Table2,
@@ -23,7 +22,6 @@ import {
 import {
   DEFAULT_REPORT_SECTIONS,
   exportBillReportToExcel,
-  exportBillReportToPdf,
   OrientationOption,
   PaperSizeOption,
   ReportPrintSections,
@@ -50,11 +48,7 @@ import {
   STATUS_LABELS,
 } from '../types/claims';
 import { buildNormalizedLedger } from '../utils/ledgerStore';
-import {
-  DUPLEX_EDGE_OPTIONS,
-  DuplexEdgeOption,
-  getDuplexEdgeLabel,
-} from '../utils/printLayout';
+import { DuplexEdgeOption } from '../utils/printLayout';
 import { GrievanceCaseHistoryReportSection } from './GrievanceCaseHistoryReportSection';
 import { MrIpBillBookReportSection } from './MrIpBillBookReportSection';
 import { OfficeLetterhead } from './OfficeLetterhead';
@@ -185,25 +179,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       );
     }
   }, [currentCalendarYear]);
-  const [statusFilter, setStatusFilter] = useState<'all' | ClaimStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | ClaimStatus | 'objected' | 'forwarded_to_payment'
+  >('all');
   const [billTypeFilter, setBillTypeFilter] = useState<'all' | BillType>('all');
   const [slabFilter, setSlabFilter] = useState<'all' | 'above_10000' | 'below_10000'>('all');
   const [quickFilter, setQuickFilter] = useState<'all' | 'above_10k' | 'below_10k' | 'missing_utr' | 'test_zero'>('all');
   const [registerViewMode, setRegisterViewMode] = useState<'auto' | 'cards' | 'grid'>('auto');
   const [search, setSearch] = useState('');
 
-  // Print / PDF Paper size & orientation
-  const [paperSize, setPaperSize] = useState<PaperSizeOption>('a4');
-  const [orientation, setOrientation] =
-    useState<OrientationOption>('landscape');
-  const [duplexEdge, setDuplexEdge] = useState<DuplexEdgeOption>('none');
-  const [exportingPdf, setExportingPdf] = useState(false);
+  // Default print / PDF layout (customised inside the Print Preview popup)
+  const paperSize: PaperSizeOption = 'a4';
+  const orientation: OrientationOption = 'landscape';
+  const duplexEdge: DuplexEdgeOption = 'none';
 
   // Row selection & Print Sheet config
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [printSections, setPrintSections] = useState<ReportPrintSections>(
-    DEFAULT_REPORT_SECTIONS
-  );
+  const printSections: ReportPrintSections = DEFAULT_REPORT_SECTIONS;
   const [printModalConfig, setPrintModalConfig] = useState<{
     title: string;
     sections: ReportPrintSections;
@@ -395,10 +387,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     claimById,
   ]);
 
-  const togglePrintSection = (key: keyof ReportPrintSections) => {
-    setPrintSections((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
   const availableFys = useMemo(() => {
     return getFinancialYearOptions([
       currentFy,
@@ -423,7 +411,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const periodMatchedClaims = useMemo(() => {
     const q = search.trim().toLowerCase();
     return claims.filter((c) => {
-      if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+      if (statusFilter === 'objected') {
+        if (!c.isObjected) return false;
+      } else if (statusFilter === 'forwarded_to_payment') {
+        if (
+          c.isObjected ||
+          c.status === 'settled' ||
+          c.status === 'rejected' ||
+          !(Boolean(c.forwardedToPayment) || sentInDcBillIds.has(c.id))
+        ) {
+          return false;
+        }
+      } else if (statusFilter !== 'all' && c.status !== statusFilter) {
+        return false;
+      }
 
       if (reportMode === 'date_wise') {
         if (dateFrom && c.receivedDateIso < dateFrom) return false;
@@ -485,6 +486,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     selectedFy,
     selectedCalendarYear,
     search,
+    sentInDcBillIds,
   ]);
 
   const ledger = useMemo(
@@ -717,41 +719,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return { claimed, approved, disallowed, certifiedCount };
   }, [activeReportClaims, sentInDcBillIds]);
 
-  const handleDownloadPdf = async () => {
-    const ok = await confirmAction({
-      tone: 'export',
-      title: 'Export PDF Report?',
-      message:
-        'Please confirm exporting the selected MIS REPORT records as a PDF file.',
-      details: [
-        { label: 'Records', value: String(activeReportClaims.length) },
-        { label: 'Period', value: periodLabel },
-        {
-          label: 'Paper / Layout',
-          value: `${paperSize.toUpperCase()} (${orientation}${duplexEdge !== 'none' ? ` · ${getDuplexEdgeLabel(duplexEdge)}` : ''})`,
-        },
-        {
-          label: 'Total Claimed',
-          value: `Rs. ${formatRs(totals.claimed)}`,
-        },
-      ],
-      confirmLabel: 'Export PDF',
-    });
-    if (!ok) return;
-    setExportingPdf(true);
-    try {
-      await exportBillReportToPdf(activeReportClaims, bankMap, {
-        periodLabel: `${periodLabel} (${selectionLabel})`,
-        paperSize,
-        orientation,
-        duplexEdge,
-        sections: printSections,
-      });
-    } finally {
-      setExportingPdf(false);
-    }
-  };
-
   const handleDownloadExcel = async () => {
     const ok = await confirmAction({
       tone: 'export',
@@ -804,9 +771,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const showBillReceive =
     activeSection === 'bill_receive' || activeSection === 'all';
   const showReceivedList =
-    activeSection === 'received_list' ||
-    activeSection === 'bill_receive' ||
-    activeSection === 'all';
+    activeSection === 'received_list' || activeSection === 'all';
   const showIpBillBook =
     canViewDcBills &&
     (activeSection === 'ip_bill_book' || activeSection === 'all');
@@ -853,16 +818,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const showObjection =
     activeSection === 'objection' || activeSection === 'all';
 
-  const handlePrintGeneratedReport = () => {
-    openPrintModal({
-      title: 'BILLS RECEIVED REPORT',
-      sections: printSections,
-      autoPrint: true,
-    });
-  };
-
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="max-w-7xl mx-auto space-y-3.5 sm:space-y-4">
       <div className="no-print">
         <OfficeLetterhead />
       </div>
@@ -892,7 +849,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         </div>
         <div className="text-right text-xs">
-          <p className="font-bold text-slate-900">Bill Receive Report</p>
+          <p className="font-bold text-slate-900">BILL RECEIVE Report</p>
           <p className="text-slate-600">{periodLabel}</p>
         </div>
       </div>
@@ -901,12 +858,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Separate Report Section Tabs */}
       <nav
         aria-label="Report Sections"
-        className="no-print bg-white border border-slate-200 rounded-xl p-1.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="no-print bg-white border border-slate-200 rounded-xl p-1 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <button
           type="button"
           onClick={() => setActiveSection('bill_receive')}
-          className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-2 ${
+          title="MIS REPORT"
+          className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
             activeSection === 'bill_receive'
               ? 'bg-slate-900 text-white shadow-sm'
               : 'text-slate-700 hover:bg-slate-100'
@@ -914,7 +872,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         >
           <span>MIS REPORT</span>
           <span
-            className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${
+            className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
               activeSection === 'bill_receive'
                 ? 'bg-white/20 text-white'
                 : 'bg-slate-200 text-slate-700'
@@ -927,15 +885,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveSection('received_list')}
-          className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-2 ${
+          title="Received Persons & Bills"
+          className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
             activeSection === 'received_list'
               ? 'bg-teal-700 text-white shadow-sm'
               : 'text-slate-700 hover:bg-slate-100'
           }`}
         >
-          <span>Received Persons &amp; Bills</span>
+          <span>Received List</span>
           <span
-            className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${
+            className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
               activeSection === 'received_list'
                 ? 'bg-white/20 text-white'
                 : 'bg-slate-200 text-slate-700'
@@ -949,15 +908,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSection('ip_bill_book')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-2 ${
+            title="MR Insured person (IP) bill book"
+            className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
               activeSection === 'ip_bill_book'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
-            <span>MR Insured person (IP) bill book</span>
+            <span>IP Bill Book</span>
             <span
-              className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${
+              className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
                 activeSection === 'ip_bill_book'
                   ? 'bg-white/20 text-white'
                   : 'bg-amber-100 text-amber-800'
@@ -972,15 +932,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSection('ip_bill_book_printed')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-2 ${
+            title="MR Insured person (IP) bill book printed"
+            className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
               activeSection === 'ip_bill_book_printed'
                 ? 'bg-teal-700 text-white shadow-sm'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
-            <span>MR Insured person (IP) bill book printed</span>
+            <span>Printed Book</span>
             <span
-              className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${
+              className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
                 activeSection === 'ip_bill_book_printed'
                   ? 'bg-white/20 text-white'
                   : 'bg-slate-200 text-slate-700'
@@ -995,15 +956,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSection('dc_bills')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-2 ${
+            title="Saved DC Bill Reports"
+            className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
               activeSection === 'dc_bills'
                 ? 'bg-teal-700 text-white shadow-sm'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
-            <span>Saved DC Bill Reports</span>
+            <span>DC Bills</span>
             <span
-              className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${
+              className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
                 activeSection === 'dc_bills'
                   ? 'bg-white/20 text-white'
                   : 'bg-slate-200 text-slate-700'
@@ -1017,15 +979,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveSection('grievance')}
-          className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-2 ${
+          title="Grievance Case History"
+          className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
             activeSection === 'grievance'
               ? 'bg-slate-900 text-white shadow-sm'
               : 'text-slate-700 hover:bg-slate-100'
           }`}
         >
-          <span>Grievance Case History</span>
+          <span>Grievance</span>
           <span
-            className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${
+            className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
               activeSection === 'grievance'
                 ? 'bg-white/20 text-white'
                 : 'bg-slate-200 text-slate-700'
@@ -1038,15 +1001,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveSection('objection')}
-          className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-2 ${
+          title="Objection Bills"
+          className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
             activeSection === 'objection'
               ? 'bg-rose-700 text-white shadow-sm'
               : 'text-rose-800 hover:bg-rose-50'
           }`}
         >
-          <span>Objection Bills</span>
+          <span>Objections</span>
           <span
-            className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${
+            className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
               activeSection === 'objection'
                 ? 'bg-white/20 text-white'
                 : 'bg-rose-100 text-rose-800'
@@ -1059,20 +1023,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveSection('all')}
-          className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+          title="All Sections"
+          className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
             activeSection === 'all'
               ? 'bg-slate-900 text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          All Sections
+          All
         </button>
       </nav>
 
       {/* Report Actions Header */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 pb-3 sm:pb-4 border-b border-slate-200">
+      <div className="no-print flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
         <div className="min-w-0">
-          <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-snug">
+          <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
             {activeSection === 'received_list'
               ? 'Received Persons & Bills List'
               : activeSection === 'ip_bill_book'
@@ -1084,68 +1049,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     : activeSection === 'grievance'
                       ? 'Grievance Cell Committee Form — 03. Case History'
                       : activeSection === 'objection'
-                        ? 'Objection Bills Report (Returned to Bill Receive)'
+                        ? 'Objection Bills Report (Returned to BILL RECEIVE)'
                         : activeSection === 'all'
-                          ? 'All Office Reports (MIS REPORT, Received List, Objection Bills, MR IP Bill Book, Printed Copy, Saved DC Bills & Grievance)'
-                          : 'MIS REPORT (PDF, Excel & All-Size Print)'}
+                          ? 'All Office Reports'
+                          : 'MIS REPORT'}
           </h1>
-          <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-slate-500">
+          <p className="text-[11px] text-slate-500">
             {activeSection === 'received_list'
-              ? 'Complete list of received persons and bills with routing, bank details, and Print preview.'
+              ? 'Received persons and bills with routing, bank details, and Print preview.'
               : activeSection === 'ip_bill_book'
-                ? 'Kannada-header financial-year register of pending (unprinted) DC Bills. Printing saves the copy to MR Insured person (IP) bill book printed.'
+                ? 'Kannada-header financial-year register of pending (unprinted) DC Bills.'
                 : activeSection === 'ip_bill_book_printed'
-                  ? 'Archive of printed MR Insured person (IP) bill book copies with View / Reprint and Return to Pending.'
+                  ? 'Archive of printed MR Insured person (IP) bill book copies.'
                   : activeSection === 'dc_bills'
-                    ? 'Track DC Bills, Above Rs. 10,000 claims, enter Sanctioned Date & Bank UTR Number, save, and print.'
+                    ? 'Track DC Bills, Above Rs. 10,000 claims, Sanctioned Date & Bank UTR.'
                     : activeSection === 'grievance'
-                      ? 'Auto-fetched read-only 03. Case History report with separate IP Number, IP Name & Relationship columns.'
+                      ? 'Auto-fetched read-only 03. Case History report.'
                       : activeSection === 'objection'
-                        ? 'Bills returned by VERIFIER with objection reasons across both ≤ Rs. 10,000 and > Rs. 10,000 slabs.'
+                        ? 'Bills returned by VERIFIER with objection reasons.'
                         : 'Filter Date-wise, Month-wise, or Year-wise and export with full IP bank columns.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-full pb-0.5 sm:pb-0 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <select
-            value={paperSize}
-            onChange={(e) => setPaperSize(e.target.value as PaperSizeOption)}
-            aria-label="Paper Size"
-            className="px-2.5 py-2 text-xs border border-slate-200 rounded-lg bg-white"
-          >
-            <option value="a4">A4 Paper</option>
-            <option value="legal">Legal Paper</option>
-            <option value="a5">A5 Paper</option>
-            <option value="letter">Letter Paper</option>
-          </select>
-
-          <select
-            value={orientation}
-            onChange={(e) =>
-              setOrientation(e.target.value as OrientationOption)
-            }
-            aria-label="Orientation"
-            className="px-2.5 py-2 text-xs border border-slate-200 rounded-lg bg-white"
-          >
-            <option value="landscape">Landscape</option>
-            <option value="portrait">Portrait</option>
-          </select>
-
-          <select
-            value={duplexEdge}
-            onChange={(e) =>
-              setDuplexEdge(e.target.value as DuplexEdgeOption)
-            }
-            aria-label="Duplex Binding Edge"
-            className="px-2.5 py-2 text-xs border border-slate-200 rounded-lg bg-white"
-          >
-            {DUPLEX_EDGE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-
+        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5 sm:pb-0 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {showBillReceive && (
             <>
               <button
@@ -1157,13 +1083,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     autoPrint: false,
                   })
                 }
-                className="px-3.5 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 flex items-center gap-1.5 whitespace-nowrap"
+                className="px-3 py-1.5 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>
-                  Generate {paperSize.toUpperCase()} Sheet (
+                  Print / PDF (
                   {selectedFilteredClaims.length > 0
-                    ? `${selectedFilteredClaims.length} Selected`
+                    ? `${selectedFilteredClaims.length} Sel.`
                     : `All ${filtered.length}`}
                   )
                 </span>
@@ -1171,30 +1097,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
               <button
                 type="button"
-                onClick={handlePrintGeneratedReport}
-                className="px-3.5 py-2 text-xs font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-900 flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print ({paperSize.toUpperCase()})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleDownloadPdf()}
-                disabled={exportingPdf}
-                className="px-3.5 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>{exportingPdf ? 'Generating...' : 'PDF Report'}</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={handleDownloadExcel}
-                className="px-3.5 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 whitespace-nowrap"
+                className="px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 whitespace-nowrap"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Excel (.xlsx)</span>
+                <span>Excel</span>
               </button>
             </>
           )}
@@ -1202,21 +1109,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* Mode Tabs & Filter Controls */}
-      <div className="no-print bg-white border border-slate-200 rounded-xl p-3 sm:p-4 space-y-3 sm:space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-          <div className="w-full sm:w-auto overflow-x-auto flex items-center gap-1 p-1 bg-slate-100 rounded-lg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="no-print bg-white border border-slate-200 rounded-xl p-2.5 sm:p-3.5 space-y-2.5 sm:space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="w-full sm:w-auto overflow-x-auto flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {(
               [
-                ['date_wise', 'Date-wise Report'],
-                ['month_wise', 'Month-wise Report'],
-                ['year_wise', 'Year-wise Report'],
+                ['date_wise', 'Date-wise'],
+                ['month_wise', 'Month-wise'],
+                ['year_wise', 'Year-wise'],
               ] as const
             ).map(([mode, label]) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setReportMode(mode)}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                   reportMode === mode
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -1227,34 +1134,34 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             ))}
           </div>
 
-          <span className="text-xs font-medium text-teal-800">
+          <span className="text-[11px] font-medium text-teal-800">
             Active Period: {periodLabel}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-2.5 pt-2 border-t border-slate-100">
           {reportMode === 'date_wise' && (
             <>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
                   From Date
                 </label>
                 <input
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-lg"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
                   To Date
                 </label>
                 <input
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-lg"
                 />
               </div>
             </>
@@ -1262,14 +1169,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
           {reportMode === 'month_wise' && (
             <div className="lg:col-span-2">
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
                 Select Month &amp; Year
               </label>
               <input
                 type="month"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg"
+                className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-lg"
               />
             </div>
           )}
@@ -1277,7 +1184,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           {reportMode === 'year_wise' && (
             <>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
                   Year Grouping
                 </label>
                 <select
@@ -1285,21 +1192,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   onChange={(e) =>
                     setYearType(e.target.value as 'fy' | 'calendar')
                   }
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
                 >
                   <option value="fy">Financial Year (Apr–Mar)</option>
                   <option value="calendar">Calendar Year (Jan–Dec)</option>
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
                   {yearType === 'fy' ? 'Financial Year' : 'Calendar Year'}
                 </label>
                 {yearType === 'fy' ? (
                   <select
                     value={selectedFy}
                     onChange={(e) => setSelectedFy(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg bg-white"
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-lg bg-white"
                   >
                     {availableFys.map((fy) => {
                       const range = getFinancialYearDateRange(fy);
@@ -1322,7 +1229,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   <select
                     value={selectedCalendarYear}
                     onChange={(e) => setSelectedCalendarYear(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg bg-white"
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-lg bg-white"
                   >
                     {availableYears.map((yr) => (
                       <option key={yr} value={yr}>
@@ -1336,7 +1243,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           )}
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+            <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
               Bill Type
             </label>
             <select
@@ -1344,7 +1251,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               onChange={(e) =>
                 setBillTypeFilter(e.target.value as 'all' | BillType)
               }
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
             >
               <option value="all">All Bill Types</option>
               {BILL_TYPE_OPTIONS.map((bt) => (
@@ -1356,27 +1263,35 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+            <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
               Claim Status
             </label>
             <select
               value={statusFilter}
               onChange={(e) =>
-                setStatusFilter(e.target.value as 'all' | ClaimStatus)
+                setStatusFilter(
+                  e.target.value as
+                    | 'all'
+                    | ClaimStatus
+                    | 'objected'
+                    | 'forwarded_to_payment'
+                )
               }
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
             >
               <option value="all">All Statuses</option>
-              {Object.entries(STATUS_LABELS).map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              ))}
+              <option value="received">{STATUS_LABELS.received}</option>
+              <option value="under_review">{STATUS_LABELS.under_review}</option>
+              <option value="objected">Objection (Returned to BILL RECEIVE)</option>
+              <option value="forwarded_to_payment">Forwarded to Payment</option>
+              <option value="statement_ready">{STATUS_LABELS.statement_ready}</option>
+              <option value="settled">{STATUS_LABELS.settled}</option>
+              <option value="rejected">{STATUS_LABELS.rejected}</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+            <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
               Search S.No / IP / Bank
             </label>
             <input
@@ -1384,41 +1299,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="S.No, IP Number, Name..."
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg"
             />
           </div>
         </div>
 
-        {/* Select Which Generated Report Sections Appear in Print / PDF */}
-        {showBillReceive && (
-          <div className="flex flex-wrap items-center gap-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-700">
-            <span className="font-semibold text-slate-500 uppercase tracking-wide">
-              Report Print Content:
-            </span>
-            {(
-              [
-                ['includeSummaryStrip', 'KPI Totals'],
-                ['includeRegister', 'Bill Receive Register'],
-                ['includeBillTypeSummary', 'Bill Type Summary'],
-                ['includeAmountSlabSummary', 'Amount Slab Summary'],
-                ['includeSignatures', 'Signatures'],
-              ] as const
-            ).map(([key, label]) => (
-              <label
-                key={key}
-                className="inline-flex items-center gap-1.5 cursor-pointer select-none"
-              >
-                <input
-                  type="checkbox"
-                  checked={printSections[key]}
-                  onChange={() => togglePrintSection(key)}
-                  className="rounded border-slate-300 text-teal-700 focus:ring-teal-700"
-                />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* MR Insured person (IP) bill book — Pending Print Copy */}
@@ -1526,7 +1411,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </h2>
               <p className="mt-0.5 text-[11px] sm:text-xs text-rose-900/80">
                 Bills objected in VERIFIER (≤ Rs. 10,000 and &gt; Rs. 10,000)
-                and returned to Bill Receive.
+                and returned to BILL RECEIVE.
               </p>
             </div>
 
@@ -1673,7 +1558,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             {c.objectionReason || '—'}
                           </p>
                           {!c.isObjected && c.objectionResolvedAtIso && (
-                            <p className="mt-0.5 text-[10px] text-emerald-700 font-medium">
+                            <p className="mt-0.5 text-[11px] text-emerald-700 font-medium">
                               Re-sent on{' '}
                               {formatIsoTimestampDdMmYyyy(
                                 c.objectionResolvedAtIso
@@ -1715,245 +1600,244 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {showBillReceive && (
         <>
 
-      {/* Bill Type Reports Breakdown List */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-3 py-2.5 sm:px-5 sm:py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">
-              Bill Type Reports Summary
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Medicine, Lab, Spectacles, Super Speciality Bill, and Grievance
-              Cell Bill totals. Click a row to filter the report register.
-            </p>
-          </div>
-          <div className="no-print flex items-center gap-2">
-            {billTypeFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setBillTypeFilter('all')}
-                className="px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 whitespace-nowrap"
-              >
-                Show All Bill Types
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() =>
-                openPrintModal({
-                  title: 'BILL TYPE SUMMARY REPORT',
-                  sections: {
-                    includeSummaryStrip: true,
-                    includeRegister: false,
-                    includeBillTypeSummary: true,
-                    includeAmountSlabSummary: false,
-                    includeSignatures: true,
-                  },
-                  autoPrint: true,
-                })
-              }
-              className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1 whitespace-nowrap"
-            >
-              <Printer className="w-3 h-3" />
-              <span>Print Summary</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
-                <th className="py-2.5 px-4">Bill Type Category</th>
-                <th className="py-2.5 px-4 text-right">Bills</th>
-                <th className="py-2.5 px-4 text-right">Claimed (Rs.)</th>
-                <th className="py-2.5 px-4 text-right">Approved (Rs.)</th>
-                <th className="py-2.5 px-4 text-right">Disallowed (Rs.)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {billTypeSummary.map((row) => {
-                const isActive = billTypeFilter === row.billType;
-                return (
-                  <tr
-                    key={row.billType}
-                    onClick={() =>
-                      setBillTypeFilter(isActive ? 'all' : row.billType)
-                    }
-                    className={`cursor-pointer transition-colors ${
-                      isActive ? 'bg-teal-50/70' : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    <td className="py-2.5 px-4 font-medium text-slate-900">
-                      {row.billType}
-                      {isActive && (
-                        <span className="ml-2 text-[11px] font-normal text-teal-700">
-                          (Selected)
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono font-semibold text-slate-900">
-                      {row.count}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono text-slate-900">
-                      Rs. {formatRs(row.claimed)}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono text-emerald-700">
-                      Rs. {formatRs(row.approved)}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono text-slate-600">
-                      Rs. {formatRs(row.disallowed)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Two-Row Amount Slab Rectification Breakdown */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">
-              Amount Slab Rectification (Above Rs. 10,000 &amp; Below Rs. 10,000)
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Automatic 2-row rectification for bills above Rs. 10,000 and Rs. 10,000 &amp; below. Click a row to filter.
-            </p>
-          </div>
-          <div className="no-print flex items-center gap-2">
-            {slabFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setSlabFilter('all')}
-                className="px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 whitespace-nowrap"
-              >
-                Show Both Slabs
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() =>
-                openPrintModal({
-                  title: 'AMOUNT SLAB RECTIFICATION REPORT',
-                  sections: {
-                    includeSummaryStrip: true,
-                    includeRegister: false,
-                    includeBillTypeSummary: false,
-                    includeAmountSlabSummary: true,
-                    includeSignatures: true,
-                  },
-                  autoPrint: true,
-                })
-              }
-              className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1 whitespace-nowrap"
-            >
-              <Printer className="w-3 h-3" />
-              <span>Print Slabs</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
-                <th className="py-2.5 px-4">Amount Slab (2-Row Split)</th>
-                <th className="py-2.5 px-4 text-right">Bills</th>
-                <th className="py-2.5 px-4 text-right">Claimed (Rs.)</th>
-                <th className="py-2.5 px-4 text-right">Approved (Rs.)</th>
-                <th className="py-2.5 px-4 text-right">Disallowed (Rs.)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {amountSlabSummary.map((row) => {
-                const isActive = slabFilter === row.id;
-                return (
-                  <tr
-                    key={row.id}
-                    onClick={() => setSlabFilter(isActive ? 'all' : row.id)}
-                    className={`cursor-pointer transition-colors ${
-                      isActive ? 'bg-teal-50/70' : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    <td className="py-2.5 px-4 font-medium text-slate-900">
-                      {row.label}
-                      {isActive && (
-                        <span className="ml-2 text-[11px] font-normal text-teal-700">
-                          (Selected)
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono font-semibold text-slate-900">
-                      {row.count}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono text-slate-900">
-                      Rs. {formatRs(row.claimed)}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono text-emerald-700">
-                      Rs. {formatRs(row.approved)}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono text-slate-600">
-                      Rs. {formatRs(row.disallowed)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* 4-column KPI strip */}
+      {/* Compact 4-column KPI strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-slate-200 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-        <div className="p-5">
-          <p className="text-xs text-slate-500">
+        <div className="px-3.5 py-2.5 sm:px-4 sm:py-3">
+          <p className="text-[11px] text-slate-500">
             {selectedFilteredClaims.length > 0
-              ? 'Selected Bills in Report'
+              ? 'Selected Bills'
               : 'Bills in Report'}
           </p>
-          <p className="mt-1.5 text-2xl font-bold font-mono text-slate-900">
+          <p className="mt-0.5 text-lg sm:text-xl font-bold font-mono text-slate-900 leading-tight">
             {activeReportClaims.length}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {totals.certifiedCount} pharmacist certified
+            <span className="ml-2 text-[11px] font-normal font-sans text-slate-500">
+              ({totals.certifiedCount} certified)
+            </span>
           </p>
         </div>
-        <div className="p-5">
-          <p className="text-xs text-slate-500">Total Claim Amount</p>
-          <p className="mt-1.5 text-xl font-bold font-mono text-slate-900">
+        <div className="px-3.5 py-2.5 sm:px-4 sm:py-3">
+          <p className="text-[11px] text-slate-500">Total Claim Amount</p>
+          <p className="mt-0.5 text-base sm:text-lg font-bold font-mono text-slate-900 leading-tight">
             Rs. {formatRs(totals.claimed)}
           </p>
         </div>
-        <div className="p-5">
-          <p className="text-xs text-slate-500">Total Approved</p>
-          <p className="mt-1.5 text-xl font-bold font-mono text-emerald-700">
+        <div className="px-3.5 py-2.5 sm:px-4 sm:py-3">
+          <p className="text-[11px] text-slate-500">Total Approved</p>
+          <p className="mt-0.5 text-base sm:text-lg font-bold font-mono text-emerald-700 leading-tight">
             Rs. {formatRs(totals.approved)}
           </p>
         </div>
-        <div className="p-5">
-          <p className="text-xs text-slate-500">Total Disallowed</p>
-          <p className="mt-1.5 text-xl font-bold font-mono text-slate-700">
+        <div className="px-3.5 py-2.5 sm:px-4 sm:py-3">
+          <p className="text-[11px] text-slate-500">Total Disallowed</p>
+          <p className="mt-0.5 text-base sm:text-lg font-bold font-mono text-slate-700 leading-tight">
             Rs. {formatRs(totals.disallowed)}
           </p>
         </div>
       </div>
 
+      {/* Side-by-Side Compact Summaries: Bill Type & Amount Slab */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        {/* Bill Type Reports Breakdown List */}
+        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-3 py-2 sm:px-3.5 sm:py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
+                Bill Type Summary
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Click a row to filter the register.
+              </p>
+            </div>
+            <div className="no-print flex items-center gap-1.5">
+              {billTypeFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setBillTypeFilter('all')}
+                  className="px-2 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 whitespace-nowrap"
+                >
+                  Show All
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  openPrintModal({
+                    title: 'BILL TYPE SUMMARY REPORT',
+                    sections: {
+                      includeSummaryStrip: true,
+                      includeRegister: false,
+                      includeBillTypeSummary: true,
+                      includeAmountSlabSummary: false,
+                      includeSignatures: true,
+                    },
+                    autoPrint: true,
+                  })
+                }
+                className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <Printer className="w-3 h-3" />
+                <span>Print</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                  <th className="py-1.5 px-2.5 sm:px-3">Category</th>
+                  <th className="py-1.5 px-2 text-right">Bills</th>
+                  <th className="py-1.5 px-2 text-right">Claimed</th>
+                  <th className="py-1.5 px-2 text-right">Approved</th>
+                  <th className="py-1.5 px-2.5 sm:px-3 text-right">Disallowed</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {billTypeSummary.map((row) => {
+                  const isActive = billTypeFilter === row.billType;
+                  return (
+                    <tr
+                      key={row.billType}
+                      onClick={() =>
+                        setBillTypeFilter(isActive ? 'all' : row.billType)
+                      }
+                      className={`cursor-pointer transition-colors ${
+                        isActive ? 'bg-teal-50/70' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <td className="py-1.5 px-2.5 sm:px-3 font-medium text-slate-900">
+                        {row.billType}
+                        {isActive && (
+                          <span className="ml-1.5 text-[11px] font-normal text-teal-700">
+                            (Selected)
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-1.5 px-2 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                        {row.count}
+                      </td>
+                      <td className="py-1.5 px-2 text-right font-mono text-slate-900 whitespace-nowrap tabular-nums">
+                        ₹{formatRs(row.claimed)}
+                      </td>
+                      <td className="py-1.5 px-2 text-right font-mono text-emerald-700 whitespace-nowrap tabular-nums">
+                        ₹{formatRs(row.approved)}
+                      </td>
+                      <td className="py-1.5 px-2.5 sm:px-3 text-right font-mono text-slate-600 whitespace-nowrap tabular-nums">
+                        ₹{formatRs(row.disallowed)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Two-Row Amount Slab Rectification Breakdown */}
+        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+          <div className="px-3 py-2 sm:px-3.5 sm:py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
+                Amount Slab Summary
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                &gt; ₹10,000 vs ≤ ₹10,000. Click a row to filter.
+              </p>
+            </div>
+            <div className="no-print flex items-center gap-1.5">
+              {slabFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSlabFilter('all')}
+                  className="px-2 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 whitespace-nowrap"
+                >
+                  Both
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  openPrintModal({
+                    title: 'AMOUNT SLAB RECTIFICATION REPORT',
+                    sections: {
+                      includeSummaryStrip: true,
+                      includeRegister: false,
+                      includeBillTypeSummary: false,
+                      includeAmountSlabSummary: true,
+                      includeSignatures: true,
+                    },
+                    autoPrint: true,
+                  })
+                }
+                className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <Printer className="w-3 h-3" />
+                <span>Print</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto flex-1">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                  <th className="py-1.5 px-2.5 sm:px-3">Slab</th>
+                  <th className="py-1.5 px-2 text-right">Bills</th>
+                  <th className="py-1.5 px-2 text-right">Claimed</th>
+                  <th className="py-1.5 px-2.5 sm:px-3 text-right">Approved</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {amountSlabSummary.map((row) => {
+                  const isActive = slabFilter === row.id;
+                  return (
+                    <tr
+                      key={row.id}
+                      onClick={() => setSlabFilter(isActive ? 'all' : row.id)}
+                      className={`cursor-pointer transition-colors ${
+                        isActive ? 'bg-teal-50/70' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <td className="py-2 px-2.5 sm:px-3 font-medium text-slate-900">
+                        <div>
+                          {row.id === 'above_10000' ? 'Above ₹10,000' : '₹10,000 & Below'}
+                        </div>
+                        <div className="text-[11px] font-normal text-slate-500 tabular-nums">
+                          Disallowed: ₹{formatRs(row.disallowed)}
+                        </div>
+                        {isActive && (
+                          <span className="text-[11px] font-normal text-teal-700">
+                            (Selected)
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2 px-2 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                        {row.count}
+                      </td>
+                      <td className="py-2 px-2 text-right font-mono text-slate-900 whitespace-nowrap tabular-nums">
+                        ₹{formatRs(row.claimed)}
+                      </td>
+                      <td className="py-2 px-2.5 sm:px-3 text-right font-mono text-emerald-700 whitespace-nowrap tabular-nums">
+                        ₹{formatRs(row.approved)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
       {/* Full Report Table */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">
-              Bill Receive Report Register
+            <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
+              BILL RECEIVE Report Register
             </h2>
-            <p className="no-print mt-0.5 text-xs text-slate-500">
-              Tick checkboxes to select specific bills, then click{' '}
-              <span className="font-semibold text-slate-700">
-                Generate A4 Sheet
-              </span>{' '}
-              to pop up the A4 paper report.
+            <p className="no-print text-[11px] text-slate-500">
+              Tick checkboxes to print specific bills, or leave unchecked for all filtered rows.
             </p>
           </div>
           <div className="no-print flex flex-wrap items-center gap-2">
@@ -1965,7 +1849,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <button
                   type="button"
                   onClick={clearSelection}
-                  className="px-2.5 py-1 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded hover:bg-slate-50"
+                  className="px-2 py-1 text-[11px] font-medium text-slate-600 bg-white border border-slate-200 rounded hover:bg-slate-50"
                 >
                   Clear
                 </button>
@@ -1986,24 +1870,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   autoPrint: true,
                 })
               }
-              className="px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1.5"
+              className="px-2.5 py-1 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print Register ({activeReportClaims.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                openPrintModal({
-                  title: 'BILLS RECEIVED REPORT',
-                  sections: printSections,
-                  autoPrint: false,
-                })
-              }
-              className="px-3 py-1.5 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Pop {paperSize.toUpperCase()} Sheet ({activeReportClaims.length})</span>
             </button>
             <div
               role="group"
@@ -2166,7 +2036,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
-                    <th className="no-print py-2.5 px-3 w-8">
+                    <th className="no-print py-2 px-2.5 w-8">
                       <input
                         type="checkbox"
                         aria-label="Select all filtered bills"
@@ -2175,25 +2045,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         className="rounded border-slate-300 text-[#0F3D5E] focus:ring-[#0F3D5E]"
                       />
                     </th>
-                    <th className="sticky left-0 z-10 bg-slate-50 py-2.5 px-3 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.08)] whitespace-nowrap">
+                    <th className="sticky left-0 z-10 bg-slate-50 py-2 px-2.5 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.08)] whitespace-nowrap">
                       IP / Bill No.
                     </th>
-                    <th className="py-2.5 px-3">Date</th>
-                    <th className="py-2.5 px-3">IP Name</th>
-                    <th className="py-2.5 px-3">Relation</th>
-                    <th className="py-2.5 px-3">Mobile</th>
-                    <th className="py-2.5 px-3">Bill Type</th>
-                    <th className="py-2.5 px-3 text-right">Claim (Rs.)</th>
-                    <th className="py-2.5 px-3 text-right">Approved (Rs.)</th>
-                    <th className="py-2.5 px-3">Account No.</th>
-                    <th className="py-2.5 px-3">Bank Name</th>
-                    <th className="py-2.5 px-3">Branch Name</th>
-                    <th className="py-2.5 px-3">MICR Code</th>
-                    <th className="py-2.5 px-3">IFSC Code</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">
+                    <th className="py-2 px-2.5 whitespace-nowrap">Date</th>
+                    <th className="py-2 px-2.5 min-w-[160px]">
+                      Insured Person
+                    </th>
+                    <th className="py-2 px-2.5 whitespace-nowrap">Bill Type</th>
+                    <th className="py-2 px-2.5 text-right whitespace-nowrap">
+                      Claim (Rs.)
+                    </th>
+                    <th className="py-2 px-2.5 text-right whitespace-nowrap">
+                      Approved (Rs.)
+                    </th>
+                    <th className="py-2 px-2.5 min-w-[180px]">Bank Details</th>
+                    <th className="py-2 px-2.5 whitespace-nowrap">
                       Workflow Dates
                     </th>
-                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2 px-2.5 whitespace-nowrap">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -2201,18 +2071,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     const linked = bankMap[c.ipKey];
                     const isChecked = selectedIds.has(c.id);
                     const stickyBg = isChecked ? 'bg-slate-100' : 'bg-white';
+                    const accNo =
+                      linked?.accountNumber || c.accountNumber || '—';
+                    const bName = linked?.bankName || c.bankName || '—';
+                    const brName = linked?.branchName || c.branchName || '';
+                    const ifsc = linked?.ifscCode || c.ifscCode || '—';
+                    const micr = linked?.micrCode || c.micrCode || '';
                     return (
                       <tr
                         key={c.id}
                         onClick={() => onSelectClaim(c.id)}
-                        className={`cursor-pointer ${
+                        className={`cursor-pointer align-top ${
                           isChecked
                             ? 'bg-slate-100/80 hover:bg-slate-100'
                             : 'hover:bg-slate-50'
                         }`}
                       >
                         <td
-                          className="no-print py-2.5 px-3"
+                          className="no-print py-2 px-2.5"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <input
@@ -2224,7 +2100,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           />
                         </td>
                         <td
-                          className={`sticky left-0 z-10 ${stickyBg} py-2.5 px-3 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.08)] whitespace-nowrap`}
+                          className={`sticky left-0 z-10 ${stickyBg} py-2 px-2.5 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.08)] whitespace-nowrap`}
                         >
                           <div className="font-semibold text-[#0F3D5E] tabular-nums leading-tight">
                             {c.serialNumber}
@@ -2233,49 +2109,47 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             {c.insuredNumber || '—'}
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap tabular-nums">
+                        <td className="py-2 px-2.5 text-slate-700 whitespace-nowrap tabular-nums">
                           {c.receivedDate}
                         </td>
-                        <td className="py-2.5 px-3 font-medium text-slate-900">
-                          {c.insuredFullName}
+                        <td className="py-2 px-2.5">
+                          <div className="font-medium text-slate-900 leading-tight">
+                            {c.insuredFullName}
+                          </div>
+                          <div className="text-[11px] text-slate-500 leading-tight mt-0.5 tabular-nums">
+                            {c.patientRelation || 'Self'} ·{' '}
+                            {c.mobileNumber || '—'}
+                          </div>
                         </td>
-                        <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">
-                          {c.patientRelation || 'Self'}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap tabular-nums">
-                          {c.mobileNumber || '—'}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-800 whitespace-nowrap">
+                        <td className="py-2 px-2.5 text-slate-800 whitespace-nowrap">
                           {c.billType || 'Medicine'}
                         </td>
-                        <td className="py-2.5 px-3 text-right text-slate-900 whitespace-nowrap tabular-nums">
+                        <td className="py-2 px-2.5 text-right text-slate-900 font-mono whitespace-nowrap tabular-nums">
                           {formatRs(c.claimedAmount)}
                         </td>
-                        <td className="py-2.5 px-3 text-right text-emerald-700 whitespace-nowrap tabular-nums">
+                        <td className="py-2 px-2.5 text-right text-emerald-700 font-mono whitespace-nowrap tabular-nums">
                           {formatRs(c.approvedAmount)}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-800 whitespace-nowrap tabular-nums">
-                          {linked?.accountNumber || c.accountNumber || '—'}
+                        <td className="py-2 px-2.5">
+                          <div className="font-mono font-medium text-slate-900 leading-tight tabular-nums">
+                            {accNo}
+                          </div>
+                          <div className="text-[11px] text-slate-600 leading-tight mt-0.5">
+                            {bName}
+                            {brName ? ` · ${brName}` : ''}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500 leading-tight tabular-nums">
+                            IFSC: {ifsc}
+                            {micr ? ` · MICR: ${micr}` : ''}
+                          </div>
                         </td>
-                        <td className="py-2.5 px-3 text-slate-800">
-                          {linked?.bankName || c.bankName || '—'}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-700">
-                          {linked?.branchName || c.branchName || '—'}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap tabular-nums">
-                          {linked?.micrCode || c.micrCode || '—'}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-800 whitespace-nowrap tabular-nums">
-                          {linked?.ifscCode || c.ifscCode || '—'}
-                        </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">
+                        <td className="py-2 px-2.5 whitespace-nowrap tabular-nums">
                           {c.sentToVerifyAtIso ||
                           c.sentToDcBillAtIso ||
                           c.sentToStatementAtIso ||
                           c.forwardedToPaymentAtIso ||
                           c.objectionRaisedAtIso ? (
-                            <div className="space-y-0.5 text-[11px]">
+                            <div className="space-y-0.5 text-[11px] leading-tight">
                               {c.sentToVerifyAtIso && (
                                 <div className="text-sky-700">
                                   Verify:{' '}
@@ -2321,7 +2195,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           )}
                         </td>
                         <td
-                          className={`py-2.5 px-3 whitespace-nowrap ${
+                          className={`py-2 px-2.5 whitespace-nowrap ${
                             c.isObjected
                               ? 'text-rose-700 font-semibold'
                               : 'text-slate-700'

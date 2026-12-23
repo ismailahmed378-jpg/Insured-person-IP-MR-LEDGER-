@@ -128,7 +128,7 @@ export interface BrowserCacheClearResult {
   tempKeysCleared: number;
 }
 
-const TEMP_LOCAL_PREFIXES = ['esi_profile_cache_'];
+const TEMP_LOCAL_PREFIXES = ['esi_profile_cache_', 'rxclaim_profile_cache_v1:'];
 const TEMP_LOCAL_KEYS = ['esi_cache_version', 'rxclaim_cache_version'];
 
 export async function clearBrowserCachesOnly(): Promise<BrowserCacheClearResult> {

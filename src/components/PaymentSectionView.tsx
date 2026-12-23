@@ -1256,16 +1256,16 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
         logo: 'w-7 h-7',
         spacer: 'w-7',
         headerWrap: 'pb-1 mb-1 border-b-[1.5px] border-slate-900',
-        govText: 'text-[6px]',
-        knTitle: 'text-[7px]',
-        enTitle: 'text-[6.4px]',
-        dispText: 'text-[6.2px]',
-        addrText: 'text-[5.4px]',
+        govText: 'text-[6.5px]',
+        knTitle: 'text-[7.5px]',
+        enTitle: 'text-[6.8px]',
+        dispText: 'text-[6.6px]',
+        addrText: 'text-[6.5px]',
         annexWrap: 'mb-0.5',
         annexText: 'text-[8.5px]',
-        metaText: 'text-[6.4px] mb-1',
+        metaText: 'text-[6.8px] mb-1',
         sigWrap: 'mt-5',
-        sigText: 'text-[6.8px]',
+        sigText: 'text-[7px]',
         baseChars: 84,
       };
     }
@@ -1274,14 +1274,14 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
         logo: 'w-8 h-8',
         spacer: 'w-8',
         headerWrap: 'pb-1 mb-1 border-b-[1.5px] border-slate-900',
-        govText: 'text-[6.6px]',
-        knTitle: 'text-[7.8px]',
-        enTitle: 'text-[7px]',
-        dispText: 'text-[6.8px]',
-        addrText: 'text-[5.8px]',
+        govText: 'text-[7px]',
+        knTitle: 'text-[8px]',
+        enTitle: 'text-[7.2px]',
+        dispText: 'text-[7px]',
+        addrText: 'text-[6.8px]',
         annexWrap: 'mb-0.5',
         annexText: 'text-[9px]',
-        metaText: 'text-[6.8px] mb-1',
+        metaText: 'text-[7px] mb-1',
         sigWrap: 'mt-4',
         sigText: 'text-[7.2px]',
         baseChars: 124,
@@ -1296,7 +1296,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
         knTitle: 'text-[9.2px]',
         enTitle: 'text-[8.4px]',
         dispText: 'text-[7.8px]',
-        addrText: 'text-[6.6px]',
+        addrText: 'text-[7px]',
         annexWrap: 'mb-1',
         annexText: 'text-[10px]',
         metaText: 'text-[7.8px] mb-1.5',
@@ -1313,7 +1313,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       knTitle: 'text-[8.6px]',
       enTitle: 'text-[7.8px]',
       dispText: 'text-[7.4px]',
-      addrText: 'text-[6.2px]',
+      addrText: 'text-[7px]',
       annexWrap: 'mb-1',
       annexText: 'text-[9.5px]',
       metaText: 'text-[7.4px] mb-1.5',
@@ -3286,60 +3286,6 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <select
-            aria-label="Font size"
-            value={fontSizeMode}
-            onChange={(e) =>
-              setFontSizeMode(
-                e.target.value as 'auto' | 'small' | 'normal' | 'large'
-              )
-            }
-            className="px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-700"
-          >
-            <option value="auto">Font: Auto Fit</option>
-            <option value="small">Font: Small</option>
-            <option value="normal">Font: Normal</option>
-            <option value="large">Font: Large</option>
-          </select>
-
-          <select
-            aria-label="Paper size"
-            value={printPaperSize}
-            onChange={(e) => setPrintPaperSize(e.target.value as PaperSizeId)}
-            className="px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-700"
-          >
-            <option value="a4">A4</option>
-            <option value="legal">Legal</option>
-            <option value="a5">A5</option>
-            <option value="letter">Letter</option>
-          </select>
-
-          <select
-            aria-label="Print orientation"
-            value={printOrientation}
-            onChange={(e) =>
-              setPrintOrientation(e.target.value as 'portrait' | 'landscape')
-            }
-            className="px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-700"
-          >
-            <option value="portrait">Portrait</option>
-            <option value="landscape">Landscape</option>
-          </select>
-
-          <select
-            aria-label="Duplex binding edge"
-            value={printDuplexEdge}
-            onChange={(e) =>
-              setPrintDuplexEdge(e.target.value as DuplexEdgeOption)
-            }
-            className="px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-700"
-          >
-            {DUPLEX_EDGE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
 
           {canViewDcBills && (
             <button
@@ -3379,16 +3325,12 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              setPrintPaperSize('a4');
-              setPrintOrientation('landscape');
-              setShowPrintPreview(true);
-            }}
+            onClick={() => setShowPrintPreview(true)}
             disabled={includedRows.length === 0}
             className="px-2.5 py-1.5 text-xs font-semibold text-[#0F3D5E] bg-[#0F3D5E]/8 border border-[#0F3D5E]/25 rounded-md hover:bg-[#0F3D5E]/15 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>A4 Landscape PDF</span>
+            <span>Preview</span>
           </button>
 
           <button

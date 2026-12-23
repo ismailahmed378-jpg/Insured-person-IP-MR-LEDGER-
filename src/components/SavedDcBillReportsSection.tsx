@@ -1438,11 +1438,11 @@ export const SavedDcBillReportsSection: React.FC<
                         >
                           {r.dcBillNumber}
                         </button>
-                        <div className="text-[10px] font-mono text-slate-500">
+                        <div className="text-[11px] font-mono text-slate-500">
                           S.No {r.serialNumber}
                         </div>
                         {r.isAbove10k && (
-                          <div className="mt-0.5 text-[10px] font-semibold text-amber-800">
+                          <div className="mt-0.5 text-[11px] font-semibold text-amber-800">
                             &gt; ₹10,000
                           </div>
                         )}
@@ -1454,7 +1454,7 @@ export const SavedDcBillReportsSection: React.FC<
                         <div className="text-[11px] text-slate-700">
                           {r.ipName}
                         </div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[11px] text-slate-500">
                           {r.billType}
                         </div>
                       </td>
@@ -1464,22 +1464,22 @@ export const SavedDcBillReportsSection: React.FC<
                       <td className="py-2 px-2.5 font-mono text-slate-700 whitespace-nowrap">
                         <div>{r.sentToCaseworkDate}</div>
                         {r.sentToVerifyDate !== '—' && (
-                          <div className="text-[10px] font-semibold text-sky-700">
+                          <div className="text-[11px] font-semibold text-sky-700">
                             Ver: {r.sentToVerifyDate}
                           </div>
                         )}
                         {r.sentToDcBillDate !== '—' && (
-                          <div className="text-[10px] font-semibold text-teal-700">
+                          <div className="text-[11px] font-semibold text-teal-700">
                             DC: {r.sentToDcBillDate}
                           </div>
                         )}
                         {r.sentToStatementDate !== '—' && (
-                          <div className="text-[10px] font-semibold text-indigo-700">
+                          <div className="text-[11px] font-semibold text-indigo-700">
                             Stmt: {r.sentToStatementDate}
                           </div>
                         )}
                         {r.forwardedToPaymentDate !== '—' && (
-                          <div className="text-[10px] font-semibold text-emerald-700">
+                          <div className="text-[11px] font-semibold text-emerald-700">
                             Pay: {r.forwardedToPaymentDate}
                           </div>
                         )}
@@ -1495,7 +1495,7 @@ export const SavedDcBillReportsSection: React.FC<
                           {r.bankName}
                           {r.branchName ? `, ${r.branchName}` : ''}
                         </div>
-                        <div className="text-[10px] font-mono text-slate-600">
+                        <div className="text-[11px] font-mono text-slate-600">
                           {r.ifscCode}
                           {r.micrCode ? ` · MICR ${r.micrCode}` : ''}
                         </div>
@@ -1527,7 +1527,11 @@ export const SavedDcBillReportsSection: React.FC<
                           aria-label={`Bank UTR Number for ${r.dcBillNumber} IP ${r.ipNumber}`}
                           value={d.bankUtrNumber}
                           onChange={(e) =>
-                            updateDraftField(r, 'bankUtrNumber', e.target.value)
+                            updateDraftField(
+                              r,
+                              'bankUtrNumber',
+                              e.target.value.toUpperCase()
+                            )
                           }
                           placeholder="Enter UTR No."
                           maxLength={80}

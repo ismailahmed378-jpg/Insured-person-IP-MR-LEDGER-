@@ -210,7 +210,7 @@ const CompressedReportSheet: React.FC<{
               referrerPolicy="no-referrer"
               className={`${
                 isPortrait ? 'w-9 h-9' : 'w-10 h-10'
-              } object-contain border border-slate-200 rounded p-0.5 bg-white shrink-0`}
+              } object-contain shrink-0`}
             />
             <div className="min-w-0">
               <p
@@ -1017,7 +1017,7 @@ export const ReportSheetModal: React.FC<ReportSheetModalProps> = ({
             {(
               [
                 ['includeSummaryStrip', 'KPI Totals'],
-                ['includeRegister', 'Bill Receive Register'],
+                ['includeRegister', 'BILL RECEIVE Register'],
                 ['includeBillTypeSummary', 'Bill Type Summary'],
                 ['includeAmountSlabSummary', 'Amount Slab Summary'],
                 ['includeSignatures', 'Signatures'],

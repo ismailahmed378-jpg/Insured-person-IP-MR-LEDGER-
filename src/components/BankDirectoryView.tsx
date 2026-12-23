@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Check,
+  Copy,
   Landmark,
   Pencil,
   Plus,
@@ -71,6 +72,16 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
 }) => {
   const confirmAction = useConfirm();
   const [search, setSearch] = useState('');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const handleCopyText = (key: string, value: string) => {
+    const clean = (value || '').trim();
+    if (!clean) return;
+    navigator.clipboard?.writeText(clean).catch(() => {});
+    setCopiedKey(key);
+    window.setTimeout(() => {
+      setCopiedKey((prev) => (prev === key ? null : prev));
+    }, 1500);
+  };
   const [editingAccount, setEditingAccount] = useState<IpBankAccount | null>(
     null
   );
@@ -523,7 +534,7 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
                 {missingClaimBanks.length}
               </strong>{' '}
               Insured Person{missingClaimBanks.length === 1 ? '' : 's'} with bank
-              details entered in Receive Bill that{' '}
+              details entered in BILL RECEIVE that{' '}
               {missingClaimBanks.length === 1 ? 'is' : 'are'} not yet listed
               below.
             </span>
@@ -622,7 +633,7 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
 
                     <div className="space-y-1.5">
                       <label className="flex items-center gap-2">
-                        <span className="w-16 shrink-0 text-[10px] font-medium text-slate-500">
+                        <span className="w-16 shrink-0 text-[11px] font-medium text-slate-500">
                           A/C No.
                         </span>
                         <input
@@ -637,7 +648,7 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
                         />
                       </label>
                       <label className="flex items-center gap-2">
-                        <span className="w-16 shrink-0 text-[10px] font-medium text-slate-500">
+                        <span className="w-16 shrink-0 text-[11px] font-medium text-slate-500">
                           Bank
                         </span>
                         <div className="flex-1 min-w-0">
@@ -654,7 +665,7 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
                         </div>
                       </label>
                       <label className="flex items-center gap-2">
-                        <span className="w-16 shrink-0 text-[10px] font-medium text-slate-500">
+                        <span className="w-16 shrink-0 text-[11px] font-medium text-slate-500">
                           Branch
                         </span>
                         <div className="flex-1 min-w-0">
@@ -672,7 +683,7 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
                       </label>
                       <div className="grid grid-cols-2 gap-1.5">
                         <label className="block">
-                          <span className="block text-[10px] font-medium text-slate-500 mb-0.5">
+                          <span className="block text-[11px] font-medium text-slate-500 mb-0.5">
                             MICR
                           </span>
                           <input
@@ -688,7 +699,7 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
                           />
                         </label>
                         <label className="block">
-                          <span className="block text-[10px] font-medium text-slate-500 mb-0.5">
+                          <span className="block text-[11px] font-medium text-slate-500 mb-0.5">
                             IFSC
                           </span>
                           <input
@@ -804,7 +815,24 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
                   return (
                     <tr key={b.ipKey} className="hover:bg-slate-50/70">
                       <td className="py-3.5 px-4 font-mono font-semibold text-teal-800 whitespace-nowrap align-top">
-                        {b.insuredNumber}
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{b.insuredNumber}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyText(`ip-${b.ipKey}`, b.insuredNumber)
+                            }
+                            aria-label={`Copy IP Number ${b.insuredNumber}`}
+                            title="Copy IP Number"
+                            className="p-0.5 text-slate-400 hover:text-teal-700 rounded transition-colors"
+                          >
+                            {copiedKey === `ip-${b.ipKey}` ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </span>
                       </td>
                       <td className="py-3.5 px-3 font-medium text-slate-900 align-top">
                         {b.insuredName}
@@ -830,6 +858,26 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
                               placeholder="Account Number"
                               className="flex-1 min-w-0 px-2 py-1 text-xs font-mono text-slate-900 bg-white border border-slate-200 rounded focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600/20"
                             />
+                            {draft.accountNumber.trim() && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyText(
+                                    `acc-${b.ipKey}`,
+                                    draft.accountNumber
+                                  )
+                                }
+                                aria-label={`Copy Account Number for IP ${b.insuredNumber}`}
+                                title="Copy Account Number"
+                                className="p-1 text-slate-400 hover:text-teal-700 rounded transition-colors shrink-0"
+                              >
+                                {copiedKey === `acc-${b.ipKey}` ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            )}
                           </label>
 
                           <label className="flex items-center gap-2">
@@ -899,6 +947,26 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
                               placeholder="IFSC Code"
                               className="flex-1 min-w-0 px-2 py-1 text-xs font-mono uppercase text-slate-900 bg-white border border-slate-200 rounded focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600/20"
                             />
+                            {draft.ifscCode.trim() && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyText(
+                                    `ifsc-${b.ipKey}`,
+                                    draft.ifscCode.toUpperCase()
+                                  )
+                                }
+                                aria-label={`Copy IFSC Code for IP ${b.insuredNumber}`}
+                                title="Copy IFSC Code"
+                                className="p-1 text-slate-400 hover:text-teal-700 rounded transition-colors shrink-0"
+                              >
+                                {copiedKey === `ifsc-${b.ipKey}` ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            )}
                           </label>
 
                           {rowError && (

@@ -1341,6 +1341,21 @@ export async function sendClaimToCasework(params: {
   targetCasework?: Pick<StaffPublic, 'uid' | 'username' | 'displayName'> | null;
 }): Promise<void> {
   const claimId = params.claim.id;
+  const wasObjected = Boolean(params.claim.isObjected);
+  if (
+    !wasObjected &&
+    (Boolean(params.claim.sentToVerify) ||
+      Boolean(params.claim.sentToDcBill) ||
+      Boolean(params.claim.sentToStatement) ||
+      Boolean(params.claim.forwardedToPayment) ||
+      params.claim.status === 'statement_ready' ||
+      params.claim.status === 'settled' ||
+      params.claim.status === 'rejected')
+  ) {
+    throw new Error(
+      'This bill has already moved forward and cannot be sent again.'
+    );
+  }
   const safeActor = getSafeActor(params.actor);
   const validTarget =
     params.targetCasework &&
@@ -1350,7 +1365,6 @@ export async function sendClaimToCasework(params: {
 
   try {
     const batch = writeBatch(db);
-    const wasObjected = Boolean(params.claim.isObjected);
     const nowIso = new Date().toISOString();
     const updatePayload: Record<string, unknown> = {
       sentToCasework: true,
@@ -1491,7 +1505,19 @@ export async function sendClaimsToVerify(params: {
 }): Promise<{ count: number; sentAtIso: string }> {
   const uniqueClaims = Array.from(
     new Map(params.claims.map((c) => [c.id, c])).values()
-  ).filter((c) => c.id && VALIDATION_LIMITS.ID_REGEX.test(c.id));
+  ).filter(
+    (c) =>
+      c.id &&
+      VALIDATION_LIMITS.ID_REGEX.test(c.id) &&
+      !c.sentToVerify &&
+      !c.sentToDcBill &&
+      !c.sentToStatement &&
+      !c.forwardedToPayment &&
+      !c.isObjected &&
+      c.status !== 'statement_ready' &&
+      c.status !== 'settled' &&
+      c.status !== 'rejected'
+  );
 
   if (uniqueClaims.length === 0) {
     return { count: 0, sentAtIso: new Date().toISOString() };
@@ -1550,7 +1576,17 @@ export async function sendClaimsToDcBill(params: {
 }): Promise<{ count: number; sentAtIso: string }> {
   const uniqueClaims = Array.from(
     new Map(params.claims.map((c) => [c.id, c])).values()
-  ).filter((c) => c.id && VALIDATION_LIMITS.ID_REGEX.test(c.id));
+  ).filter(
+    (c) =>
+      c.id &&
+      VALIDATION_LIMITS.ID_REGEX.test(c.id) &&
+      !c.sentToDcBill &&
+      !c.sentToStatement &&
+      !c.forwardedToPayment &&
+      !c.isObjected &&
+      c.status !== 'settled' &&
+      c.status !== 'rejected'
+  );
 
   if (uniqueClaims.length === 0) {
     return { count: 0, sentAtIso: new Date().toISOString() };
@@ -1610,7 +1646,16 @@ export async function sendClaimsToStatement(params: {
 }): Promise<{ count: number; sentAtIso: string }> {
   const uniqueClaims = Array.from(
     new Map(params.claims.map((c) => [c.id, c])).values()
-  ).filter((c) => c.id && VALIDATION_LIMITS.ID_REGEX.test(c.id));
+  ).filter(
+    (c) =>
+      c.id &&
+      VALIDATION_LIMITS.ID_REGEX.test(c.id) &&
+      !c.sentToStatement &&
+      !c.forwardedToPayment &&
+      !c.isObjected &&
+      c.status !== 'settled' &&
+      c.status !== 'rejected'
+  );
 
   if (uniqueClaims.length === 0) {
     return { count: 0, sentAtIso: new Date().toISOString() };
@@ -1674,6 +1719,7 @@ export async function forwardClaimsToPayment(params: {
     (c) =>
       c.id &&
       VALIDATION_LIMITS.ID_REGEX.test(c.id) &&
+      !c.forwardedToPayment &&
       c.status !== 'rejected' &&
       c.status !== 'settled'
   );

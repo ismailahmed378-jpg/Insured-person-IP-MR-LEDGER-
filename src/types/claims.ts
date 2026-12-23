@@ -6,7 +6,7 @@ export const OFFICE_INFO = {
   title: 'ADMINISTRATIVE INSURANCE MEDICAL OFFICE',
   dispensary: 'ESI DISPENSARY BELAWADI, MYSURU.',
   address: 'HUNSUR MAIN ROAD, SRS HOOTAGALLI, MYSURU-570018.',
-  logoPath: '/assets/aistudio/dept_photo1755753839_5a1d5d94.jpg',
+  logoPath: '/assets/esis-logo.png',
 } as const;
 
 export type StaffRole =
@@ -407,7 +407,7 @@ export interface ClaimAuditLog {
 
 export const STATUS_LABELS: Record<ClaimStatus, string> = {
   received: 'Bill Received',
-  under_review: 'Under Pharmacist Review',
+  under_review: 'Under Verifier Review',
   statement_ready: 'Statement Certified',
   settled: 'Settled',
   rejected: 'Rejected',
@@ -438,7 +438,7 @@ export function getClaimDisplayStatus(
     return STATUS_LABELS[claim.status];
   }
   if (claim.isObjected) {
-    return 'Objection — Returned to Bill Receive';
+    return 'Objection — Returned to BILL RECEIVE';
   }
   if (
     Boolean(claim.forwardedToPayment) ||

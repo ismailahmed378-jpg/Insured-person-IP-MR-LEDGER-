@@ -356,6 +356,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     setRouteNotice(null);
     setSavedBankNotice(null);
@@ -429,12 +430,30 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         : null;
     const sentToCasework = caseworkRoute !== 'none';
 
+    const duplicateMatch = existingClaims.find(
+      (c) =>
+        c.status !== 'rejected' &&
+        (c.insuredNumber || '').trim() === cleanIp &&
+        Math.abs((Number(c.claimedAmount) || 0) - parsedClaimAmount) < 0.01
+    );
+
     const ok = await confirmAction({
       tone: 'save',
-      title: 'Save Received Bill?',
-      message:
-        'Please verify the bill and bank details below before saving to the ledger.',
+      title: duplicateMatch
+        ? 'Possible Duplicate Bill — Save Anyway?'
+        : 'Save Received Bill?',
+      message: duplicateMatch
+        ? `A bill with IP ${cleanIp} and Rs. ${formatRs(parsedClaimAmount)} already exists (S.No ${duplicateMatch.serialNumber}, received ${duplicateMatch.receivedDate}). Confirm only if this is a new separate bill.`
+        : 'Please verify the bill and bank details below before saving to the ledger.',
       details: [
+        ...(duplicateMatch
+          ? [
+              {
+                label: 'Existing Bill',
+                value: `${duplicateMatch.serialNumber} (${duplicateMatch.receivedDate})`,
+              },
+            ]
+          : []),
         { label: 'IP Number', value: cleanIp },
         { label: 'IP Name', value: insuredFullName.trim() },
         { label: 'Claim Amount', value: `Rs. ${formatRs(parsedClaimAmount)}` },
@@ -451,7 +470,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
             ]
           : []),
       ],
-      confirmLabel: 'Confirm & Save Bill',
+      confirmLabel: duplicateMatch ? 'Save Separate Bill' : 'Confirm & Save Bill',
     });
     if (!ok) return;
 
@@ -543,13 +562,26 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   };
 
   const handleSendRowToCasework = async (c: ReimbursementClaim) => {
+    if (sendingCaseworkId) return;
+    const isAlreadyProgressed =
+      !c.isObjected &&
+      (Boolean(c.sentToVerify) ||
+        Boolean(c.sentToDcBill) ||
+        Boolean(c.sentToStatement) ||
+        Boolean(c.forwardedToPayment) ||
+        c.status === 'statement_ready' ||
+        c.status === 'settled' ||
+        c.status === 'rejected');
+    if (isAlreadyProgressed) return;
     const targetStaff =
       listCaseworkTarget !== 'queue'
         ? caseworkLogins.find((s) => s.uid === listCaseworkTarget) || null
         : null;
     const ok = await confirmAction({
       tone: 'forward',
-      title: 'Send Bill to Pharmacy Officer?',
+      title: c.isObjected
+        ? 'Re-send Bill to VERIFIER?'
+        : 'Send Bill to VERIFIER?',
       message: targetStaff
         ? `Confirm sending this bill to @${targetStaff.username}.`
         : 'Confirm sending this bill to the VERIFIER queue.',
@@ -1217,7 +1249,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
               aria-label="Target VERIFIER Login for Quick Forward"
               value={listCaseworkTarget}
               onChange={(e) => setListCaseworkTarget(e.target.value)}
-              className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
+              className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg max-w-full min-w-0"
             >
               <option value="queue">Target: VERIFIER</option>
               {caseworkLogins.map((staff) => (
@@ -1308,7 +1340,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                       <td className="py-2.5 px-3 text-right font-mono font-medium text-slate-900 whitespace-nowrap">
                         {formatRs(c.claimedAmount)}
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td className="py-2.5 px-3 min-w-[110px] leading-snug">
                         {c.pharmacistUsername ? (
                           <span className="text-[11px] font-mono text-sky-700">
                             @{c.pharmacistUsername}
@@ -1335,24 +1367,40 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="inline-flex items-center gap-1.5">
-                          {canSendCasework && (
-                            <button
-                              type="button"
-                              disabled={sendingCaseworkId === c.id}
-                              onClick={() => void handleSendRowToCasework(c)}
-                              title="Send received bill to VERIFIER"
-                              className="px-2 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded hover:bg-teal-100 inline-flex items-center gap-1 disabled:opacity-60"
-                            >
-                              <Send className="w-3 h-3" />
-                              <span>
-                                {sendingCaseworkId === c.id
-                                  ? 'Sending...'
-                                  : c.sentToCasework
-                                    ? 'Re-send VERIFIER'
-                                    : 'Send to VERIFIER'}
-                              </span>
-                            </button>
-                          )}
+                          {canSendCasework &&
+                            (c.isObjected ||
+                              (!c.sentToVerify &&
+                                !c.sentToDcBill &&
+                                !c.sentToStatement &&
+                                !c.forwardedToPayment &&
+                                c.status !== 'statement_ready' &&
+                                c.status !== 'settled' &&
+                                c.status !== 'rejected')) && (
+                              <button
+                                type="button"
+                                disabled={sendingCaseworkId === c.id}
+                                onClick={() => void handleSendRowToCasework(c)}
+                                title={
+                                  c.isObjected
+                                    ? 'Clear objection and re-send bill to VERIFIER'
+                                    : c.sentToCasework
+                                      ? 'Change routing or re-send before verification starts'
+                                      : 'Send received bill to VERIFIER'
+                                }
+                                className="px-2 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded hover:bg-teal-100 inline-flex items-center gap-1 disabled:opacity-60"
+                              >
+                                <Send className="w-3 h-3" />
+                                <span>
+                                  {sendingCaseworkId === c.id
+                                    ? 'Sending...'
+                                    : c.isObjected
+                                      ? 'Re-send VERIFIER'
+                                      : c.sentToCasework
+                                        ? 'Sent (Update)'
+                                        : 'Send to VERIFIER'}
+                                </span>
+                              </button>
+                            )}
 
                           {c.billType === 'Grievance Cell Bill' && (
                             <button

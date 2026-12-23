@@ -51,7 +51,7 @@ const GrievanceCellPrintSheet: React.FC<{
     options?: { className?: string; minWidth?: string }
   ) => (
     <span
-      className={`inline-block border-b border-dotted border-black px-1 text-[13.5px] leading-snug text-black min-h-[19px] align-bottom ${options?.className || 'flex-1'}`}
+      className={`inline-block border-b border-dotted border-black px-1 text-sm leading-snug text-black min-h-[19px] align-bottom ${options?.className || 'flex-1'}`}
       style={{
         minWidth: options?.minWidth || '72px',
         overflowWrap: 'anywhere',
@@ -77,34 +77,34 @@ const GrievanceCellPrintSheet: React.FC<{
       <div>
         {/* Exact Bilingual Official Header from PDF */}
         <header className="text-center text-black space-y-0.5">
-          <p className="text-[14px] font-medium leading-tight">
+          <p className="text-sm font-medium leading-tight">
             ಕರ್ನಾಟಕ ಸರ್ಕಾರ
           </p>
-          <p className="text-[13.5px] font-normal tracking-wide leading-tight">
+          <p className="text-sm font-normal tracking-wide leading-tight">
             GOVERNMENT OF KARNATAKA
           </p>
-          <p className="text-[14px] font-medium leading-tight pt-0.5">
+          <p className="text-sm font-medium leading-tight pt-0.5">
             ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರವರ ಕಾರ್ಯಾಲಯ,
           </p>
-          <p className="text-[13.5px] font-normal tracking-wide leading-tight">
+          <p className="text-sm font-normal tracking-wide leading-tight">
             OFFICE OF THE MEDICAL SUPERINTENDENT
           </p>
-          <p className="text-[14px] font-medium leading-tight pt-0.5">
+          <p className="text-sm font-medium leading-tight pt-0.5">
             ಕಾರ್ಮಿಕರ ರಾಜ್ಯ ವಿಮಾ ಆಸ್ಪತ್ರೆ, ಕೆ.ಆರ್.ಎಸ್.ರಸ್ತೆ, ಮೈಸೂರು-570 020.
           </p>
-          <p className="text-[13.5px] font-normal tracking-wide leading-tight">
+          <p className="text-sm font-normal tracking-wide leading-tight">
             E.S.I. HOSPITAL, K.R.S ROAD, MYSORE-570 020.
           </p>
         </header>
 
         {/* Contact Bar + Horizontal Line */}
-        <div className="mt-3 flex items-center justify-between text-[12.5px] border-b border-black pb-1">
+        <div className="mt-3 flex items-center justify-between text-xs border-b border-black pb-1">
           <span>Phone:0821-2512298</span>
           <span>Tele fax:0821-2512473</span>
         </div>
 
         {/* Reference No. & Date Row */}
-        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-4 text-[13px]">
+        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-4 text-xs">
           <div className="flex items-baseline flex-1 min-w-[240px]">
             <span className="whitespace-nowrap">No.ESIH/ERC/Gr.Cell/</span>
             {renderLine(data.refNumber, {
@@ -123,7 +123,7 @@ const GrievanceCellPrintSheet: React.FC<{
 
         {/* Proceedings Opening Sentence */}
         <div
-          className="mt-5 text-[13.5px] leading-[1.65]"
+          className="mt-5 text-sm leading-[1.65]"
           style={{ textIndent: '42px' }}
         >
           <span>Proceedings of the Grievance Committee Meeting held on…</span>
@@ -137,11 +137,11 @@ const GrievanceCellPrintSheet: React.FC<{
         </div>
 
         {/* Section 1: Particulars of Insured Person */}
-        <h3 className="mt-5 text-center text-[14.5px] font-normal underline underline-offset-4">
+        <h3 className="mt-5 text-center text-sm font-normal underline underline-offset-4">
           Particulars of Insured Person
         </h3>
 
-        <div className="mt-3.5 space-y-4 text-[13.5px]">
+        <div className="mt-3.5 space-y-4 text-sm">
           <div className="grid grid-cols-1 sm:grid-cols-[1.25fr_1fr] gap-x-6 gap-y-2.5 items-baseline">
             <div className="flex items-baseline min-w-0">
               <span className="whitespace-nowrap">ERC File No.ERC/</span>
@@ -232,11 +232,11 @@ const GrievanceCellPrintSheet: React.FC<{
         </div>
 
         {/* Section 2: CASE HISTORY */}
-        <h3 className="mt-7 text-center text-[14.5px] font-bold underline underline-offset-4 tracking-wide">
+        <h3 className="mt-7 text-center text-sm font-bold underline underline-offset-4 tracking-wide">
           CASE HISTORY
         </h3>
 
-        <div className="mt-4 space-y-3 text-[13.5px]">
+        <div className="mt-4 space-y-3 text-sm">
           {(
             [
               {
@@ -271,7 +271,7 @@ const GrievanceCellPrintSheet: React.FC<{
             <span className="pt-0.5">5. Diagnosis</span>
             <span className="pt-0.5">:</span>
             <div
-              className="min-h-[54px] text-[13.5px] leading-[1.6] whitespace-pre-wrap border-b border-dotted border-black px-1 pb-1"
+              className="min-h-[54px] text-sm leading-[1.6] whitespace-pre-wrap border-b border-dotted border-black px-1 pb-1"
               style={{ overflowWrap: 'anywhere' }}
             >
               {data.diagnosis || '\u00A0'}
@@ -291,11 +291,11 @@ const GrievanceCellPrintSheet: React.FC<{
         </div>
 
         {/* Section 3: DECISION OF THE GRIEVANCE CELL COMMITTEE */}
-        <h3 className="mt-7 text-center text-[14.5px] font-normal underline underline-offset-4 tracking-wide">
+        <h3 className="mt-7 text-center text-sm font-normal underline underline-offset-4 tracking-wide">
           DECISION OF THE GRIEVANCE CELL COMMITTEE
         </h3>
 
-        <div className="mt-4 text-[13.5px] leading-[1.65]">
+        <div className="mt-4 text-sm leading-[1.65]">
           <div className="flex items-start gap-3">
             <span className="shrink-0">1.</span>
             <div className="flex-1">
@@ -335,7 +335,7 @@ const GrievanceCellPrintSheet: React.FC<{
 
               <div className="mt-3">
                 <div
-                  className="min-h-[82px] text-[13.5px] leading-[1.85] whitespace-pre-wrap"
+                  className="min-h-[82px] text-sm leading-[1.85] whitespace-pre-wrap"
                   style={{
                     overflowWrap: 'anywhere',
                     backgroundImage: data.decisionReason
@@ -352,7 +352,7 @@ const GrievanceCellPrintSheet: React.FC<{
       </div>
 
       {/* Exact 3-Column Signature Block from PDF */}
-      <footer className="mt-16 pt-4 grid grid-cols-3 gap-4 text-center text-[13.5px] leading-[1.35]">
+      <footer className="mt-16 pt-4 grid grid-cols-3 gap-4 text-center text-sm leading-[1.35]">
         <div>
           <p className="font-normal">Chairman</p>
           <p className="mt-1.5">Med.Supdt.</p>
@@ -659,7 +659,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                     <div>
                       <label className={labelClass}>
                         Reference No. (ESIH/ERC/Gr.Cell/){' '}
-                        <span className="text-[10px] font-normal text-teal-700">
+                        <span className="text-[11px] font-normal text-teal-700">
                           (Auto)
                         </span>
                       </label>
