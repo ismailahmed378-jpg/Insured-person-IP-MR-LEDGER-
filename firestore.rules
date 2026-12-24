@@ -181,7 +181,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'ipKey', 'insuredNumber', 'insuredName', 'mobileNumber',
-          'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode',
+          'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode', 'accountHolderName',
           'createdByUid', 'updatedByUid', 'createdByUsername', 'updatedByUsername',
           'createdAt', 'updatedAt'
         ]) &&
@@ -196,6 +196,7 @@ service cloud.firestore {
         data.ifscCode is string && data.ifscCode.size() >= 4 && data.ifscCode.size() <= 20 &&
         data.ifscCode.matches('^[A-Z0-9]+$') &&
         (!('micrCode' in data) || (data.micrCode is string && data.micrCode.size() <= 15 && data.micrCode.matches('^[0-9]*$'))) &&
+        (!('accountHolderName' in data) || (data.accountHolderName is string && data.accountHolderName.size() <= 120 && data.accountHolderName.matches("^[A-Za-z0-9 .,&'()/-]*$"))) &&
         isValidId(data.createdByUid) &&
         isValidId(data.updatedByUid) &&
         data.createdByUsername is string && data.createdByUsername.size() >= 2 && data.createdByUsername.size() <= 40 &&
@@ -234,7 +235,7 @@ service cloud.firestore {
           'serialNumber', 'serialSeq', 'financialYear', 'receivedDate', 'receivedDateIso',
           'insuredFullName', 'insuredNumber', 'ipKey', 'mobileNumber',
           'billNumber', 'patientRelation', 'billType', 'grievanceFormJson', 'providerFacility', 'diagnosisOrNotes', 'attachmentsChecklist',
-          'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode',
+          'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode', 'accountHolderName',
           'claimedAmount', 'approvedAmount', 'disallowedAmount', 'currency', 'lineItemCount',
           'status', 'receivedByUid', 'receivedByUsername', 'receivedByName',
           'sentToCasework', 'assignedCaseworkUid', 'assignedCaseworkUsername', 'assignedCaseworkName', 'sentToCaseworkAtIso',
@@ -323,6 +324,7 @@ service cloud.firestore {
         data.branchName is string && data.branchName.size() <= 100 &&
         data.ifscCode is string && data.ifscCode.size() <= 20 &&
         (!('micrCode' in data) || data.micrCode == null || (data.micrCode is string && data.micrCode.size() <= 15 && data.micrCode.matches('^[0-9]*$'))) &&
+        (!('accountHolderName' in data) || data.accountHolderName == null || (data.accountHolderName is string && data.accountHolderName.size() <= 120 && data.accountHolderName.matches("^[A-Za-z0-9 .,&'()/-]*$"))) &&
         data.claimedAmount is number && data.claimedAmount >= 0 && data.claimedAmount <= 10000000 &&
         data.approvedAmount is number && data.approvedAmount >= 0 && data.approvedAmount <= 10000000 &&
         data.disallowedAmount is number && data.disallowedAmount >= 0 && data.disallowedAmount <= 10000000 &&
@@ -683,7 +685,7 @@ service cloud.firestore {
         (isAdmin() || isActiveStaff()) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'insuredName', 'mobileNumber', 'accountNumber', 'bankName',
-          'branchName', 'ifscCode', 'micrCode', 'updatedByUid', 'updatedByUsername', 'updatedAt'
+          'branchName', 'ifscCode', 'micrCode', 'accountHolderName', 'updatedByUid', 'updatedByUsername', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(ipKey);
     }
@@ -736,7 +738,7 @@ service cloud.firestore {
                   'insuredFullName', 'insuredNumber', 'ipKey', 'mobileNumber',
                   'billNumber', 'patientRelation', 'billType', 'grievanceFormJson', 'providerFacility', 'diagnosisOrNotes',
                   'attachmentsChecklist', 'accountNumber', 'bankName',
-                  'branchName', 'ifscCode', 'micrCode', 'claimedAmount', 'currency',
+                  'branchName', 'ifscCode', 'micrCode', 'accountHolderName', 'claimedAmount', 'currency',
                   'lineItemCount', 'sentToCasework', 'assignedCaseworkUid',
                   'assignedCaseworkUsername', 'assignedCaseworkName', 'sentToCaseworkAtIso',
                   'isObjected', 'objectionResolvedAtIso',
@@ -793,7 +795,7 @@ service cloud.firestore {
                   'sentToStatement', 'sentToStatementAtIso', 'sentToStatementByUid', 'sentToStatementByUsername',
                   'forwardedToPayment', 'forwardedToPaymentAtIso', 'forwardedToPaymentByUid', 'forwardedToPaymentByUsername',
                   'isObjected', 'objectionResolvedAtIso',
-                  'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode',
+                  'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode', 'accountHolderName',
                   'pharmacistUid', 'pharmacistUsername', 'pharmacistName', 'pharmacistLicense',
                   'pharmacistStatement', 'formularyCompliance', 'recommendation',
                   'isCertified', 'certifiedAtIso', 'updatedAt'

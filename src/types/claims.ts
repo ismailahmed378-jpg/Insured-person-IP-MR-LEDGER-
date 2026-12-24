@@ -263,6 +263,8 @@ export const VALIDATION_LIMITS = {
   IFSC_MAX: 20,
   MICR_REGEX: /^[0-9]*$/,
   MICR_MAX: 15,
+  ACCOUNT_HOLDER_MAX: 120,
+  ENGLISH_BANK_TEXT_REGEX: /^[A-Za-z0-9 .,&'()/-]*$/,
   STATEMENT_MAX: 4000,
   MEDICATION_MIN: 1,
   MEDICATION_MAX: 140,
@@ -297,6 +299,7 @@ export interface IpBankAccount {
   branchName: string;
   ifscCode: string;
   micrCode?: string;
+  accountHolderName?: string;
   createdByUid: string;
   updatedByUid: string;
   createdByUsername: string;
@@ -328,6 +331,7 @@ export interface ReimbursementClaim {
   branchName: string;
   ifscCode: string;
   micrCode?: string;
+  accountHolderName?: string;
   claimedAmount: number;
   approvedAmount: number;
   disallowedAmount: number;
@@ -804,6 +808,36 @@ export interface GrievanceCellFormData {
   approxAmountClaimed: string;
   decision: '' | 'allow' | 'reject';
   decisionReason: string;
+  // ESI Hospital, Mysore approval tracking (stored inside grievanceFormJson)
+  sentToApprovalDate?: string;
+  hospitalApprovalStatus?: '' | 'approved' | 'objection';
+  hospitalApprovalDate?: string;
+  hospitalApprovalRemarks?: string;
+}
+
+export const GRIEVANCE_HOSPITAL_LABELS = {
+  sectionTitle: 'ESI Hospital, Mysore — Approval Tracking',
+  sentDateLabel: 'Sent to ESI Hospital, Mysore for Approval (Date)',
+  statusLabel: 'ESI Hospital, Mysore Status',
+  pendingOption: 'Pending — Awaiting Decision',
+  approvedOption: 'Approved by ESI Hospital, Mysore',
+  objectionOption: 'Objection from ESI Hospital, Mysore',
+  approvedDateLabel: 'Approved by ESI Hospital, Mysore (Date)',
+  objectionDateLabel: 'Objection from ESI Hospital, Mysore (Date)',
+  defaultDateLabel: 'Approval / Objection Date (Manual)',
+  remarksLabel: 'Remarks (Optional)',
+  objectionRemarksLabel: 'Objection Reason / Remarks (Optional)',
+} as const;
+
+export function isGrievanceApprovedForVerifier(
+  data?: GrievanceCellFormData | null
+): boolean {
+  if (!data) return false;
+  return (
+    Boolean((data.sentToApprovalDate || '').trim()) &&
+    data.hospitalApprovalStatus === 'approved' &&
+    Boolean((data.hospitalApprovalDate || '').trim())
+  );
 }
 
 export function createDefaultGrievanceFormData(prefill?: {
@@ -839,6 +873,10 @@ export function createDefaultGrievanceFormData(prefill?: {
     approxAmountClaimed: prefill?.approxAmountClaimed || '',
     decision: '',
     decisionReason: '',
+    sentToApprovalDate: '',
+    hospitalApprovalStatus: '',
+    hospitalApprovalDate: '',
+    hospitalApprovalRemarks: '',
   };
 }
 
@@ -879,6 +917,14 @@ export function parseGrievanceFormJson(
           ? parsed.decision
           : '',
       decisionReason: str(parsed.decisionReason, 1500),
+      sentToApprovalDate: str(parsed.sentToApprovalDate, 40),
+      hospitalApprovalStatus:
+        parsed.hospitalApprovalStatus === 'approved' ||
+        parsed.hospitalApprovalStatus === 'objection'
+          ? parsed.hospitalApprovalStatus
+          : '',
+      hospitalApprovalDate: str(parsed.hospitalApprovalDate, 40),
+      hospitalApprovalRemarks: str(parsed.hospitalApprovalRemarks, 600),
     };
   } catch {
     return null;

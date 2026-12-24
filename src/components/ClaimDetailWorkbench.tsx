@@ -373,6 +373,8 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
   }
 
   const linkedBank = bankMap[claim.ipKey];
+  const displayAccountHolder =
+    linkedBank?.accountHolderName || claim.accountHolderName || '';
   const displayAccount = linkedBank?.accountNumber || claim.accountNumber;
   const displayBankName = linkedBank?.bankName || claim.bankName;
   const displayBranch = linkedBank?.branchName || claim.branchName;
@@ -613,7 +615,15 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
 
         {/* Bank Details Strip */}
         <div className="mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-5 text-xs flex-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-xs flex-1">
+            <div>
+              <span className="block text-slate-500">
+                Name as per Bank Account
+              </span>
+              <span className="font-medium text-slate-900">
+                {displayAccountHolder || 'Not entered'}
+              </span>
+            </div>
             <div>
               <span className="block text-slate-500">Account Number</span>
               <span className="font-mono font-medium text-slate-900">

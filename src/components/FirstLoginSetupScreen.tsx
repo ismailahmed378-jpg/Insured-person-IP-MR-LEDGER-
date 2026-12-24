@@ -87,7 +87,7 @@ export const FirstLoginSetupScreen: React.FC<FirstLoginSetupScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-3 sm:p-6 overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-slate-50 flex items-center justify-center p-3 sm:p-6 overflow-x-hidden">
       <div className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
         <div className="h-1.5 bg-teal-700" aria-hidden="true" />
         <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-slate-200 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">

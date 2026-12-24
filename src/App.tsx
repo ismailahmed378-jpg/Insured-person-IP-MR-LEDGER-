@@ -316,7 +316,7 @@ function WorkspaceApp() {
   const { uiLang } = useNudi();
   const { setActiveRole } = useTheme();
   const { isLocked, secureSignOut } = useSecurity();
-  const labels = UI_LABELS[uiLang === 'kn' ? 'kn' : 'en'];
+  const labels = UI_LABELS[uiLang];
   const NAV_LABELS: Record<NavTab, string> = {
     queue: labels.navQueue,
     casework: labels.navCaseWork,
@@ -701,7 +701,12 @@ function WorkspaceApp() {
   const effectiveTab: NavTab = allowedTabs.includes(activeTab)
     ? activeTab
     : getDefaultTabForProfile(profile);
-  const myProfileLabel = uiLang === 'kn' ? 'ನನ್ನ ಪ್ರೊಫೈಲ್' : 'MY PROFILE';
+  const myProfileLabel =
+    uiLang === 'kn'
+      ? 'ನನ್ನ ಪ್ರೊಫೈಲ್'
+      : uiLang === 'both'
+        ? 'MY PROFILE · ನನ್ನ ಪ್ರೊಫೈಲ್'
+        : 'MY PROFILE';
 
   const navLabelForTab = (tab: NavTab): string => {
     if (tab === 'team' && !isAdminProfile) {
@@ -767,13 +772,13 @@ function WorkspaceApp() {
     label: string;
     icon: React.ReactNode;
   }> = [
-    { id: 'intake', label: 'BILL RECEIVE', icon: <FilePlus2 className="w-[18px] h-[18px]" /> },
-    { id: 'casework', label: 'VERIFIER', icon: <ClipboardCheck className="w-[18px] h-[18px]" /> },
-    { id: 'payment', label: 'PAYMENT', icon: <Banknote className="w-[18px] h-[18px]" /> },
-    { id: 'reports', label: 'MIS REPORT', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
-    { id: 'bank', label: 'BANK', icon: <Landmark className="w-[18px] h-[18px]" /> },
-    { id: 'team', label: isAdminProfile ? 'ROLES' : 'PROFILE', icon: <Users className="w-[18px] h-[18px]" /> },
-    { id: 'queue', label: 'DASHBOARD', icon: <ClipboardList className="w-[18px] h-[18px]" /> },
+    { id: 'intake', label: uiLang === 'kn' ? 'ಸ್ವೀಕಾರ' : 'BILL RECEIVE', icon: <FilePlus2 className="w-[18px] h-[18px]" /> },
+    { id: 'casework', label: uiLang === 'kn' ? 'ಪರಿಶೀಲನೆ' : 'VERIFIER', icon: <ClipboardCheck className="w-[18px] h-[18px]" /> },
+    { id: 'payment', label: uiLang === 'kn' ? 'ಪಾವತಿ' : 'PAYMENT', icon: <Banknote className="w-[18px] h-[18px]" /> },
+    { id: 'reports', label: uiLang === 'kn' ? 'ವರದಿ' : 'MIS REPORT', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
+    { id: 'bank', label: uiLang === 'kn' ? 'ಬ್ಯಾಂಕ್' : 'BANK', icon: <Landmark className="w-[18px] h-[18px]" /> },
+    { id: 'team', label: uiLang === 'kn' ? (isAdminProfile ? 'ಪಾತ್ರಗಳು' : 'ಪ್ರೊಫೈಲ್') : (isAdminProfile ? 'ROLES' : 'PROFILE'), icon: <Users className="w-[18px] h-[18px]" /> },
+    { id: 'queue', label: uiLang === 'kn' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'DASHBOARD', icon: <ClipboardList className="w-[18px] h-[18px]" /> },
   ];
   const mobileNavItems = mobileCandidates
     .filter((item) => allowedTabs.includes(item.id))
@@ -783,7 +788,7 @@ function WorkspaceApp() {
     <>
       <div
         aria-hidden={isLocked ? true : undefined}
-        className={`min-h-screen app-canvas-bg flex ${
+        className={`min-h-[100dvh] app-canvas-bg flex ${
           isLocked ? 'pointer-events-none select-none print:hidden' : ''
         }`}
       >
@@ -921,7 +926,7 @@ function WorkspaceApp() {
                     ? 'Pharmacist Statement'
                     : navLabelForTab(effectiveTab)}
                 </span>
-                <span className="block text-[10px] font-semibold text-teal-700 truncate leading-tight">
+                <span className="block text-[11px] font-semibold text-teal-700 truncate leading-tight">
                   {formatStaffRoles(profile)}
                 </span>
               </div>
@@ -1186,7 +1191,7 @@ function WorkspaceApp() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => navigateTo(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 min-h-[50px] py-1.5 px-1 rounded-xl text-[10px] sm:text-[11px] tracking-tight transition-colors min-w-0 ${
+                className={`flex flex-col items-center justify-center gap-1 min-h-[50px] py-1.5 px-1 rounded-xl text-[11px] tracking-tight transition-colors min-w-0 ${
                   active
                     ? 'text-[#0F3D5E] bg-[#0F3D5E]/8 font-semibold'
                     : 'text-slate-500 font-medium hover:text-slate-800 active:bg-slate-100'

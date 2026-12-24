@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Calendar,
   Check,
   FileText,
   Landmark,
@@ -28,11 +29,14 @@ import {
   BillType,
   computeNextGrievanceRefNumber,
   createDefaultGrievanceFormData,
+  formatCompactDateToSlash,
   formatIsoTimestampDdMmYyyy,
   formatRs,
   formatSerialWithShortFy,
+  GRIEVANCE_HOSPITAL_LABELS,
   GrievanceCellFormData,
   IpBankAccount,
+  isGrievanceApprovedForVerifier,
   isReviewerRole,
   normalizeIpKey,
   parseGrievanceFormJson,
@@ -46,9 +50,15 @@ import {
   toSlashDate,
   VALIDATION_LIMITS,
 } from '../types/claims';
+import {
+  isValidIfsc,
+  isValidMicr9,
+  sanitizeEnglishBankText,
+} from '../utils/ledgerStore';
 import { UI_LABELS } from '../utils/nudiKannada';
 import { AcknowledgementModal, QrLinkSettingsModal } from './AcknowledgementModal';
 import { GrievanceCellFormModal } from './GrievanceCellFormModal';
+import { GrievanceHospitalApprovalModal } from './GrievanceHospitalApprovalModal';
 import { NudiInput } from './NudiInput';
 import { OfficeLetterhead } from './OfficeLetterhead';
 import { ReceivedPersonsPrintModal } from './ReceivedPersonsPrintModal';
@@ -76,7 +86,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
 }) => {
   const confirmAction = useConfirm();
   const { uiLang, nudiEnabled } = useNudi();
-  const labels = UI_LABELS[uiLang === 'kn' ? 'kn' : 'en'];
+  const labels = UI_LABELS[uiLang];
 
   const { todayDdMmYyyy: autoDate, currentFyLong: autoFy, currentFyShort: autoFyShort } =
     useLiveCalendar();
@@ -111,6 +121,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const [claimedAmountStr, setClaimedAmountStr] = useState('');
 
   // Mandatory Bank Details (auto-linked if IP exists, otherwise required inline entry)
+  const [accountHolderName, setAccountHolderName] = useState('');
+  const [bankLangWarning, setBankLangWarning] = useState<string | null>(null);
   const [accountNumber, setAccountNumber] = useState('');
   const [bankName, setBankName] = useState('');
   const [branchName, setBranchName] = useState('');
@@ -121,6 +133,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const [savedBankNotice, setSavedBankNotice] = useState<{
     ipNumber: string;
     ipName: string;
+    accountHolderName: string;
     accountNumber: string;
     bankName: string;
     ifscCode: string;
@@ -175,6 +188,12 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const [activeRowGrievanceClaim, setActiveRowGrievanceClaim] =
     useState<ReimbursementClaim | null>(null);
   const [savingRowGrievance, setSavingRowGrievance] = useState(false);
+  const [activeRowApprovalClaim, setActiveRowApprovalClaim] =
+    useState<ReimbursementClaim | null>(null);
+  const [activeRowApprovalNotice, setActiveRowApprovalNotice] = useState<
+    string | null
+  >(null);
+  const [savingRowApproval, setSavingRowApproval] = useState(false);
 
   const nextGrievanceRefNo = useMemo(
     () => computeNextGrievanceRefNumber(existingClaims, autoFyShort),
@@ -272,6 +291,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         setMobileNumber(found.mobileNumber.replace(/\D/g, '').slice(0, 10));
       }
       setEditingBank(false);
+      setAccountHolderName((found.accountHolderName || '').toUpperCase());
       setAccountNumber(found.accountNumber || '');
       setBankName((found.bankName || '').toUpperCase());
       setBranchName((found.branchName || '').toUpperCase());
@@ -280,6 +300,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setAutoFilledIpKey(key);
     } else if (autoFilledIpKey && autoFilledIpKey !== key) {
       setEditingBank(false);
+      setAccountHolderName('');
       setAccountNumber('');
       setBankName('');
       setBranchName('');
@@ -288,6 +309,35 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setAutoFilledIpKey(null);
     }
   };
+
+  const handleBankEnglishChange = (
+    setter: React.Dispatch<React.SetStateAction<string>>,
+    raw: string,
+    maxLen: number
+  ) => {
+    const { value, strippedNonEnglish } = sanitizeEnglishBankText(raw, maxLen);
+    if (strippedNonEnglish) {
+      setBankLangWarning(
+        'English letters only — Kannada characters are not supported in bank details.'
+      );
+    } else if (bankLangWarning) {
+      setBankLangWarning(null);
+    }
+    setter(value);
+  };
+
+  const duplicateAccountOwner = useMemo(() => {
+    const cleanAcc = accountNumber.replace(/\s+/g, '').trim();
+    if (cleanAcc.length < VALIDATION_LIMITS.ACCOUNT_MIN) return null;
+    const myKey = insuredNumber.trim() ? normalizeIpKey(insuredNumber.trim()) : '';
+    return (
+      Object.values(bankMap).find(
+        (b) =>
+          b.ipKey !== myKey &&
+          (b.accountNumber || '').replace(/\s+/g, '').trim() === cleanAcc
+      ) || null
+    );
+  }, [accountNumber, bankMap, insuredNumber]);
 
   const handleMobileChange = (val: string) => {
     const digits = val.replace(/\D/g, '').slice(0, 10);
@@ -341,20 +391,74 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   };
 
   const handleBillTypeChange = (nextType: BillType) => {
+    const prevType = billType;
     setBillType(nextType);
     if (nextType === 'Grievance Cell Bill') {
       const nextDraft = buildPrefilledGrievanceForm(grievanceFormData);
       setGrievanceFormData(nextDraft);
+      setCaseworkRoute('none');
       setGrievanceModalMode('edit');
       setShowGrievanceModal(true);
+    } else if (prevType === 'Grievance Cell Bill' && caseworkRoute === 'none') {
+      setCaseworkRoute('queue');
     }
   };
+
+  const updateInlineGrievanceApproval = (
+    patch: Partial<
+      Pick<
+        GrievanceCellFormData,
+        | 'sentToApprovalDate'
+        | 'hospitalApprovalStatus'
+        | 'hospitalApprovalDate'
+        | 'hospitalApprovalRemarks'
+      >
+    >
+  ) => {
+    setGrievanceFormData((prev) => ({
+      ...buildPrefilledGrievanceForm(prev),
+      ...patch,
+    }));
+  };
+
+  const buildRowGrievanceBase = (
+    c: ReimbursementClaim
+  ): GrievanceCellFormData =>
+    parseGrievanceFormJson(c.grievanceFormJson) ||
+    createDefaultGrievanceFormData({
+      ipName: c.insuredFullName,
+      ipCardNo: c.insuredNumber,
+      relationship: c.patientRelation || 'Self',
+      approxAmountClaimed: String(c.claimedAmount || ''),
+      dateOfRegistration: toSlashDate(c.receivedDate, c.receivedDateIso),
+      dated: toSlashDate(c.receivedDate, c.receivedDateIso),
+    });
 
   const handleSaveRowGrievanceForm = async (data: GrievanceCellFormData) => {
     if (!activeRowGrievanceClaim) return;
     setSavingRowGrievance(true);
     try {
-      const serialized = serializeGrievanceForm(data);
+      const existingParsed = parseGrievanceFormJson(
+        activeRowGrievanceClaim.grievanceFormJson
+      );
+      const merged: GrievanceCellFormData = {
+        ...data,
+        sentToApprovalDate:
+          data.sentToApprovalDate ?? existingParsed?.sentToApprovalDate ?? '',
+        hospitalApprovalStatus:
+          data.hospitalApprovalStatus ??
+          existingParsed?.hospitalApprovalStatus ??
+          '',
+        hospitalApprovalDate:
+          data.hospitalApprovalDate ??
+          existingParsed?.hospitalApprovalDate ??
+          '',
+        hospitalApprovalRemarks:
+          data.hospitalApprovalRemarks ??
+          existingParsed?.hospitalApprovalRemarks ??
+          '',
+      };
+      const serialized = serializeGrievanceForm(merged);
       await updateClaimGrievanceForm({
         claim: activeRowGrievanceClaim,
         grievanceFormJson: serialized,
@@ -369,6 +473,69 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       onClaimDeleted();
     } finally {
       setSavingRowGrievance(false);
+    }
+  };
+
+  const handleSaveRowHospitalApproval = async (
+    updated: GrievanceCellFormData,
+    alsoSendToVerifier: boolean
+  ) => {
+    if (!activeRowApprovalClaim) return;
+    const claim = activeRowApprovalClaim;
+    setSavingRowApproval(true);
+    try {
+      const serialized = serializeGrievanceForm(updated);
+      await updateClaimGrievanceForm({
+        claim,
+        grievanceFormJson: serialized,
+        actor,
+      });
+
+      if (alsoSendToVerifier) {
+        const targetStaff =
+          listCaseworkTarget !== 'queue'
+            ? caseworkLogins.find((s) => s.uid === listCaseworkTarget) || null
+            : null;
+        await sendClaimToCasework({
+          claim: { ...claim, grievanceFormJson: serialized },
+          actor,
+          targetCasework: targetStaff
+            ? {
+                uid: targetStaff.uid,
+                username: targetStaff.username,
+                displayName: targetStaff.displayName,
+              }
+            : null,
+        });
+        setJustSentIds((prev) => {
+          const next = new Set(prev);
+          next.add(claim.id);
+          return next;
+        });
+        setRouteNotice(
+          targetStaff
+            ? `Approved by ESI Hospital, Mysore. Bill ${claim.serialNumber} sent to VERIFIER login @${targetStaff.username}.`
+            : `Approved by ESI Hospital, Mysore. Bill ${claim.serialNumber} sent to VERIFIER.`
+        );
+      } else {
+        const statusSummary =
+          updated.hospitalApprovalStatus === 'approved'
+            ? `Approved by ESI Hospital, Mysore (${updated.hospitalApprovalDate})`
+            : updated.hospitalApprovalStatus === 'objection'
+              ? `Objection from ESI Hospital, Mysore (${updated.hospitalApprovalDate})`
+              : updated.sentToApprovalDate
+                ? `Sent to ESI Hospital, Mysore for Approval (${updated.sentToApprovalDate})`
+                : 'Updated';
+        setRouteNotice(
+          `Bill ${claim.serialNumber}: ${statusSummary}.`
+        );
+      }
+
+      setActiveRowApprovalClaim(null);
+      setActiveRowApprovalNotice(null);
+      onClaimDeleted();
+    } finally {
+      setSavingRowApproval(false);
     }
   };
 
@@ -400,15 +567,29 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     }
 
     const useMatched = Boolean(matchedBank) && !editingBank;
+    const effectiveAccountHolder = (
+      useMatched
+        ? matchedBank!.accountHolderName || ''
+        : accountHolderName
+    )
+      .replace(/[^A-Za-z0-9 .,&'()/-]/g, '')
+      .trim()
+      .toUpperCase();
     const effectiveAccount = (
       useMatched ? matchedBank!.accountNumber : accountNumber
     ).trim();
     const effectiveBankName = (
       useMatched ? matchedBank!.bankName : bankName
-    ).trim();
+    )
+      .replace(/[^A-Za-z0-9 .,&'()/-]/g, '')
+      .trim()
+      .toUpperCase();
     const effectiveBranchName = (
       useMatched ? matchedBank!.branchName : branchName
-    ).trim();
+    )
+      .replace(/[^A-Za-z0-9 .,&'()/-]/g, '')
+      .trim()
+      .toUpperCase();
     const effectiveIfsc = (useMatched ? matchedBank!.ifscCode : ifscCode)
       .trim()
       .toUpperCase()
@@ -417,6 +598,14 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       .trim()
       .replace(/\D/g, '');
 
+    if (effectiveAccountHolder.length < 2) {
+      setError(
+        useMatched
+          ? 'Please click "Edit Bank Details" and enter the "Name as per Bank Account" in English (Kannada not supported) before saving.'
+          : 'Please enter the "Name as per Bank Account" in English (Kannada not supported) before saving.'
+      );
+      return;
+    }
     if (effectiveAccount.length < VALIDATION_LIMITS.ACCOUNT_MIN) {
       setError(
         'Bank details are mandatory: please enter a valid Account Number before saving.'
@@ -425,13 +614,13 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     }
     if (effectiveBankName.length < VALIDATION_LIMITS.BANK_NAME_MIN) {
       setError(
-        'Bank details are mandatory: please enter the Bank Name before saving.'
+        'Bank details are mandatory: please enter the Bank Name in English before saving.'
       );
       return;
     }
     if (effectiveBranchName.length < VALIDATION_LIMITS.BRANCH_NAME_MIN) {
       setError(
-        'Bank details are mandatory: please enter the Branch Name before saving.'
+        'Bank details are mandatory: please enter the Branch Name in English before saving.'
       );
       return;
     }
@@ -447,6 +636,59 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         ? caseworkLogins.find((s) => s.uid === caseworkRoute) || null
         : null;
     const sentToCasework = caseworkRoute !== 'none';
+
+    const preparedGrievanceData: GrievanceCellFormData | null =
+      billType === 'Grievance Cell Bill'
+        ? (() => {
+            const base = buildPrefilledGrievanceForm(grievanceFormData);
+            const sentDate = formatCompactDateToSlash(
+              (base.sentToApprovalDate || '').trim()
+            );
+            const status: '' | 'approved' | 'objection' =
+              base.hospitalApprovalStatus === 'approved' ||
+              base.hospitalApprovalStatus === 'objection'
+                ? base.hospitalApprovalStatus
+                : '';
+            const decisionDate =
+              status === ''
+                ? ''
+                : formatCompactDateToSlash(
+                    (base.hospitalApprovalDate || '').trim()
+                  );
+            return {
+              ...base,
+              sentToApprovalDate: sentDate,
+              hospitalApprovalStatus: status,
+              hospitalApprovalDate: decisionDate,
+              hospitalApprovalRemarks: (
+                base.hospitalApprovalRemarks || ''
+              ).trim(),
+            };
+          })()
+        : null;
+
+    if (preparedGrievanceData) {
+      if (
+        preparedGrievanceData.hospitalApprovalStatus !== '' &&
+        !preparedGrievanceData.hospitalApprovalDate
+      ) {
+        setError(
+          preparedGrievanceData.hospitalApprovalStatus === 'approved'
+            ? 'Please enter the manual date for "Approved by ESI Hospital, Mysore".'
+            : 'Please enter the manual date for "Objection from ESI Hospital, Mysore".'
+        );
+        return;
+      }
+      if (
+        sentToCasework &&
+        !isGrievanceApprovedForVerifier(preparedGrievanceData)
+      ) {
+        setError(
+          'Grievance Cell bills can only be sent to VERIFIER after entering the Sent to Approval date, selecting "Approved by ESI Hospital, Mysore", and entering the Approved date. Choose "Hold in Bill Receive" to save first.'
+        );
+        return;
+      }
+    }
 
     const duplicateMatch = existingClaims.find(
       (c) =>
@@ -475,6 +717,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         { label: 'IP Number', value: cleanIp },
         { label: 'IP Name', value: insuredFullName.trim() },
         { label: 'Claim Amount', value: `Rs. ${formatRs(parsedClaimAmount)}` },
+        { label: 'Bank Account Name', value: effectiveAccountHolder },
         { label: 'Account No.', value: effectiveAccount },
         { label: 'IFSC', value: effectiveIfsc },
         ...(sentToCasework
@@ -501,6 +744,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           insuredFullName: cleanName,
           insuredNumber: cleanIp,
           mobileNumber: cleanMobile,
+          accountHolderName: effectiveAccountHolder,
           accountNumber: effectiveAccount,
           bankName: effectiveBankName,
           branchName: effectiveBranchName,
@@ -519,12 +763,9 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
               patientRelation,
               billType,
               claimedAmount: parsedClaimAmount,
-              grievanceFormJson:
-                billType === 'Grievance Cell Bill'
-                  ? serializeGrievanceForm(
-                      grievanceFormData || buildPrefilledGrievanceForm()
-                    )
-                  : undefined,
+              grievanceFormJson: preparedGrievanceData
+                ? serializeGrievanceForm(preparedGrievanceData)
+                : undefined,
             },
           ],
         },
@@ -536,6 +777,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setSavedBankNotice({
         ipNumber: cleanIp,
         ipName: cleanName,
+        accountHolderName: effectiveAccountHolder,
         accountNumber: effectiveAccount,
         bankName: effectiveBankName,
         ifscCode: effectiveIfsc,
@@ -548,6 +790,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setPatientRelations(['Self']);
       setBillType('Medicine');
       setClaimedAmountStr('');
+      setAccountHolderName('');
+      setBankLangWarning(null);
       setAccountNumber('');
       setBankName('');
       setBranchName('');
@@ -557,6 +801,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setAutoFilledIpKey(null);
       setGrievanceFormData(null);
       setShowGrievanceModal(false);
+      setCaseworkRoute('queue');
       if (receipts[0]) {
         onClaimCreated(receipts[0].id);
       }
@@ -591,6 +836,20 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         c.status === 'settled' ||
         c.status === 'rejected');
     if (isAlreadyProgressed) return;
+
+    if (c.billType === 'Grievance Cell Bill') {
+      const gData = buildRowGrievanceBase(c);
+      if (!isGrievanceApprovedForVerifier(gData)) {
+        setActiveRowApprovalNotice(
+          gData.hospitalApprovalStatus === 'objection'
+            ? 'This bill currently has an "Objection from ESI Hospital, Mysore". Update it to "Approved by ESI Hospital, Mysore" with the manual date before sending to VERIFIER.'
+            : 'Enter the manual date for "Sent to ESI Hospital, Mysore for Approval", select "Approved by ESI Hospital, Mysore", and enter the Approved date before sending to VERIFIER.'
+        );
+        setActiveRowApprovalClaim(c);
+        return;
+      }
+    }
+
     const targetStaff =
       listCaseworkTarget !== 'queue'
         ? caseworkLogins.find((s) => s.uid === listCaseworkTarget) || null
@@ -994,51 +1253,189 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
             </div>
 
             {billType === 'Grievance Cell Bill' && (
-              <div className="sm:col-span-2 lg:col-span-4 px-4 py-3 bg-amber-50/70 border border-amber-200 rounded-lg flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-start gap-2.5">
-                  <FileText className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                  <div className="text-xs">
-                    <p className="font-semibold text-amber-950">
-                      Grievance Cell Committee Application Form
-                    </p>
-                    <p className="text-amber-800/90 mt-0.5">
-                      {grievanceFormData?.ercFileNo ||
-                      grievanceFormData?.privateHospitalName ||
-                      grievanceFormData?.diagnosis
-                        ? 'Extra application form details attached and ready to save & print on A4.'
-                        : 'Exact ESI Hospital Mysore format ready. Fill out the extra form or print it directly.'}
-                    </p>
+              <div className="sm:col-span-2 lg:col-span-4 px-4 py-3.5 bg-amber-50/70 border border-amber-200 rounded-lg space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <FileText className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div className="text-xs">
+                      <p className="font-semibold text-amber-950">
+                        Grievance Cell Committee Application Form
+                      </p>
+                      <p className="text-amber-800/90 mt-0.5">
+                        {grievanceFormData?.ercFileNo ||
+                        grievanceFormData?.privateHospitalName ||
+                        grievanceFormData?.diagnosis
+                          ? 'Extra application form details attached and ready to save & print on A4.'
+                          : 'Exact ESI Hospital Mysore format ready. Fill out the extra form or print it directly.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGrievanceFormData((prev) =>
+                          buildPrefilledGrievanceForm(prev)
+                        );
+                        setGrievanceModalMode('preview');
+                        setShowGrievanceModal(true);
+                      }}
+                      className="px-3 py-1.5 text-xs font-medium text-amber-900 bg-white border border-amber-300 rounded-lg hover:bg-amber-50 inline-flex items-center gap-1.5"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print Preview</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGrievanceFormData((prev) =>
+                          buildPrefilledGrievanceForm(prev)
+                        );
+                        setGrievanceModalMode('edit');
+                        setShowGrievanceModal(true);
+                      }}
+                      className="px-3.5 py-1.5 text-xs font-medium text-white bg-amber-700 rounded-lg hover:bg-amber-800 inline-flex items-center gap-1.5"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Open / Edit Form</span>
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGrievanceFormData((prev) =>
-                        buildPrefilledGrievanceForm(prev)
-                      );
-                      setGrievanceModalMode('preview');
-                      setShowGrievanceModal(true);
-                    }}
-                    className="px-3 py-1.5 text-xs font-medium text-amber-900 bg-white border border-amber-300 rounded-lg hover:bg-amber-50 inline-flex items-center gap-1.5"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print Preview</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGrievanceFormData((prev) =>
-                        buildPrefilledGrievanceForm(prev)
-                      );
-                      setGrievanceModalMode('edit');
-                      setShowGrievanceModal(true);
-                    }}
-                    className="px-3.5 py-1.5 text-xs font-medium text-white bg-amber-700 rounded-lg hover:bg-amber-800 inline-flex items-center gap-1.5"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>Open / Edit Form</span>
-                  </button>
+
+                {/* ESI Hospital, Mysore — Manual Approval Tracking */}
+                <div className="pt-3 border-t border-amber-200/80">
+                  <p className="text-xs font-semibold text-amber-950 mb-2.5 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-amber-700" />
+                    <span>{GRIEVANCE_HOSPITAL_LABELS.sectionTitle}</span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        {GRIEVANCE_HOSPITAL_LABELS.sentDateLabel}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={GRIEVANCE_HOSPITAL_LABELS.sentDateLabel}
+                        value={grievanceFormData?.sentToApprovalDate || ''}
+                        onChange={(e) =>
+                          updateInlineGrievanceApproval({
+                            sentToApprovalDate: e.target.value,
+                          })
+                        }
+                        onBlur={(e) =>
+                          updateInlineGrievanceApproval({
+                            sentToApprovalDate: formatCompactDateToSlash(
+                              e.target.value.trim()
+                            ),
+                          })
+                        }
+                        placeholder="DD/MM/YYYY (manual)"
+                        maxLength={20}
+                        className="w-full px-3 py-2 text-base sm:text-sm font-mono bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600/20 focus:border-amber-700"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        {GRIEVANCE_HOSPITAL_LABELS.statusLabel}
+                      </label>
+                      <select
+                        aria-label={GRIEVANCE_HOSPITAL_LABELS.statusLabel}
+                        value={grievanceFormData?.hospitalApprovalStatus || ''}
+                        onChange={(e) => {
+                          const val = e.target.value as
+                            | ''
+                            | 'approved'
+                            | 'objection';
+                          updateInlineGrievanceApproval({
+                            hospitalApprovalStatus: val,
+                            ...(val === '' ? { hospitalApprovalDate: '' } : {}),
+                          });
+                        }}
+                        className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600/20 focus:border-amber-700"
+                      >
+                        <option value="">
+                          {GRIEVANCE_HOSPITAL_LABELS.pendingOption}
+                        </option>
+                        <option value="approved">
+                          {GRIEVANCE_HOSPITAL_LABELS.approvedOption}
+                        </option>
+                        <option value="objection">
+                          {GRIEVANCE_HOSPITAL_LABELS.objectionOption}
+                        </option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        {grievanceFormData?.hospitalApprovalStatus === 'approved'
+                          ? GRIEVANCE_HOSPITAL_LABELS.approvedDateLabel
+                          : grievanceFormData?.hospitalApprovalStatus ===
+                              'objection'
+                            ? GRIEVANCE_HOSPITAL_LABELS.objectionDateLabel
+                            : GRIEVANCE_HOSPITAL_LABELS.defaultDateLabel}
+                        {grievanceFormData?.hospitalApprovalStatus ? ' *' : ''}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        disabled={!grievanceFormData?.hospitalApprovalStatus}
+                        aria-label="Approval or Objection Date"
+                        value={grievanceFormData?.hospitalApprovalDate || ''}
+                        onChange={(e) =>
+                          updateInlineGrievanceApproval({
+                            hospitalApprovalDate: e.target.value,
+                          })
+                        }
+                        onBlur={(e) =>
+                          updateInlineGrievanceApproval({
+                            hospitalApprovalDate: formatCompactDateToSlash(
+                              e.target.value.trim()
+                            ),
+                          })
+                        }
+                        placeholder={
+                          grievanceFormData?.hospitalApprovalStatus
+                            ? 'DD/MM/YYYY (manual)'
+                            : 'Select status first'
+                        }
+                        maxLength={20}
+                        className="w-full px-3 py-2 text-base sm:text-sm font-mono bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600/20 focus:border-amber-700 disabled:bg-amber-50/40 disabled:text-slate-400"
+                      />
+                    </div>
+                  </div>
+
+                  {grievanceFormData?.hospitalApprovalStatus && (
+                    <div className="mt-2.5">
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        {grievanceFormData.hospitalApprovalStatus === 'objection'
+                          ? GRIEVANCE_HOSPITAL_LABELS.objectionRemarksLabel
+                          : GRIEVANCE_HOSPITAL_LABELS.remarksLabel}
+                      </label>
+                      <input
+                        type="text"
+                        value={grievanceFormData.hospitalApprovalRemarks || ''}
+                        onChange={(e) =>
+                          updateInlineGrievanceApproval({
+                            hospitalApprovalRemarks: e.target.value,
+                          })
+                        }
+                        placeholder={
+                          grievanceFormData.hospitalApprovalStatus === 'objection'
+                            ? 'Reason for objection from ESI Hospital, Mysore (optional)'
+                            : 'Reference number or remark (optional)'
+                        }
+                        maxLength={600}
+                        className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600/20 focus:border-amber-700"
+                      />
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-amber-900/90 mt-2">
+                    Enter dates manually (e.g. 24/12/2026). Bills remain in Bill Receive until marked{' '}
+                    <strong>Approved by ESI Hospital, Mysore</strong> with both dates, after which you can send to VERIFIER.
+                  </p>
                 </div>
               </div>
             )}
@@ -1062,10 +1459,16 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                       {STAFF_ROLE_LABELS[staff.role]})
                     </option>
                   ))}
-                  <option value="none">Case Worker</option>
+                  <option value="none">
+                    {billType === 'Grievance Cell Bill'
+                      ? 'Hold in Bill Receive (Pending ESI Hospital, Mysore)'
+                      : 'Case Worker'}
+                  </option>
                 </select>
                 <span className="text-[11px] text-slate-500">
-                  Sent bills appear immediately in VERIFIER.
+                  {billType === 'Grievance Cell Bill'
+                    ? 'Held in Bill Receive until Approved by ESI Hospital, Mysore.'
+                    : 'Sent bills appear immediately in VERIFIER.'}
                 </span>
               </div>
             </div>
@@ -1074,8 +1477,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           {/* Mandatory Bank Details Section */}
           <div className="mt-4 pt-4 border-t border-slate-100">
             {matchedBank && !editingBank ? (
-              <div className="p-4 bg-teal-50/70 border border-teal-200 rounded-lg">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <div className="p-4 bg-teal-50/70 border border-teal-200 rounded-lg space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-semibold text-teal-900">
                     <Landmark className="w-4 h-4 text-teal-700" />
                     <span>
@@ -1086,11 +1489,15 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setAccountHolderName(
+                        (matchedBank.accountHolderName || '').toUpperCase()
+                      );
                       setAccountNumber(matchedBank.accountNumber || '');
                       setBankName(matchedBank.bankName || '');
                       setBranchName(matchedBank.branchName || '');
                       setIfscCode(matchedBank.ifscCode || '');
                       setMicrCode(matchedBank.micrCode || '');
+                      setBankLangWarning(null);
                       setEditingBank(true);
                     }}
                     className="px-2.5 py-1 text-[11px] font-medium text-teal-800 bg-white border border-teal-300 rounded hover:bg-teal-50"
@@ -1098,7 +1505,33 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                     Edit Bank Details
                   </button>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
+                {!(matchedBank.accountHolderName || '').trim() && (
+                  <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-md flex items-center gap-2 text-[11px] text-amber-900">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                    <span>
+                      <strong>Name as per Bank Account</strong> is missing for
+                      this saved IP record. Click{' '}
+                      <strong>Edit Bank Details</strong> to enter it in English
+                      before saving.
+                    </span>
+                  </div>
+                )}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                  <div>
+                    <span className="block text-[11px] text-slate-500">
+                      Name as per Bank Account
+                    </span>
+                    <span
+                      className={`font-semibold ${
+                        (matchedBank.accountHolderName || '').trim()
+                          ? 'text-slate-900'
+                          : 'text-amber-700'
+                      }`}
+                    >
+                      {(matchedBank.accountHolderName || '').trim() ||
+                        'Not entered'}
+                    </span>
+                  </div>
                   <div>
                     <span className="block text-[11px] text-slate-500">
                       Account Number
@@ -1152,8 +1585,9 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-600 pl-6">
-                      Saved automatically to INSURED PERSON (IP) BANK DETAILS
-                      when you save this bill.
+                      English only (Kannada not supported). Saved automatically
+                      to INSURED PERSON (IP) BANK DETAILS and auto-fetched into
+                      Payment Annexure.
                     </p>
                   </div>
                   {matchedBank && editingBank && (
@@ -1166,19 +1600,51 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+
+                {/* Extra column: Name as per Bank Account (never auto-filled from IP name, English only) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                  <div className="sm:col-span-2 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Name as per Bank Account *
+                    </label>
+                    <input
+                      type="text"
+                      lang="en"
+                      required
+                      value={accountHolderName}
+                      onChange={(e) =>
+                        handleBankEnglishChange(
+                          setAccountHolderName,
+                          e.target.value,
+                          VALIDATION_LIMITS.ACCOUNT_HOLDER_MAX
+                        )
+                      }
+                      placeholder="EXACT PASSBOOK NAME (ENGLISH)"
+                      maxLength={VALIDATION_LIMITS.ACCOUNT_HOLDER_MAX}
+                      className="w-full px-3 py-2 text-xs uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                    />
+                  </div>
                   <div>
                     <label className="block text-[11px] font-medium text-slate-700 mb-1">
                       Account Number *
                     </label>
                     <input
                       type="text"
+                      inputMode="numeric"
                       required
                       value={accountNumber}
-                      onChange={(e) => setAccountNumber(e.target.value)}
+                      onChange={(e) =>
+                        setAccountNumber(
+                          e.target.value.replace(/[^A-Za-z0-9]/g, '')
+                        )
+                      }
                       placeholder="Enter A/C number"
                       maxLength={VALIDATION_LIMITS.ACCOUNT_MAX}
-                      className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                      className={`w-full px-3 py-2 text-xs font-mono bg-white border rounded-lg focus:outline-none focus:border-teal-700 ${
+                        duplicateAccountOwner
+                          ? 'border-amber-500'
+                          : 'border-slate-300'
+                      }`}
                     />
                   </div>
                   <div>
@@ -1187,9 +1653,16 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                     </label>
                     <input
                       type="text"
+                      lang="en"
                       required
                       value={bankName}
-                      onChange={(e) => setBankName(e.target.value.toUpperCase())}
+                      onChange={(e) =>
+                        handleBankEnglishChange(
+                          setBankName,
+                          e.target.value,
+                          VALIDATION_LIMITS.BANK_NAME_MAX
+                        )
+                      }
                       placeholder="ENTER BANK NAME"
                       maxLength={VALIDATION_LIMITS.BANK_NAME_MAX}
                       className="w-full px-3 py-2 text-xs uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
@@ -1201,10 +1674,15 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                     </label>
                     <input
                       type="text"
+                      lang="en"
                       required
                       value={branchName}
                       onChange={(e) =>
-                        setBranchName(e.target.value.toUpperCase())
+                        handleBankEnglishChange(
+                          setBranchName,
+                          e.target.value,
+                          VALIDATION_LIMITS.BRANCH_NAME_MAX
+                        )
                       }
                       placeholder="ENTER BRANCH NAME"
                       maxLength={VALIDATION_LIMITS.BRANCH_NAME_MAX}
@@ -1217,16 +1695,28 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                     </label>
                     <input
                       type="text"
+                      lang="en"
                       required
                       value={ifscCode}
                       onChange={(e) =>
-                        setIfscCode(e.target.value.toUpperCase())
+                        setIfscCode(
+                          e.target.value
+                            .toUpperCase()
+                            .replace(/[^A-Z0-9]/g, '')
+                            .slice(0, VALIDATION_LIMITS.IFSC_MAX)
+                        )
                       }
                       placeholder="e.g. SBIN0001234"
                       maxLength={VALIDATION_LIMITS.IFSC_MAX}
-                      className="w-full px-3 py-2 text-xs font-mono uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                      className={`w-full px-3 py-2 text-xs font-mono uppercase bg-white border rounded-lg focus:outline-none focus:border-teal-700 ${
+                        ifscCode.trim() && !isValidIfsc(ifscCode)
+                          ? 'border-amber-500'
+                          : 'border-slate-300'
+                      }`}
                     />
                   </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-start">
                   <div>
                     <label className="block text-[11px] font-medium text-slate-700 mb-1">
                       MICR Code
@@ -1244,8 +1734,43 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                       }
                       placeholder="9-digit MICR"
                       maxLength={VALIDATION_LIMITS.MICR_MAX}
-                      className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                      className={`w-full px-3 py-2 text-xs font-mono bg-white border rounded-lg focus:outline-none focus:border-teal-700 ${
+                        micrCode.trim() && !isValidMicr9(micrCode)
+                          ? 'border-amber-500'
+                          : 'border-slate-300'
+                      }`}
                     />
+                  </div>
+                  <div className="sm:col-span-1 lg:col-span-5 flex flex-col gap-1.5 pt-1 sm:pt-5">
+                    {bankLangWarning && (
+                      <p className="text-[11px] text-amber-900 bg-amber-100/70 border border-amber-300 rounded px-2.5 py-1">
+                        {bankLangWarning}
+                      </p>
+                    )}
+                    {duplicateAccountOwner && (
+                      <p className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded px-2.5 py-1 flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Warning: This Account Number is already saved under IP{' '}
+                          <strong className="font-mono">
+                            {duplicateAccountOwner.insuredNumber}
+                          </strong>{' '}
+                          ({duplicateAccountOwner.insuredName}). Verify before
+                          saving.
+                        </span>
+                      </p>
+                    )}
+                    {ifscCode.trim() && !isValidIfsc(ifscCode) && (
+                      <p className="text-[11px] text-amber-800">
+                        Tip: Standard IFSC format is 11 characters (e.g.
+                        SBIN0040559).
+                      </p>
+                    )}
+                    {micrCode.trim() && !isValidMicr9(micrCode) && (
+                      <p className="text-[11px] text-amber-800">
+                        Tip: Standard MICR code is 9 digits.
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1479,6 +2004,44 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                       </span>
                     </div>
 
+                    {c.billType === 'Grievance Cell Bill' && (() => {
+                      const g = parseGrievanceFormJson(c.grievanceFormJson);
+                      if (g?.hospitalApprovalStatus === 'approved') {
+                        return (
+                          <div className="pl-6">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              Approved by ESI Hospital, Mysore · {g.hospitalApprovalDate}
+                            </span>
+                          </div>
+                        );
+                      }
+                      if (g?.hospitalApprovalStatus === 'objection') {
+                        return (
+                          <div className="pl-6">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-800 border border-rose-200">
+                              Objection from ESI Hospital, Mysore · {g.hospitalApprovalDate}
+                            </span>
+                          </div>
+                        );
+                      }
+                      if (g?.sentToApprovalDate) {
+                        return (
+                          <div className="pl-6">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+                              Sent for Approval · {g.sentToApprovalDate}
+                            </span>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="pl-6">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                            Pending ESI Hospital, Mysore Approval
+                          </span>
+                        </div>
+                      );
+                    })()}
+
                     <div
                       className="flex flex-wrap items-center gap-1.5 pl-6"
                       onClick={(e) => e.stopPropagation()}
@@ -1512,14 +2075,27 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                         )}
 
                       {c.billType === 'Grievance Cell Bill' && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveRowGrievanceClaim(c)}
-                          className="px-2.5 py-1.5 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 inline-flex items-center gap-1"
-                        >
-                          <FileText className="w-3 h-3" />
-                          <span>Form</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveRowApprovalNotice(null);
+                              setActiveRowApprovalClaim(c);
+                            }}
+                            className="px-2.5 py-1.5 text-[11px] font-medium text-sky-800 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 inline-flex items-center gap-1"
+                          >
+                            <Calendar className="w-3 h-3" />
+                            <span>Approval</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveRowGrievanceClaim(c)}
+                            className="px-2.5 py-1.5 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 inline-flex items-center gap-1"
+                          >
+                            <FileText className="w-3 h-3" />
+                            <span>Form</span>
+                          </button>
+                        </>
                       )}
 
                       <button
@@ -1663,7 +2239,36 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                         {c.insuredNumber}
                       </td>
                       <td className="py-2.5 px-3 text-slate-800 whitespace-nowrap">
-                        {c.billType || 'Medicine'}
+                        <div>{c.billType || 'Medicine'}</div>
+                        {c.billType === 'Grievance Cell Bill' && (() => {
+                          const g = parseGrievanceFormJson(c.grievanceFormJson);
+                          if (g?.hospitalApprovalStatus === 'approved') {
+                            return (
+                              <span className="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                Approved · {g.hospitalApprovalDate}
+                              </span>
+                            );
+                          }
+                          if (g?.hospitalApprovalStatus === 'objection') {
+                            return (
+                              <span className="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-800 border border-rose-200">
+                                Objection · {g.hospitalApprovalDate}
+                              </span>
+                            );
+                          }
+                          if (g?.sentToApprovalDate) {
+                            return (
+                              <span className="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+                                Sent · {g.sentToApprovalDate}
+                              </span>
+                            );
+                          }
+                          return (
+                            <span className="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                              Pending Approval
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono font-medium text-slate-900 whitespace-nowrap">
                         {formatRs(c.claimedAmount)}
@@ -1731,15 +2336,29 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                             )}
 
                           {c.billType === 'Grievance Cell Bill' && (
-                            <button
-                              type="button"
-                              onClick={() => setActiveRowGrievanceClaim(c)}
-                              title="Open / Print Grievance Cell Application Form"
-                              className="px-2 py-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded hover:bg-amber-100 inline-flex items-center gap-1"
-                            >
-                              <FileText className="w-3 h-3" />
-                              <span>Form</span>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveRowApprovalNotice(null);
+                                  setActiveRowApprovalClaim(c);
+                                }}
+                                title="Update ESI Hospital, Mysore approval status and manual dates"
+                                className="px-2 py-1 text-[11px] font-medium text-sky-800 bg-sky-50 border border-sky-200 rounded hover:bg-sky-100 inline-flex items-center gap-1"
+                              >
+                                <Calendar className="w-3 h-3" />
+                                <span>Approval</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveRowGrievanceClaim(c)}
+                                title="Open / Print Grievance Cell Application Form"
+                                className="px-2 py-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded hover:bg-amber-100 inline-flex items-center gap-1"
+                              >
+                                <FileText className="w-3 h-3" />
+                                <span>Form</span>
+                              </button>
+                            </>
                           )}
 
                           <button
@@ -2154,6 +2773,35 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           }
           onSave={handleSaveRowGrievanceForm}
           onClose={() => setActiveRowGrievanceClaim(null)}
+        />
+      )}
+
+      {activeRowApprovalClaim && (
+        <GrievanceHospitalApprovalModal
+          claim={activeRowApprovalClaim}
+          initialData={buildRowGrievanceBase(activeRowApprovalClaim)}
+          notice={activeRowApprovalNotice}
+          canSendToVerifier={
+            activeRowApprovalClaim.status === 'received' &&
+            (activeRowApprovalClaim.receivedByUid === actor.uid ||
+              isReviewerRole(actor.role))
+          }
+          targetLabel={
+            listCaseworkTarget !== 'queue'
+              ? (() => {
+                  const s = caseworkLogins.find(
+                    (item) => item.uid === listCaseworkTarget
+                  );
+                  return s ? `@${s.username}` : 'VERIFIER';
+                })()
+              : 'VERIFIER'
+          }
+          saving={savingRowApproval}
+          onSave={handleSaveRowHospitalApproval}
+          onClose={() => {
+            setActiveRowApprovalClaim(null);
+            setActiveRowApprovalNotice(null);
+          }}
         />
       )}
 

@@ -32,6 +32,7 @@ import trainingPosterImg from '../assets/images/esis_training_chart_179802726283
 import { OFFICE_INFO } from '../types/claims';
 import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
 import { buildPrintPageStyle } from '../utils/printLayout';
+import { useNudi } from '../contexts/NudiContext';
 import { HrPresentationBuilder } from './HrPresentationBuilder';
 
 type DisplayLang = 'both' | 'en' | 'kn';
@@ -67,8 +68,8 @@ const FLOW_ROW_1: FlowStep[] = [
     icon: FilePlus2,
     enTitle: 'BILL RECEIVE',
     knTitle: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಿ',
-    enDesc: 'Enter 10-digit IP No., Name, Mobile (needed for QR check), Bill Type, Amt & Bank. Auto serial.',
-    knDesc: '10 ಅಂಕಿಯ IP ಸಂ., ಹೆಸರು, ಮೊಬೈಲ್ (QR ಸುರಕ್ಷತೆಗೆ ಅಗತ್ಯ), ವಿಧ, ಮೊತ್ತ, ಬ್ಯಾಂಕ್ ನಮೂದಿಸಿ.',
+    enDesc: 'Enter 10-digit IP No., Name, Mobile, Bill Type, Amt & Bank (Name as per Bank Account in English only). Auto serial.',
+    knDesc: '10 ಅಂಕಿಯ IP ಸಂ., ಹೆಸರು, ಮೊಬೈಲ್, ವಿಧ, ಮೊತ್ತ, ಬ್ಯಾಂಕ್ (ಬ್ಯಾಂಕ್ ಖಾತೆ ಹೆಸರು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ) ನಮೂದಿಸಿ.',
     roleEn: 'Case Worker',
     roleKn: 'ಕೇಸ್ ವರ್ಕರ್',
     accent: 'border-t-teal-600 bg-teal-50/50',
@@ -155,8 +156,8 @@ const ROLE_CARDS = [
         kn: 'ಬಳಕೆದಾರರ ಲಾಗಿನ್, ಪಾತ್ರಗಳು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವಿಕೆ ನಿರ್ವಹಿಸಿ.',
       },
       {
-        en: 'Set live web address once via QR Link and click Sync IP Status after updates.',
-        kn: 'QR Link ನಲ್ಲಿ ಲೈವ್ ವೆಬ್ ವಿಳಾಸವನ್ನು ಒಮ್ಮೆ ಸೆಟ್ ಮಾಡಿ ಮತ್ತು Sync IP Status ಒತ್ತಿ.',
+        en: 'Set live web address once via QR Link, Sync IP Status, and toggle Public Portal: Live / Paused (maintenance notice, no data deleted).',
+        kn: 'QR Link ನಲ್ಲಿ ಲೈವ್ ವಿಳಾಸ ಸೆಟ್ ಮಾಡಿ, Sync IP Status ಒತ್ತಿ ಮತ್ತು Public Portal: Live / Paused ನಿಯಂತ್ರಿಸಿ.',
       },
     ],
   },
@@ -166,8 +167,12 @@ const ROLE_CARDS = [
     color: 'border-l-teal-600',
     items: [
       {
-        en: 'Receive bills with IP mobile number (for Last-4 Mobile QR check) and verify bank details.',
-        kn: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (ಕೊನೆಯ 4 ಅಂಕಿಗಳ QR ಸುರಕ್ಷತೆಗೆ) ಮತ್ತು ಬ್ಯಾಂಕ್ ವಿವರ ಸಹಿತ ಬಿಲ್ ಸ್ವೀಕರಿಸಿ.',
+        en: 'Receive bills with IP mobile number (for Last-4 Mobile QR check) and enter Name as per Bank Account in English only (auto-fetches into Payment Annexure).',
+        kn: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (ಕೊನೆಯ 4 ಅಂಕಿಗಳ QR ಸುರಕ್ಷತೆಗೆ) ಮತ್ತು ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ (ಪಾವತಿ ಅನುಬಂಧಕ್ಕೆ ಸ್ವಯಂ ಸೇರುತ್ತದೆ).',
+      },
+      {
+        en: 'For Grievance Cell Bills: enter Sent & Approved/Objection dates for ESI Hospital, Mysore before sending to VERIFIER (MLC hides when Unmarked).',
+        kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗೆ ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಕಳುಹಿಸಿದ ಮತ್ತು ಅನುಮೋದನೆ/ಆಕ್ಷೇಪಣೆ ದಿನಾಂಕ ನಮೂದಿಸಿದ ನಂತರವೇ VERIFIER ಗೆ ಕಳುಹಿಸಿ.',
       },
       {
         en: 'Print single or combined Ack Slips (Scan All QR), reprint via Ack Printed, and clear objections.',
@@ -277,6 +282,18 @@ const DOS_LIST = [
     en: 'Enter Amount Sanctioned Date & Bank UTR after bank payment to mark bills Settled.',
     kn: 'ಬ್ಯಾಂಕ್ ಪಾವತಿ ನಂತರ ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು UTR ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.',
   },
+  {
+    en: 'For Grievance Cell Bills, record both ESI Hospital, Mysore manual dates (Sent & Approved) before sending to VERIFIER.',
+    kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗಳನ್ನು VERIFIER ಗೆ ಕಳುಹಿಸುವ ಮೊದಲು ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಕಳುಹಿಸಿದ ಮತ್ತು ಅನುಮೋದನೆ ದಿನಾಂಕಗಳನ್ನು ದಾಖಲಿಸಿ.',
+  },
+  {
+    en: 'Enter the exact Name as per Bank Account in English only in Bill Receive (it does not auto-copy IP Name) and verify Duplicate A/C, 11-char IFSC & 9-digit MICR warnings.',
+    kn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸುವಾಗ ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ ಮತ್ತು Duplicate A/C, IFSC ಹಾಗೂ MICR ಎಚ್ಚರಿಕೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
+  },
+  {
+    en: 'In IP Bank Details, preview records before bulk sync and use Sync Open Bills after updating an existing IP bank record.',
+    kn: 'IP ಬ್ಯಾಂಕ್ ವಿವರಗಳಲ್ಲಿ ಬಲ್ಕ್ ಸಿಂಕ್ ಮಾಡುವ ಮೊದಲು ಪಟ್ಟಿ ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಬದಲಾವಣೆ ನಂತರ Sync Open Bills ಬಳಸಿ.',
+  },
 ];
 
 const DONTS_LIST = [
@@ -299,6 +316,14 @@ const DONTS_LIST = [
   {
     en: 'Do not skip the ≤ ₹10,000 vs > ₹10,000 slab rule — only ≤ ₹10,000 gets the red seal.',
     kn: '₹10,000 ಮಿತಿ ನಿಯಮ ತಪ್ಪಬೇಡಿ — ಕೆಂಪು ಮುದ್ರೆ ≤ ₹10,000 ಬಿಲ್‌ಗೆ ಮಾತ್ರ.',
+  },
+  {
+    en: 'Do not send a Grievance Cell Bill to VERIFIER while ESI Hospital, Mysore approval is Pending or under Objection.',
+    kn: 'ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಅನುಮೋದನೆ ಬಾಕಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆಯಲ್ಲಿದ್ದಾಗ ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್ ಅನ್ನು VERIFIER ಗೆ ಕಳುಹಿಸಬೇಡಿ.',
+  },
+  {
+    en: 'Do not type Kannada in bank fields or assume IP Name is always the bank account name — enter the exact English passbook name.',
+    kn: 'ಬ್ಯಾಂಕ್ ವಿವರಗಳಲ್ಲಿ ಕನ್ನಡ ಟೈಪ್ ಮಾಡಬೇಡಿ — ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್‌ನಲ್ಲಿರುವ ನಿಖರ ಇಂಗ್ಲಿಷ್ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.',
   },
 ];
 
@@ -344,6 +369,24 @@ const QUIZ_ITEMS = [
     qKn: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ Sync IP Status ಏಕೆ ಒತ್ತಬೇಕು?',
     aEn: 'To publish existing bills under the Last-4 Mobile lock and remove old unlocked links.',
     aKn: 'ಹಳೆಯ ಬಿಲ್‌ಗಳನ್ನು ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿ ಸುರಕ್ಷತೆಯೊಂದಿಗೆ ನವೀಕರಿಸಲು.',
+  },
+  {
+    qEn: 'When can a Grievance Cell Bill be sent from Bill Receive to VERIFIER?',
+    qKn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್ ಅನ್ನು ಯಾವಾಗ VERIFIER ಗೆ ಕಳುಹಿಸಬಹುದು?',
+    aEn: 'Only after entering the Sent to ESI Hospital, Mysore date, selecting Approved by ESI Hospital, Mysore, and entering the manual approval date.',
+    aKn: 'ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಕಳುಹಿಸಿದ ದಿನಾಂಕ, ಅನುಮೋದಿತ ಸ್ಥಿತಿ ಮತ್ತು ಅನುಮೋದನೆ ದಿನಾಂಕ ನಮೂದಿಸಿದ ನಂತರವೇ.',
+  },
+  {
+    qEn: 'What happens to bill data when Admin switches Public Portal to Paused?',
+    qKn: 'ಆಡಳಿತಾಧಿಕಾರಿ Public Portal: Paused ಮಾಡಿದರೆ ಬಿಲ್ ಡೇಟಾಗೆ ಏನಾಗುತ್ತದೆ?',
+    aEn: 'Nothing is deleted. Insured Persons simply see "Online Bill Status Under Maintenance" until switched back to Live.',
+    aKn: 'ಯಾವುದೇ ಡೇಟಾ ಅಳಿಸುವುದಿಲ್ಲ. ಮರಳಿ Live ಮಾಡುವವರೆಗೆ ನಿರ್ವಹಣಾ ಸೂಚನೆ ಮಾತ್ರ ಕಾಣಿಸುತ್ತದೆ.',
+  },
+  {
+    qEn: 'Why must "Name as per Bank Account" be entered separately in English in Bill Receive?',
+    qKn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸುವಾಗ "Name as per Bank Account" ಅನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಪ್ರತ್ಯೇಕವಾಗಿ ಏಕೆ ನಮೂದಿಸಬೇಕು?',
+    aEn: 'Bank accounts may differ in spelling or holder name (Kannada is not supported in bank fields). The entered English name auto-fetches directly into the Payment Annexure.',
+    aKn: 'ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರು ಅಥವಾ ಅಕ್ಷರಗಳು ವಿಭಿನ್ನವಾಗಿರಬಹುದು (ಬ್ಯಾಂಕ್ ವಿವರದಲ್ಲಿ ಕನ್ನಡ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ). ಈ ಇಂಗ್ಲಿಷ್ ಹೆಸರು ನೇರವಾಗಿ ಪಾವತಿ ಅನುಬಂಧಕ್ಕೆ ಸ್ವಯಂ ಸೇರುತ್ತದೆ.',
   },
 ];
 
@@ -557,13 +600,18 @@ function renderWrappedTextPng(
 }
 
 export const TrainingGuideView: React.FC = () => {
+  const { uiLang } = useNudi();
   const [guideTab, setGuideTab] = useState<GuideTab>('staff');
-  const [displayLang, setDisplayLang] = useState<DisplayLang>('both');
+  const [displayLang, setDisplayLang] = useState<DisplayLang>(uiLang);
   const [showQuizAnswers, setShowQuizAnswers] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [downloadingPackPdf, setDownloadingPackPdf] = useState(false);
   const [downloadingIpPdf, setDownloadingIpPdf] = useState(false);
   const [printNotice, setPrintNotice] = useState<PrintMode | null>(null);
+
+  useEffect(() => {
+    setDisplayLang(uiLang);
+  }, [uiLang]);
 
   const showEn = displayLang === 'both' || displayLang === 'en';
   const showKn = displayLang === 'both' || displayLang === 'kn';
@@ -1198,7 +1246,11 @@ export const TrainingGuideView: React.FC = () => {
         doc.addImage(subKn.dataUrl, 'PNG', marginX + 5, py + 12.2, subKn.widthMm, Math.min(subKn.heightMm, 8.5));
       } else {
         const subGuide = renderWrappedTextPng(
-          showEn ? 'How to Check Your Bill Status Online (QR Code Guide)' : 'QR ಕೋಡ್ ಮೂಲಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ',
+          showEn && showKn
+            ? 'How to Check Your Bill Status Online (QR Code Guide) · QR ಕೋಡ್ ಮೂಲಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ'
+            : showEn
+              ? 'How to Check Your Bill Status Online (QR Code Guide)'
+              : 'QR ಕೋಡ್ ಮೂಲಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ',
           {
             widthPx: Math.round((usableW - 10) * 3.7795),
             fontPx: 11,
@@ -1396,7 +1448,13 @@ export const TrainingGuideView: React.FC = () => {
       <div className="text-right shrink-0">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-teal-50 border border-teal-200 text-teal-900 text-[10px] font-bold uppercase tracking-wide">
           <GraduationCap className="w-3.5 h-3.5" />
-          <span>{showEn ? 'Training Chart' : 'ತರಬೇತಿ ನಕ್ಷೆ'}</span>
+          <span>
+            {showEn && showKn
+              ? 'Training Chart · ತರಬೇತಿ ನಕ್ಷೆ'
+              : showEn
+                ? 'Training Chart'
+                : 'ತರಬೇತಿ ನಕ್ಷೆ'}
+          </span>
         </div>
       </div>
     </div>
@@ -1649,7 +1707,11 @@ export const TrainingGuideView: React.FC = () => {
       <div className="border border-slate-200 rounded-lg overflow-hidden break-inside-avoid">
         <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-700">
           <span>
-            {showEn ? 'Visual Quick-Reference Poster (English — ready for PowerPoint)' : 'ಚಿತ್ರ ರೂಪದ ಮಾರ್ಗದರ್ಶಿ (PowerPoint ಬಳಕೆಗೆ)'}
+            {showEn && showKn
+              ? 'Visual Quick-Reference Poster (PowerPoint) · ಚಿತ್ರ ರೂಪದ ಮಾರ್ಗದರ್ಶಿ'
+              : showEn
+                ? 'Visual Quick-Reference Poster (English — ready for PowerPoint)'
+                : 'ಚಿತ್ರ ರೂಪದ ಮಾರ್ಗದರ್ಶಿ (PowerPoint ಬಳಕೆಗೆ)'}
           </span>
         </div>
         <div className="bg-white p-2 flex justify-center">
@@ -1680,7 +1742,11 @@ export const TrainingGuideView: React.FC = () => {
       {/* DC Bill Columns mini diagram */}
       <div className="border border-slate-200 rounded-lg p-3 space-y-2.5 break-inside-avoid">
         <h3 className="text-xs font-bold text-slate-900">
-          {showEn ? 'A. DC Bill Table Columns (applies to BOTH ≤ ₹10,000 & > ₹10,000)' : 'A. ಡಿ.ಸಿ. ಬಿಲ್ ಕಾಲಮ್ ಕ್ರಮ (₹10,000 ಒಳಗೆ ಮತ್ತು ಮೇಲೆ ಎರಡಕ್ಕೂ)'}
+          {showEn && showKn
+            ? 'A. DC Bill Table Columns (≤ ₹10,000 & > ₹10,000) · ಡಿ.ಸಿ. ಬಿಲ್ ಕಾಲಮ್ ಕ್ರಮ'
+            : showEn
+              ? 'A. DC Bill Table Columns (applies to BOTH ≤ ₹10,000 & > ₹10,000)'
+              : 'A. ಡಿ.ಸಿ. ಬಿಲ್ ಕಾಲಮ್ ಕ್ರಮ (₹10,000 ಒಳಗೆ ಮತ್ತು ಮೇಲೆ ಎರಡಕ್ಕೂ)'}
         </h3>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] border-collapse text-[10px]">
@@ -1719,22 +1785,34 @@ export const TrainingGuideView: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
           <div className="rounded-lg border border-red-200 bg-red-50/40 p-2.5">
             <p className="font-bold text-red-900">
-              {showEn ? '₹10,000 & Below Slab' : '₹10,000 ಮತ್ತು ಕಡಿಮೆ'}
+              {showEn && showKn
+                ? '₹10,000 & Below Slab · ₹10,000 ಮತ್ತು ಕಡಿಮೆ'
+                : showEn
+                  ? '₹10,000 & Below Slab'
+                  : '₹10,000 ಮತ್ತು ಕಡಿಮೆ'}
             </p>
             <p className="text-red-800 mt-0.5">
-              {showEn
-                ? 'Includes the red double-border Sanction Stamp Seal at the bottom.'
-                : 'ಕೆಳಭಾಗದಲ್ಲಿ ಕೆಂಪು ಮಂಜೂರಾತಿ ಮುದ್ರೆ (Seal) ಬರುತ್ತದೆ.'}
+              {showEn && showKn
+                ? 'Includes the red double-border Sanction Stamp Seal at the bottom. ಕೆಳಭಾಗದಲ್ಲಿ ಕೆಂಪು ಮಂಜೂರಾತಿ ಮುದ್ರೆ (Seal) ಬರುತ್ತದೆ.'
+                : showEn
+                  ? 'Includes the red double-border Sanction Stamp Seal at the bottom.'
+                  : 'ಕೆಳಭಾಗದಲ್ಲಿ ಕೆಂಪು ಮಂಜೂರಾತಿ ಮುದ್ರೆ (Seal) ಬರುತ್ತದೆ.'}
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
             <p className="font-bold text-slate-900">
-              {showEn ? 'Above ₹10,000 Slab' : '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು'}
+              {showEn && showKn
+                ? 'Above ₹10,000 Slab · ₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು'
+                : showEn
+                  ? 'Above ₹10,000 Slab'
+                  : '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು'}
             </p>
             <p className="text-slate-700 mt-0.5">
-              {showEn
-                ? 'Same 9-column table & Net Amount total, without the red stamp seal.'
-                : 'ಅದೇ 9 ಕಾಲಮ್‌ಗಳು ಮತ್ತು ನಿವ್ವಳ ಮೊತ್ತ; ಕೆಂಪು ಮುದ್ರೆ ಇರುವುದಿಲ್ಲ.'}
+              {showEn && showKn
+                ? 'Same 9-column table & Net Amount total, without the red stamp seal. ಅದೇ 9 ಕಾಲಮ್‌ಗಳು ಮತ್ತು ನಿವ್ವಳ ಮೊತ್ತ; ಕೆಂಪು ಮುದ್ರೆ ಇರುವುದಿಲ್ಲ.'
+                : showEn
+                  ? 'Same 9-column table & Net Amount total, without the red stamp seal.'
+                  : 'ಅದೇ 9 ಕಾಲಮ್‌ಗಳು ಮತ್ತು ನಿವ್ವಳ ಮೊತ್ತ; ಕೆಂಪು ಮುದ್ರೆ ಇರುವುದಿಲ್ಲ.'}
             </p>
           </div>
         </div>
@@ -1745,7 +1823,11 @@ export const TrainingGuideView: React.FC = () => {
         <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
           <Scissors className="w-3.5 h-3.5 text-teal-700" />
           <span>
-            {showEn ? 'B. Straight-Cut A4 Reusable Acknowledgement Slips' : 'B. ನೇರ-ಕಟ್ A4 ಮರುಬಳಕೆ ಸ್ವೀಕೃತಿ ರಸೀದಿ'}
+            {showEn && showKn
+              ? 'B. Straight-Cut A4 Reusable Acknowledgement Slips · ನೇರ-ಕಟ್ A4 ಮರುಬಳಕೆ ಸ್ವೀಕೃತಿ ರಸೀದಿ'
+              : showEn
+                ? 'B. Straight-Cut A4 Reusable Acknowledgement Slips'
+                : 'B. ನೇರ-ಕಟ್ A4 ಮರುಬಳಕೆ ಸ್ವೀಕೃತಿ ರಸೀದಿ'}
           </span>
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
@@ -1968,7 +2050,13 @@ export const TrainingGuideView: React.FC = () => {
         <div className="text-right shrink-0">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-teal-50 border border-teal-200 text-teal-900 text-[10px] font-bold uppercase tracking-wide">
             <Users className="w-3.5 h-3.5" />
-            <span>{showEn ? 'IP Guide' : 'IP ಮಾರ್ಗದರ್ಶಿ'}</span>
+            <span>
+              {showEn && showKn
+                ? 'IP Guide · IP ಮಾರ್ಗದರ್ಶಿ'
+                : showEn
+                  ? 'IP Guide'
+                  : 'IP ಮಾರ್ಗದರ್ಶಿ'}
+            </span>
           </div>
         </div>
       </div>
@@ -1977,7 +2065,13 @@ export const TrainingGuideView: React.FC = () => {
       <div className="rounded-xl bg-teal-50 border border-teal-200 px-4 py-3.5 text-center space-y-1">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-teal-200 text-teal-800 text-[10.5px] font-semibold">
           <ShieldCheck className="w-3.5 h-3.5" />
-          <span>{showEn ? 'How to Check Your Bill Status Online' : 'ಆನ್‌ಲೈನ್ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ'}</span>
+          <span>
+            {showEn && showKn
+              ? 'How to Check Your Bill Status Online · ಆನ್‌ಲೈನ್ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ'
+              : showEn
+                ? 'How to Check Your Bill Status Online'
+                : 'ಆನ್‌ಲೈನ್ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ'}
+          </span>
         </div>
         {showEn && (
           <h2 className={`${isPrint ? 'text-base' : 'text-base sm:text-xl'} font-bold text-slate-900 leading-snug`}>

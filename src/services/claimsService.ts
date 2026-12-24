@@ -426,6 +426,7 @@ export interface UpsertIpBankInput {
   branchName: string;
   ifscCode: string;
   micrCode?: string;
+  accountHolderName?: string;
 }
 
 export async function upsertIpBankAccount(
@@ -452,6 +453,10 @@ export async function upsertIpBankAccount(
     input.micrCode || '',
     VALIDATION_LIMITS.MICR_MAX
   ).replace(/\D/g, '');
+  const cleanAccountHolderName = sanitizeStr(
+    (input.accountHolderName || '').replace(/[^A-Za-z0-9 .,&'()/-]/g, ''),
+    VALIDATION_LIMITS.ACCOUNT_HOLDER_MAX
+  ).toUpperCase();
 
   if (cleanInsuredNumber.length < VALIDATION_LIMITS.INSURED_NUMBER_MIN) {
     throw new Error('Please enter a valid Insured Number (IP).');
@@ -498,6 +503,7 @@ export async function upsertIpBankAccount(
         ).toUpperCase(),
         ifscCode: cleanIfsc,
         micrCode: cleanMicr,
+        accountHolderName: cleanAccountHolderName,
         createdByUid: safeActor.uid,
         updatedByUid: safeActor.uid,
         createdByUsername: safeActor.username,
@@ -523,6 +529,9 @@ export async function upsertIpBankAccount(
         ).toUpperCase(),
         ifscCode: cleanIfsc,
         micrCode: cleanMicr,
+        ...(input.accountHolderName !== undefined
+          ? { accountHolderName: cleanAccountHolderName }
+          : {}),
         updatedByUid: safeActor.uid,
         updatedByUsername: safeActor.username,
         updatedAt: serverTimestamp(),
@@ -560,6 +569,7 @@ export async function updateClaimBankDetails(params: {
       branchName: savedBank.branchName,
       ifscCode: savedBank.ifscCode,
       micrCode: savedBank.micrCode || '',
+      accountHolderName: savedBank.accountHolderName || '',
       updatedAt: serverTimestamp(),
     });
     const logRef = doc(collection(db, 'claims', claimId, 'auditLogs'));
@@ -581,6 +591,55 @@ export async function updateClaimBankDetails(params: {
   }
 }
 
+export async function syncBankAccountToOpenClaims(params: {
+  bank: IpBankAccount;
+  claims: ReimbursementClaim[];
+  actor: StaffPublic;
+}): Promise<{ synced: number; skipped: number }> {
+  const safeActor = getSafeActor(params.actor);
+  const { bank } = params;
+  const openClaims = params.claims.filter(
+    (c) =>
+      c.ipKey === bank.ipKey &&
+      c.status !== 'settled' &&
+      c.status !== 'rejected'
+  );
+  let synced = 0;
+  let skipped = 0;
+  for (const claim of openClaims) {
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'claims', claim.id), {
+        accountNumber: bank.accountNumber,
+        bankName: bank.bankName,
+        branchName: bank.branchName,
+        ifscCode: bank.ifscCode,
+        micrCode: bank.micrCode || '',
+        accountHolderName: bank.accountHolderName || '',
+        updatedAt: serverTimestamp(),
+      });
+      const logRef = doc(collection(db, 'claims', claim.id, 'auditLogs'));
+      batch.set(logRef, {
+        claimId: claim.id,
+        action: 'bank_updated' as AuditAction,
+        actorUid: safeActor.uid,
+        actorUsername: safeActor.username,
+        actorName: safeActor.displayName,
+        summary: sanitizeStr(
+          `Synced bank details from IP Bank Directory (${bank.bankName} · ${bank.ifscCode})`,
+          VALIDATION_LIMITS.SUMMARY_MAX
+        ),
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+      synced += 1;
+    } catch {
+      skipped += 1;
+    }
+  }
+  return { synced, skipped };
+}
+
 export interface NewClaimInput {
   insuredFullName: string;
   insuredNumber: string;
@@ -597,6 +656,7 @@ export interface NewClaimInput {
   branchName: string;
   ifscCode: string;
   micrCode?: string;
+  accountHolderName?: string;
   lineItems: Array<{
     medicationName: string;
     dosageForm: string;
@@ -643,6 +703,10 @@ export async function createReimbursementClaim(
     input.micrCode || '',
     VALIDATION_LIMITS.MICR_MAX
   ).replace(/\D/g, '');
+  const cleanAccountHolderName = sanitizeStr(
+    (input.accountHolderName || '').replace(/[^A-Za-z0-9 .,&'()/-]/g, ''),
+    VALIDATION_LIMITS.ACCOUNT_HOLDER_MAX
+  ).toUpperCase();
 
   // If complete bank details were entered during intake, save them to IpBankAccounts
   if (
@@ -661,6 +725,7 @@ export async function createReimbursementClaim(
         branchName: cleanBranchName,
         ifscCode: cleanIfsc,
         micrCode: cleanMicr,
+        accountHolderName: cleanAccountHolderName,
       },
       actor
     );
@@ -728,6 +793,7 @@ export async function createReimbursementClaim(
     branchName: cleanBranchName,
     ifscCode: cleanIfsc,
     micrCode: cleanMicr,
+    accountHolderName: cleanAccountHolderName,
     claimedAmount,
     approvedAmount: 0,
     disallowedAmount: 0,
@@ -838,6 +904,7 @@ export interface BatchClaimInput {
   branchName: string;
   ifscCode: string;
   micrCode?: string;
+  accountHolderName?: string;
   sentToCasework?: boolean;
   assignedCasework?: Pick<StaffPublic, 'uid' | 'username' | 'displayName'> | null;
   bills: BatchClaimEntry[];
@@ -941,6 +1008,13 @@ function assertValidClaimCreatePayload(
     fail('micrCode');
   }
   if (
+    typeof data.accountHolderName === 'string' &&
+    (data.accountHolderName.length > VALIDATION_LIMITS.ACCOUNT_HOLDER_MAX ||
+      !VALIDATION_LIMITS.ENGLISH_BANK_TEXT_REGEX.test(data.accountHolderName))
+  ) {
+    fail('accountHolderName');
+  }
+  if (
     typeof data.sentToCaseworkAtIso === 'string' &&
     data.sentToCaseworkAtIso.length > 40
   ) {
@@ -1040,6 +1114,10 @@ export async function createBatchReimbursementClaims(
     input.micrCode || '',
     VALIDATION_LIMITS.MICR_MAX
   ).replace(/\D/g, '');
+  const cleanAccountHolderName = sanitizeStr(
+    (input.accountHolderName || '').replace(/[^A-Za-z0-9 .,&'()/-]/g, ''),
+    VALIDATION_LIMITS.ACCOUNT_HOLDER_MAX
+  ).toUpperCase();
 
   if (
     cleanAccount.length >= VALIDATION_LIMITS.ACCOUNT_MIN &&
@@ -1057,6 +1135,7 @@ export async function createBatchReimbursementClaims(
         branchName: cleanBranchName,
         ifscCode: cleanIfsc,
         micrCode: cleanMicr,
+        accountHolderName: cleanAccountHolderName,
       },
       actor
     );
@@ -1115,6 +1194,7 @@ export async function createBatchReimbursementClaims(
       branchName: cleanBranchName,
       ifscCode: cleanIfsc,
       micrCode: cleanMicr,
+      accountHolderName: cleanAccountHolderName,
       claimedAmount,
       approvedAmount: 0,
       disallowedAmount: 0,

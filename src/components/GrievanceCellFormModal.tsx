@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Eye, FileText, Pencil, Printer, X } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
@@ -14,6 +14,7 @@ import {
   formatCompactDateToSlash,
   getDcFinancialYearShort,
   GrievanceCellFormData,
+  OFFICE_INFO,
 } from '../types/claims';
 import {
   OrientationOption,
@@ -43,17 +44,198 @@ interface GrievanceCellFormModalProps {
 const SHEET_FONT =
   "Georgia, 'Times New Roman', 'Noto Sans Kannada', Times, serif";
 
+interface GrievanceSheetLayout {
+  maxWidth: string;
+  minHeight: string;
+  padding: string;
+  fontSize: string;
+  lineHeight: number;
+  logoClass: string;
+  logoColPx: number;
+  headerTextClass: string;
+  metaTextClass: string;
+  bodyTextClass: string;
+  sectionTopClass: string;
+  rowSpaceClass: string;
+  caseSpaceClass: string;
+  diagnosisMinH: string;
+  reasonMinH: string;
+  reasonStepPx: number;
+  footerTopClass: string;
+  pageMarginCss: string;
+  caseLabelCol: string;
+  indentPx: number;
+}
+
+function getGrievanceSheetLayout(
+  paperSize: PaperSizeOption,
+  orientation: OrientationOption
+): GrievanceSheetLayout {
+  const isLandscape = orientation === 'landscape';
+  if (paperSize === 'a5') {
+    return isLandscape
+      ? {
+          maxWidth: '210mm',
+          minHeight: '130mm',
+          padding: '3.5mm 6mm 4mm',
+          fontSize: '8.5px',
+          lineHeight: 1.24,
+          logoClass: 'w-9 h-9',
+          logoColPx: 40,
+          headerTextClass: 'text-[9px] leading-tight',
+          metaTextClass: 'text-[8px]',
+          bodyTextClass: 'text-[8.5px]',
+          sectionTopClass: 'mt-2',
+          rowSpaceClass: 'mt-1.5 space-y-1',
+          caseSpaceClass: 'mt-1.5 space-y-1',
+          diagnosisMinH: '22px',
+          reasonMinH: '26px',
+          reasonStepPx: 13,
+          footerTopClass: 'mt-4 pt-2',
+          pageMarginCss: '5mm 6mm 5mm 6mm',
+          caseLabelCol: '175px',
+          indentPx: 20,
+        }
+      : {
+          maxWidth: '148mm',
+          minHeight: '190mm',
+          padding: '4mm 5.5mm 5mm',
+          fontSize: '9.5px',
+          lineHeight: 1.28,
+          logoClass: 'w-11 h-11',
+          logoColPx: 46,
+          headerTextClass: 'text-[10px] leading-tight',
+          metaTextClass: 'text-[8.5px]',
+          bodyTextClass: 'text-[9.5px]',
+          sectionTopClass: 'mt-3',
+          rowSpaceClass: 'mt-2 space-y-1.5',
+          caseSpaceClass: 'mt-2 space-y-1.5',
+          diagnosisMinH: '30px',
+          reasonMinH: '42px',
+          reasonStepPx: 18,
+          footerTopClass: 'mt-7 pt-2',
+          pageMarginCss: '6mm 6mm 6mm 6mm',
+          caseLabelCol: '165px',
+          indentPx: 24,
+        };
+  }
+
+  if (isLandscape) {
+    const isLegal = paperSize === 'legal';
+    const isLetter = paperSize === 'letter';
+    return {
+      maxWidth: isLegal ? '356mm' : isLetter ? '279mm' : '297mm',
+      minHeight: isLegal ? '194mm' : '188mm',
+      padding: '4.5mm 8mm 5mm',
+      fontSize: '10.5px',
+      lineHeight: 1.28,
+      logoClass: 'w-12 h-12',
+      logoColPx: 52,
+      headerTextClass: 'text-[11px] leading-tight',
+      metaTextClass: 'text-[9.5px]',
+      bodyTextClass: 'text-[10.5px]',
+      sectionTopClass: 'mt-3',
+      rowSpaceClass: 'mt-2 space-y-1.5',
+      caseSpaceClass: 'mt-2 space-y-1.5',
+      diagnosisMinH: '32px',
+      reasonMinH: '44px',
+      reasonStepPx: 20,
+      footerTopClass: 'mt-6 pt-2.5',
+      pageMarginCss: '7mm 8mm 7mm 8mm',
+      caseLabelCol: '220px',
+      indentPx: 30,
+    };
+  }
+
+  if (paperSize === 'legal') {
+    return {
+      maxWidth: '216mm',
+      minHeight: '326mm',
+      padding: '8mm 9mm 9mm',
+      fontSize: '14px',
+      lineHeight: 1.52,
+      logoClass: 'w-16 h-16',
+      logoColPx: 68,
+      headerTextClass: 'text-sm leading-tight',
+      metaTextClass: 'text-xs',
+      bodyTextClass: 'text-sm',
+      sectionTopClass: 'mt-7',
+      rowSpaceClass: 'mt-4 space-y-4.5',
+      caseSpaceClass: 'mt-4 space-y-3.5',
+      diagnosisMinH: '68px',
+      reasonMinH: '112px',
+      reasonStepPx: 28,
+      footerTopClass: 'mt-20 pt-4',
+      pageMarginCss: '9mm 8mm 9mm 8mm',
+      caseLabelCol: '260px',
+      indentPx: 42,
+    };
+  }
+
+  if (paperSize === 'letter') {
+    return {
+      maxWidth: '216mm',
+      minHeight: '252mm',
+      padding: '5.5mm 8mm 7mm',
+      fontSize: '13px',
+      lineHeight: 1.38,
+      logoClass: 'w-15 h-15',
+      logoColPx: 64,
+      headerTextClass: 'text-[13px] leading-tight',
+      metaTextClass: 'text-[11px]',
+      bodyTextClass: 'text-[13px]',
+      sectionTopClass: 'mt-4.5',
+      rowSpaceClass: 'mt-3 space-y-3',
+      caseSpaceClass: 'mt-3 space-y-2.5',
+      diagnosisMinH: '46px',
+      reasonMinH: '68px',
+      reasonStepPx: 24,
+      footerTopClass: 'mt-12 pt-3',
+      pageMarginCss: '8mm 8mm 8mm 8mm',
+      caseLabelCol: '250px',
+      indentPx: 38,
+    };
+  }
+
+  // Default: A4 Portrait (exact spacious official layout)
+  return {
+    maxWidth: '210mm',
+    minHeight: '268mm',
+    padding: '6mm 8mm 8mm',
+    fontSize: '13.5px',
+    lineHeight: 1.45,
+    logoClass: 'w-16 h-16',
+    logoColPx: 68,
+    headerTextClass: 'text-sm leading-tight',
+    metaTextClass: 'text-xs',
+    bodyTextClass: 'text-sm',
+    sectionTopClass: 'mt-6',
+    rowSpaceClass: 'mt-3.5 space-y-4',
+    caseSpaceClass: 'mt-3.5 space-y-3',
+    diagnosisMinH: '54px',
+    reasonMinH: '82px',
+    reasonStepPx: 28,
+    footerTopClass: 'mt-14 pt-4',
+    pageMarginCss: '9mm 8mm 8mm 8mm',
+    caseLabelCol: '260px',
+    indentPx: 42,
+  };
+}
+
 const GrievanceCellPrintSheet: React.FC<{
   data: GrievanceCellFormData;
-}> = ({ data }) => {
+  paperSize: PaperSizeOption;
+  orientation: OrientationOption;
+}> = ({ data, paperSize, orientation }) => {
+  const layout = getGrievanceSheetLayout(paperSize, orientation);
   const renderLine = (
     value: string,
     options?: { className?: string; minWidth?: string }
   ) => (
     <span
-      className={`inline-block border-b border-dotted border-black px-1 text-sm leading-snug text-black min-h-[19px] align-bottom ${options?.className || 'flex-1'}`}
+      className={`inline-block border-b border-dotted border-black px-1 leading-snug text-black min-h-[1.25em] align-bottom ${layout.bodyTextClass} ${options?.className || 'flex-1'}`}
       style={{
-        minWidth: options?.minWidth || '72px',
+        minWidth: options?.minWidth || '56px',
         overflowWrap: 'anywhere',
       }}
     >
@@ -67,180 +249,199 @@ const GrievanceCellPrintSheet: React.FC<{
       style={{
         fontFamily: SHEET_FONT,
         width: '100%',
-        maxWidth: '210mm',
-        minHeight: '268mm',
-        padding: '6mm 8mm 8mm',
-        lineHeight: 1.45,
-        fontSize: '13.5px',
+        maxWidth: layout.maxWidth,
+        minHeight: layout.minHeight,
+        padding: layout.padding,
+        lineHeight: layout.lineHeight,
+        fontSize: layout.fontSize,
       }}
     >
       <div>
-        {/* Exact Bilingual Official Header from PDF */}
-        <header className="text-center text-black space-y-0.5">
-          <p className="text-sm font-medium leading-tight">
-            ಕರ್ನಾಟಕ ಸರ್ಕಾರ
-          </p>
-          <p className="text-sm font-normal tracking-wide leading-tight">
-            GOVERNMENT OF KARNATAKA
-          </p>
-          <p className="text-sm font-medium leading-tight pt-0.5">
-            ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರವರ ಕಾರ್ಯಾಲಯ,
-          </p>
-          <p className="text-sm font-normal tracking-wide leading-tight">
-            OFFICE OF THE MEDICAL SUPERINTENDENT
-          </p>
-          <p className="text-sm font-medium leading-tight pt-0.5">
-            ಕಾರ್ಮಿಕರ ರಾಜ್ಯ ವಿಮಾ ಆಸ್ಪತ್ರೆ, ಕೆ.ಆರ್.ಎಸ್.ರಸ್ತೆ, ಮೈಸೂರು-570 020.
-          </p>
-          <p className="text-sm font-normal tracking-wide leading-tight">
-            E.S.I. HOSPITAL, K.R.S ROAD, MYSORE-570 020.
-          </p>
+        {/* Exact Bilingual Official Header with ESIS Logo (side-by-side on all paper sizes including A5) */}
+        <header
+          className="grid items-center gap-2 text-black"
+          style={{
+            gridTemplateColumns: `${layout.logoColPx}px 1fr ${layout.logoColPx}px`,
+          }}
+        >
+          <img
+            src={OFFICE_INFO.logoPath}
+            alt="ESIS Medical Services Karnataka Logo"
+            className={`${layout.logoClass} object-contain shrink-0`}
+          />
+          <div className="text-center space-y-0.5 min-w-0">
+            <p className={`font-medium ${layout.headerTextClass}`}>
+              ಕರ್ನಾಟಕ ಸರ್ಕಾರ
+            </p>
+            <p className={`font-normal tracking-wide ${layout.headerTextClass}`}>
+              GOVERNMENT OF KARNATAKA
+            </p>
+            <p className={`font-medium pt-0.5 ${layout.headerTextClass}`}>
+              ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರವರ ಕಾರ್ಯಾಲಯ,
+            </p>
+            <p className={`font-normal tracking-wide ${layout.headerTextClass}`}>
+              OFFICE OF THE MEDICAL SUPERINTENDENT
+            </p>
+            <p className={`font-medium pt-0.5 ${layout.headerTextClass}`}>
+              ಕಾರ್ಮಿಕರ ರಾಜ್ಯ ವಿಮಾ ಆಸ್ಪತ್ರೆ, ಕೆ.ಆರ್.ಎಸ್. ರಸ್ತೆ, ಮೈಸೂರು-570 020.
+            </p>
+            <p className={`font-normal tracking-wide ${layout.headerTextClass}`}>
+              E.S.I. HOSPITAL, K.R.S. ROAD, MYSORE-570 020.
+            </p>
+          </div>
+          <div aria-hidden="true" />
         </header>
 
         {/* Contact Bar + Horizontal Line */}
-        <div className="mt-3 flex items-center justify-between text-xs border-b border-black pb-1">
-          <span>Phone:0821-2512298</span>
-          <span>Tele fax:0821-2512473</span>
+        <div
+          className={`mt-2.5 flex items-center justify-between border-b border-black pb-1 ${layout.metaTextClass}`}
+        >
+          <span>Phone: 0821-2512298</span>
+          <span>Telefax: 0821-2512473</span>
         </div>
 
         {/* Reference No. & Date Row */}
-        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-4 text-xs">
-          <div className="flex items-baseline flex-1 min-w-[240px]">
-            <span className="whitespace-nowrap">No.ESIH/ERC/Gr.Cell/</span>
+        <div
+          className={`mt-1.5 flex flex-wrap items-baseline justify-between gap-4 ${layout.metaTextClass}`}
+        >
+          <div className="flex items-baseline flex-1 min-w-[200px]">
+            <span className="whitespace-nowrap">No. ESIH/ERC/Gr.Cell/</span>
             {renderLine(data.refNumber, {
-              minWidth: '90px',
+              minWidth: '72px',
               className: 'max-w-[210px] flex-1',
             })}
           </div>
-          <div className="flex items-baseline min-w-[175px]">
+          <div className="flex items-baseline min-w-[140px]">
             <span className="whitespace-nowrap mr-1">Dated:</span>
             {renderLine(data.dated, {
-              minWidth: '105px',
-              className: 'w-[125px]',
+              minWidth: '85px',
+              className: 'w-[120px]',
             })}
           </div>
         </div>
 
         {/* Proceedings Opening Sentence */}
         <div
-          className="mt-5 text-sm leading-[1.65]"
-          style={{ textIndent: '42px' }}
+          className={`${layout.sectionTopClass} ${layout.bodyTextClass}`}
+          style={{ textIndent: `${layout.indentPx}px` }}
         >
-          <span>Proceedings of the Grievance Committee Meeting held on…</span>
+          <span>Proceedings of the Grievance Committee Meeting held on</span>
           <span
-            className="inline-block border-b border-dotted border-black px-2 mx-1 text-center min-w-[125px] leading-snug"
+            className="inline-block border-b border-dotted border-black px-2 mx-1 text-center min-w-[100px] leading-snug"
             style={{ textIndent: 0 }}
           >
             {data.meetingDate || '\u00A0'}
           </span>
-          <span>at 10-00 A.M at ESI Hospital, K.R.S Road, Mysore-570 020.</span>
+          <span>at 10:00 A.M. at ESI Hospital, K.R.S. Road, Mysore-570 020.</span>
         </div>
 
         {/* Section 1: Particulars of Insured Person */}
-        <h3 className="mt-5 text-center text-sm font-normal underline underline-offset-4">
+        <h3
+          className={`${layout.sectionTopClass} text-center font-bold underline underline-offset-4 tracking-wide ${layout.bodyTextClass}`}
+        >
           Particulars of Insured Person
         </h3>
 
-        <div className="mt-3.5 space-y-4 text-sm">
-          <div className="grid grid-cols-1 sm:grid-cols-[1.25fr_1fr] gap-x-6 gap-y-2.5 items-baseline">
+        <div className={`${layout.rowSpaceClass} ${layout.bodyTextClass}`}>
+          <div className="grid grid-cols-[1.25fr_1fr] gap-x-5 gap-y-2 items-baseline">
             <div className="flex items-baseline min-w-0">
-              <span className="whitespace-nowrap">ERC File No.ERC/</span>
+              <span className="whitespace-nowrap mr-1">ERC File No.: ERC/</span>
               {renderLine(data.ercFileNo, { minWidth: '80px' })}
             </div>
             <div className="flex items-baseline min-w-0">
-              <span className="whitespace-nowrap mr-1">Token No.</span>
+              <span className="whitespace-nowrap mr-1">Token No.:</span>
               {renderLine(data.tokenNo, { minWidth: '80px' })}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-[1.25fr_1fr] gap-x-6 gap-y-2.5 items-baseline">
+          <div className="grid grid-cols-[1.25fr_1fr] gap-x-5 gap-y-2 items-baseline">
             <div className="flex items-baseline min-w-0">
-              <span className="whitespace-nowrap mr-1">1. I.P Name :</span>
-              {renderLine(data.ipName, { minWidth: '100px' })}
+              <span className="whitespace-nowrap mr-1">1. I.P. Name:</span>
+              {renderLine(data.ipName, { minWidth: '64px' })}
             </div>
             <div className="flex items-baseline min-w-0">
-              <span className="whitespace-nowrap mr-1">2. I.P. Card No.</span>
-              {renderLine(data.ipCardNo, { minWidth: '90px' })}
+              <span className="whitespace-nowrap mr-1">2. I.P. Card No.:</span>
+              {renderLine(data.ipCardNo, { minWidth: '64px' })}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-[1.25fr_1fr] gap-x-6 gap-y-2.5 items-baseline">
+          <div className="grid grid-cols-[1.25fr_1fr] gap-x-5 gap-y-2 items-baseline">
             <div className="flex items-baseline min-w-0">
               <span className="whitespace-nowrap mr-1">3. Patient Name:</span>
-              {renderLine(data.patientName, { minWidth: '100px' })}
+              {renderLine(data.patientName, { minWidth: '64px' })}
             </div>
             <div className="flex items-baseline min-w-0">
               <span className="whitespace-nowrap mr-1">4. Relationship:</span>
-              {renderLine(data.relationship, { minWidth: '90px' })}
+              {renderLine(data.relationship, { minWidth: '64px' })}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-[1.25fr_1fr] gap-x-6 gap-y-2.5 items-baseline">
+          <div className="grid grid-cols-[1.25fr_1fr] gap-x-5 gap-y-2 items-baseline">
             <div className="flex items-baseline min-w-0">
               <span className="whitespace-nowrap mr-1">5. ESI Dispensary:</span>
-              {renderLine(data.esiDispensary, { minWidth: '100px' })}
+              {renderLine(data.esiDispensary, { minWidth: '64px' })}
             </div>
             <div className="flex items-baseline min-w-0">
-              <span className="whitespace-nowrap mr-1">6. ESIC B/office:</span>
-              {renderLine(data.esicBranchOffice, { minWidth: '90px' })}
+              <span className="whitespace-nowrap mr-1">6. ESIC Branch Office:</span>
+              {renderLine(data.esicBranchOffice, { minWidth: '64px' })}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-[1.25fr_1fr] gap-x-6 gap-y-2.5 items-baseline">
+          <div className="grid grid-cols-[1.25fr_1fr] gap-x-5 gap-y-2 items-baseline">
             <div className="flex items-baseline min-w-0">
               <span className="whitespace-nowrap mr-1">
-                7. Date of registration
+                7. Date of Registration:
               </span>
               {renderLine(data.dateOfRegistration, { minWidth: '90px' })}
             </div>
-            <div className="min-w-0">
-              <div className="flex items-baseline gap-3">
-                <span className="whitespace-nowrap">8. MLC</span>
-                <span className="tracking-wide">
-                  <span
-                    className={
-                      data.mlc === 'YES'
-                        ? 'font-bold underline underline-offset-2 border border-black rounded-full px-1.5 py-0.5'
-                        : data.mlc === 'NO'
-                          ? 'line-through opacity-55'
-                          : ''
-                    }
-                  >
-                    YES
+            {data.mlc !== '' && (
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-3">
+                  <span className="whitespace-nowrap">8. MLC:</span>
+                  <span className="tracking-wide">
+                    <span
+                      className={
+                        data.mlc === 'YES'
+                          ? 'font-bold underline underline-offset-2 border border-black rounded-full px-1.5 py-0.5'
+                          : 'line-through opacity-55'
+                      }
+                    >
+                      YES
+                    </span>
+                    <span className="mx-1.5">/</span>
+                    <span
+                      className={
+                        data.mlc === 'NO'
+                          ? 'font-bold underline underline-offset-2 border border-black rounded-full px-1.5 py-0.5'
+                          : 'line-through opacity-55'
+                      }
+                    >
+                      NO
+                    </span>
                   </span>
-                  <span className="mx-1.5">/</span>
-                  <span
-                    className={
-                      data.mlc === 'NO'
-                        ? 'font-bold underline underline-offset-2 border border-black rounded-full px-1.5 py-0.5'
-                        : data.mlc === 'YES'
-                          ? 'line-through opacity-55'
-                          : ''
-                    }
-                  >
-                    NO
-                  </span>
-                </span>
+                </div>
+                {data.mlc === 'YES' && (
+                  <p className="mt-1 text-[11px] font-bold text-slate-900 leading-snug">
+                    (NOC is compulsory from Police Station)
+                  </p>
+                )}
               </div>
-              {data.mlc === 'YES' && (
-                <p className="mt-1 text-[11px] font-bold text-slate-900 leading-snug">
-                  (NOC is compulsory from Police Station)
-                </p>
-              )}
-            </div>
+            )}
           </div>
         </div>
 
         {/* Section 2: CASE HISTORY */}
-        <h3 className="mt-7 text-center text-sm font-bold underline underline-offset-4 tracking-wide">
+        <h3
+          className={`${layout.sectionTopClass} text-center font-bold underline underline-offset-4 tracking-wide ${layout.bodyTextClass}`}
+        >
           CASE HISTORY
         </h3>
 
-        <div className="mt-4 space-y-3 text-sm">
+        <div className={`${layout.caseSpaceClass} ${layout.bodyTextClass}`}>
           {(
             [
               {
-                label: '1. Road Accident/Employment Injury',
+                label: '1. Road Accident / Employment Injury',
                 value: data.roadAccidentInjury,
               },
               {
@@ -259,7 +460,10 @@ const GrievanceCellPrintSheet: React.FC<{
           ).map((row) => (
             <div
               key={row.label}
-              className="grid grid-cols-[minmax(190px,260px)_14px_1fr] items-baseline gap-x-1"
+              className="grid items-baseline gap-x-1"
+              style={{
+                gridTemplateColumns: `${layout.caseLabelCol} 12px 1fr`,
+              }}
             >
               <span>{row.label}</span>
               <span>:</span>
@@ -267,19 +471,32 @@ const GrievanceCellPrintSheet: React.FC<{
             </div>
           ))}
 
-          <div className="grid grid-cols-[minmax(190px,260px)_14px_1fr] items-start gap-x-1">
+          <div
+            className="grid items-start gap-x-1"
+            style={{
+              gridTemplateColumns: `${layout.caseLabelCol} 12px 1fr`,
+            }}
+          >
             <span className="pt-0.5">5. Diagnosis</span>
             <span className="pt-0.5">:</span>
             <div
-              className="min-h-[54px] text-sm leading-[1.6] whitespace-pre-wrap border-b border-dotted border-black px-1 pb-1"
-              style={{ overflowWrap: 'anywhere' }}
+              className={`whitespace-pre-wrap border-b border-dotted border-black px-1 pb-1 ${layout.bodyTextClass}`}
+              style={{
+                minHeight: layout.diagnosisMinH,
+                overflowWrap: 'anywhere',
+              }}
             >
               {data.diagnosis || '\u00A0'}
             </div>
           </div>
 
-          <div className="mt-2 pt-2 grid grid-cols-[minmax(190px,260px)_14px_1fr] items-baseline gap-x-1">
-            <span>6. Approx. amount claimed</span>
+          <div
+            className="pt-1.5 grid items-baseline gap-x-1"
+            style={{
+              gridTemplateColumns: `${layout.caseLabelCol} 12px 1fr`,
+            }}
+          >
+            <span>6. Approx. Amount Claimed</span>
             <span>:</span>
             <div className="flex items-baseline gap-1">
               <span>Rs.</span>
@@ -291,12 +508,14 @@ const GrievanceCellPrintSheet: React.FC<{
         </div>
 
         {/* Section 3: DECISION OF THE GRIEVANCE CELL COMMITTEE */}
-        <h3 className="mt-7 text-center text-sm font-normal underline underline-offset-4 tracking-wide">
+        <h3
+          className={`${layout.sectionTopClass} text-center font-bold underline underline-offset-4 tracking-wide ${layout.bodyTextClass}`}
+        >
           DECISION OF THE GRIEVANCE CELL COMMITTEE
         </h3>
 
-        <div className="mt-4 text-sm leading-[1.65]">
-          <div className="flex items-start gap-3">
+        <div className={`mt-2.5 ${layout.bodyTextClass}`}>
+          <div className="flex items-start gap-2.5">
             <span className="shrink-0">1.</span>
             <div className="flex-1">
               <p>
@@ -313,7 +532,7 @@ const GrievanceCellPrintSheet: React.FC<{
                   >
                     Allow
                   </span>
-                  /
+                  {' / '}
                   <span
                     className={
                       data.decision === 'reject'
@@ -323,24 +542,26 @@ const GrievanceCellPrintSheet: React.FC<{
                           : ''
                     }
                   >
-                    reject
+                    Reject
                   </span>
                 </span>
                 <span>
                   {' '}
-                  the Medical Reimbursement claims of the above Insured Person
-                  because,
+                  the Medical Reimbursement claim of the above Insured Person
+                  because:
                 </span>
               </p>
 
-              <div className="mt-3">
+              <div className="mt-2">
                 <div
-                  className="min-h-[82px] text-sm leading-[1.85] whitespace-pre-wrap"
+                  className={`whitespace-pre-wrap ${layout.bodyTextClass}`}
                   style={{
+                    minHeight: layout.reasonMinH,
+                    lineHeight: `${layout.reasonStepPx}px`,
                     overflowWrap: 'anywhere',
                     backgroundImage: data.decisionReason
                       ? undefined
-                      : 'repeating-linear-gradient(to bottom, transparent, transparent 27px, #9ca3af 28px)',
+                      : `repeating-linear-gradient(to bottom, transparent, transparent ${layout.reasonStepPx - 1}px, #9ca3af ${layout.reasonStepPx}px)`,
                   }}
                 >
                   {data.decisionReason || '\u00A0'}
@@ -351,22 +572,24 @@ const GrievanceCellPrintSheet: React.FC<{
         </div>
       </div>
 
-      {/* Exact 3-Column Signature Block from PDF */}
-      <footer className="mt-16 pt-4 grid grid-cols-3 gap-4 text-center text-sm leading-[1.35]">
+      {/* Exact 3-Column Signature Block */}
+      <footer
+        className={`${layout.footerTopClass} grid grid-cols-3 gap-4 text-center leading-[1.3] ${layout.bodyTextClass}`}
+      >
         <div>
           <p className="font-normal">Chairman</p>
-          <p className="mt-1.5">Med.Supdt.</p>
-          <p>ESIH Mysore</p>
-        </div>
-        <div>
-          <p className="font-normal">Member</p>
-          <p className="mt-1.5">RMO/DMS</p>
+          <p className="mt-1">Med. Supdt.</p>
           <p>ESIH, Mysore</p>
         </div>
         <div>
           <p className="font-normal">Member</p>
-          <p className="mt-1.5">Concerned Specialist</p>
-          <p>ESI H. Mysore.</p>
+          <p className="mt-1">RMO/DMS</p>
+          <p>ESIH, Mysore</p>
+        </div>
+        <div>
+          <p className="font-normal">Member</p>
+          <p className="mt-1">Concerned Specialist</p>
+          <p>ESIH, Mysore</p>
         </div>
       </footer>
     </div>
@@ -452,12 +675,22 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
       .filter((g) => g.hospitals.length > 0);
   }, [hospitalSearch, hospitalDistrictFilter]);
 
+  const printTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
+    const clearPrintCleanup = () => {
+      if (printTimerRef.current !== null) {
+        window.clearTimeout(printTimerRef.current);
+        printTimerRef.current = null;
+      }
+    };
     const handleAfterPrint = () => {
+      clearPrintCleanup();
       document.body.classList.remove('printing-a4-grievance');
     };
     window.addEventListener('afterprint', handleAfterPrint);
     return () => {
+      clearPrintCleanup();
       window.removeEventListener('afterprint', handleAfterPrint);
       document.body.classList.remove('printing-a4-grievance');
     };
@@ -487,10 +720,11 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
 
   const handlePrintA4 = async () => {
     const paperLabel = printPaperSize.toUpperCase();
+    const layout = getGrievanceSheetLayout(printPaperSize, printOrientation);
     const ok = await confirmAction({
       tone: 'print',
       title: 'Print Grievance Cell Form?',
-      message: `Confirm printing this Grievance Cell application on ${paperLabel} paper.`,
+      message: `Confirm printing this single-page Grievance Cell form on ${paperLabel} paper.`,
       details: [
         { label: 'Ref No.', value: draft.refNumber || '—' },
         { label: 'IP Name', value: draft.ipName || '—' },
@@ -503,6 +737,10 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
       confirmLabel: `Print ${paperLabel}`,
     });
     if (!ok) return;
+    if (printTimerRef.current !== null) {
+      window.clearTimeout(printTimerRef.current);
+      printTimerRef.current = null;
+    }
     const styleId = 'dynamic-print-page-size';
     let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
     if (!styleEl) {
@@ -513,15 +751,23 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
     styleEl.textContent = buildPrintPageStyle(
       printPaperSize,
       printOrientation,
-      '9mm 8mm 8mm 8mm',
+      layout.pageMarginCss,
       7,
-      printDuplexEdge
+      printDuplexEdge,
+      false
     );
     document.body.classList.add('printing-a4-grievance');
-    window.print();
-    window.setTimeout(() => {
-      document.body.classList.remove('printing-a4-grievance');
-    }, 1000);
+    // Allow stylesheet and logo image to settle before opening print dialog
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        window.print();
+        // Long safety fallback only in case a browser skips firing afterprint
+        printTimerRef.current = window.setTimeout(() => {
+          document.body.classList.remove('printing-a4-grievance');
+          printTimerRef.current = null;
+        }, 60000);
+      }, 120);
+    });
   };
 
   const handleSaveAndOpenForm = async (e?: React.FormEvent) => {
@@ -611,7 +857,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                   className="px-3 py-1.5 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Print A4</span>
+                  <span>Print ({printPaperSize.toUpperCase()})</span>
                 </button>
               )}
 
@@ -746,7 +992,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>1. I.P Name</label>
+                      <label className={labelClass}>1. I.P. Name</label>
                       <input
                         type="text"
                         value={draft.ipName}
@@ -811,7 +1057,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>6. ESIC B/office</label>
+                      <label className={labelClass}>6. ESIC Branch Office</label>
                       <select
                         value={
                           customBranchMode
@@ -1201,8 +1447,20 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                 </section>
               </form>
             ) : (
-              <div className="mx-auto shadow-md border border-slate-300 bg-white max-w-[210mm]">
-                <GrievanceCellPrintSheet data={draft} />
+              <div
+                className="mx-auto shadow-md border border-slate-300 bg-white overflow-x-auto"
+                style={{
+                  maxWidth: getGrievanceSheetLayout(
+                    printPaperSize,
+                    printOrientation
+                  ).maxWidth,
+                }}
+              >
+                <GrievanceCellPrintSheet
+                  data={draft}
+                  paperSize={printPaperSize}
+                  orientation={printOrientation}
+                />
               </div>
             )}
           </div>
@@ -1211,10 +1469,10 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
           <div className="px-4 sm:px-5 py-3 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2.5 shrink-0">
             <span className="text-[11px] text-slate-500">
               {mode === 'edit'
-                ? 'Fill out the structured form, then click to save and open the official printable A4 form.'
-                : 'Official ESI Hospital Mysore Grievance Cell format · Ready to print on A4.'}
+                ? 'Fill out the structured form, then click to save and open the official printable form.'
+                : `Single-page ESI Hospital Mysore Grievance Cell format · Ready for ${printPaperSize.toUpperCase()} (${printOrientation}).`}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               {mode === 'edit' && !readOnly ? (
                 <>
                   <button
@@ -1315,10 +1573,14 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
         </div>
       </div>
 
-      {/* Isolated A4 Print Portal */}
+      {/* Isolated Print Portal */}
       {createPortal(
         <div id="a4-grievance-print-portal" className="hidden">
-          <GrievanceCellPrintSheet data={draft} />
+          <GrievanceCellPrintSheet
+            data={draft}
+            paperSize={printPaperSize}
+            orientation={printOrientation}
+          />
         </div>,
         document.body
       )}

@@ -147,7 +147,7 @@ export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
                 <KeyRound className="w-3.5 h-3.5 text-teal-700" />
                 <span>Change 4-Digit MPIN</span>
               </span>
-              <span className="text-[10px] font-mono text-slate-500">
+              <span className="text-[11px] font-mono text-slate-500">
                 {usingDefault ? `Default: ${DEFAULT_MPIN}` : 'Custom'}
               </span>
             </button>
@@ -165,7 +165,7 @@ export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
                 )}
                 <div className="grid grid-cols-3 gap-1.5">
                   <div>
-                    <label className="block text-[10px] text-slate-600 mb-0.5">
+                    <label className="block text-[11px] text-slate-600 mb-0.5">
                       Current
                     </label>
                     <input
@@ -182,7 +182,7 @@ export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-600 mb-0.5">
+                    <label className="block text-[11px] text-slate-600 mb-0.5">
                       New 4-digit
                     </label>
                     <input
@@ -199,7 +199,7 @@ export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-600 mb-0.5">
+                    <label className="block text-[11px] text-slate-600 mb-0.5">
                       Confirm
                     </label>
                     <input

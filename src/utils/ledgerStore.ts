@@ -78,6 +78,22 @@ export function isValidAccountNumber(raw?: string | null): boolean {
   return digits.length >= 6 && digits.length <= 30;
 }
 
+export function isValidMicr9(raw?: string | null): boolean {
+  const digits = (raw || '').replace(/\D/g, '');
+  return digits.length === 9;
+}
+
+export function sanitizeEnglishBankText(
+  raw: string,
+  maxLen: number
+): { value: string; strippedNonEnglish: boolean } {
+  const cleaned = raw.replace(/[^A-Za-z0-9 .,&'()/-]/g, '');
+  return {
+    value: cleaned.toUpperCase().slice(0, maxLen),
+    strippedNonEnglish: cleaned !== raw,
+  };
+}
+
 export function isTestOrZeroGrievance(claim: {
   claimedAmount?: number;
   approvedAmount?: number;

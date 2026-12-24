@@ -192,7 +192,7 @@ export const ThemeToolbarControl: React.FC = () => {
                   >
                     <span className="block">{sz.label}</span>
                     <span
-                      className={`block text-[10px] font-mono ${
+                      className={`block text-[11px] font-mono ${
                         selected ? 'text-white/80' : 'text-slate-400'
                       }`}
                     >

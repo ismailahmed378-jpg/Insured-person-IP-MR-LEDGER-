@@ -648,8 +648,65 @@ export const GrievanceCaseHistoryReportSection: React.FC<
             to view all bills.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1440px] text-left border-collapse text-xs">
+          <>
+            {/* Mobile Cards (<640px) */}
+            <div className="sm:hidden print:hidden divide-y divide-slate-100">
+              {rows.map((r, idx) => (
+                <article key={r.claim.id} className="p-3.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-mono font-bold text-teal-800">
+                        #{idx + 1} · {r.claim.serialNumber}
+                      </p>
+                      <p className="text-xs font-semibold text-slate-900 mt-0.5 break-words">
+                        {r.ipName}
+                      </p>
+                      <p className="text-[11px] font-mono text-slate-500">
+                        IP {r.ipNumber} · {r.claim.receivedDate}
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">
+                      {r.approxAmountValue > 0 ? `₹${formatRs(r.approxAmountValue)}` : '—'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-700 space-y-0.5">
+                    {r.privateHospitalName && (
+                      <p><span className="text-slate-500">Hospital:</span> {r.privateHospitalName}</p>
+                    )}
+                    {r.diagnosis && (
+                      <p><span className="text-slate-500">Diagnosis:</span> {r.diagnosis}</p>
+                    )}
+                    {(r.dateOfAdmission || r.dateOfDischarge) && (
+                      <p className="font-mono">
+                        <span className="font-sans text-slate-500">Adm/Dis:</span>{' '}
+                        {r.dateOfAdmission || '—'} → {r.dateOfDischarge || '—'}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] font-medium text-slate-600 truncate">
+                      {STATUS_LABELS[r.claim.status]}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveModalClaim(r.claim)}
+                      className="px-2.5 py-1.5 text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                    >
+                      <FileText className="w-3 h-3" />
+                      <span>Open / Print</span>
+                    </button>
+                  </div>
+                </article>
+              ))}
+              <div className="p-3 bg-slate-50 flex items-center justify-between text-xs font-bold text-slate-900">
+                <span>Total ({rows.length} cases)</span>
+                <span className="font-mono text-teal-800">Rs. {formatRs(totalApproxAmount)}</span>
+              </div>
+            </div>
+
+            {/* Desktop & Print Table (>=640px) */}
+            <div className="hidden sm:block print:block overflow-x-auto">
+              <table className="w-full min-w-[1440px] text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-600 font-semibold">
                   <th className="py-2 px-2.5 text-center whitespace-nowrap">
@@ -757,8 +814,9 @@ export const GrievanceCaseHistoryReportSection: React.FC<
                   <td colSpan={2} className="py-2 px-2.5" />
                 </tr>
               </tfoot>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

@@ -171,10 +171,10 @@ const CompressedReportSheet: React.FC<{
 
   const tableTextClass = isA5
     ? isPortrait
-      ? 'text-[4.8px] leading-[1.12]'
-      : 'text-[5.5px] leading-[1.14]'
+      ? 'text-[5.5px] leading-[1.14]'
+      : 'text-[6px] leading-[1.15]'
     : isPortrait
-      ? 'text-[6px] leading-[1.16]'
+      ? 'text-[6.5px] leading-[1.16]'
       : 'text-[7.2px] leading-[1.18]';
 
   const cellPadClass = isA5

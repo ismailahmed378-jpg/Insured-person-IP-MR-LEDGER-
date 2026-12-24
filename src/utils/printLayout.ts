@@ -72,8 +72,8 @@ export function getPrintSheetScale(
         sheetWidthMm,
         sheetMinHeightMm,
         tableText: isPortrait
-          ? 'text-[4.6px] leading-[1.12]'
-          : 'text-[5.2px] leading-[1.14]',
+          ? 'text-[5.4px] leading-[1.14]'
+          : 'text-[5.8px] leading-[1.15]',
         cellPad: isPortrait ? 'p-[1px]' : 'p-[1.5px]',
         headPad: isPortrait ? 'p-[1.5px]' : 'p-[2px]',
         logoSize: isPortrait ? 'w-6 h-6' : 'w-7 h-7',
@@ -90,7 +90,7 @@ export function getPrintSheetScale(
       return {
         sheetWidthMm,
         sheetMinHeightMm,
-        tableText: 'text-[5.4px] leading-[1.14]',
+        tableText: 'text-[6px] leading-[1.15]',
         cellPad: 'px-[1.5px] py-[1.5px]',
         headPad: 'px-[1.5px] py-[2px]',
         logoSize: 'w-7 h-7',
@@ -107,8 +107,8 @@ export function getPrintSheetScale(
       sheetWidthMm,
       sheetMinHeightMm,
       tableText: isLegal
-        ? 'text-[6.8px] leading-[1.16]'
-        : 'text-[6.2px] leading-[1.15]',
+        ? 'text-[7px] leading-[1.16]'
+        : 'text-[6.6px] leading-[1.15]',
       cellPad: 'px-[2.5px] py-[1.5px]',
       headPad: 'px-[2.5px] py-[2px]',
       logoSize: 'w-8 h-8',
@@ -128,8 +128,8 @@ export function getPrintSheetScale(
       sheetWidthMm,
       sheetMinHeightMm,
       tableText: isPortrait
-        ? 'text-[5px] leading-[1.14]'
-        : 'text-[5.8px] leading-[1.15]',
+        ? 'text-[5.5px] leading-[1.14]'
+        : 'text-[6px] leading-[1.15]',
       cellPad: isPortrait ? 'px-[1.5px] py-[1.5px]' : 'px-[2px] py-[1.5px]',
       headPad: isPortrait ? 'px-[1.5px] py-[2px]' : 'px-[2px] py-[2px]',
       logoSize: isPortrait ? 'w-6 h-6' : 'w-7 h-7',
@@ -147,7 +147,7 @@ export function getPrintSheetScale(
     return {
       sheetWidthMm,
       sheetMinHeightMm,
-      tableText: 'text-[6px] leading-[1.15]',
+      tableText: 'text-[6.5px] leading-[1.16]',
       cellPad: 'px-[2px] py-[1.5px]',
       headPad: 'px-[2px] py-[2px]',
       logoSize: 'w-8 h-8',
@@ -166,7 +166,7 @@ export function getPrintSheetScale(
     sheetMinHeightMm,
     tableText: isLegal
       ? 'text-[7.6px] leading-[1.18]'
-      : 'text-[7px] leading-[1.16]',
+      : 'text-[7.2px] leading-[1.16]',
     cellPad: 'px-[3px] py-[2px]',
     headPad: 'px-[3px] py-[2.5px]',
     logoSize: 'w-9 h-9',
@@ -230,10 +230,12 @@ export function buildPrintPageStyle(
   orientation: 'portrait' | 'landscape',
   marginCss: string,
   fontSizePt = 7,
-  duplexEdge: DuplexEdgeOption = 'none'
+  duplexEdge: DuplexEdgeOption = 'none',
+  showPageNumber = true
 ): string {
-  const topRightCss =
-    fontSizePt === 7
+  const topRightCss = !showPageNumber
+    ? ''
+    : fontSizePt === 7
       ? PRINT_PAGE_NUMBER_CSS
       : `@top-right {
   content: "Page -" counter(page, decimal-leading-zero) "-";
@@ -277,5 +279,5 @@ export function buildPrintPageStyle(
     }
   }
 
-  return `@media print { @page { size: ${sizeCss} ${orientation}; margin: ${marginCss}; ${topRightCss} }${duplexRules} }`;
+  return `@media print { @page { size: ${sizeCss} ${orientation}; margin: ${marginCss};${topRightCss ? ` ${topRightCss}` : ''} }${duplexRules} }`;
 }

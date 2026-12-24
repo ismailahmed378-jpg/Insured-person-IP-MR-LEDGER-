@@ -3,7 +3,7 @@
 This folder contains the **separate, public-only** web page for **Insured Person (IP) Medical Reimbursement Bill Status** (`ವಿಮಾದಾರರ (IP) ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ`).
 
 - **Zero staff code:** Contains no staff login, no bills list, no bank account details, and no admin screens.
-- **Same live database:** Reads only `/appSettings/publicStatus` (your Admin **Status: ON / OFF** switch) and exact 3-factor SHA-256 hashed records from `/publicBillStatus/{lookupId}` (`IP Number + Serial No. + Last 4 Mobile Digits`).
+- **Same live database:** Reads only `/appSettings/publicStatus` (your Admin **Public Portal: Live / Paused** switch) and exact 3-factor SHA-256 hashed records from `/publicBillStatus/{lookupId}` (`IP Number + Serial No. + Last 4 Mobile Digits`).
 - **Zero build step:** Just upload `index.html` and `esis-logo.png` to any free static host.
 
 ## Option 1: Free Firebase Hosting (Recommended)

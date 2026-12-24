@@ -262,7 +262,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/40 flex flex-col text-slate-900">
+    <div className="min-h-[100dvh] bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/40 flex flex-col text-slate-900">
       {/* Header */}
       <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-3.5 sm:px-8 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -324,20 +324,19 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
               <div className="p-5 bg-amber-50 border border-amber-200 rounded-xl text-center space-y-2">
                 <PauseCircle className="w-8 h-8 text-amber-700 mx-auto" />
                 <p className="text-sm font-bold text-amber-950">
-                  Bill Status Check Is Temporarily Paused
+                  Online Bill Status Under Maintenance
                 </p>
                 <p className="text-xs font-semibold text-amber-900">
-                  ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲನೆ ಸೇವೆಯನ್ನು ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಲ್ಲಿಸಲಾಗಿದೆ
+                  ಆನ್‌ಲೈನ್ ಬಿಲ್ ಸ್ಥಿತಿ ಸೇವೆ ನಿರ್ವಹಣೆಯಲ್ಲಿದೆ
                 </p>
                 <p className="text-xs text-amber-900/90 max-w-md mx-auto leading-relaxed">
-                  Online bill status lookup has been temporarily turned off by the
-                  dispensary office. Please enquire at the{' '}
+                  Please check again shortly or enquire at the{' '}
                   <strong>{OFFICE_INFO.dispensary}</strong> counter with your IP
-                  Number and Ack Slip.
+                  Number and Acknowledgement Slip.
                 </p>
                 <p className="text-[11px] text-amber-800 max-w-md mx-auto leading-relaxed">
-                  ದಯವಿಟ್ಟು ನಿಮ್ಮ IP ಸಂಖ್ಯೆ ಮತ್ತು Ack Slip ನೊಂದಿಗೆ ಚಿಕಿತ್ಸಾಲಯದ
-                  ಕೌಂಟರ್‌ನಲ್ಲಿ ವಿಚಾರಿಸಿ.
+                  ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ನಿಮ್ಮ IP ಸಂಖ್ಯೆ
+                  ಮತ್ತು ಸ್ವೀಕೃತಿ ರಸೀದಿಯೊಂದಿಗೆ ಚಿಕಿತ್ಸಾಲಯದ ಕೌಂಟರ್‌ನಲ್ಲಿ ವಿಚಾರಿಸಿ.
                 </p>
               </div>
             ) : (
@@ -474,13 +473,13 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
               </div>
               <div className="flex items-center gap-3 text-xs">
                 <div className="text-right">
-                  <p className="text-[10px] text-slate-500">Total Claimed</p>
+                  <p className="text-[11px] text-slate-500">Total Claimed</p>
                   <p className="font-mono font-bold text-slate-900">
                     ₹{formatRs(totalClaimed)}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[10px] text-slate-500">Total Sanctioned</p>
+                  <p className="text-[11px] text-slate-500">Total Sanctioned</p>
                   <p className="font-mono font-bold text-emerald-800">
                     {totalSanctioned > 0 ? `₹${formatRs(totalSanctioned)}` : 'Pending'}
                   </p>
@@ -495,7 +494,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                   ([stKey, count]) => (
                     <span
                       key={stKey}
-                      className={`px-2 py-0.5 rounded-full border text-[10.5px] font-semibold ${STAGE_META[stKey].badgeClass}`}
+                      className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold ${STAGE_META[stKey].badgeClass}`}
                     >
                       {count} {STAGE_META[stKey].en}
                     </span>
@@ -524,12 +523,12 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                           <p className="text-xs font-mono font-bold text-slate-900 truncate">
                             {b.serialNumber}
                           </p>
-                          <p className="text-[10.5px] text-slate-500 truncate">
+                          <p className="text-[11px] text-slate-500 truncate">
                             {b.billType} · {b.patientRelation} · {b.receivedDate}
                           </p>
                         </div>
                         <span
-                          className={`px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ${meta.badgeClass}`}
+                          className={`px-2 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap shrink-0 ${meta.badgeClass}`}
                         >
                           {meta.en}
                         </span>
@@ -559,7 +558,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                       </div>
 
                       {b.stage === 'objected' && b.objectionReason && (
-                        <p className="mt-1.5 px-2 py-1 bg-rose-50 border border-rose-200 rounded text-[10.5px] text-rose-900 line-clamp-2">
+                        <p className="mt-1.5 px-2 py-1 bg-rose-50 border border-rose-200 rounded text-[11px] text-rose-900 line-clamp-2">
                           <strong>Objection:</strong> {b.objectionReason}
                         </p>
                       )}
@@ -611,7 +610,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
               {/* Summary Grid (strictly masked/non-sensitive) */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
-                  <p className="text-[10px] font-semibold text-slate-500">
+                  <p className="text-[11px] font-semibold text-slate-500">
                     IP Name / ಹೆಸರು
                   </p>
                   <p className="mt-0.5 font-bold text-slate-900 font-mono truncate">
@@ -619,7 +618,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                   </p>
                 </div>
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
-                  <p className="text-[10px] font-semibold text-slate-500">
+                  <p className="text-[11px] font-semibold text-slate-500">
                     Received / ದಿನಾಂಕ
                   </p>
                   <p className="mt-0.5 font-bold text-slate-900 font-mono">
@@ -627,7 +626,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                   </p>
                 </div>
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
-                  <p className="text-[10px] font-semibold text-slate-500">
+                  <p className="text-[11px] font-semibold text-slate-500">
                     Bill Type / ಬಿಲ್ ವಿಧ
                   </p>
                   <p className="mt-0.5 font-bold text-slate-900 truncate">
@@ -635,7 +634,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                   </p>
                 </div>
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
-                  <p className="text-[10px] font-semibold text-slate-500">
+                  <p className="text-[11px] font-semibold text-slate-500">
                     Relation / ಸಂಬಂಧ
                   </p>
                   <p className="mt-0.5 font-bold text-slate-900 truncate">
@@ -799,7 +798,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                           <p className="text-[11px] text-slate-500 leading-snug">
                             {step.descEn}
                           </p>
-                          <p className="text-[10.5px] text-slate-400 leading-snug">
+                          <p className="text-[11px] text-slate-400 leading-snug">
                             {step.descKn}
                           </p>
                         </div>
@@ -810,7 +809,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
               </div>
 
               {/* Footer privacy note */}
-              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-500">
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                 <span>
                   {result.dcBillNumber
                     ? `DC Bill: ${result.dcBillNumber}`

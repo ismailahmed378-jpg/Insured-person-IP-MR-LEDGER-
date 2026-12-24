@@ -49,7 +49,7 @@ export class ErrorBoundary extends React.Component<
         this.state.message.includes('Loading chunk');
 
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 sm:p-6">
+        <div className="min-h-[100dvh] bg-slate-50 flex items-center justify-center p-4 sm:p-6">
           <div className="max-w-lg w-full bg-white border border-slate-200 rounded-xl p-6 sm:p-8">
             <h2 className="text-lg font-semibold text-slate-900">
               {isChunkError

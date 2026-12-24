@@ -32,7 +32,9 @@ import {
   hasMisReportAccess,
   hasVerifierAccess,
   IpBankAccount,
+  isGrievanceApprovedForVerifier,
   isStaffReviewer,
+  parseGrievanceFormJson,
   PaymentPrintRecord,
   ReimbursementClaim,
   StaffPublic,
@@ -95,6 +97,19 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   const { uiLang } = useNudi();
   const { todayIso, currentMonthStr, currentFyShort } = useLiveCalendar();
   const isKn = uiLang === 'kn';
+  const isBoth = uiLang === 'both';
+  const bi = (en: string, kn: string) => (isKn ? kn : isBoth ? `${en} · ${kn}` : en);
+  const biStack = (en: string, kn: string, knClass = 'text-[10.5px] opacity-80 font-medium leading-tight') =>
+    isKn ? (
+      kn
+    ) : isBoth ? (
+      <span className="inline-flex flex-col leading-tight">
+        <span>{en}</span>
+        <span className={knClass}>{kn}</span>
+      </span>
+    ) : (
+      en
+    );
 
   // Check ALL assigned roles (not just primary actor.role) so multi-role staff get full reconciliation
   const canViewDcBills = isStaffReviewer(actor);
@@ -156,19 +171,22 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
       setSyncStatusTone(next ? 'ok' : 'warn');
       setSyncStatusMessage(
         next
-          ? isKn
-            ? 'ಸಾರ್ವಜನಿಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಸೇವೆಯನ್ನು ಆನ್ (ON) ಮಾಡಲಾಗಿದೆ.'
-            : 'Public Bill Status Check is now ON — QR codes and lookups are live.'
-          : isKn
-            ? 'ಸಾರ್ವಜನಿಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಸೇವೆಯನ್ನು ಆಫ್ (OFF) ಮಾಡಲಾಗಿದೆ. ಯಾವುದೇ ಬಿಲ್ ಡೇಟಾ ಅಳಿಸಲಾಗಿಲ್ಲ.'
-            : 'Public Bill Status Check is now OFF — visitors see a paused notice. No bill data was deleted.'
+          ? bi(
+              'Public Portal is now Live — QR codes and bill lookups are active.',
+              'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್ ಈಗ ಚಾಲನೆಯಲ್ಲಿದೆ — QR ಕೋಡ್ ಮತ್ತು ಬಿಲ್ ಪರಿಶೀಲನೆ ಸಕ್ರಿಯವಾಗಿದೆ.'
+            )
+          : bi(
+              'Public Portal is now Paused — visitors see a maintenance notice. No bill data was deleted.',
+              'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್‌ಗೆ ವಿರಾಮ ನೀಡಲಾಗಿದೆ — ಸಂದರ್ಶಕರಿಗೆ ನಿರ್ವಹಣಾ ಸೂಚನೆ ಕಾಣಿಸುತ್ತದೆ. ಯಾವುದೇ ಬಿಲ್ ಡೇಟಾ ಅಳಿಸಲಾಗಿಲ್ಲ.'
+            )
       );
     } catch {
       setSyncStatusTone('warn');
       setSyncStatusMessage(
-        isKn
-          ? 'ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಬದಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಆಡಳಿತಾಧಿಕಾರಿ ಅನುಮತಿ ಪರಿಶೀಲಿಸಿ.'
-          : 'Unable to update Public Bill Status setting right now.'
+        bi(
+          'Unable to update Public Portal setting right now.',
+          'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್ ಸೆಟ್ಟಿಂಗ್ ಬದಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಆಡಳಿತಾಧಿಕಾರಿ ಅನುಮತಿ ಪರಿಶೀಲಿಸಿ.'
+        )
       );
     } finally {
       setTogglingPublicStatus(false);
@@ -202,25 +220,23 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         extraMap
       );
       setSyncStatusMessage(
-        isKn
-          ? `${synced} ಬಿಲ್‌ಗಳನ್ನು ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ ಭದ್ರತೆಯೊಂದಿಗೆ ನವೀಕರಿಸಲಾಗಿದೆ${
-              skippedNoMobile > 0
-                ? ` (${skippedNoMobile} ಬಿಲ್‌ಗಳಲ್ಲಿ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಇಲ್ಲ)`
-                : ''
-            }.`
-          : `Published ${synced} bill${
-              synced === 1 ? '' : 's'
-            } with Last-4 Mobile lock${
-              skippedNoMobile > 0
-                ? `. ${skippedNoMobile} skipped (missing mobile number — add mobile no. to enable public status).`
-                : '.'
-            }`
+        bi(
+          `Published ${synced} bill${synced === 1 ? '' : 's'} with Last-4 Mobile lock${
+            skippedNoMobile > 0
+              ? `. ${skippedNoMobile} skipped (missing mobile number — add mobile no. to enable public status).`
+              : '.'
+          }`,
+          `${synced} ಬಿಲ್‌ಗಳನ್ನು ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ ಭದ್ರತೆಯೊಂದಿಗೆ ನವೀಕರಿಸಲಾಗಿದೆ${
+            skippedNoMobile > 0 ? ` (${skippedNoMobile} ಬಿಲ್‌ಗಳಲ್ಲಿ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಇಲ್ಲ)` : ''
+          }.`
+        )
       );
     } catch {
       setSyncStatusMessage(
-        isKn
-          ? 'IP ಸ್ಥಿತಿ ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.'
-          : 'Unable to sync IP Status Check right now.'
+        bi(
+          'Unable to sync IP Status Check right now.',
+          'IP ಸ್ಥಿತಿ ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.'
+        )
       );
     } finally {
       setSyncingStatus(false);
@@ -271,8 +287,6 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   );
 
   const { kpis, slabs, reconciliation, sentInDcBillIds } = ledger;
-  const hasPending = kpis.receivedCount > 0;
-  const isUrgentPending = kpis.receivedCount >= 10;
   const hasErrors = reconciliation.discrepancies.some(
     (d) => d.severity === 'error'
   );
@@ -284,16 +298,49 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
     [scopedClaims]
   );
 
-  // Recent bills needing attention (objected first, then pending/received, then newest received date)
+  // Grievance Cell bills still held in Bill Receive for ESI Hospital, Mysore approval
+  const grievanceHospitalInfo = useMemo(() => {
+    const held: ReimbursementClaim[] = [];
+    const objected: ReimbursementClaim[] = [];
+    const pending: ReimbursementClaim[] = [];
+    const heldIds = new Set<string>();
+    const objectedIds = new Set<string>();
+
+    for (const c of scopedClaims) {
+      if (c.billType !== 'Grievance Cell Bill' || c.status !== 'received' || c.isObjected) {
+        continue;
+      }
+      const gData = parseGrievanceFormJson(c.grievanceFormJson);
+      if (isGrievanceApprovedForVerifier(gData)) continue;
+      held.push(c);
+      heldIds.add(c.id);
+      if (gData?.hospitalApprovalStatus === 'objection') {
+        objected.push(c);
+        objectedIds.add(c.id);
+      } else {
+        pending.push(c);
+      }
+    }
+    return { held, objected, pending, heldIds, objectedIds };
+  }, [scopedClaims]);
+
+  const readyForVerifierCount = Math.max(
+    0,
+    kpis.receivedCount - grievanceHospitalInfo.held.length
+  );
+
+  // Recent bills needing attention (verifier objections first, hospital objections, then pending/received, then newest)
   const recentActionClaims = useMemo(() => {
     return [...scopedClaims]
       .sort((a, b) => {
         const score = (c: ReimbursementClaim) => {
           if (c.isObjected) return 0;
-          if (c.status === 'received') return 1;
-          if (c.status === 'under_review') return 2;
-          if (c.status === 'statement_ready') return 3;
-          return 4;
+          if (grievanceHospitalInfo.objectedIds.has(c.id)) return 1;
+          if (grievanceHospitalInfo.heldIds.has(c.id)) return 2;
+          if (c.status === 'received') return 3;
+          if (c.status === 'under_review') return 4;
+          if (c.status === 'statement_ready') return 5;
+          return 6;
         };
         const diff = score(a) - score(b);
         if (diff !== 0) return diff;
@@ -304,7 +351,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         return (b.serialNumber || '').localeCompare(a.serialNumber || '');
       })
       .slice(0, 6);
-  }, [scopedClaims]);
+  }, [scopedClaims, grievanceHospitalInfo]);
 
   // Bill Type breakdown
   const billTypeBreakdown = useMemo(() => {
@@ -345,7 +392,93 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   );
 
   const stageLabel = (key: PipelineStage) =>
-    isKn ? KN_STAGE_LABELS[key] : PIPELINE_STAGE_LABELS[key];
+    bi(PIPELINE_STAGE_LABELS[key], KN_STAGE_LABELS[key]);
+
+  const localizeStatus = (c: ReimbursementClaim) => {
+    if (grievanceHospitalInfo.objectedIds.has(c.id)) {
+      return bi(
+        'Objection from ESI Hospital, Mysore',
+        'ESI ಆಸ್ಪತ್ರೆ ಮೈಸೂರು ಆಕ್ಷೇಪಣೆ'
+      );
+    }
+    if (grievanceHospitalInfo.heldIds.has(c.id)) {
+      return bi(
+        'Awaiting ESI Hospital, Mysore Approval',
+        'ESI ಆಸ್ಪತ್ರೆ ಮೈಸೂರು ಅನುಮೋದನೆ ಬಾಕಿ'
+      );
+    }
+    const raw = getClaimDisplayStatus(c, sentInDcBillIds);
+    switch (raw) {
+      case 'Objection — Returned to BILL RECEIVE':
+        return bi('Objection — Returned to Bill Receive', 'ಆಕ್ಷೇಪಣೆ — ಬಿಲ್ ಸ್ವೀಕಾರಕ್ಕೆ ಹಿಂತಿರುಗಿದೆ');
+      case 'Forwarded to Payment':
+        return bi('Forwarded to Payment', 'ಪಾವತಿ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ');
+      case 'Received':
+        return bi('Received', 'ಸ್ವೀಕರಿಸಲಾಗಿದೆ');
+      case 'Under Review':
+        return bi('Under Review', 'ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ');
+      case 'Statement Ready':
+        return bi('Verified / Ready', 'ಪರಿಶೀಲಿಸಲಾಗಿದೆ / ಸಿದ್ಧ');
+      case 'Settled':
+        return bi('UTR Settled', 'ಯುಟಿಆರ್ ಇತ್ಯರ್ಥ');
+      case 'Rejected':
+        return bi('Rejected', 'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ');
+      default:
+        return raw;
+    }
+  };
+
+  const localizeDiscrepancy = (d: { id: string; title: string; detail: string }) => {
+    if (d.id === 'slab-mismatch') {
+      return {
+        title: bi('Slab totals do not match grand total', 'ಸ್ಲ್ಯಾಬ್ ಮೊತ್ತಗಳು ಒಟ್ಟು ಮೊತ್ತಕ್ಕೆ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ'),
+        detail: bi('Please refresh the ledger to recompute totals.', 'ಮೊತ್ತಗಳನ್ನು ಮರುಗಣಿಸಲು ಪುಟವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ.'),
+      };
+    }
+    if (d.id === 'dc-mismatch') {
+      return {
+        title: bi(d.title, `${reconciliation.dcBillMismatchCount} DC ಬಿಲ್ ಮೊತ್ತ ವ್ಯತ್ಯಾಸ`),
+        detail: d.detail,
+      };
+    }
+    if (d.id === 'missing-bank') {
+      return {
+        title: bi(
+          `${reconciliation.missingBankCount} active claim${reconciliation.missingBankCount === 1 ? '' : 's'} missing valid bank / IFSC`,
+          `${reconciliation.missingBankCount} ಸಕ್ರಿಯ ಬಿಲ್‌ಗಳಲ್ಲಿ ಮಾನ್ಯ ಬ್ಯಾಂಕ್ / IFSC ವಿವರ ಇಲ್ಲ`
+        ),
+        detail: bi(
+          'Update IP Bank Directory before generating Payment Annexures.',
+          'ಪಾವತಿ ಅನುಬಂಧ ತಯಾರಿಸುವ ಮೊದಲು ಬ್ಯಾಂಕ್ ವಿವರ ನವೀಕರಿಸಿ.'
+        ),
+      };
+    }
+    if (d.id === 'missing-utr') {
+      return {
+        title: bi(
+          `${reconciliation.missingUtrCount} forwarded claim${reconciliation.missingUtrCount === 1 ? '' : 's'} awaiting UTR`,
+          `${reconciliation.missingUtrCount} ಕಳುಹಿಸಿದ ಬಿಲ್‌ಗಳಿಗೆ UTR ಬಾಕಿಯಿದೆ`
+        ),
+        detail: bi(
+          'Record bank UTR numbers in Saved DC Bill Reports.',
+          'ಉಳಿಸಿದ DC ಬಿಲ್ ವರದಿಗಳಲ್ಲಿ ಬ್ಯಾಂಕ್ UTR ಸಂಖ್ಯೆ ದಾಖಲಿಸಿ.'
+        ),
+      };
+    }
+    if (d.id === 'test-or-zero') {
+      return {
+        title: bi(
+          `${reconciliation.testOrZeroCount} ₹0 or sample entr${reconciliation.testOrZeroCount === 1 ? 'y' : 'ies'}`,
+          `${reconciliation.testOrZeroCount} ₹0 ಅಥವಾ ಮಾದರಿ ದಾಖಲೆಗಳು`
+        ),
+        detail: bi(
+          'Hidden safely when using the Hide Test / ₹0 filter in reports.',
+          'ವರದಿಗಳಲ್ಲಿ Hide Test / ₹0 ಫಿಲ್ಟರ್ ಬಳಸಿದಾಗ ಸುರಕ್ಷಿತವಾಗಿ ಮರೆಯಾಗುತ್ತದೆ.'
+        ),
+      };
+    }
+    return { title: d.title, detail: d.detail };
+  };
 
   const handleGo = (tab: DashboardNavTarget) => {
     if (tab === 'intake' && !onNavigate) {
@@ -355,8 +488,10 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
     onNavigate?.(tab);
   };
 
-  const pipelineStages: Array<{
+  const basePipelineStages: Array<{
     key: PipelineStage;
+    labelEn: string;
+    labelKn: string;
     label: string;
     count: number;
     barClass: string;
@@ -364,6 +499,8 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   }> = [
     {
       key: 'received',
+      labelEn: PIPELINE_STAGE_LABELS.received,
+      labelKn: KN_STAGE_LABELS.received,
       label: stageLabel('received'),
       count: kpis.receivedCount,
       barClass: 'bg-slate-400',
@@ -371,6 +508,8 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
     },
     {
       key: 'verified',
+      labelEn: PIPELINE_STAGE_LABELS.verified,
+      labelKn: KN_STAGE_LABELS.verified,
       label: stageLabel('verified'),
       count: kpis.verifiedCount,
       barClass: 'bg-sky-600',
@@ -378,6 +517,8 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
     },
     {
       key: 'annexure_ready',
+      labelEn: PIPELINE_STAGE_LABELS.annexure_ready,
+      labelKn: KN_STAGE_LABELS.annexure_ready,
       label: stageLabel('annexure_ready'),
       count: kpis.annexureReadyCount,
       barClass: 'bg-[#0F3D5E]',
@@ -385,12 +526,30 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
     },
     {
       key: 'utr_settled',
+      labelEn: PIPELINE_STAGE_LABELS.utr_settled,
+      labelKn: KN_STAGE_LABELS.utr_settled,
       label: stageLabel('utr_settled'),
       count: kpis.utrSettledCount,
       barClass: 'bg-emerald-600',
       target: canPayment ? 'payment' : canReports ? 'reports' : undefined,
     },
   ];
+
+  const pipelineStages =
+    kpis.rejectedCount > 0
+      ? [
+          ...basePipelineStages,
+          {
+            key: 'rejected' as PipelineStage,
+            labelEn: PIPELINE_STAGE_LABELS.rejected,
+            labelKn: KN_STAGE_LABELS.rejected,
+            label: stageLabel('rejected'),
+            count: kpis.rejectedCount,
+            barClass: 'bg-rose-600',
+            target: canReports ? ('reports' as DashboardNavTarget) : canVerifier ? ('casework' as DashboardNavTarget) : undefined,
+          },
+        ]
+      : basePipelineStages;
 
   const pipelineTotal = Math.max(
     1,
@@ -399,51 +558,51 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
 
   const quickActionItems: Array<{
     key: DashboardNavTarget;
-    label: string;
+    label: React.ReactNode;
     icon: React.FC<{ className?: string }>;
     primary?: boolean;
     visible: boolean;
   }> = [
     {
       key: 'intake',
-      label: isKn ? 'ಹೊಸ ಬಿಲ್ ಸ್ವೀಕರಿಸಿ' : 'Receive Bill',
+      label: biStack('Receive Bill', 'ಹೊಸ ಬಿಲ್ ಸ್ವೀಕರಿಸಿ', 'text-[10px] opacity-85 font-medium leading-tight'),
       icon: FilePlus2,
       primary: true,
       visible: canIntake,
     },
     {
       key: 'casework',
-      label: isKn ? 'ಪರಿಶೀಲನೆ' : 'VERIFIER',
+      label: biStack('VERIFIER', 'ಪರಿಶೀಲನೆ', 'text-[10px] opacity-80 font-medium leading-tight'),
       icon: ClipboardCheck,
       visible: canVerifier,
     },
     {
       key: 'payment',
-      label: isKn ? 'ಪಾವತಿ ವಿಭಾಗ' : 'PAYMENT SECTION',
+      label: biStack('PAYMENT SECTION', 'ಪಾವತಿ ವಿಭಾಗ', 'text-[10px] opacity-80 font-medium leading-tight'),
       icon: Banknote,
       visible: canPayment,
     },
     {
       key: 'reports',
-      label: isKn ? 'ಎಂಐಎಸ್ ವರದಿ' : 'MIS REPORT',
+      label: biStack('MIS REPORT', 'ಎಂಐಎಸ್ ವರದಿ', 'text-[10px] opacity-80 font-medium leading-tight'),
       icon: BarChart3,
       visible: canReports,
     },
     {
       key: 'bank',
-      label: isKn ? 'ಬ್ಯಾಂಕ್ ವಿವರಗಳು' : 'Bank Details',
+      label: biStack('Bank Details', 'ಬ್ಯಾಂಕ್ ವಿವರಗಳು', 'text-[10px] opacity-80 font-medium leading-tight'),
       icon: Landmark,
       visible: canBank,
     },
   ];
   const quickActions = quickActionItems.filter((a) => a.visible);
 
-  const dateFilterOptions: Array<{ id: DateRangeMode; label: string }> = [
-    { id: 'today', label: isKn ? 'ಇಂದು' : 'Today' },
-    { id: 'month', label: isKn ? 'ಈ ತಿಂಗಳು' : 'This Month' },
+  const dateFilterOptions: Array<{ id: DateRangeMode; label: React.ReactNode }> = [
+    { id: 'today', label: biStack('Today', 'ಇಂದು', 'text-[10px] opacity-85 leading-tight') },
+    { id: 'month', label: biStack('This Month', 'ಈ ತಿಂಗಳು', 'text-[10px] opacity-85 leading-tight') },
     {
       id: 'all',
-      label: isKn ? `ಎಲ್ಲಾ (${currentFyShort})` : `All FY ${currentFyShort}`,
+      label: biStack('All Records', 'ಎಲ್ಲಾ ದಾಖಲೆಗಳು', 'text-[10px] opacity-85 leading-tight'),
     },
   ];
 
@@ -471,18 +630,23 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4 pt-0.5">
         <div className="min-w-0">
           <h1 className="text-lg sm:text-xl font-bold text-[#0F3D5E] tracking-tight leading-snug">
-            {isKn ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard'}
+            {bi('Dashboard', 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್')}
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
-            {isKn
-              ? `ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು, ಹಂತವಾರು ಸ್ಥಿತಿ ಮತ್ತು ₹10,000 ಸ್ಲ್ಯಾಬ್ ಮೊತ್ತದ ಲೈವ್ ಸಾರಾಂಶ (FY ${currentFyShort}).`
-              : `Live summary of received bills, status progress, and ₹10,000 slab totals (FY ${currentFyShort}).`}
+            {bi(
+              dateRange === 'all'
+                ? `Live summary of all received bills, status progress, and ₹10,000 slab totals (Current FY ${currentFyShort}).`
+                : `Live summary of received bills, status progress, and ₹10,000 slab totals.`,
+              dateRange === 'all'
+                ? `ಎಲ್ಲಾ ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು, ಹಂತವಾರು ಸ್ಥಿತಿ ಮತ್ತು ₹10,000 ಸ್ಲ್ಯಾಬ್ ಮೊತ್ತದ ಲೈವ್ ಸಾರಾಂಶ (ಪ್ರಸ್ತುತ FY ${currentFyShort}).`
+                : `ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು, ಹಂತವಾರು ಸ್ಥಿತಿ ಮತ್ತು ₹10,000 ಸ್ಲ್ಯಾಬ್ ಮೊತ್ತದ ಲೈವ್ ಸಾರಾಂಶ.`
+            )}
           </p>
         </div>
 
         <div
           role="tablist"
-          aria-label={isKn ? 'ದಿನಾಂಕ ವ್ಯಾಪ್ತಿ' : 'Date range'}
+          aria-label={bi('Date range', 'ದಿನಾಂಕ ವ್ಯಾಪ್ತಿ')}
           className="inline-flex items-center self-start sm:self-auto rounded-lg border border-slate-200 bg-white p-0.5 shrink-0"
         >
           {dateFilterOptions.map((opt) => (
@@ -514,7 +678,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                 key={action.key}
                 type="button"
                 onClick={() => handleGo(action.key)}
-                className={`shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left ${
                   action.primary
                     ? 'text-white bg-[#0F3D5E] hover:bg-[#0B2E47]'
                     : 'text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300'
@@ -531,19 +695,15 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               disabled={syncingStatus}
               onClick={() => void handleSyncStatusTracker()}
               title="Publish all current bills so Insured Persons can check their status on the login page"
-              className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 disabled:opacity-60"
+              className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 disabled:opacity-60"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 shrink-0 ${syncingStatus ? 'animate-spin' : ''}`}
               />
               <span>
                 {syncingStatus
-                  ? isKn
-                    ? 'ನವೀಕರಿಸುತ್ತಿದೆ...'
-                    : 'Syncing...'
-                  : isKn
-                    ? 'IP ಸ್ಥಿತಿ ನವೀಕರಿಸಿ'
-                    : 'Sync IP Status'}
+                  ? biStack('Syncing...', 'ನವೀಕರಿಸುತ್ತಿದೆ...', 'text-[10px] opacity-80 leading-tight')
+                  : biStack('Sync IP Status', 'IP ಸ್ಥಿತಿ ನವೀಕರಿಸಿ', 'text-[10px] opacity-80 leading-tight')}
               </span>
             </button>
           )}
@@ -552,10 +712,10 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               type="button"
               onClick={() => setShowQrLinkModal(true)}
               title="Set the published web address used inside every Acknowledgement QR code"
-              className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-slate-700 bg-white border border-slate-300 hover:bg-slate-50"
+              className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-slate-700 bg-white border border-slate-300 hover:bg-slate-50"
             >
               <QrCode className="w-3.5 h-3.5 shrink-0 text-teal-700" />
-              <span>{isKn ? 'QR ಲಿಂಕ್' : 'QR Link'}</span>
+              <span>{biStack('QR Link', 'QR ಲಿಂಕ್', 'text-[10px] opacity-80 leading-tight')}</span>
             </button>
           )}
           {isAdmin && (
@@ -565,10 +725,10 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               onClick={() => void handleTogglePublicStatus()}
               title={
                 publicStatusEnabled
-                  ? 'Turn OFF public QR / bill status lookup immediately'
-                  : 'Turn ON public QR / bill status lookup'
+                  ? 'Pause the public QR / bill status lookup portal'
+                  : 'Set the public QR / bill status lookup portal back to Live'
               }
-              className={`shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap border disabled:opacity-60 ${
+              className={`shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left border disabled:opacity-60 ${
                 publicStatusEnabled
                   ? 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
                   : 'text-rose-800 bg-rose-50 border-rose-200 hover:bg-rose-100'
@@ -581,23 +741,17 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               )}
               <span>
                 {togglingPublicStatus
-                  ? isKn
-                    ? 'ಬದಲಿಸುತ್ತಿದೆ...'
-                    : 'Updating...'
+                  ? biStack('Updating...', 'ಬದಲಿಸುತ್ತಿದೆ...', 'text-[10px] opacity-80 leading-tight')
                   : publicStatusEnabled
-                    ? isKn
-                      ? 'ಸ್ಥಿತಿ: ಆನ್'
-                      : 'Status: ON'
-                    : isKn
-                      ? 'ಸ್ಥಿತಿ: ಆಫ್'
-                      : 'Status: OFF'}
+                    ? biStack('Public Portal: Live', 'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್: ಚಾಲನೆ', 'text-[10px] opacity-80 leading-tight')
+                    : biStack('Public Portal: Paused', 'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್: ವಿರಾಮ', 'text-[10px] opacity-80 leading-tight')}
               </span>
             </button>
           )}
           {!isAdmin && canVerifier && !publicStatusEnabled && (
-            <span className="shrink-0 px-2.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap text-rose-800 bg-rose-50 border border-rose-200">
+            <span className="shrink-0 px-2.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap text-left text-rose-800 bg-rose-50 border border-rose-200">
               <PowerOff className="w-3.5 h-3.5 shrink-0" />
-              <span>{isKn ? 'ಸ್ಥಿತಿ: ಆಫ್' : 'Status: OFF'}</span>
+              <span>{biStack('Public Portal: Paused', 'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್: ವಿರಾಮ', 'text-[10px] opacity-80 leading-tight')}</span>
             </span>
           )}
         </div>
@@ -644,18 +798,76 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             <RotateCcw className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
             <div className="min-w-0">
               <p className="text-xs sm:text-sm font-semibold text-rose-900">
-                {isKn
-                  ? `${objectedClaims.length} ಆಕ್ಷೇಪಣೆ ಬಿಲ್‌ಗಳು BILL RECEIVE ಗೆ ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ`
-                  : `${objectedClaims.length} objected bill${objectedClaims.length === 1 ? '' : 's'} returned to BILL RECEIVE`}
+                {bi(
+                  `${objectedClaims.length} objected bill${objectedClaims.length === 1 ? '' : 's'} returned to BILL RECEIVE`,
+                  `${objectedClaims.length} ಆಕ್ಷೇಪಣೆ ಬಿಲ್‌ಗಳು BILL RECEIVE ಗೆ ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ`
+                )}
               </p>
               <p className="text-xs text-rose-700/90 mt-0.5">
-                {isKn
-                  ? 'ಪರಿಶೀಲಿಸಲು ಮತ್ತು ಸರಿಪಡಿಸಲು ಇಲ್ಲಿ ಟ್ಯಾಪ್ ಮಾಡಿ.'
-                  : 'Tap to review, correct, and re-send to VERIFIER.'}
+                {bi(
+                  'Tap to review, correct, and re-send to VERIFIER.',
+                  'ಪರಿಶೀಲಿಸಲು ಮತ್ತು ಸರಿಪಡಿಸಲು ಇಲ್ಲಿ ಟ್ಯಾಪ್ ಮಾಡಿ.'
+                )}
               </p>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-rose-700 shrink-0" />
+        </button>
+      )}
+
+      {/* Grievance Cell — ESI Hospital, Mysore Approval Alert Banner */}
+      {grievanceHospitalInfo.held.length > 0 && (
+        <button
+          type="button"
+          onClick={() => handleGo(canIntake ? 'intake' : 'casework')}
+          className={`w-full text-left border transition-colors rounded-xl px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 ${
+            grievanceHospitalInfo.objected.length > 0
+              ? 'bg-amber-50 border-amber-300 hover:bg-amber-100/70'
+              : 'bg-sky-50 border-sky-200 hover:bg-sky-100/70'
+          }`}
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertTriangle
+              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                grievanceHospitalInfo.objected.length > 0 ? 'text-amber-700' : 'text-sky-700'
+              }`}
+            />
+            <div className="min-w-0">
+              <p
+                className={`text-xs sm:text-sm font-semibold ${
+                  grievanceHospitalInfo.objected.length > 0 ? 'text-amber-950' : 'text-sky-950'
+                }`}
+              >
+                {bi(
+                  `${grievanceHospitalInfo.held.length} Grievance Cell bill${grievanceHospitalInfo.held.length === 1 ? '' : 's'} held for ESI Hospital, Mysore approval${
+                    grievanceHospitalInfo.objected.length > 0
+                      ? ` (${grievanceHospitalInfo.objected.length} objection)`
+                      : ''
+                  }`,
+                  `${grievanceHospitalInfo.held.length} ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗಳು ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಅನುಮೋದನೆಗಾಗಿ ಬಾಕಿ ಇವೆ${
+                    grievanceHospitalInfo.objected.length > 0
+                      ? ` (${grievanceHospitalInfo.objected.length} ಆಕ್ಷೇಪಣೆ)`
+                      : ''
+                  }`
+                )}
+              </p>
+              <p
+                className={`text-xs mt-0.5 ${
+                  grievanceHospitalInfo.objected.length > 0 ? 'text-amber-800' : 'text-sky-800'
+                }`}
+              >
+                {bi(
+                  'Tap to open Bill Receive and update sent/decision dates before sending to VERIFIER.',
+                  'ಪರಿಶೀಲಕರಿಗೆ ಕಳುಹಿಸುವ ಮೊದಲು ದಿನಾಂಕ ಮತ್ತು ಸ್ಥಿತಿ ನವೀಕರಿಸಲು ಇಲ್ಲಿ ಟ್ಯಾಪ್ ಮಾಡಿ.'
+                )}
+              </p>
+            </div>
+          </div>
+          <ArrowRight
+            className={`w-4 h-4 shrink-0 ${
+              grievanceHospitalInfo.objected.length > 0 ? 'text-amber-700' : 'text-sky-700'
+            }`}
+          />
         </button>
       )}
 
@@ -669,7 +881,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         >
           <div className="w-full flex items-start justify-between gap-1.5">
             <p className="text-xs font-medium text-slate-500 leading-snug">
-              {isKn ? 'ಒಟ್ಟು ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು' : 'Total Bills Received'}
+              {bi('Total Bills Received', 'ಒಟ್ಟು ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು')}
             </p>
             {totalCardTarget && onNavigate && (
               <ArrowRight className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
@@ -681,7 +893,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             </p>
             <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
               {kpis.utrSettledCount}{' '}
-              {isKn ? 'ಯುಟಿಆರ್ ಇತ್ಯರ್ಥ' : 'UTR settled'}
+              {bi('UTR settled', 'ಯುಟಿಆರ್ ಇತ್ಯರ್ಥ')}
             </p>
           </div>
         </button>
@@ -691,9 +903,9 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           disabled={!awaitingCardTarget || !onNavigate}
           onClick={() => awaitingCardTarget && handleGo(awaitingCardTarget)}
           className={`text-left rounded-xl p-3.5 sm:p-5 flex flex-col justify-between border transition-all disabled:cursor-default hover:shadow-xs disabled:hover:shadow-none ${
-            isUrgentPending
+            readyForVerifierCount >= 10
               ? 'bg-red-50/70 border-red-200 hover:border-red-300'
-              : hasPending
+              : readyForVerifierCount > 0
                 ? 'bg-amber-50/70 border-amber-200 hover:border-amber-300'
                 : 'bg-white border-slate-200 hover:border-slate-300'
           }`}
@@ -701,21 +913,21 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           <div className="w-full flex items-start justify-between gap-1.5">
             <p
               className={`text-xs font-medium leading-snug ${
-                isUrgentPending
+                readyForVerifierCount >= 10
                   ? 'text-red-800'
-                  : hasPending
+                  : readyForVerifierCount > 0
                     ? 'text-amber-800'
                     : 'text-slate-500'
               }`}
             >
-              {isKn ? 'ಪರಿಶೀಲನೆ ಬಾಕಿ' : 'Awaiting Verification'}
+              {bi('Awaiting Verification', 'ಪರಿಶೀಲನೆ ಬಾಕಿ')}
             </p>
             {awaitingCardTarget && onNavigate && (
               <ArrowRight
                 className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
-                  isUrgentPending
+                  readyForVerifierCount >= 10
                     ? 'text-red-400'
-                    : hasPending
+                    : readyForVerifierCount > 0
                       ? 'text-amber-400'
                       : 'text-slate-300'
                 }`}
@@ -725,31 +937,32 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           <div className="mt-2 sm:mt-3">
             <p
               className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${
-                isUrgentPending
+                readyForVerifierCount >= 10
                   ? 'text-red-700'
-                  : hasPending
+                  : readyForVerifierCount > 0
                     ? 'text-amber-700'
                     : 'text-emerald-700'
               }`}
             >
-              {loading && claims.length === 0 ? '—' : kpis.receivedCount}
+              {loading && claims.length === 0 ? '—' : readyForVerifierCount}
             </p>
             <p
-              className={`mt-1.5 text-[11px] font-medium ${
-                isUrgentPending
+              className={`mt-1.5 text-[11px] font-medium leading-snug ${
+                readyForVerifierCount >= 10
                   ? 'text-red-700'
-                  : hasPending
+                  : readyForVerifierCount > 0
                     ? 'text-amber-800'
                     : 'text-emerald-700'
               }`}
             >
-              {hasPending
-                ? isKn
-                  ? 'ಪರಿಶೀಲನೆ ಬೇಕಿದೆ'
-                  : 'Pending review'
-                : isKn
-                  ? 'ಎಲ್ಲಾ ಬಿಲ್‌ಗಳು ಪೂರ್ಣ'
-                  : 'Queue clear'}
+              {grievanceHospitalInfo.held.length > 0
+                ? bi(
+                    `${grievanceHospitalInfo.held.length} at ESI Hospital, Mysore`,
+                    `${grievanceHospitalInfo.held.length} ESI ಆಸ್ಪತ್ರೆ ಮೈಸೂರು ಬಾಕಿ`
+                  )
+                : readyForVerifierCount > 0
+                  ? bi('Pending review', 'ಪರಿಶೀಲನೆ ಬೇಕಿದೆ')
+                  : bi('Queue clear', 'ಎಲ್ಲಾ ಬಿಲ್‌ಗಳು ಪೂರ್ಣ')}
             </p>
           </div>
         </button>
@@ -762,7 +975,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         >
           <div className="w-full flex items-start justify-between gap-1.5">
             <p className="text-xs font-medium text-slate-500 leading-snug">
-              {isKn ? 'ಅನುಬಂಧ ಸಿದ್ಧ' : 'Annexure Ready'}
+              {bi('Annexure Ready', 'ಅನುಬಂಧ ಸಿದ್ಧ')}
             </p>
             {annexureCardTarget && onNavigate && (
               <ArrowRight className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
@@ -772,8 +985,9 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             <p className="text-2xl sm:text-3xl font-bold text-[#0F3D5E] tabular-nums leading-none">
               {loading && claims.length === 0 ? '—' : kpis.annexureReadyCount}
             </p>
-            <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
-              {kpis.verifiedCount} {isKn ? 'ಪರಿಶೀಲಿಸಲಾಗಿದೆ' : 'verified next'}
+            <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums leading-snug">
+              {kpis.verifiedCount}{' '}
+              {bi('verified awaiting annexure', 'ಪರಿಶೀಲನೆ ಮುಗಿದಿದೆ, ಅನುಬಂಧ ಬಾಕಿ')}
             </p>
           </div>
         </button>
@@ -781,7 +995,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         <article className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-medium text-slate-500 leading-snug">
-              {isKn ? 'ಮಂಜೂರಾದ / ಕ್ಲೈಮ್' : 'Approved / Claimed'}
+              {bi('Approved / Claimed', 'ಮಂಜೂರಾದ / ಕ್ಲೈಮ್')}
             </p>
             <span className="text-[11px] font-semibold text-[#0F3D5E] tabular-nums shrink-0">
               {kpis.approvalPct}%
@@ -792,8 +1006,10 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               ₹{formatRs(kpis.totalApproved)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums break-words">
-              {isKn ? 'ಒಟ್ಟು' : 'of'} ₹{formatRs(kpis.totalClaimed)}{' '}
-              {isKn ? 'ಕ್ಲೈಮ್' : 'claimed'}
+              {bi(
+                `of ₹${formatRs(kpis.totalClaimed)} claimed`,
+                `ಒಟ್ಟು ₹${formatRs(kpis.totalClaimed)} ಕ್ಲೈಮ್`
+              )}
             </p>
             <div
               className="mt-2 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden"
@@ -817,12 +1033,18 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">
-              {isKn ? 'ಬಿಲ್ ಹಂತಗಳು ಮತ್ತು ತಾಳೆ' : 'Bill Status Pipeline'}
+              {bi('Bill Status Pipeline', 'ಬಿಲ್ ಹಂತಗಳು ಮತ್ತು ತಾಳೆ')}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              {isKn
-                ? 'ಸ್ವೀಕರಿಸಲಾಗಿದೆ → ಪರಿಶೀಲಿಸಲಾಗಿದೆ → ಅನುಬಂಧ ಸಿದ್ಧ → ಯುಟಿಆರ್ ಇತ್ಯರ್ಥ'
-                : 'Received → Verified → Annexure Ready → UTR Settled'}
+              {kpis.rejectedCount > 0
+                ? bi(
+                    'Received → Verified → Annexure Ready → UTR Settled · Rejected',
+                    'ಸ್ವೀಕರಿಸಲಾಗಿದೆ → ಪರಿಶೀಲಿಸಲಾಗಿದೆ → ಅನುಬಂಧ ಸಿದ್ಧ → ಯುಟಿಆರ್ ಇತ್ಯರ್ಥ · ತಿರಸ್ಕರಿಸಲಾಗಿದೆ'
+                  )
+                : bi(
+                    'Received → Verified → Annexure Ready → UTR Settled',
+                    'ಸ್ವೀಕರಿಸಲಾಗಿದೆ → ಪರಿಶೀಲಿಸಲಾಗಿದೆ → ಅನುಬಂಧ ಸಿದ್ಧ → ಯುಟಿಆರ್ ಇತ್ಯರ್ಥ'
+                  )}
             </p>
           </div>
           <span
@@ -841,16 +1063,16 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             )}
             <span>
               {hasErrors
-                ? isKn
-                  ? `${reconciliation.discrepancies.length} ತಪ್ಪುಗಳಿವೆ — ಪರಿಶೀಲಿಸಿ`
-                  : `${reconciliation.discrepancies.length} check${reconciliation.discrepancies.length === 1 ? '' : 's'} flagged`
+                ? bi(
+                    `${reconciliation.discrepancies.length} check${reconciliation.discrepancies.length === 1 ? '' : 's'} flagged`,
+                    `${reconciliation.discrepancies.length} ತಪ್ಪುಗಳಿವೆ — ಪರಿಶೀಲಿಸಿ`
+                  )
                 : hasDiscrepancies
-                  ? isKn
-                    ? `${reconciliation.discrepancies.length} ಮಾಹಿತಿ ಸೂಚನೆಗಳಿವೆ`
-                    : `${reconciliation.discrepancies.length} reminder${reconciliation.discrepancies.length === 1 ? '' : 's'}`
-                  : isKn
-                    ? 'ಎಲ್ಲಾ ಮೊತ್ತಗಳು ಸರಿಯಾಗಿವೆ'
-                    : 'All totals match · 0 issues'}
+                  ? bi(
+                      `${reconciliation.discrepancies.length} reminder${reconciliation.discrepancies.length === 1 ? '' : 's'}`,
+                      `${reconciliation.discrepancies.length} ಮಾಹಿತಿ ಸೂಚನೆಗಳಿವೆ`
+                    )
+                  : bi('All totals match · 0 issues', 'ಎಲ್ಲಾ ಮೊತ್ತಗಳು ಸರಿಯಾಗಿವೆ · 0 ಸಮಸ್ಯೆಗಳು')}
             </span>
           </span>
         </div>
@@ -873,21 +1095,27 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 pt-0.5">
+        <div
+          className={`grid grid-cols-2 ${
+            pipelineStages.length === 5
+              ? 'sm:grid-cols-3 lg:grid-cols-5'
+              : 'sm:grid-cols-4'
+          } gap-2 sm:gap-3 pt-0.5`}
+        >
           {pipelineStages.map((s) => (
             <button
               key={s.key}
               type="button"
               disabled={!s.target || !onNavigate}
               onClick={() => s.target && handleGo(s.target)}
-              className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg bg-[#F6F7F9] border border-slate-200/70 hover:bg-slate-100 hover:border-slate-300 transition-colors disabled:cursor-default disabled:hover:bg-[#F6F7F9] text-left"
+              className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg bg-[#F6F7F9] border border-slate-200/70 hover:bg-slate-100 hover:border-slate-300 transition-colors disabled:cursor-default disabled:hover:bg-[#F6F7F9] text-left min-w-0"
             >
               <span className="flex items-center gap-1.5 min-w-0">
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${s.barClass}`}
                 />
-                <span className="text-xs font-medium text-slate-700 truncate">
-                  {s.label}
+                <span className="text-xs font-medium text-slate-700 leading-tight break-words min-w-0">
+                  {biStack(s.labelEn, s.labelKn, 'text-[10.5px] text-slate-500 font-medium leading-tight')}
                 </span>
               </span>
               <span className="text-xs font-bold text-slate-900 tabular-nums shrink-0">
@@ -899,18 +1127,21 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
 
         {hasDiscrepancies && (
           <div
-            className={`rounded-lg border px-3 py-2.5 space-y-1 text-xs ${
+            className={`rounded-lg border px-3 py-2.5 space-y-1.5 text-xs ${
               hasErrors
                 ? 'bg-red-50/70 border-red-200 text-red-900'
                 : 'bg-amber-50/70 border-amber-200 text-amber-900'
             }`}
           >
-            {reconciliation.discrepancies.map((d) => (
-              <p key={d.id} className="leading-snug">
-                <span className="font-semibold">{d.title}.</span>{' '}
-                <span className="opacity-85">{d.detail}</span>
-              </p>
-            ))}
+            {reconciliation.discrepancies.map((d) => {
+              const loc = localizeDiscrepancy(d);
+              return (
+                <p key={d.id} className="leading-snug">
+                  <span className="font-semibold">{loc.title}.</span>{' '}
+                  <span className="opacity-85">{loc.detail}</span>
+                </p>
+              );
+            })}
           </div>
         )}
       </section>
@@ -921,19 +1152,18 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           <div className="px-0.5 sm:px-5 sm:py-3.5 sm:border-b sm:border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-slate-900">
-                {isKn
-                  ? '₹10,000 ಸ್ಲ್ಯಾಬ್ ಸಾರಾಂಶ'
-                  : '₹10,000 Slab Summary'}
+                {bi('₹10,000 Slab Summary', '₹10,000 ಸ್ಲ್ಯಾಬ್ ಸಾರಾಂಶ')}
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                {isKn
-                  ? 'ಕ್ಲೈಮ್ ಮೊತ್ತದ ಆಧಾರದ ಮೇಲೆ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಎರಡು ಗುಂಪುಗಳಾಗಿ ವಿಂಗಡಿಸಲಾಗಿದೆ.'
-                  : 'Bills grouped automatically above and below ₹10,000 with difference and grand total.'}
+                {bi(
+                  'Bills grouped automatically above and below ₹10,000 with difference and grand total.',
+                  'ಕ್ಲೈಮ್ ಮೊತ್ತದ ಆಧಾರದ ಮೇಲೆ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಎರಡು ಗುಂಪುಗಳಾಗಿ ವಿಂಗಡಿಸಲಾಗಿದೆ.'
+                )}
               </p>
             </div>
             {loading && (
               <span className="text-xs text-slate-500">
-                {isKn ? 'ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Loading...'}
+                {bi('Loading...', 'ಲೋಡ್ ಆಗುತ್ತಿದೆ...')}
               </span>
             )}
           </div>
@@ -944,10 +1174,8 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               [
                 {
                   index: '01',
-                  title: isKn ? '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು' : 'Above ₹10,000',
-                  threshold: isKn
-                    ? 'ಕ್ಲೈಮ್ > ₹10,000.00'
-                    : 'Claimed > ₹10,000.00',
+                  title: bi('Above ₹10,000', '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು'),
+                  threshold: bi('Claimed > ₹10,000.00', 'ಕ್ಲೈಮ್ > ₹10,000.00'),
                   count: slabs.above10k.count,
                   claimed: slabs.above10k.claimed,
                   approved: slabs.above10k.approved,
@@ -957,10 +1185,8 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                 },
                 {
                   index: '02',
-                  title: isKn ? '₹10,000 ಮತ್ತು ಕೆಳಗೆ' : '₹10,000 & Below',
-                  threshold: isKn
-                    ? 'ಕ್ಲೈಮ್ ≤ ₹10,000.00'
-                    : 'Claimed ≤ ₹10,000.00',
+                  title: bi('₹10,000 & Below', '₹10,000 ಮತ್ತು ಕೆಳಗೆ'),
+                  threshold: bi('Claimed ≤ ₹10,000.00', 'ಕ್ಲೈಮ್ ≤ ₹10,000.00'),
                   count: slabs.below10k.count,
                   claimed: slabs.below10k.claimed,
                   approved: slabs.below10k.approved,
@@ -976,7 +1202,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-semibold text-slate-900 leading-snug">
                       {slab.index}. {slab.title}
                     </p>
                     <p className="text-[11px] text-slate-500 tabular-nums mt-0.5">
@@ -985,34 +1211,30 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                   </div>
                   <span className="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-800 rounded-md tabular-nums whitespace-nowrap shrink-0">
                     {slab.count}{' '}
-                    {isKn
-                      ? 'ಬಿಲ್'
-                      : slab.count === 1
-                        ? 'bill'
-                        : 'bills'}
+                    {bi(slab.count === 1 ? 'bill' : 'bills', 'ಬಿಲ್')}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
                   <div>
-                    <p className="text-[11px] text-slate-500">
-                      {isKn ? 'ಕ್ಲೈಮ್' : 'Claimed'}
+                    <p className="text-[11px] text-slate-500 leading-tight">
+                      {biStack('Claimed', 'ಕ್ಲೈಮ್', 'text-[10px] text-slate-400 leading-tight')}
                     </p>
                     <p className="mt-0.5 text-xs font-semibold text-slate-900 tabular-nums">
                       ₹{formatRs(slab.claimed)}
                     </p>
                   </div>
                   <div className="text-center">
-                    <p className="text-[11px] text-slate-500">
-                      {isKn ? 'ಮಂಜೂರು' : 'Approved'}
+                    <p className="text-[11px] text-slate-500 leading-tight">
+                      {biStack('Approved', 'ಮಂಜೂರು', 'text-[10px] text-slate-400 leading-tight')}
                     </p>
                     <p className="mt-0.5 text-xs font-semibold text-emerald-700 tabular-nums">
                       ₹{formatRs(slab.approved)}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[11px] text-slate-500">
-                      {isKn ? 'ವ್ಯತ್ಯಾಸ' : 'Diff.'}
+                    <p className="text-[11px] text-slate-500 leading-tight">
+                      {biStack('Diff.', 'ವ್ಯತ್ಯಾಸ', 'text-[10px] text-slate-400 leading-tight')}
                     </p>
                     <p className="mt-0.5 text-xs font-semibold text-slate-700 tabular-nums">
                       ₹{formatRs(slab.diff)}
@@ -1030,19 +1252,19 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             ))}
 
             {/* Mobile Grand Total Card */}
-            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-col gap-1 text-xs">
               <span className="font-bold text-slate-900">
-                {isKn ? 'ಒಟ್ಟು ಮೊತ್ತ' : 'Grand Total'} ({slabTotalCount})
+                {bi('Grand Total', 'ಒಟ್ಟು ಮೊತ್ತ')} ({slabTotalCount})
               </span>
-              <div className="flex items-center gap-3 tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
                 <span className="text-slate-700">
-                  {isKn ? 'ಕ್ಲೈಮ್:' : 'Clm:'}{' '}
+                  {bi('Claimed:', 'ಕ್ಲೈಮ್:')}{' '}
                   <strong className="text-slate-900">
                     ₹{formatRs(slabTotalClaimed)}
                   </strong>
                 </span>
                 <span className="text-emerald-700">
-                  {isKn ? 'ಮಂಜೂರು:' : 'App:'}{' '}
+                  {bi('Approved:', 'ಮಂಜೂರು:')}{' '}
                   <strong>₹{formatRs(slabTotalApproved)}</strong>
                 </span>
               </div>
@@ -1054,20 +1276,20 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                  <th className="py-2.5 px-4">
-                    {isKn ? 'ಸ್ಲ್ಯಾಬ್ ವಿಭಾಗ' : 'Slab Group'}
+                  <th className="py-2.5 px-4 align-bottom">
+                    {biStack('Slab Group', 'ಸ್ಲ್ಯಾಬ್ ವಿಭಾಗ', 'text-[10px] text-slate-500 font-medium leading-tight')}
                   </th>
-                  <th className="py-2.5 px-3 text-right">
-                    {isKn ? 'ಬಿಲ್ ಸಂಖ್ಯೆ' : 'Bills'}
+                  <th className="py-2.5 px-3 text-right align-bottom">
+                    {biStack('Bills', 'ಬಿಲ್ ಸಂಖ್ಯೆ', 'text-[10px] text-slate-500 font-medium leading-tight')}
                   </th>
-                  <th className="py-2.5 px-3 text-right">
-                    {isKn ? 'ಒಟ್ಟು ಕ್ಲೈಮ್ (₹)' : 'Claimed (₹)'}
+                  <th className="py-2.5 px-3 text-right align-bottom">
+                    {biStack('Claimed (₹)', 'ಒಟ್ಟು ಕ್ಲೈಮ್ (₹)', 'text-[10px] text-slate-500 font-medium leading-tight')}
                   </th>
-                  <th className="py-2.5 px-3 text-right">
-                    {isKn ? 'ಒಟ್ಟು ಮಂಜೂರು (₹)' : 'Approved (₹)'}
+                  <th className="py-2.5 px-3 text-right align-bottom">
+                    {biStack('Approved (₹)', 'ಒಟ್ಟು ಮಂಜೂರು (₹)', 'text-[10px] text-slate-500 font-medium leading-tight')}
                   </th>
-                  <th className="py-2.5 px-4 text-right">
-                    {isKn ? 'ವ್ಯತ್ಯಾಸ (₹)' : 'Difference (₹)'}
+                  <th className="py-2.5 px-4 text-right align-bottom">
+                    {biStack('Difference (₹)', 'ವ್ಯತ್ಯಾಸ (₹)', 'text-[10px] text-slate-500 font-medium leading-tight')}
                   </th>
                 </tr>
               </thead>
@@ -1075,10 +1297,10 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                 <tr className="hover:bg-slate-50 transition-colors">
                   <td className="py-3 px-4">
                     <p className="font-semibold text-slate-900">
-                      01. {isKn ? '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು' : 'Above ₹10,000'}
+                      01. {bi('Above ₹10,000', '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು')}
                     </p>
                     <p className="text-[11px] text-slate-500 tabular-nums">
-                      {isKn ? 'ಕ್ಲೈಮ್ > ₹10,000.00' : 'Claimed > ₹10,000.00'}
+                      {bi('Claimed > ₹10,000.00', 'ಕ್ಲೈಮ್ > ₹10,000.00')}
                     </p>
                   </td>
                   <td className="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums">
@@ -1097,10 +1319,10 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                 <tr className="hover:bg-slate-50 transition-colors">
                   <td className="py-3 px-4">
                     <p className="font-semibold text-slate-900">
-                      02. {isKn ? '₹10,000 ಮತ್ತು ಕೆಳಗೆ' : '₹10,000 & Below'}
+                      02. {bi('₹10,000 & Below', '₹10,000 ಮತ್ತು ಕೆಳಗೆ')}
                     </p>
                     <p className="text-[11px] text-slate-500 tabular-nums">
-                      {isKn ? 'ಕ್ಲೈಮ್ ≤ ₹10,000.00' : 'Claimed ≤ ₹10,000.00'}
+                      {bi('Claimed ≤ ₹10,000.00', 'ಕ್ಲೈಮ್ ≤ ₹10,000.00')}
                     </p>
                   </td>
                   <td className="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums">
@@ -1120,7 +1342,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               <tfoot>
                 <tr className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-900">
                   <td className="py-2.5 px-4">
-                    {isKn ? 'ಒಟ್ಟು (01 + 02)' : 'Grand Total (01 + 02)'}
+                    {bi('Grand Total (01 + 02)', 'ಒಟ್ಟು (01 + 02)')}
                   </td>
                   <td className="py-2.5 px-3 text-right tabular-nums">
                     {slabTotalCount}
@@ -1144,18 +1366,19 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 flex flex-col">
           <div className="pb-2.5 border-b border-slate-100">
             <h2 className="text-sm font-semibold text-slate-900">
-              {isKn ? 'ಬಿಲ್ ಪ್ರಕಾರ ವಿಂಗಡಣೆ' : 'Bills by Type'}
+              {bi('Bills by Type', 'ಬಿಲ್ ಪ್ರಕಾರ ವಿಂಗಡಣೆ')}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              {isKn
-                ? 'ಪ್ರತಿ ಪ್ರಕಾರದ ಒಟ್ಟು ಬಿಲ್‌ಗಳು ಮತ್ತು ಮೊತ್ತ.'
-                : 'Count and claimed total by category.'}
+              {bi(
+                'Count and claimed total by category.',
+                'ಪ್ರತಿ ಪ್ರಕಾರದ ಒಟ್ಟು ಬಿಲ್‌ಗಳು ಮತ್ತು ಮೊತ್ತ.'
+              )}
             </p>
           </div>
 
           {billTypeBreakdown.items.length === 0 ? (
             <div className="flex-1 flex items-center justify-center py-6 text-xs text-slate-500">
-              {isKn ? 'ಈ ಅವಧಿಯಲ್ಲಿ ಬಿಲ್‌ಗಳಿಲ್ಲ.' : 'No bills in this period.'}
+              {bi('No bills in this period.', 'ಈ ಅವಧಿಯಲ್ಲಿ ಬಿಲ್‌ಗಳಿಲ್ಲ.')}
             </div>
           ) : (
             <div className="mt-3 space-y-3">
@@ -1193,14 +1416,18 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         <div className="px-3.5 py-3 sm:px-5 sm:py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-slate-900">
-              {isKn
-                ? 'ಇತ್ತೀಚಿನ ಮತ್ತು ಗಮನ ಅಗತ್ಯವಿರುವ ಬಿಲ್‌ಗಳು'
-                : 'Recent Bills & Action Needed'}
+              {bi('Recent Bills & Action Needed', 'ಇತ್ತೀಚಿನ ಮತ್ತು ಗಮನ ಅಗತ್ಯವಿರುವ ಬಿಲ್‌ಗಳು')}
+              {scopedClaims.length > recentActionClaims.length && (
+                <span className="ml-2 text-[11px] font-medium text-slate-500 tabular-nums">
+                  ({recentActionClaims.length} / {scopedClaims.length})
+                </span>
+              )}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              {isKn
-                ? 'ವಿವರಗಳನ್ನು ತೆರೆಯಲು ಯಾವುದೇ ಬಿಲ್ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ.'
-                : 'Objected and pending bills are listed first. Tap any row to open.'}
+              {bi(
+                'Objected and pending bills are listed first. Tap any row to open.',
+                'ಆಕ್ಷೇಪಣೆ ಮತ್ತು ಬಾಕಿ ಬಿಲ್‌ಗಳನ್ನು ಮೊದಲು ತೋರಿಸಲಾಗಿದೆ. ತೆರೆಯಲು ಯಾವುದೇ ಬಿಲ್ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ.'
+              )}
             </p>
           </div>
           {canReports && onNavigate && (
@@ -1209,7 +1436,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               onClick={() => handleGo('reports')}
               className="text-xs font-semibold text-[#0F3D5E] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
             >
-              <span>{isKn ? 'ಎಲ್ಲಾ ನೋಡಿ' : 'View MIS REPORT'}</span>
+              <span>{bi('View MIS REPORT', 'MIS ವರದಿ ನೋಡಿ')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
@@ -1217,20 +1444,23 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
 
         {loading && claims.length === 0 ? (
           <div className="p-6 text-center text-xs text-slate-500">
-            {isKn ? 'ಬಿಲ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...' : 'Loading bills...'}
+            {bi('Loading bills...', 'ಬಿಲ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...')}
           </div>
         ) : recentActionClaims.length === 0 ? (
           <div className="p-6 text-center text-xs text-slate-500">
-            {isKn
-              ? 'ಈ ದಿನಾಂಕದ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ ಯಾವುದೇ ಬಿಲ್‌ಗಳಿಲ್ಲ.'
-              : 'No bills found for the selected date range.'}
+            {bi(
+              'No bills found for the selected date range.',
+              'ಈ ದಿನಾಂಕದ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ ಯಾವುದೇ ಬಿಲ್‌ಗಳಿಲ್ಲ.'
+            )}
           </div>
         ) : (
           <>
             {/* Mobile Compact Rows */}
             <div className="sm:hidden divide-y divide-slate-100">
               {recentActionClaims.map((c) => {
-                const statusText = getClaimDisplayStatus(c, sentInDcBillIds);
+                const statusText = localizeStatus(c);
+                const isHospObj = grievanceHospitalInfo.objectedIds.has(c.id);
+                const isHospHeld = grievanceHospitalInfo.heldIds.has(c.id);
                 return (
                   <button
                     key={c.id}
@@ -1251,19 +1481,23 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                         ₹{formatRs(c.claimedAmount)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <span
-                        className={`text-[11px] font-medium truncate ${
+                        className={`text-[11px] font-medium leading-snug break-words min-w-0 ${
                           c.isObjected
                             ? 'text-rose-700'
-                            : c.status === 'received'
-                              ? 'text-amber-700'
-                              : 'text-slate-600'
+                            : isHospObj
+                              ? 'text-amber-800'
+                              : isHospHeld
+                                ? 'text-sky-700'
+                                : c.status === 'received'
+                                  ? 'text-amber-700'
+                                  : 'text-slate-600'
                         }`}
                       >
                         {statusText}
                       </span>
-                      <span className="text-[11px] text-slate-400 shrink-0">
+                      <span className="text-[11px] text-slate-400 shrink-0 text-right">
                         {c.billType || 'Medicine'}
                       </span>
                     </div>
@@ -1277,25 +1511,31 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                    <th className="py-2.5 px-4">{isKn ? 'ಕ್ರ.ಸಂ' : 'S.No'}</th>
-                    <th className="py-2.5 px-3">{isKn ? 'ದಿನಾಂಕ' : 'Date'}</th>
-                    <th className="py-2.5 px-3">
-                      {isKn ? 'ವಿಮಾ ವ್ಯಕ್ತಿ' : 'Insured Person'}
+                    <th className="py-2.5 px-4 align-bottom">
+                      {biStack('S.No', 'ಕ್ರ.ಸಂ', 'text-[10px] text-slate-500 font-medium leading-tight')}
                     </th>
-                    <th className="py-2.5 px-3">
-                      {isKn ? 'ಪ್ರಕಾರ' : 'Bill Type'}
+                    <th className="py-2.5 px-3 align-bottom">
+                      {biStack('Date', 'ದಿನಾಂಕ', 'text-[10px] text-slate-500 font-medium leading-tight')}
                     </th>
-                    <th className="py-2.5 px-3 text-right">
-                      {isKn ? 'ಕ್ಲೈಮ್ (₹)' : 'Claimed (₹)'}
+                    <th className="py-2.5 px-3 align-bottom">
+                      {biStack('Insured Person', 'ವಿಮಾ ವ್ಯಕ್ತಿ', 'text-[10px] text-slate-500 font-medium leading-tight')}
                     </th>
-                    <th className="py-2.5 px-4">
-                      {isKn ? 'ಸ್ಥಿತಿ' : 'Status'}
+                    <th className="py-2.5 px-3 align-bottom">
+                      {biStack('Bill Type', 'ಪ್ರಕಾರ', 'text-[10px] text-slate-500 font-medium leading-tight')}
+                    </th>
+                    <th className="py-2.5 px-3 text-right align-bottom">
+                      {biStack('Claimed (₹)', 'ಕ್ಲೈಮ್ (₹)', 'text-[10px] text-slate-500 font-medium leading-tight')}
+                    </th>
+                    <th className="py-2.5 px-4 align-bottom">
+                      {biStack('Status', 'ಸ್ಥಿತಿ', 'text-[10px] text-slate-500 font-medium leading-tight')}
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {recentActionClaims.map((c) => {
-                    const statusText = getClaimDisplayStatus(c, sentInDcBillIds);
+                    const statusText = localizeStatus(c);
+                    const isHospObj = grievanceHospitalInfo.objectedIds.has(c.id);
+                    const isHospHeld = grievanceHospitalInfo.heldIds.has(c.id);
                     return (
                       <tr
                         key={c.id}
@@ -1318,12 +1558,16 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                           ₹{formatRs(c.claimedAmount)}
                         </td>
                         <td
-                          className={`py-2.5 px-4 font-medium whitespace-nowrap ${
+                          className={`py-2.5 px-4 font-medium leading-snug ${
                             c.isObjected
                               ? 'text-rose-700'
-                              : c.status === 'received'
-                                ? 'text-amber-700'
-                                : 'text-slate-600'
+                              : isHospObj
+                                ? 'text-amber-800'
+                                : isHospHeld
+                                  ? 'text-sky-700'
+                                  : c.status === 'received'
+                                    ? 'text-amber-700'
+                                    : 'text-slate-600'
                           }`}
                         >
                           {statusText}

@@ -52,7 +52,7 @@ export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
               <p className="text-[11px] font-semibold text-[#B45309] leading-tight truncate">
                 {govText}
               </p>
-              <span className="text-[10px] font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+              <span className="text-[11px] font-semibold text-slate-500 tabular-nums whitespace-nowrap">
                 FY {currentFyShort}
               </span>
             </div>
@@ -73,7 +73,6 @@ export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
               <p className="text-[11px] text-slate-500 leading-snug">
                 {addrText}
                 {isBoth ? ` · ${KANNADA_OFFICE_INFO.address}` : ''}
-                {isKn ? ` · ${OFFICE_INFO.government}` : ''}
               </p>
             </div>
           </div>

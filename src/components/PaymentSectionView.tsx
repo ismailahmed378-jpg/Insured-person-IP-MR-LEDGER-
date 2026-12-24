@@ -696,6 +696,8 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           dcBillNumber: bill.dcBillNumber,
           ipNumber: claim?.insuredNumber || bank?.insuredNumber || '—',
           accountHolderName:
+            (bank?.accountHolderName || '').trim() ||
+            (claim?.accountHolderName || '').trim() ||
             (bank?.insuredName || '').trim() ||
             (row?.ipAltName || '').trim() ||
             (claim?.insuredFullName || '').trim() ||
@@ -746,6 +748,8 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
         dcBillNumber: `>10K / ${claim.serialNumber}`,
         ipNumber: claim.insuredNumber || bank?.insuredNumber || '—',
         accountHolderName:
+          (bank?.accountHolderName || '').trim() ||
+          (claim.accountHolderName || '').trim() ||
           (bank?.insuredName || '').trim() ||
           (claim.insuredFullName || '').trim() ||
           '—',

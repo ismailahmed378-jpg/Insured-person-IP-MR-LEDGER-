@@ -346,11 +346,11 @@ export const HrPresentationBuilder: React.FC = () => {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 text-[10px] font-mono font-bold bg-slate-100 text-slate-700 rounded">
+                    <span className="px-2 py-0.5 text-[11px] font-mono font-bold bg-slate-100 text-slate-700 rounded">
                       Slide {slot.slideNumber}
                     </span>
                     {shot && (
-                      <span className="text-[10.5px] font-semibold text-emerald-700 inline-flex items-center gap-1">
+                      <span className="text-[11px] font-semibold text-emerald-700 inline-flex items-center gap-1">
                         <CheckCircle2 className="w-3 h-3" />
                         Added
                       </span>
@@ -418,7 +418,7 @@ export const HrPresentationBuilder: React.FC = () => {
                   <span className="text-xs font-semibold text-slate-700">
                     Click or drop screenshot
                   </span>
-                  <span className="text-[10.5px] text-slate-500">
+                  <span className="text-[11px] text-slate-500">
                     PNG, JPG or WebP · Max 12 MB
                   </span>
                 </label>

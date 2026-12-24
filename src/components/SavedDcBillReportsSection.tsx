@@ -1378,8 +1378,125 @@ export const SavedDcBillReportsSection: React.FC<
             No DC Bill entries match the <span className="font-semibold">{slabFilterLabel}</span> slab filter.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1400px] text-left border-collapse text-xs">
+          <>
+            {/* Mobile Cards (<640px) */}
+            <div className="sm:hidden print:hidden divide-y divide-slate-100">
+              {detailedRows.map((r) => {
+                const d = getEffectiveDraft(r);
+                const isDirty =
+                  d.amountSanctionedDate.trim() !==
+                    toInputDateValue(r.savedSanctionedDate) ||
+                  d.bankUtrNumber.trim().toUpperCase() !==
+                    r.savedUtrNumber.trim().toUpperCase();
+                const isRowSaving = Boolean(savingKeys[r.rowKey]);
+                return (
+                  <article
+                    key={r.rowKey}
+                    className={`p-3.5 space-y-2.5 ${isDirty ? 'bg-amber-50/50' : ''}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => onOpenSavedDcBill(r.bill)}
+                          className="text-xs font-mono font-bold text-teal-800 hover:underline"
+                        >
+                          {r.dcBillNumber}
+                        </button>
+                        <p className="text-[11px] font-mono text-slate-500">
+                          S.No {r.serialNumber} · {r.receivedDate}
+                        </p>
+                        <p className="text-xs font-semibold text-slate-900 mt-0.5 break-words">
+                          {r.ipName} <span className="font-mono font-normal text-slate-600">({r.ipNumber})</span>
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-xs font-mono font-bold text-emerald-700">
+                          ₹{formatRs(r.sanctionedAmount)}
+                        </p>
+                        <p className="text-[10.5px] font-mono text-slate-500">
+                          Clm ₹{formatRs(r.claimedAmount)}
+                        </p>
+                        {r.isAbove10k && (
+                          <span className="text-[10.5px] font-semibold text-amber-800">&gt; ₹10,000</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="text-[11px] text-slate-600 font-mono break-all">
+                      {r.accountNumber} · {r.ifscCode}
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 pt-1">
+                      <div>
+                        <label className="block text-[10.5px] font-medium text-slate-600 mb-0.5">
+                          Amount Sanctioned Date
+                        </label>
+                        <input
+                          type="date"
+                          value={d.amountSanctionedDate}
+                          onChange={(e) =>
+                            updateDraftField(r, 'amountSanctionedDate', e.target.value)
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:border-teal-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10.5px] font-medium text-slate-600 mb-0.5">
+                          Bank UTR Number
+                        </label>
+                        <input
+                          type="text"
+                          value={d.bankUtrNumber}
+                          onChange={(e) =>
+                            updateDraftField(r, 'bankUtrNumber', e.target.value.toUpperCase())
+                          }
+                          placeholder="Enter UTR No."
+                          maxLength={80}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono uppercase bg-white border border-slate-300 rounded-md focus:outline-none focus:border-teal-700"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      {actor && (
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveRow(r)}
+                          disabled={isRowSaving}
+                          className={`px-3 py-1.5 text-xs font-semibold rounded-md inline-flex items-center gap-1 ${
+                            isDirty
+                              ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                              : 'bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200'
+                          }`}
+                        >
+                          <Save className="w-3 h-3" />
+                          <span>{isRowSaving ? '...' : 'Save'}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onOpenSavedDcBill(r.bill)}
+                        className="px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 inline-flex items-center gap-1"
+                      >
+                        <FolderOpen className="w-3.5 h-3.5" />
+                        <span>Open</span>
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+              <div className="p-3 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-900">
+                <span>Total ({detailedRows.length} entries)</span>
+                <span className="font-mono text-emerald-800">
+                  Sanc: ₹{formatRs(totals.sanctioned)} · Clm: ₹{formatRs(totals.claimed)}
+                </span>
+              </div>
+            </div>
+
+            {/* Desktop & Print Table (>=640px) */}
+            <div className="hidden sm:block print:block overflow-x-auto">
+              <table className="w-full min-w-[1400px] text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-600 font-semibold">
                   <th className="py-2 px-2.5 whitespace-nowrap">DC Bill No.</th>
@@ -1584,8 +1701,9 @@ export const SavedDcBillReportsSection: React.FC<
                   <td colSpan={3} className="py-2 px-2.5" />
                 </tr>
               </tfoot>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

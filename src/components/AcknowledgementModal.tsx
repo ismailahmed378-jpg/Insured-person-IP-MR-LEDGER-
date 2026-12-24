@@ -510,7 +510,7 @@ const SingleStraightStrip: React.FC<{
             QR
           </div>
         )}
-        <span className="mt-[0.5mm] text-[5.5px] font-semibold text-slate-600 tracking-tight whitespace-nowrap">
+        <span className="mt-[0.5mm] text-[6px] font-semibold text-slate-600 tracking-tight whitespace-nowrap">
           {slip.billCount > 1 ? `Scan All (${slip.billCount})` : 'Scan Status'}
         </span>
       </div>
@@ -563,7 +563,7 @@ const DoubleCopyStrip: React.FC<{
         <div className="flex-1 min-w-0 flex flex-col justify-between h-full">
           <div className="grid grid-cols-[1.25fr_0.9fr_0.8fr] items-end gap-1">
             <div className="min-w-0">
-              <p className="text-[5.8px] font-bold text-slate-500 leading-none">
+              <p className="text-[6.2px] font-bold text-slate-500 leading-none">
                 {KN_LABEL_IP_NAME}
               </p>
               <p className="mt-0.5 text-[7.8px] font-bold text-slate-900 uppercase leading-tight truncate">
@@ -571,7 +571,7 @@ const DoubleCopyStrip: React.FC<{
               </p>
             </div>
             <div className="min-w-0">
-              <p className="text-[5.8px] font-bold text-slate-500 leading-none">
+              <p className="text-[6.2px] font-bold text-slate-500 leading-none">
                 {KN_LABEL_IP_NUMBER}
               </p>
               <p className="mt-0.5 text-[7.5px] font-mono font-bold text-slate-900 leading-tight truncate">
@@ -579,7 +579,7 @@ const DoubleCopyStrip: React.FC<{
               </p>
             </div>
             <div className="min-w-0 text-right">
-              <p className="text-[5.8px] font-bold text-slate-500 leading-none">
+              <p className="text-[6.2px] font-bold text-slate-500 leading-none">
                 {KN_LABEL_CLAIM_AMOUNT}
               </p>
               <p className="mt-0.5 text-[8.5px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
@@ -589,11 +589,11 @@ const DoubleCopyStrip: React.FC<{
           </div>
 
           <div className="flex items-center justify-between gap-1.5 pt-0.5">
-            <span className="text-[5.8px] text-slate-500 truncate">
+            <span className="text-[6.2px] text-slate-500 truncate">
               {slip.metaLine || ' '}
             </span>
             <div className="flex items-center gap-1 shrink-0">
-              <span className="text-[5.8px] text-slate-500">{KN_LABEL_SIGN}:</span>
+              <span className="text-[6.2px] text-slate-500">{KN_LABEL_SIGN}:</span>
               <span className="inline-block w-11 border-b border-dotted border-slate-400" />
             </div>
           </div>
@@ -608,11 +608,11 @@ const DoubleCopyStrip: React.FC<{
               style={{ imageRendering: 'pixelated' }}
             />
           ) : (
-            <div className="w-[13.5mm] h-[13.5mm] border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[5px] text-slate-400">
+            <div className="w-[13.5mm] h-[13.5mm] border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[5.6px] text-slate-400">
               QR
             </div>
           )}
-          <span className="mt-[0.4mm] text-[4.8px] font-semibold text-slate-600 whitespace-nowrap">
+          <span className="mt-[0.4mm] text-[5.5px] font-semibold text-slate-600 whitespace-nowrap">
             {slip.billCount > 1 ? `All (${slip.billCount})` : 'Status'}
           </span>
         </div>
@@ -1467,7 +1467,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
                       <p className="text-[11px] font-bold leading-tight">
                         Separate Slip per Bill
                       </p>
-                      <p className="text-[10px] text-slate-500 leading-snug mt-0.5">
+                      <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
                         Each ticked bill gets its own row with IP name, No., date &amp; amount.
                       </p>
                     </div>
@@ -1488,7 +1488,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
                       <p className="text-[11px] font-bold leading-tight">
                         Combine Same IP into 1 Slip
                       </p>
-                      <p className="text-[10px] text-slate-500 leading-snug mt-0.5">
+                      <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
                         {ipStats.hasSameIp
                           ? `Merges matching IP bills (${ipStats.duplicateGroups} group${
                               ipStats.duplicateGroups === 1 ? '' : 's'
@@ -1501,7 +1501,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 
                 {/* Quick toggle chips to include/exclude individual bills */}
                 <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-100">
-                  <span className="text-[10px] font-semibold text-slate-500 mr-1">
+                  <span className="text-[11px] font-semibold text-slate-500 mr-1">
                     Included:
                   </span>
                   {receipts.map((r, idx) => {
@@ -1512,7 +1512,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
                         key={rKey}
                         type="button"
                         onClick={() => toggleReceiptIncluded(rKey)}
-                        className={`px-2 py-0.5 text-[10px] font-mono rounded-full border inline-flex items-center gap-1 transition-colors ${
+                        className={`px-2 py-0.5 text-[11px] font-mono rounded-full border inline-flex items-center gap-1 transition-colors ${
                           included
                             ? 'bg-teal-50 border-teal-300 text-teal-900'
                             : 'bg-slate-100 border-slate-200 text-slate-400 line-through'
@@ -1606,10 +1606,10 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
                 </div>
               )}
               {qrUrlError && (
-                <p className="text-[10.5px] text-red-700">{qrUrlError}</p>
+                <p className="text-[11px] text-red-700">{qrUrlError}</p>
               )}
               {isUnpublishedPreviewHost(publicBaseUrl) && (
-                <p className="text-[10.5px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-2 py-1 leading-snug">
+                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-2 py-1 leading-snug">
                   This preview address is <strong>not public yet</strong> (shows &ldquo;no access&rdquo; or 404 on phones). Click <strong>Publish</strong> in AI Studio, then paste your live <span className="font-mono">https://...</span> URL using <strong>Change URL</strong> above.
                 </p>
               )}

@@ -5,9 +5,11 @@ import {
   FileSpreadsheet,
   LayoutGrid,
   Printer,
+  RotateCcw,
   Table2,
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
+import { useNudi } from '../contexts/NudiContext';
 import { useLiveCalendar } from '../hooks/useLiveCalendar';
 import { formatFriendlyError } from '../lib/firebase';
 import {
@@ -41,13 +43,15 @@ import {
   getFinancialYearOptions,
   IpBankAccount,
   isClaimSentForPayment,
+  isGrievanceApprovedForVerifier,
   isoToDdMmYyyy,
   OFFICE_INFO,
+  parseGrievanceFormJson,
   ReimbursementClaim,
   StaffPublic,
   STATUS_LABELS,
 } from '../types/claims';
-import { buildNormalizedLedger } from '../utils/ledgerStore';
+import { buildNormalizedLedger, fromPaise, toPaise } from '../utils/ledgerStore';
 import { DuplexEdgeOption } from '../utils/printLayout';
 import { GrievanceCaseHistoryReportSection } from './GrievanceCaseHistoryReportSection';
 import { MrIpBillBookReportSection } from './MrIpBillBookReportSection';
@@ -87,7 +91,16 @@ function toShortFy(fy?: string): string {
   return clean.replace(/^(\d{4})-\d{2}(\d{2})$/, '$1-$2');
 }
 
-type ReportMode = 'date_wise' | 'month_wise' | 'year_wise';
+type ReportMode = 'date_wise' | 'month_wise' | 'quarter_wise' | 'year_wise';
+type QuarterKey = 'Q1' | 'Q2' | 'Q3' | 'Q4';
+type ExtendedStatusFilter =
+  | 'all'
+  | ClaimStatus
+  | 'objected'
+  | 'forwarded_to_payment'
+  | 'hospital_approval_pending'
+  | 'hospital_objection';
+
 type ReportSectionTab =
   | 'bill_receive'
   | 'received_list'
@@ -113,6 +126,85 @@ const MONTH_NAMES = [
   'December',
 ];
 
+const MONTH_SHORT_KN = [
+  'ಜನ',
+  'ಫೆಬ್ರ',
+  'ಮಾರ್ಚ್',
+  'ಏಪ್ರಿ',
+  'ಮೇ',
+  'ಜೂನ್',
+  'ಜುಲೈ',
+  'ಆಗಸ್ಟ್',
+  'ಸೆಪ್ಟೆಂ',
+  'ಅಕ್ಟೋ',
+  'ನವೆಂ',
+  'ಡಿಸೆಂ',
+];
+
+function addDaysIso(baseIso: string, deltaDays: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(baseIso);
+  if (!m) return baseIso;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  const y = d.getUTCFullYear();
+  const mo = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const da = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${mo}-${da}`;
+}
+
+function getMonthBoundsIso(year: number, monthIndex0: number): { start: string; end: string } {
+  const startD = new Date(Date.UTC(year, monthIndex0, 1));
+  const endD = new Date(Date.UTC(year, monthIndex0 + 1, 0));
+  const fmt = (d: Date) =>
+    `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  return { start: fmt(startD), end: fmt(endD) };
+}
+
+function getCurrentQuarterFromMonth(monthStr: string): QuarterKey {
+  const mo = Number((monthStr || '').split('-')[1] || 4);
+  if (mo >= 4 && mo <= 6) return 'Q1';
+  if (mo >= 7 && mo <= 9) return 'Q2';
+  if (mo >= 10 && mo <= 12) return 'Q3';
+  return 'Q4';
+}
+
+function getQuarterDateRange(fyShort: string, quarter: QuarterKey): { start: string; end: string; labelEn: string; labelKn: string } | null {
+  const m = /^(\d{4})-(\d{2,4})$/.exec((fyShort || '').trim());
+  if (!m) return null;
+  const startYear = Number(m[1]);
+  const endYear = startYear + 1;
+  switch (quarter) {
+    case 'Q1':
+      return {
+        start: `${startYear}-04-01`,
+        end: `${startYear}-06-30`,
+        labelEn: `Q1 (Apr–Jun ${startYear})`,
+        labelKn: `ತ್ರೈಮಾಸಿಕ 1 (ಏಪ್ರಿ–ಜೂನ್ ${startYear})`,
+      };
+    case 'Q2':
+      return {
+        start: `${startYear}-07-01`,
+        end: `${startYear}-09-30`,
+        labelEn: `Q2 (Jul–Sep ${startYear})`,
+        labelKn: `ತ್ರೈಮಾಸಿಕ 2 (ಜುಲೈ–ಸೆಪ್ಟೆಂ ${startYear})`,
+      };
+    case 'Q3':
+      return {
+        start: `${startYear}-10-01`,
+        end: `${startYear}-12-31`,
+        labelEn: `Q3 (Oct–Dec ${startYear})`,
+        labelKn: `ತ್ರೈಮಾಸಿಕ 3 (ಅಕ್ಟೋ–ಡಿಸೆಂ ${startYear})`,
+      };
+    case 'Q4':
+      return {
+        start: `${endYear}-01-01`,
+        end: `${endYear}-03-31`,
+        labelEn: `Q4 (Jan–Mar ${endYear})`,
+        labelKn: `ತ್ರೈಮಾಸಿಕ 4 (ಜನ–ಮಾರ್ಚ್ ${endYear})`,
+      };
+  }
+}
+
 export const ReportsView: React.FC<ReportsViewProps> = ({
   claims,
   bankMap,
@@ -125,7 +217,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   onOpenDcBill,
 }) => {
   const confirmAction = useConfirm();
+  const { uiLang } = useNudi();
+  const isKn = uiLang === 'kn';
+  const isBoth = uiLang === 'both';
+  const bi = (en: string, kn: string) => (isKn ? kn : isBoth ? `${en} · ${kn}` : en);
+  const biStack = (en: string, kn: string, knClass = 'text-[10px] opacity-80 font-medium leading-tight') =>
+    isKn ? (
+      kn
+    ) : isBoth ? (
+      <span className="inline-flex flex-col leading-tight">
+        <span>{en}</span>
+        <span className={knClass}>{kn}</span>
+      </span>
+    ) : (
+      en
+    );
+
   const {
+    todayIso,
     currentMonthStr,
     currentCalendarYear,
     currentFyShort: currentFy,
@@ -143,6 +252,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [selectedMonth, setSelectedMonth] = useState(currentMonthStr);
+  const [selectedQuarter, setSelectedQuarter] = useState<QuarterKey>(() =>
+    getCurrentQuarterFromMonth(currentMonthStr)
+  );
   const [yearType, setYearType] = useState<'fy' | 'calendar'>('fy');
   const [selectedFy, setSelectedFy] = useState(currentFy);
   const [selectedCalendarYear, setSelectedCalendarYear] = useState(
@@ -179,14 +291,64 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       );
     }
   }, [currentCalendarYear]);
-  const [statusFilter, setStatusFilter] = useState<
-    'all' | ClaimStatus | 'objected' | 'forwarded_to_payment'
-  >('all');
+  const [statusFilter, setStatusFilter] = useState<ExtendedStatusFilter>('all');
   const [billTypeFilter, setBillTypeFilter] = useState<'all' | BillType>('all');
   const [slabFilter, setSlabFilter] = useState<'all' | 'above_10000' | 'below_10000'>('all');
   const [quickFilter, setQuickFilter] = useState<'all' | 'above_10k' | 'below_10k' | 'missing_utr' | 'test_zero'>('all');
   const [registerViewMode, setRegisterViewMode] = useState<'auto' | 'cards' | 'grid'>('auto');
   const [search, setSearch] = useState('');
+
+  // Quick date presets for Date-wise mode
+  const datePresets = useMemo(() => {
+    const today = todayIso;
+    const yesterday = addDaysIso(today, -1);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today);
+    const yr = Number(m?.[1] || currentCalendarYear);
+    const mo0 = Number(m?.[2] || 1) - 1;
+    const dObj = new Date(Date.UTC(yr, mo0, Number(m?.[3] || 1)));
+    const dow = dObj.getUTCDay(); // 0 = Sun, 1 = Mon
+    const daysSinceMon = dow === 0 ? 6 : dow - 1;
+    const weekStart = addDaysIso(today, -daysSinceMon);
+    const thisMonth = getMonthBoundsIso(yr, mo0);
+    const lastMonth = getMonthBoundsIso(yr, mo0 - 1);
+    return [
+      { id: 'today', en: 'Today', kn: 'ಇಂದು', from: today, to: today },
+      { id: 'yesterday', en: 'Yesterday', kn: 'ನಿನ್ನೆ', from: yesterday, to: yesterday },
+      { id: 'this_week', en: 'This Week', kn: 'ಈ ವಾರ', from: weekStart, to: today },
+      { id: 'this_month', en: 'This Month', kn: 'ಈ ತಿಂಗಳು', from: thisMonth.start, to: thisMonth.end },
+      { id: 'last_month', en: 'Last Month', kn: 'ಕಳೆದ ತಿಂಗಳು', from: lastMonth.start, to: lastMonth.end },
+    ];
+  }, [todayIso, currentCalendarYear]);
+
+  const hasActiveFilters = Boolean(
+    dateFrom ||
+      dateTo ||
+      billTypeFilter !== 'all' ||
+      statusFilter !== 'all' ||
+      slabFilter !== 'all' ||
+      quickFilter !== 'all' ||
+      search.trim() ||
+      reportMode !== 'date_wise' ||
+      selectedMonth !== currentMonthStr ||
+      selectedFy !== currentFy ||
+      selectedCalendarYear !== currentCalendarYear
+  );
+
+  const handleResetFilters = () => {
+    setReportMode('date_wise');
+    setDateFrom('');
+    setDateTo('');
+    setSelectedMonth(currentMonthStr);
+    setSelectedQuarter(getCurrentQuarterFromMonth(currentMonthStr));
+    setYearType('fy');
+    setSelectedFy(currentFy);
+    setSelectedCalendarYear(currentCalendarYear);
+    setBillTypeFilter('all');
+    setStatusFilter('all');
+    setSlabFilter('all');
+    setQuickFilter('all');
+    setSearch('');
+  };
 
   // Default print / PDF layout (customised inside the Print Preview popup)
   const paperSize: PaperSizeOption = 'a4';
@@ -337,6 +499,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         if (selectedMonth && (!isoDate || !isoDate.startsWith(selectedMonth))) {
           return false;
         }
+      } else if (reportMode === 'quarter_wise') {
+        const qRange = getQuarterDateRange(selectedFy, selectedQuarter);
+        if (qRange && (!isoDate || isoDate < qRange.start || isoDate > qRange.end)) {
+          return false;
+        }
       } else if (reportMode === 'year_wise') {
         if (yearType === 'fy') {
           if (selectedFy) {
@@ -380,6 +547,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     dateFrom,
     dateTo,
     selectedMonth,
+    selectedQuarter,
     yearType,
     selectedFy,
     selectedCalendarYear,
@@ -413,6 +581,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return claims.filter((c) => {
       if (statusFilter === 'objected') {
         if (!c.isObjected) return false;
+      } else if (statusFilter === 'hospital_approval_pending') {
+        if (c.billType !== 'Grievance Cell Bill' || c.status !== 'received' || c.isObjected) {
+          return false;
+        }
+        const gData = parseGrievanceFormJson(c.grievanceFormJson);
+        if (isGrievanceApprovedForVerifier(gData) || gData?.hospitalApprovalStatus === 'objection') {
+          return false;
+        }
+      } else if (statusFilter === 'hospital_objection') {
+        if (c.billType !== 'Grievance Cell Bill' || c.status !== 'received' || c.isObjected) {
+          return false;
+        }
+        const gData = parseGrievanceFormJson(c.grievanceFormJson);
+        if (gData?.hospitalApprovalStatus !== 'objection') return false;
       } else if (statusFilter === 'forwarded_to_payment') {
         if (
           c.isObjected ||
@@ -431,6 +613,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         if (dateTo && c.receivedDateIso > dateTo) return false;
       } else if (reportMode === 'month_wise') {
         if (selectedMonth && !c.receivedDateIso.startsWith(selectedMonth)) {
+          return false;
+        }
+      } else if (reportMode === 'quarter_wise') {
+        const qRange = getQuarterDateRange(selectedFy, selectedQuarter);
+        if (qRange && (!c.receivedDateIso || c.receivedDateIso < qRange.start || c.receivedDateIso > qRange.end)) {
           return false;
         }
       } else if (reportMode === 'year_wise') {
@@ -482,6 +669,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     dateFrom,
     dateTo,
     selectedMonth,
+    selectedQuarter,
     yearType,
     selectedFy,
     selectedCalendarYear,
@@ -616,6 +804,97 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }));
   }, [periodMatchedClaims]);
 
+  // 12-Month Breakdown for Year-wise mode (exact integer-paise math)
+  const yearMonthlyBreakdown = useMemo(() => {
+    if (reportMode !== 'year_wise') return { rows: [], total: { count: 0, claimed: 0, approved: 0, settledCount: 0, pendingCount: 0 } };
+    const monthKeys: Array<{ key: string; labelEn: string; labelKn: string }> = [];
+    if (yearType === 'fy') {
+      const m = /^(\d{4})-(\d{2,4})$/.exec((selectedFy || '').trim());
+      const startYear = Number(m?.[1] || currentCalendarYear);
+      const endYear = startYear + 1;
+      for (let i = 3; i < 12; i += 1) {
+        monthKeys.push({
+          key: `${startYear}-${String(i + 1).padStart(2, '0')}`,
+          labelEn: `${MONTH_NAMES[i].slice(0, 3)} ${startYear}`,
+          labelKn: `${MONTH_SHORT_KN[i]} ${startYear}`,
+        });
+      }
+      for (let i = 0; i < 3; i += 1) {
+        monthKeys.push({
+          key: `${endYear}-${String(i + 1).padStart(2, '0')}`,
+          labelEn: `${MONTH_NAMES[i].slice(0, 3)} ${endYear}`,
+          labelKn: `${MONTH_SHORT_KN[i]} ${endYear}`,
+        });
+      }
+    } else {
+      const yr = selectedCalendarYear || currentCalendarYear;
+      for (let i = 0; i < 12; i += 1) {
+        monthKeys.push({
+          key: `${yr}-${String(i + 1).padStart(2, '0')}`,
+          labelEn: `${MONTH_NAMES[i].slice(0, 3)} ${yr}`,
+          labelKn: `${MONTH_SHORT_KN[i]} ${yr}`,
+        });
+      }
+    }
+
+    const buckets = new Map<
+      string,
+      { count: number; claimedPaise: number; approvedPaise: number; settledCount: number; pendingCount: number }
+    >();
+    for (const mk of monthKeys) {
+      buckets.set(mk.key, { count: 0, claimedPaise: 0, approvedPaise: 0, settledCount: 0, pendingCount: 0 });
+    }
+    let totalCount = 0;
+    let totalClaimedPaise = 0;
+    let totalApprovedPaise = 0;
+    let totalSettled = 0;
+    let totalPending = 0;
+
+    for (const c of filtered) {
+      const mk = (c.receivedDateIso || '').slice(0, 7);
+      const b = buckets.get(mk);
+      if (!b) continue;
+      const clm = toPaise(c.claimedAmount);
+      const app = toPaise(c.approvedAmount);
+      b.count += 1;
+      b.claimedPaise += clm;
+      b.approvedPaise += app;
+      totalCount += 1;
+      totalClaimedPaise += clm;
+      totalApprovedPaise += app;
+      if (c.status === 'settled') {
+        b.settledCount += 1;
+        totalSettled += 1;
+      } else if (c.status !== 'rejected') {
+        b.pendingCount += 1;
+        totalPending += 1;
+      }
+    }
+
+    const rows = monthKeys.map((mk) => {
+      const b = buckets.get(mk.key)!;
+      return {
+        ...mk,
+        count: b.count,
+        claimed: fromPaise(b.claimedPaise),
+        approved: fromPaise(b.approvedPaise),
+        settledCount: b.settledCount,
+        pendingCount: b.pendingCount,
+      };
+    });
+
+    return {
+      rows,
+      total: {
+        count: totalCount,
+        claimed: fromPaise(totalClaimedPaise),
+        approved: fromPaise(totalApprovedPaise),
+        settledCount: totalSettled,
+        pendingCount: totalPending,
+      },
+    };
+  }, [reportMode, yearType, selectedFy, selectedCalendarYear, currentCalendarYear, filtered]);
+
   const periodLabel = useMemo(() => {
     let base = '';
     if (reportMode === 'date_wise') {
@@ -632,6 +911,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const [y, m] = selectedMonth.split('-');
       const mIdx = parseInt(m || '1', 10) - 1;
       base = `Month-wise (${MONTH_NAMES[mIdx] || m} ${y})`;
+    } else if (reportMode === 'quarter_wise') {
+      const qr = getQuarterDateRange(selectedFy, selectedQuarter);
+      base = `Quarter-wise (${qr ? qr.labelEn : selectedQuarter} · FY ${selectedFy})`;
     } else if (yearType === 'fy') {
       base = `Year-wise (Financial Year ${selectedFy})`;
     } else {
@@ -650,6 +932,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     dateFrom,
     dateTo,
     selectedMonth,
+    selectedQuarter,
     yearType,
     selectedFy,
     selectedCalendarYear,
@@ -1051,8 +1334,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       : activeSection === 'objection'
                         ? 'Objection Bills Report (Returned to BILL RECEIVE)'
                         : activeSection === 'all'
-                          ? 'All Office Reports'
-                          : 'MIS REPORT'}
+                          ? bi('All Office Reports', 'ಎಲ್ಲಾ ಕಚೇರಿ ವರದಿಗಳು')
+                          : bi('MIS REPORT', 'MIS ವರದಿ')}
           </h1>
           <p className="text-[11px] text-slate-500">
             {activeSection === 'received_list'
@@ -1067,7 +1350,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       ? 'Auto-fetched read-only 03. Case History report.'
                       : activeSection === 'objection'
                         ? 'Bills returned by VERIFIER with objection reasons.'
-                        : 'Filter Date-wise, Month-wise, or Year-wise and export with full IP bank columns.'}
+                        : bi(
+                            'Filter Date-wise, Month-wise, Quarter-wise, or Year-wise and export with full IP bank columns.',
+                            'ದಿನಾಂಕ, ತಿಂಗಳು, ತ್ರೈಮಾಸಿಕ ಅಥವಾ ವರ್ಷದ ಪ್ರಕಾರ ಫಿಲ್ಟರ್ ಮಾಡಿ PDF / Excel ಪಡೆಯಿರಿ.'
+                          )}
           </p>
         </div>
 
@@ -1114,37 +1400,76 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="w-full sm:w-auto overflow-x-auto flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {(
               [
-                ['date_wise', 'Date-wise'],
-                ['month_wise', 'Month-wise'],
-                ['year_wise', 'Year-wise'],
+                ['date_wise', 'Date-wise', 'ದಿನಾಂಕವಾರು'],
+                ['month_wise', 'Month-wise', 'ತಿಂಗಳವಾರು'],
+                ['quarter_wise', 'Quarter-wise', 'ತ್ರೈಮಾಸಿಕ'],
+                ['year_wise', 'Year-wise', 'ವರ್ಷವಾರು'],
               ] as const
-            ).map(([mode, label]) => (
+            ).map(([mode, en, kn]) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setReportMode(mode)}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 text-left ${
                   reportMode === mode
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {label}
+                {biStack(en, kn, 'text-[9.5px] opacity-75 font-medium leading-tight')}
               </button>
             ))}
           </div>
 
-          <span className="text-[11px] font-medium text-teal-800">
-            Active Period: {periodLabel}
-          </span>
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            <span className="text-[11px] font-medium text-teal-800">
+              {bi('Active Period:', 'ಆಯ್ದ ಅವಧಿ:')} {periodLabel}
+            </span>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-md inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+              >
+                <RotateCcw className="w-3 h-3 shrink-0" />
+                <span>{bi('Reset', 'ಮರುಹೊಂದಿಸಿ')}</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* One-tap quick date presets when Date-wise is active */}
+        {reportMode === 'date_wise' && (
+          <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {datePresets.map((p) => {
+              const active = dateFrom === p.from && dateTo === p.to;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setDateFrom(p.from);
+                    setDateTo(p.to);
+                  }}
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-[#0F3D5E] text-white border-[#0F3D5E]'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {bi(p.en, p.kn)}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-2.5 pt-2 border-t border-slate-100">
           {reportMode === 'date_wise' && (
             <>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                  From Date
+                  {bi('From Date', 'ಆರಂಭ ದಿನಾಂಕ')}
                 </label>
                 <input
                   type="date"
@@ -1155,7 +1480,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                  To Date
+                  {bi('To Date', 'ಅಂತಿಮ ದಿನಾಂಕ')}
                 </label>
                 <input
                   type="date"
@@ -1170,7 +1495,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           {reportMode === 'month_wise' && (
             <div className="lg:col-span-2">
               <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                Select Month &amp; Year
+                {bi('Select Month & Year', 'ತಿಂಗಳು ಮತ್ತು ವರ್ಷ ಆಯ್ಕೆ')}
               </label>
               <input
                 type="month"
@@ -1181,11 +1506,47 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           )}
 
+          {reportMode === 'quarter_wise' && (
+            <>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
+                  {bi('Financial Year', 'ಆರ್ಥಿಕ ವರ್ಷ')}
+                </label>
+                <select
+                  value={selectedFy}
+                  onChange={(e) => setSelectedFy(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-lg bg-white"
+                >
+                  {availableFys.map((fy) => (
+                    <option key={fy} value={fy}>
+                      {fy}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
+                  {bi('Quarter (Apr–Mar)', 'ತ್ರೈಮಾಸಿಕ (ಏಪ್ರಿ–ಮಾರ್ಚ್)')}
+                </label>
+                <select
+                  value={selectedQuarter}
+                  onChange={(e) => setSelectedQuarter(e.target.value as QuarterKey)}
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+                >
+                  <option value="Q1">{bi('Q1 — Apr to Jun', 'ತ್ರೈ. 1 — ಏಪ್ರಿ – ಜೂನ್')}</option>
+                  <option value="Q2">{bi('Q2 — Jul to Sep', 'ತ್ರೈ. 2 — ಜುಲೈ – ಸೆಪ್ಟೆಂ')}</option>
+                  <option value="Q3">{bi('Q3 — Oct to Dec', 'ತ್ರೈ. 3 — ಅಕ್ಟೋ – ಡಿಸೆಂ')}</option>
+                  <option value="Q4">{bi('Q4 — Jan to Mar', 'ತ್ರೈ. 4 — ಜನ – ಮಾರ್ಚ್')}</option>
+                </select>
+              </div>
+            </>
+          )}
+
           {reportMode === 'year_wise' && (
             <>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                  Year Grouping
+                  {bi('Year Grouping', 'ವರ್ಷ ವಿಂಗಡಣೆ')}
                 </label>
                 <select
                   value={yearType}
@@ -1194,13 +1555,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   }
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
                 >
-                  <option value="fy">Financial Year (Apr–Mar)</option>
-                  <option value="calendar">Calendar Year (Jan–Dec)</option>
+                  <option value="fy">{bi('Financial Year (Apr–Mar)', 'ಆರ್ಥಿಕ ವರ್ಷ (ಏಪ್ರಿ–ಮಾರ್ಚ್)')}</option>
+                  <option value="calendar">{bi('Calendar Year (Jan–Dec)', 'ಕ್ಯಾಲೆಂಡರ್ ವರ್ಷ (ಜನ–ಡಿಸೆಂ)')}</option>
                 </select>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                  {yearType === 'fy' ? 'Financial Year' : 'Calendar Year'}
+                  {yearType === 'fy'
+                    ? bi('Financial Year', 'ಆರ್ಥಿಕ ವರ್ಷ')
+                    : bi('Calendar Year', 'ಕ್ಯಾಲೆಂಡರ್ ವರ್ಷ')}
                 </label>
                 {yearType === 'fy' ? (
                   <select
@@ -1244,7 +1607,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-              Bill Type
+              {bi('Bill Type', 'ಬಿಲ್ ವಿಧ')}
             </label>
             <select
               value={billTypeFilter}
@@ -1253,7 +1616,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               }
               className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
             >
-              <option value="all">All Bill Types</option>
+              <option value="all">{bi('All Bill Types', 'ಎಲ್ಲಾ ಬಿಲ್ ವಿಧಗಳು')}</option>
               {BILL_TYPE_OPTIONS.map((bt) => (
                 <option key={bt} value={bt}>
                   {bt}
@@ -1264,26 +1627,30 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-              Claim Status
+              {bi('Claim Status', 'ಬಿಲ್ ಸ್ಥಿತಿ')}
             </label>
             <select
               value={statusFilter}
               onChange={(e) =>
-                setStatusFilter(
-                  e.target.value as
-                    | 'all'
-                    | ClaimStatus
-                    | 'objected'
-                    | 'forwarded_to_payment'
-                )
+                setStatusFilter(e.target.value as ExtendedStatusFilter)
               }
               className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
             >
-              <option value="all">All Statuses</option>
+              <option value="all">{bi('All Statuses', 'ಎಲ್ಲಾ ಸ್ಥಿತಿಗಳು')}</option>
               <option value="received">{STATUS_LABELS.received}</option>
               <option value="under_review">{STATUS_LABELS.under_review}</option>
-              <option value="objected">Objection (Returned to BILL RECEIVE)</option>
-              <option value="forwarded_to_payment">Forwarded to Payment</option>
+              <option value="hospital_approval_pending">
+                {bi('Awaiting ESI Hospital, Mysore Approval', 'ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಅನುಮೋದನೆ ಬಾಕಿ')}
+              </option>
+              <option value="hospital_objection">
+                {bi('Objection from ESI Hospital, Mysore', 'ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಆಕ್ಷೇಪಣೆ')}
+              </option>
+              <option value="objected">
+                {bi('Objection (Returned to BILL RECEIVE)', 'ಆಕ್ಷೇಪಣೆ (BILL RECEIVE ಗೆ ಹಿಂತಿರುಗಿದೆ)')}
+              </option>
+              <option value="forwarded_to_payment">
+                {bi('Forwarded to Payment', 'ಪಾವತಿ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ')}
+              </option>
               <option value="statement_ready">{STATUS_LABELS.statement_ready}</option>
               <option value="settled">{STATUS_LABELS.settled}</option>
               <option value="rejected">{STATUS_LABELS.rejected}</option>
@@ -1292,19 +1659,140 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-              Search S.No / IP / Bank
+              {bi('Search S.No / IP / Bank', 'ಹುಡುಕಿ (ಕ್ರ.ಸಂ / IP / ಬ್ಯಾಂಕ್)')}
             </label>
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="S.No, IP Number, Name..."
+              placeholder={bi('S.No, IP Number, Name...', 'ಕ್ರ.ಸಂ, IP ಸಂಖ್ಯೆ, ಹೆಸರು...')}
               className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg"
             />
           </div>
         </div>
-
       </div>
+
+      {/* 12-Month Breakdown Table (shown in Year-wise mode; click any month to drill down) */}
+      {reportMode === 'year_wise' && (
+        <section className="no-print bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
+                {bi(
+                  `12-Month Breakdown (${yearType === 'fy' ? `FY ${selectedFy}` : selectedCalendarYear})`,
+                  `12-ತಿಂಗಳ ವಿವರ (${yearType === 'fy' ? `FY ${selectedFy}` : selectedCalendarYear})`
+                )}
+              </h2>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {bi(
+                  'Tap any month with bills to open that Month-wise report.',
+                  'ಆ ತಿಂಗಳ ಬಿಲ್‌ಗಳನ್ನು ತೆರೆಯಲು ಯಾವುದೇ ತಿಂಗಳ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ.'
+                )}
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-[#0F3D5E] tabular-nums">
+              {yearMonthlyBreakdown.total.count} {bi('bills', 'ಬಿಲ್')} · ₹{formatRs(yearMonthlyBreakdown.total.claimed)}
+            </span>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="sm:hidden grid grid-cols-2 gap-2 p-3">
+            {yearMonthlyBreakdown.rows.map((row) => (
+              <button
+                key={row.key}
+                type="button"
+                disabled={row.count === 0}
+                onClick={() => {
+                  setSelectedMonth(row.key);
+                  setReportMode('month_wise');
+                }}
+                className={`text-left rounded-lg border p-2.5 transition-colors ${
+                  row.count > 0
+                    ? 'border-slate-200 bg-white hover:bg-teal-50/50 hover:border-teal-300'
+                    : 'border-slate-100 bg-slate-50/60 opacity-60 cursor-default'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-semibold text-slate-900">
+                    {bi(row.labelEn, row.labelKn)}
+                  </span>
+                  <span className="text-[11px] font-bold text-[#0F3D5E] tabular-nums">
+                    {row.count}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] font-medium text-slate-700 tabular-nums">
+                  ₹{formatRs(row.claimed)}
+                </p>
+                <p className="text-[10.5px] text-slate-500 tabular-nums">
+                  {row.settledCount} {bi('settled', 'ಇತ್ಯರ್ಥ')} · {row.pendingCount} {bi('pend.', 'ಬಾಕಿ')}
+                </p>
+              </button>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden sm:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                  <th className="py-2 px-4">{biStack('Month', 'ತಿಂಗಳು')}</th>
+                  <th className="py-2 px-3 text-right">{biStack('Bills', 'ಬಿಲ್')}</th>
+                  <th className="py-2 px-3 text-right">{biStack('Claimed (₹)', 'ಕ್ಲೈಮ್ (₹)')}</th>
+                  <th className="py-2 px-3 text-right">{biStack('Approved (₹)', 'ಮಂಜೂರು (₹)')}</th>
+                  <th className="py-2 px-3 text-right">{biStack('Settled (UTR)', 'ಇತ್ಯರ್ಥ (UTR)')}</th>
+                  <th className="py-2 px-4 text-right">{biStack('Pending', 'ಬಾಕಿ')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {yearMonthlyBreakdown.rows.map((row) => (
+                  <tr
+                    key={row.key}
+                    onClick={() => {
+                      if (row.count === 0) return;
+                      setSelectedMonth(row.key);
+                      setReportMode('month_wise');
+                    }}
+                    className={
+                      row.count > 0
+                        ? 'cursor-pointer hover:bg-teal-50/50 transition-colors'
+                        : 'text-slate-400'
+                    }
+                  >
+                    <td className="py-2 px-4 font-medium whitespace-nowrap">
+                      {bi(row.labelEn, row.labelKn)}
+                    </td>
+                    <td className="py-2 px-3 text-right font-semibold tabular-nums">
+                      {row.count}
+                    </td>
+                    <td className="py-2 px-3 text-right tabular-nums">
+                      ₹{formatRs(row.claimed)}
+                    </td>
+                    <td className="py-2 px-3 text-right tabular-nums text-emerald-700">
+                      ₹{formatRs(row.approved)}
+                    </td>
+                    <td className="py-2 px-3 text-right tabular-nums">
+                      {row.settledCount}
+                    </td>
+                    <td className="py-2 px-4 text-right tabular-nums">
+                      {row.pendingCount}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-900">
+                  <td className="py-2 px-4">{bi('Total', 'ಒಟ್ಟು')}</td>
+                  <td className="py-2 px-3 text-right tabular-nums">{yearMonthlyBreakdown.total.count}</td>
+                  <td className="py-2 px-3 text-right tabular-nums">₹{formatRs(yearMonthlyBreakdown.total.claimed)}</td>
+                  <td className="py-2 px-3 text-right tabular-nums text-emerald-800">₹{formatRs(yearMonthlyBreakdown.total.approved)}</td>
+                  <td className="py-2 px-3 text-right tabular-nums">{yearMonthlyBreakdown.total.settledCount}</td>
+                  <td className="py-2 px-4 text-right tabular-nums">{yearMonthlyBreakdown.total.pendingCount}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* MR Insured person (IP) bill book — Pending Print Copy */}
       {showIpBillBook && (
