@@ -53,6 +53,7 @@ import {
 } from '../types/claims';
 import { buildNormalizedLedger, fromPaise, toPaise } from '../utils/ledgerStore';
 import { DuplexEdgeOption } from '../utils/printLayout';
+import { buildYearEndReconciliation } from '../utils/yearEndSummary';
 import { GrievanceCaseHistoryReportSection } from './GrievanceCaseHistoryReportSection';
 import { MrIpBillBookReportSection } from './MrIpBillBookReportSection';
 import { OfficeLetterhead } from './OfficeLetterhead';
@@ -67,6 +68,11 @@ import {
 } from './ReceivedPersonsPrintModal';
 import { ReportSheetModal } from './ReportSheetModal';
 import { SavedDcBillReportsSection } from './SavedDcBillReportsSection';
+import { SpectaclesRegisterReportSection } from './SpectaclesRegisterReportSection';
+import {
+  buildSpectaclesRegister,
+  ClaimExtraLookup,
+} from '../utils/spectaclesEligibility';
 
 interface ReportsViewProps {
   claims: ReimbursementClaim[];
@@ -109,6 +115,7 @@ type ReportSectionTab =
   | 'dc_bills'
   | 'grievance'
   | 'objection'
+  | 'spectacles'
   | 'all';
 
 const MONTH_NAMES = [
@@ -804,14 +811,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }));
   }, [periodMatchedClaims]);
 
-  // 12-Month Breakdown for Year-wise mode (exact integer-paise math)
-  const yearMonthlyBreakdown = useMemo(() => {
-    if (reportMode !== 'year_wise') return { rows: [], total: { count: 0, claimed: 0, approved: 0, settledCount: 0, pendingCount: 0 } };
+  // Year-End Settlement Reconciliation & 12-Month Breakdown (exact integer-paise math)
+  const yearEndSummary = useMemo(() => {
+    if (reportMode !== 'year_wise') return null;
     const monthKeys: Array<{ key: string; labelEn: string; labelKn: string }> = [];
+    let periodStartIso = '';
+    let periodEndIso = '';
+    let yearLabel = '';
+
     if (yearType === 'fy') {
       const m = /^(\d{4})-(\d{2,4})$/.exec((selectedFy || '').trim());
       const startYear = Number(m?.[1] || currentCalendarYear);
       const endYear = startYear + 1;
+      periodStartIso = `${startYear}-04-01`;
+      periodEndIso = `${endYear}-03-31`;
+      yearLabel = `FY ${selectedFy || `${startYear}-${String(endYear).slice(-2)}`}`;
       for (let i = 3; i < 12; i += 1) {
         monthKeys.push({
           key: `${startYear}-${String(i + 1).padStart(2, '0')}`,
@@ -828,6 +842,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       }
     } else {
       const yr = selectedCalendarYear || currentCalendarYear;
+      periodStartIso = `${yr}-01-01`;
+      periodEndIso = `${yr}-12-31`;
+      yearLabel = `Calendar Year ${yr}`;
       for (let i = 0; i < 12; i += 1) {
         monthKeys.push({
           key: `${yr}-${String(i + 1).padStart(2, '0')}`,
@@ -837,63 +854,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       }
     }
 
-    const buckets = new Map<
-      string,
-      { count: number; claimedPaise: number; approvedPaise: number; settledCount: number; pendingCount: number }
-    >();
-    for (const mk of monthKeys) {
-      buckets.set(mk.key, { count: 0, claimedPaise: 0, approvedPaise: 0, settledCount: 0, pendingCount: 0 });
-    }
-    let totalCount = 0;
-    let totalClaimedPaise = 0;
-    let totalApprovedPaise = 0;
-    let totalSettled = 0;
-    let totalPending = 0;
-
-    for (const c of filtered) {
-      const mk = (c.receivedDateIso || '').slice(0, 7);
-      const b = buckets.get(mk);
-      if (!b) continue;
-      const clm = toPaise(c.claimedAmount);
-      const app = toPaise(c.approvedAmount);
-      b.count += 1;
-      b.claimedPaise += clm;
-      b.approvedPaise += app;
-      totalCount += 1;
-      totalClaimedPaise += clm;
-      totalApprovedPaise += app;
-      if (c.status === 'settled') {
-        b.settledCount += 1;
-        totalSettled += 1;
-      } else if (c.status !== 'rejected') {
-        b.pendingCount += 1;
-        totalPending += 1;
-      }
-    }
-
-    const rows = monthKeys.map((mk) => {
-      const b = buckets.get(mk.key)!;
-      return {
-        ...mk,
-        count: b.count,
-        claimed: fromPaise(b.claimedPaise),
-        approved: fromPaise(b.approvedPaise),
-        settledCount: b.settledCount,
-        pendingCount: b.pendingCount,
-      };
+    return buildYearEndReconciliation({
+      allClaims: claims,
+      yearClaims: filtered,
+      ledger,
+      sentInDcBillIds,
+      yearLabel,
+      periodStartIso,
+      periodEndIso,
+      monthKeys,
     });
-
-    return {
-      rows,
-      total: {
-        count: totalCount,
-        claimed: fromPaise(totalClaimedPaise),
-        approved: fromPaise(totalApprovedPaise),
-        settledCount: totalSettled,
-        pendingCount: totalPending,
-      },
-    };
-  }, [reportMode, yearType, selectedFy, selectedCalendarYear, currentCalendarYear, filtered]);
+  }, [
+    reportMode,
+    yearType,
+    selectedFy,
+    selectedCalendarYear,
+    currentCalendarYear,
+    claims,
+    filtered,
+    ledger,
+    sentInDcBillIds,
+  ]);
 
   const periodLabel = useMemo(() => {
     let base = '';
@@ -987,19 +968,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const clearSelection = () => setSelectedIds(new Set());
 
   const totals = useMemo(() => {
-    let claimed = 0;
-    let approved = 0;
-    let disallowed = 0;
+    let claimedPaise = 0;
+    let approvedPaise = 0;
+    let disallowedPaise = 0;
     let certifiedCount = 0;
     for (const c of activeReportClaims) {
-      claimed += c.claimedAmount || 0;
-      approved += c.approvedAmount || 0;
-      disallowed += c.disallowedAmount || 0;
+      claimedPaise += toPaise(c.claimedAmount);
+      approvedPaise += toPaise(c.approvedAmount);
+      disallowedPaise += toPaise(c.disallowedAmount);
       if (c.isCertified || isClaimSentForPayment(c, sentInDcBillIds)) {
         certifiedCount += 1;
       }
     }
-    return { claimed, approved, disallowed, certifiedCount };
+    return {
+      claimed: fromPaise(claimedPaise),
+      approved: fromPaise(approvedPaise),
+      disallowed: fromPaise(disallowedPaise),
+      certifiedCount,
+    };
   }, [activeReportClaims, sentInDcBillIds]);
 
   const handleDownloadExcel = async () => {
@@ -1023,6 +1009,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       periodLabel: `${periodLabel} (${selectionLabel})`,
       paperSize,
       orientation,
+      yearEndSummary,
     });
   };
 
@@ -1100,6 +1087,36 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     activeSection === 'grievance' || activeSection === 'all';
   const showObjection =
     activeSection === 'objection' || activeSection === 'all';
+  const showSpectacles =
+    activeSection === 'spectacles' || activeSection === 'all';
+
+  const spectaclesExtraLookup = useMemo(() => {
+    const map = new Map<string, ClaimExtraLookup>();
+    ledger.entryByClaimId.forEach((entry, claimId) => {
+      const rawDate = (entry.dcBillDate || '').trim();
+      let billDateIso = '';
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(rawDate)) {
+        const [d, m, y] = rawDate.split('/');
+        billDateIso = `${y}-${m}-${d}`;
+      } else if (/^\d{2}-\d{2}-\d{4}$/.test(rawDate)) {
+        const [d, m, y] = rawDate.split('-');
+        billDateIso = `${y}-${m}-${d}`;
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        billDateIso = rawDate;
+      }
+      map.set(claimId, {
+        utrNumber: entry.utrNumber,
+        billDateIso,
+        sanctionedAmount: entry.approvedAmount,
+      });
+    });
+    return map;
+  }, [ledger.entryByClaimId]);
+
+  const spectaclesSummary = useMemo(
+    () => buildSpectaclesRegister(claims, undefined, spectaclesExtraLookup),
+    [claims, spectaclesExtraLookup]
+  );
 
   return (
     <div className="max-w-7xl mx-auto space-y-3.5 sm:space-y-4">
@@ -1305,6 +1322,33 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         <button
           type="button"
+          onClick={() => setActiveSection('spectacles')}
+          title="Spectacles 5-Year Register & Eligibility Checker"
+          className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
+            activeSection === 'spectacles'
+              ? 'bg-sky-700 text-white shadow-sm'
+              : 'text-sky-900 hover:bg-sky-50'
+          }`}
+        >
+          <span>Spectacles (5-Yr)</span>
+          <span
+            className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
+              activeSection === 'spectacles'
+                ? 'bg-white/20 text-white'
+                : spectaclesSummary.repeatFlagCount > 0
+                  ? 'bg-rose-100 text-rose-800'
+                  : 'bg-sky-100 text-sky-900'
+            }`}
+          >
+            {spectaclesSummary.totalClaims}
+            {spectaclesSummary.repeatFlagCount > 0
+              ? ` · ${spectaclesSummary.repeatFlagCount}!`
+              : ''}
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveSection('all')}
           title="All Sections"
           className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
@@ -1333,9 +1377,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       ? 'Grievance Cell Committee Form — 03. Case History'
                       : activeSection === 'objection'
                         ? 'Objection Bills Report (Returned to BILL RECEIVE)'
-                        : activeSection === 'all'
-                          ? bi('All Office Reports', 'ಎಲ್ಲಾ ಕಚೇರಿ ವರದಿಗಳು')
-                          : bi('MIS REPORT', 'MIS ವರದಿ')}
+                        : activeSection === 'spectacles'
+                          ? 'Spectacles 5-Year Eligibility Register'
+                          : activeSection === 'all'
+                            ? bi('All Office Reports', 'ಎಲ್ಲಾ ಕಚೇರಿ ವರದಿಗಳು')
+                            : bi('MIS REPORT', 'MIS ವರದಿ')}
           </h1>
           <p className="text-[11px] text-slate-500">
             {activeSection === 'received_list'
@@ -1350,10 +1396,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       ? 'Auto-fetched read-only 03. Case History report.'
                       : activeSection === 'objection'
                         ? 'Bills returned by VERIFIER with objection reasons.'
-                        : bi(
-                            'Filter Date-wise, Month-wise, Quarter-wise, or Year-wise and export with full IP bank columns.',
-                            'ದಿನಾಂಕ, ತಿಂಗಳು, ತ್ರೈಮಾಸಿಕ ಅಥವಾ ವರ್ಷದ ಪ್ರಕಾರ ಫಿಲ್ಟರ್ ಮಾಡಿ PDF / Excel ಪಡೆಯಿರಿ.'
-                          )}
+                        : activeSection === 'spectacles'
+                          ? 'Once every 5 years per IP & family member — check eligibility, repeat flags, Print & Excel.'
+                          : bi(
+                              'Filter Date-wise, Month-wise, Quarter-wise, or Year-wise and export with full IP bank columns.',
+                              'ದಿನಾಂಕ, ತಿಂಗಳು, ತ್ರೈಮಾಸಿಕ ಅಥವಾ ವರ್ಷದ ಪ್ರಕಾರ ಫಿಲ್ಟರ್ ಮಾಡಿ PDF / Excel ಪಡೆಯಿರಿ.'
+                            )}
           </p>
         </div>
 
@@ -1672,32 +1720,223 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
       </div>
 
-      {/* 12-Month Breakdown Table (shown in Year-wise mode; click any month to drill down) */}
-      {reportMode === 'year_wise' && (
+      {/* Year-End Settlement Summary & 12-Month Breakdown (shown in Year-wise mode) */}
+      {reportMode === 'year_wise' && yearEndSummary && (
         <section className="no-print bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
             <div>
-              <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
+              <h2 className="text-xs sm:text-sm font-bold text-slate-900">
                 {bi(
-                  `12-Month Breakdown (${yearType === 'fy' ? `FY ${selectedFy}` : selectedCalendarYear})`,
-                  `12-ತಿಂಗಳ ವಿವರ (${yearType === 'fy' ? `FY ${selectedFy}` : selectedCalendarYear})`
+                  `Year-End Settlement Summary (${yearEndSummary.yearLabel})`,
+                  `ವರ್ಷಾಂತ್ಯ ಇತ್ಯರ್ಥ ಸಾರಾಂಶ (${yearEndSummary.yearLabel})`
                 )}
               </h2>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 {bi(
-                  'Tap any month with bills to open that Month-wise report.',
-                  'ಆ ತಿಂಗಳ ಬಿಲ್‌ಗಳನ್ನು ತೆರೆಯಲು ಯಾವುದೇ ತಿಂಗಳ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ.'
+                  'Opening carry-forward, settled vs remaining to settlement (exact ₹ paise math), and 12-month split.',
+                  'ಹಿಂದಿನ ವರ್ಷದ ಬಾಕಿ, ಇತ್ಯರ್ಥ ಹಾಗೂ ಬಾಕಿ ಇರುವ ಮೊತ್ತ ಮತ್ತು 12 ತಿಂಗಳ ವಿವರ.'
                 )}
               </p>
             </div>
-            <span className="text-xs font-semibold text-[#0F3D5E] tabular-nums">
-              {yearMonthlyBreakdown.total.count} {bi('bills', 'ಬಿಲ್')} · ₹{formatRs(yearMonthlyBreakdown.total.claimed)}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  openPrintModal({
+                    title: `YEAR-END SETTLEMENT REPORT (${yearEndSummary.yearLabel})`,
+                    sections: {
+                      includeSummaryStrip: true,
+                      includeRegister: false,
+                      includeBillTypeSummary: true,
+                      includeAmountSlabSummary: true,
+                      includeSignatures: true,
+                    },
+                    autoPrint: true,
+                  })
+                }
+                className="px-2.5 py-1.5 text-[11px] font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>{bi('Print Year-End', 'ವರ್ಷಾಂತ್ಯ ಪ್ರಿಂಟ್')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDownloadExcel()}
+                className="px-2.5 py-1.5 text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>{bi('Excel Summary', 'ಎಕ್ಸೆಲ್')}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Key Reconciliation Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 border-b border-slate-200">
+            <div className="p-3 sm:p-3.5">
+              <p className="text-[11px] text-slate-500">
+                {bi('Opening Pending', 'ಪ್ರಾರಂಭಿಕ ಬಾಕಿ')}
+              </p>
+              <p className="mt-0.5 text-sm sm:text-base font-bold font-mono text-slate-800 tabular-nums">
+                ₹{formatRs(yearEndSummary.openingPendingEffective)}
+              </p>
+              <p className="text-[10.5px] text-slate-500 tabular-nums">
+                {yearEndSummary.openingPendingCount} {bi('prior bills', 'ಹಿಂದಿನ ಬಿಲ್')}
+              </p>
+            </div>
+            <div className="p-3 sm:p-3.5">
+              <p className="text-[11px] text-slate-500">
+                {bi('Received This Year', 'ಈ ವರ್ಷ ಸ್ವೀಕೃತ')}
+              </p>
+              <p className="mt-0.5 text-sm sm:text-base font-bold font-mono text-slate-900 tabular-nums">
+                ₹{formatRs(yearEndSummary.receivedClaimed)}
+              </p>
+              <p className="text-[10.5px] text-slate-500 tabular-nums">
+                {yearEndSummary.receivedCount} {bi('bills', 'ಬಿಲ್')} · {bi('Appr.', 'ಮಂಜೂರು')} ₹{formatRs(yearEndSummary.receivedApproved)}
+              </p>
+            </div>
+            <div className="p-3 sm:p-3.5 bg-emerald-50/40">
+              <p className="text-[11px] font-medium text-emerald-800">
+                {bi('Settled (With UTR)', 'ಇತ್ಯರ್ಥ (UTR ಸಹಿತ)')}
+              </p>
+              <p className="mt-0.5 text-sm sm:text-base font-bold font-mono text-emerald-700 tabular-nums">
+                ₹{formatRs(yearEndSummary.settledWithUtrApproved)}
+              </p>
+              <p className="text-[10.5px] text-emerald-800/80 tabular-nums">
+                {yearEndSummary.settledWithUtrCount} {bi('bills paid', 'ಬಿಲ್ ಪಾವತಿ')}
+                {yearEndSummary.settledNoUtrCount > 0
+                  ? ` · ${yearEndSummary.settledNoUtrCount} no UTR`
+                  : ''}
+              </p>
+            </div>
+            <div className="p-3 sm:p-3.5 bg-sky-50/40">
+              <p className="text-[11px] font-medium text-sky-900">
+                {bi('Remaining (This Year)', 'ಬಾಕಿ (ಈ ವರ್ಷ)')}
+              </p>
+              <p className="mt-0.5 text-sm sm:text-base font-bold font-mono text-sky-800 tabular-nums">
+                ₹{formatRs(yearEndSummary.remainingEffective)}
+              </p>
+              <p className="text-[10.5px] text-sky-800/80 tabular-nums">
+                {yearEndSummary.remainingCount} {bi('bills pending', 'ಬಿಲ್ ಬಾಕಿ')}
+                {yearEndSummary.rejectedCount > 0
+                  ? ` · ${yearEndSummary.rejectedCount} ${bi('rej.', 'ತಿರಸ್ಕೃತ')}`
+                  : ''}
+              </p>
+            </div>
+            <div className="col-span-2 lg:col-span-1 p-3 sm:p-3.5 bg-slate-900 text-white">
+              <p className="text-[11px] text-slate-300">
+                {bi('Closing Pending (Total)', 'ಅಂತಿಮ ಒಟ್ಟು ಬಾಕಿ')}
+              </p>
+              <p className="mt-0.5 text-sm sm:text-base font-bold font-mono text-white tabular-nums">
+                ₹{formatRs(yearEndSummary.closingPendingEffective)}
+              </p>
+              <p className="text-[10.5px] text-slate-300 tabular-nums">
+                {yearEndSummary.closingPendingCount} {bi('carried forward', 'ಮುಂದಿನ ವರ್ಷಕ್ಕೆ')}
+              </p>
+            </div>
+          </div>
+
+          {/* Stage-wise Split of Remaining Bills (mutually exclusive) */}
+          <div className="px-3.5 py-2.5 sm:px-5 border-b border-slate-200 bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <p className="text-[11px] font-semibold text-slate-700">
+                {bi(
+                  'Remaining to Settlement Breakdown (Click stage to filter register):',
+                  'ಬಾಕಿ ಇರುವ ಬಿಲ್‌ಗಳ ಹಂತವಾರು ವಿವರ:'
+                )}
+              </p>
+              {yearEndSummary.priorSettledThisYearCount > 0 && (
+                <span className="text-[11px] font-medium text-emerald-700 tabular-nums">
+                  {bi('Prior-year bills settled this year:', 'ಈ ವರ್ಷ ಇತ್ಯರ್ಥವಾದ ಹಿಂದಿನ ಬಿಲ್:')}{' '}
+                  {yearEndSummary.priorSettledThisYearCount} (₹{formatRs(yearEndSummary.priorSettledThisYearAmount)})
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setStatusFilter('received')}
+                className="text-left rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-100 px-2.5 py-2 transition-colors"
+              >
+                <p className="font-semibold text-slate-700">
+                  {bi('Bill Receive / Hosp. Appr.', 'ಬಿಲ್ ಸ್ವೀಕೃತಿ / ಆಸ್ಪತ್ರೆ')}
+                </p>
+                <p className="mt-0.5 font-mono font-bold text-slate-900 tabular-nums">
+                  {yearEndSummary.atBillReceiveCount} · ₹{formatRs(yearEndSummary.atBillReceiveAmount)}
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('statement_ready')}
+                className="text-left rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-100 px-2.5 py-2 transition-colors"
+              >
+                <p className="font-semibold text-slate-700">
+                  {bi('At Verifier / Statement', 'ಪರಿಶೀಲಕರು / ಸ್ಟೇಟ್‌ಮೆಂಟ್')}
+                </p>
+                <p className="mt-0.5 font-mono font-bold text-slate-900 tabular-nums">
+                  {yearEndSummary.atVerifierCount} · ₹{formatRs(yearEndSummary.atVerifierAmount)}
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('forwarded_to_payment')}
+                className="text-left rounded-lg border border-sky-200 bg-sky-50/60 hover:bg-sky-100/70 px-2.5 py-2 transition-colors"
+              >
+                <p className="font-semibold text-sky-900">
+                  {bi('Sent for Payment (No UTR)', 'ಪಾವತಿಗೆ (UTR ಬಾಕಿ)')}
+                </p>
+                <p className="mt-0.5 font-mono font-bold text-sky-900 tabular-nums">
+                  {yearEndSummary.awaitingUtrCount} · ₹{formatRs(yearEndSummary.awaitingUtrAmount)}
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('objected')}
+                className="text-left rounded-lg border border-rose-200 bg-rose-50/60 hover:bg-rose-100/70 px-2.5 py-2 transition-colors"
+              >
+                <p className="font-semibold text-rose-800">
+                  {bi('Active Objections', 'ಆಕ್ಷೇಪಣೆಯಲ್ಲಿ')}
+                </p>
+                <p className="mt-0.5 font-mono font-bold text-rose-900 tabular-nums">
+                  {yearEndSummary.activeObjectionCount} · ₹{formatRs(yearEndSummary.activeObjectionAmount)}
+                </p>
+              </button>
+            </div>
+            {yearEndSummary.settledNoUtrCount > 0 && (
+              <div className="mt-2 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-[11px] text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {yearEndSummary.settledNoUtrCount}{' '}
+                  {bi(
+                    'settled bill(s) are missing a Bank UTR number',
+                    'ಇತ್ಯರ್ಥವಾದ ಬಿಲ್‌ಗಳಲ್ಲಿ Bank UTR ಸಂಖ್ಯೆ ಇಲ್ಲ'
+                  )}{' '}
+                  (₹{formatRs(yearEndSummary.settledNoUtrApproved)}).
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuickFilter('missing_utr')}
+                  className="font-semibold underline text-amber-900 hover:text-amber-700"
+                >
+                  {bi('View Missing UTR', 'Missing UTR ನೋಡಿ')}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="px-3.5 py-2 sm:px-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] text-slate-500">
+              {bi(
+                '12-Month Breakdown — tap any month with bills to drill down.',
+                '12 ತಿಂಗಳ ವಿವರ — ಆ ತಿಂಗಳ ಬಿಲ್‌ಗಳನ್ನು ತೆರೆಯಲು ಯಾವುದೇ ತಿಂಗಳ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ.'
+              )}
+            </p>
+            <span className="text-[11px] font-semibold text-[#0F3D5E] tabular-nums">
+              {yearEndSummary.receivedCount} {bi('bills', 'ಬಿಲ್')} · ₹{formatRs(yearEndSummary.receivedClaimed)}
             </span>
           </div>
 
           {/* Mobile Cards */}
           <div className="sm:hidden grid grid-cols-2 gap-2 p-3">
-            {yearMonthlyBreakdown.rows.map((row) => (
+            {yearEndSummary.months.map((row) => (
               <button
                 key={row.key}
                 type="button"
@@ -1723,8 +1962,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <p className="mt-1 text-[11px] font-medium text-slate-700 tabular-nums">
                   ₹{formatRs(row.claimed)}
                 </p>
-                <p className="text-[10.5px] text-slate-500 tabular-nums">
-                  {row.settledCount} {bi('settled', 'ಇತ್ಯರ್ಥ')} · {row.pendingCount} {bi('pend.', 'ಬಾಕಿ')}
+                <p className="text-[10.5px] text-emerald-700 tabular-nums">
+                  {row.settledCount} {bi('set.', 'ಇತ್ಯರ್ಥ')} · ₹{formatRs(row.settledAmount)}
+                </p>
+                <p className="text-[10.5px] text-sky-800 tabular-nums">
+                  {row.pendingCount} {bi('pend.', 'ಬಾಕಿ')} · ₹{formatRs(row.remainingAmount)}
                 </p>
               </button>
             ))}
@@ -1736,15 +1978,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <th className="py-2 px-4">{biStack('Month', 'ತಿಂಗಳು')}</th>
-                  <th className="py-2 px-3 text-right">{biStack('Bills', 'ಬಿಲ್')}</th>
-                  <th className="py-2 px-3 text-right">{biStack('Claimed (₹)', 'ಕ್ಲೈಮ್ (₹)')}</th>
-                  <th className="py-2 px-3 text-right">{biStack('Approved (₹)', 'ಮಂಜೂರು (₹)')}</th>
-                  <th className="py-2 px-3 text-right">{biStack('Settled (UTR)', 'ಇತ್ಯರ್ಥ (UTR)')}</th>
-                  <th className="py-2 px-4 text-right">{biStack('Pending', 'ಬಾಕಿ')}</th>
+                  <th className="py-2 px-2.5 text-right">{biStack('Bills', 'ಬಿಲ್')}</th>
+                  <th className="py-2 px-2.5 text-right">{biStack('Claimed (₹)', 'ಕ್ಲೈಮ್ (₹)')}</th>
+                  <th className="py-2 px-2.5 text-right">{biStack('Approved (₹)', 'ಮಂಜೂರು (₹)')}</th>
+                  <th className="py-2 px-2.5 text-right">{biStack('Settled', 'ಇತ್ಯರ್ಥ')}</th>
+                  <th className="py-2 px-2.5 text-right">{biStack('Settled (₹)', 'ಇತ್ಯರ್ಥ (₹)')}</th>
+                  <th className="py-2 px-2.5 text-right">{biStack('Pending', 'ಬಾಕಿ')}</th>
+                  <th className="py-2 px-2.5 text-right">{biStack('Remaining (₹)', 'ಬಾಕಿ (₹)')}</th>
+                  <th className="py-2 px-3 text-right">{biStack('Rej.', 'ತಿರಸ್.')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {yearMonthlyBreakdown.rows.map((row) => (
+                {yearEndSummary.months.map((row) => (
                   <tr
                     key={row.key}
                     onClick={() => {
@@ -1761,20 +2006,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <td className="py-2 px-4 font-medium whitespace-nowrap">
                       {bi(row.labelEn, row.labelKn)}
                     </td>
-                    <td className="py-2 px-3 text-right font-semibold tabular-nums">
+                    <td className="py-2 px-2.5 text-right font-semibold tabular-nums">
                       {row.count}
                     </td>
-                    <td className="py-2 px-3 text-right tabular-nums">
+                    <td className="py-2 px-2.5 text-right tabular-nums whitespace-nowrap">
                       ₹{formatRs(row.claimed)}
                     </td>
-                    <td className="py-2 px-3 text-right tabular-nums text-emerald-700">
+                    <td className="py-2 px-2.5 text-right tabular-nums text-slate-700 whitespace-nowrap">
                       ₹{formatRs(row.approved)}
                     </td>
-                    <td className="py-2 px-3 text-right tabular-nums">
+                    <td className="py-2 px-2.5 text-right tabular-nums text-emerald-700">
                       {row.settledCount}
                     </td>
-                    <td className="py-2 px-4 text-right tabular-nums">
+                    <td className="py-2 px-2.5 text-right tabular-nums text-emerald-700 whitespace-nowrap">
+                      ₹{formatRs(row.settledAmount)}
+                    </td>
+                    <td className="py-2 px-2.5 text-right tabular-nums text-sky-800">
                       {row.pendingCount}
+                    </td>
+                    <td className="py-2 px-2.5 text-right tabular-nums font-medium text-sky-800 whitespace-nowrap">
+                      ₹{formatRs(row.remainingAmount)}
+                    </td>
+                    <td className="py-2 px-3 text-right tabular-nums text-slate-500">
+                      {row.rejectedCount}
                     </td>
                   </tr>
                 ))}
@@ -1782,11 +2036,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <tfoot>
                 <tr className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-900">
                   <td className="py-2 px-4">{bi('Total', 'ಒಟ್ಟು')}</td>
-                  <td className="py-2 px-3 text-right tabular-nums">{yearMonthlyBreakdown.total.count}</td>
-                  <td className="py-2 px-3 text-right tabular-nums">₹{formatRs(yearMonthlyBreakdown.total.claimed)}</td>
-                  <td className="py-2 px-3 text-right tabular-nums text-emerald-800">₹{formatRs(yearMonthlyBreakdown.total.approved)}</td>
-                  <td className="py-2 px-3 text-right tabular-nums">{yearMonthlyBreakdown.total.settledCount}</td>
-                  <td className="py-2 px-4 text-right tabular-nums">{yearMonthlyBreakdown.total.pendingCount}</td>
+                  <td className="py-2 px-2.5 text-right tabular-nums">{yearEndSummary.receivedCount}</td>
+                  <td className="py-2 px-2.5 text-right tabular-nums whitespace-nowrap">₹{formatRs(yearEndSummary.receivedClaimed)}</td>
+                  <td className="py-2 px-2.5 text-right tabular-nums whitespace-nowrap">₹{formatRs(yearEndSummary.receivedApproved)}</td>
+                  <td className="py-2 px-2.5 text-right tabular-nums text-emerald-800">{yearEndSummary.settledTotalCount}</td>
+                  <td className="py-2 px-2.5 text-right tabular-nums text-emerald-800 whitespace-nowrap">₹{formatRs(yearEndSummary.settledTotalAmount)}</td>
+                  <td className="py-2 px-2.5 text-right tabular-nums text-sky-900">{yearEndSummary.remainingCount}</td>
+                  <td className="py-2 px-2.5 text-right tabular-nums text-sky-900 whitespace-nowrap">₹{formatRs(yearEndSummary.remainingEffective)}</td>
+                  <td className="py-2 px-3 text-right tabular-nums text-slate-600">{yearEndSummary.rejectedCount}</td>
                 </tr>
               </tfoot>
             </table>
@@ -1880,6 +2137,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           orientation={orientation}
           periodLabel={periodLabel}
           onClaimUpdated={() => onDcBillMutated?.()}
+        />
+      )}
+
+      {/* Spectacles 5-Year Eligibility Register */}
+      {showSpectacles && (
+        <SpectaclesRegisterReportSection
+          claims={claims}
+          extraLookup={spectaclesExtraLookup}
+          onSelectClaim={onSelectClaim}
         />
       )}
 
@@ -2965,6 +3231,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           initialDuplexEdge={duplexEdge}
           initialSections={printModalConfig.sections}
           sentInDcBillIds={sentInDcBillIds}
+          yearEndSummary={yearEndSummary}
           autoPrint={printModalConfig.autoPrint}
           onClose={() => setPrintModalConfig(null)}
         />

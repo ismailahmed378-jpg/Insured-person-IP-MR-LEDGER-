@@ -247,7 +247,7 @@ const PAPER_SPEC: Record<
     portraitMm: [215.9, 355.6],
     marginMm: 6,
   },
-  a5: { label: 'A5', cssName: 'A5', portraitMm: [148, 210], marginMm: 4 },
+  a5: { label: 'A5', cssName: 'A5', portraitMm: [148, 210], marginMm: 5 },
   letter: {
     label: 'Letter',
     cssName: 'letter',
@@ -1483,7 +1483,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     document.title = safeTitle;
 
     const styleEl = document.createElement('style');
-    const sideMargin = Math.max(4, Number(paperSpec.marginMm) || 5);
+    const sideMargin = Math.max(5, Number(paperSpec.marginMm) || 5);
     const topMargin = Math.max(8, sideMargin);
     styleEl.textContent = buildPrintPageStyle(
       paperSpec.cssName,

@@ -22,6 +22,7 @@ import {
 } from '../services/reportExportService';
 import {
   buildPrintPageStyle,
+  clearDynamicPrintPageStyle,
   DUPLEX_EDGE_OPTIONS,
   DuplexEdgeOption,
   getDuplexEdgeLabel,
@@ -687,12 +688,14 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
     const handleAfterPrint = () => {
       clearPrintCleanup();
       document.body.classList.remove('printing-a4-grievance');
+      clearDynamicPrintPageStyle();
     };
     window.addEventListener('afterprint', handleAfterPrint);
     return () => {
       clearPrintCleanup();
       window.removeEventListener('afterprint', handleAfterPrint);
       document.body.classList.remove('printing-a4-grievance');
+      clearDynamicPrintPageStyle();
     };
   }, []);
 
@@ -764,6 +767,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
         // Long safety fallback only in case a browser skips firing afterprint
         printTimerRef.current = window.setTimeout(() => {
           document.body.classList.remove('printing-a4-grievance');
+          clearDynamicPrintPageStyle();
           printTimerRef.current = null;
         }, 60000);
       }, 120);

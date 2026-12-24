@@ -22,6 +22,7 @@ import {
 } from '../services/reportExportService';
 import {
   buildPrintPageStyle,
+  clearDynamicPrintPageStyle,
   DUPLEX_EDGE_OPTIONS,
   DuplexEdgeOption,
   getDuplexEdgeLabel,
@@ -592,7 +593,7 @@ export const SavedDcBillReportsSection: React.FC<
     styleEl.textContent = buildPrintPageStyle(
       targetPaper,
       targetOrientation,
-      '8mm 4mm 5mm 4mm',
+      '8mm 5mm 6mm 5mm',
       7,
       modalDuplexEdge
     );
@@ -618,6 +619,7 @@ export const SavedDcBillReportsSection: React.FC<
       document.title = previousTitle;
       document.body.classList.remove('printing-a4-dc-bill-report');
       document.body.style.overflow = prevOverflow;
+      clearDynamicPrintPageStyle();
       window.removeEventListener('afterprint', cleanup);
     };
     window.addEventListener('afterprint', cleanup);

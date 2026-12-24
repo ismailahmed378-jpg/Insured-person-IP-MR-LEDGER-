@@ -1185,7 +1185,7 @@ export const MrIpBillBookReportSection: React.FC<
     styleEl.textContent = buildPrintPageStyle(
       printPaperSize === 'legal' ? 'legal' : printPaperSize,
       printOrientation,
-      printPaperSize === 'a5' ? '7mm 3.5mm 4.5mm 3.5mm' : '8mm 4mm 5mm 4mm',
+      '8mm 5mm 6mm 5mm',
       7,
       duplexEdge
     );

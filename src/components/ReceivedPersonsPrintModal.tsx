@@ -16,6 +16,7 @@ import {
 } from '../types/claims';
 import {
   buildPrintPageStyle,
+  clearDynamicPrintPageStyle,
   DUPLEX_EDGE_OPTIONS,
   DuplexEdgeOption,
   getDuplexEdgeLabel,
@@ -146,7 +147,7 @@ export const ReceivedPersonsPrintModal: React.FC<
     styleEl.textContent = buildPrintPageStyle(
       paperSize,
       orientation,
-      '8mm 4mm 5mm 4mm',
+      '8mm 5mm 6mm 5mm',
       7,
       duplexEdge
     );
@@ -173,6 +174,7 @@ export const ReceivedPersonsPrintModal: React.FC<
       document.title = previousTitle;
       document.body.classList.remove('printing-a4-received-list');
       document.body.style.overflow = prevOverflow;
+      clearDynamicPrintPageStyle();
       window.removeEventListener('afterprint', cleanup);
     };
     window.addEventListener('afterprint', cleanup);

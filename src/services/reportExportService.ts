@@ -9,6 +9,7 @@ import {
   parseGrievanceFormJson,
   ReimbursementClaim,
 } from '../types/claims';
+import { YearEndReconciliation } from '../utils/yearEndSummary';
 
 export type PaperSizeOption = 'a4' | 'legal' | 'a5' | 'letter';
 export type OrientationOption = 'landscape' | 'portrait';
@@ -35,6 +36,7 @@ export interface ReportExportMeta {
   orientation: OrientationOption;
   duplexEdge?: 'none' | 'long_edge' | 'short_edge';
   sections?: ReportPrintSections;
+  yearEndSummary?: YearEndReconciliation | null;
 }
 
 function safeExcelCell(value: string | number): string | number {
@@ -205,6 +207,65 @@ export async function exportBillReportToExcel(
   ];
 
   const wb = XLSX.utils.book_new();
+  if (meta.yearEndSummary) {
+    const ye = meta.yearEndSummary;
+    const yeRows: Array<Array<string | number>> = [
+      [OFFICE_INFO.government],
+      [OFFICE_INFO.title],
+      [`Year-End Settlement Reconciliation — ${ye.yearLabel} (${meta.periodLabel})`],
+      [],
+      ['Section / Status', 'Bills', 'Claimed (Rs.)', 'Approved / Paid (Rs.)', 'Effective Remaining (Rs.)'],
+      ['Opening Pending (Prior Years Carry-Forward)', ye.openingPendingCount, ye.openingPendingClaimed, ye.openingPendingApproved, ye.openingPendingEffective],
+      ['Received During Year', ye.receivedCount, ye.receivedClaimed, ye.receivedApproved, ''],
+      ['Settled (With Bank UTR)', ye.settledWithUtrCount, ye.settledWithUtrClaimed, ye.settledWithUtrApproved, ''],
+      ['Settled (Missing Bank UTR — Check)', ye.settledNoUtrCount, ye.settledNoUtrClaimed, ye.settledNoUtrApproved, ''],
+      ['Remaining to Settlement (This Year Active)', ye.remainingCount, ye.remainingClaimed, ye.remainingApproved, ye.remainingEffective],
+      ['   • At Bill Receive / Hospital Approval', ye.atBillReceiveCount, '', '', ye.atBillReceiveAmount],
+      ['   • At Verifier / Statement', ye.atVerifierCount, '', '', ye.atVerifierAmount],
+      ['   • Sent for Payment (Awaiting UTR)', ye.awaitingUtrCount, '', '', ye.awaitingUtrAmount],
+      ['   • Active Objections', ye.activeObjectionCount, '', '', ye.activeObjectionAmount],
+      ['Rejected', ye.rejectedCount, ye.rejectedClaimed, 0, 0],
+      ['Prior-Year Bills Settled During This Year', ye.priorSettledThisYearCount, '', ye.priorSettledThisYearAmount, ''],
+      ['CLOSING PENDING (Total Carry-Forward to Next Year)', ye.closingPendingCount, ye.closingPendingClaimed, ye.closingPendingApproved, ye.closingPendingEffective],
+      [],
+      ['12-Month Breakdown', 'Bills', 'Claimed (Rs.)', 'Approved (Rs.)', 'Settled Count', 'Settled (Rs.)', 'Pending Count', 'Remaining (Rs.)', 'Rejected'],
+      ...ye.months.map((m) => [
+        m.labelEn,
+        m.count,
+        m.claimed,
+        m.approved,
+        m.settledCount,
+        m.settledAmount,
+        m.pendingCount,
+        m.remainingAmount,
+        m.rejectedCount,
+      ]),
+      [
+        'TOTAL',
+        ye.receivedCount,
+        ye.receivedClaimed,
+        ye.receivedApproved,
+        ye.settledTotalCount,
+        ye.settledTotalAmount,
+        ye.remainingCount,
+        ye.remainingEffective,
+        ye.rejectedCount,
+      ],
+    ];
+    const yeWs = XLSX.utils.aoa_to_sheet(yeRows);
+    yeWs['!cols'] = [
+      { wch: 46 },
+      { wch: 10 },
+      { wch: 16 },
+      { wch: 18 },
+      { wch: 20 },
+      { wch: 16 },
+      { wch: 14 },
+      { wch: 16 },
+      { wch: 10 },
+    ];
+    XLSX.utils.book_append_sheet(wb, yeWs, 'Year-End Summary');
+  }
   XLSX.utils.book_append_sheet(wb, ws, 'Bill Receive Report');
 
   // Second sheet: Bill Type Reports Summary
@@ -552,6 +613,126 @@ export async function exportBillReportToPdf(
     cursorY =
       ((doc as unknown as { lastAutoTable?: { finalY?: number } })
         .lastAutoTable?.finalY || cursorY + 12) + 3.5;
+  }
+
+  // Year-End Settlement Reconciliation & 12-Month Breakdown
+  if (meta.yearEndSummary) {
+    const ye = meta.yearEndSummary;
+    const yeFont = meta.paperSize === 'a5' ? 5.0 : isPortrait ? 5.8 : 6.4;
+    autoTable(doc, {
+      startY: cursorY,
+      tableWidth: usableWidth,
+      margin: { left: marginX, right: marginX, top: topBase, bottom: 8 },
+      styles: {
+        fontSize: yeFont,
+        cellPadding: 1.0,
+        lineColor: [203, 213, 225],
+        lineWidth: 0.1,
+      },
+      headStyles: {
+        fillColor: [15, 61, 94],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+      },
+      columnStyles: {
+        1: { halign: 'right' },
+        2: { halign: 'right' },
+        3: { halign: 'right' },
+        4: { halign: 'right' },
+      },
+      head: [
+        [
+          `Year-End Settlement Reconciliation (${ye.yearLabel})`,
+          'Bills',
+          'Claimed (Rs.)',
+          'Approved / Paid (Rs.)',
+          'Remaining (Rs.)',
+        ],
+      ],
+      body: [
+        ['Opening Pending (Prior Years)', String(ye.openingPendingCount), formatRs(ye.openingPendingClaimed), formatRs(ye.openingPendingApproved), formatRs(ye.openingPendingEffective)],
+        ['Received During Year', String(ye.receivedCount), formatRs(ye.receivedClaimed), formatRs(ye.receivedApproved), '—'],
+        ['Settled (With Bank UTR)', String(ye.settledWithUtrCount), formatRs(ye.settledWithUtrClaimed), formatRs(ye.settledWithUtrApproved), '—'],
+        ...(ye.settledNoUtrCount > 0
+          ? [['Settled (Missing Bank UTR)', String(ye.settledNoUtrCount), formatRs(ye.settledNoUtrClaimed), formatRs(ye.settledNoUtrApproved), '—']]
+          : []),
+        ['Remaining to Settlement (This Year)', String(ye.remainingCount), formatRs(ye.remainingClaimed), formatRs(ye.remainingApproved), formatRs(ye.remainingEffective)],
+        ['   At Bill Receive / Hospital Approval', String(ye.atBillReceiveCount), '—', '—', formatRs(ye.atBillReceiveAmount)],
+        ['   At Verifier / Statement', String(ye.atVerifierCount), '—', '—', formatRs(ye.atVerifierAmount)],
+        ['   Sent for Payment (Awaiting UTR)', String(ye.awaitingUtrCount), '—', '—', formatRs(ye.awaitingUtrAmount)],
+        ['   Active Objections', String(ye.activeObjectionCount), '—', '—', formatRs(ye.activeObjectionAmount)],
+        ['Rejected', String(ye.rejectedCount), formatRs(ye.rejectedClaimed), '0.00', '0.00'],
+        ...(ye.priorSettledThisYearCount > 0
+          ? [['Prior-Year Bills Settled This Year', String(ye.priorSettledThisYearCount), '—', formatRs(ye.priorSettledThisYearAmount), '—']]
+          : []),
+        ['CLOSING PENDING (Carry-Forward)', String(ye.closingPendingCount), formatRs(ye.closingPendingClaimed), formatRs(ye.closingPendingApproved), formatRs(ye.closingPendingEffective)],
+      ],
+    });
+    cursorY =
+      ((doc as unknown as { lastAutoTable?: { finalY?: number } })
+        .lastAutoTable?.finalY || cursorY + 20) + 3.0;
+
+    autoTable(doc, {
+      startY: cursorY,
+      tableWidth: usableWidth,
+      margin: { left: marginX, right: marginX, top: topBase, bottom: 8 },
+      styles: {
+        fontSize: yeFont,
+        cellPadding: 0.9,
+        lineColor: [203, 213, 225],
+        lineWidth: 0.1,
+      },
+      headStyles: {
+        fillColor: [15, 118, 110],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+      },
+      columnStyles: {
+        1: { halign: 'right' },
+        2: { halign: 'right' },
+        3: { halign: 'right' },
+        4: { halign: 'right' },
+        5: { halign: 'right' },
+        6: { halign: 'right' },
+        7: { halign: 'right' },
+        8: { halign: 'right' },
+      },
+      head: [
+        ['Month', 'Bills', 'Claimed (Rs.)', 'Approved (Rs.)', 'Settled', 'Settled (Rs.)', 'Pending', 'Remaining (Rs.)', 'Rej.'],
+      ],
+      body: ye.months.map((m) => [
+        m.labelEn,
+        String(m.count),
+        formatRs(m.claimed),
+        formatRs(m.approved),
+        String(m.settledCount),
+        formatRs(m.settledAmount),
+        String(m.pendingCount),
+        formatRs(m.remainingAmount),
+        String(m.rejectedCount),
+      ]),
+      foot: [
+        [
+          'TOTAL',
+          String(ye.receivedCount),
+          formatRs(ye.receivedClaimed),
+          formatRs(ye.receivedApproved),
+          String(ye.settledTotalCount),
+          formatRs(ye.settledTotalAmount),
+          String(ye.remainingCount),
+          formatRs(ye.remainingEffective),
+          String(ye.rejectedCount),
+        ],
+      ],
+      footStyles: {
+        fillColor: [241, 245, 249],
+        textColor: [15, 23, 42],
+        fontStyle: 'bold',
+      },
+    });
+    cursorY =
+      ((doc as unknown as { lastAutoTable?: { finalY?: number } })
+        .lastAutoTable?.finalY || cursorY + 20) + 3.5;
   }
 
   // Compressed Narrow-Fit Main Register Table

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Check,
@@ -37,6 +38,17 @@ import {
   isValidMobile10,
   sanitizeEnglishBankText,
 } from '../utils/ledgerStore';
+import {
+  OrientationOption,
+  PaperSizeOption,
+} from '../services/reportExportService';
+import {
+  buildPrintPageStyle,
+  clearDynamicPrintPageStyle,
+  DUPLEX_EDGE_OPTIONS,
+  DuplexEdgeOption,
+  PAPER_SIZE_OPTIONS,
+} from '../utils/printLayout';
 import { BankDetailsModal } from './BankDetailsModal';
 import { BankSelectorFields } from './BankSelectorFields';
 import { OfficeLetterhead } from './OfficeLetterhead';
@@ -146,6 +158,24 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
     null
   );
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showPrintModal, setShowPrintModal] = useState(false);
+  const [printPaperSize, setPrintPaperSize] = useState<PaperSizeOption>('a4');
+  const [printOrientation, setPrintOrientation] =
+    useState<OrientationOption>('landscape');
+  const [printDuplexEdge, setPrintDuplexEdge] =
+    useState<DuplexEdgeOption>('none');
+
+  useEffect(() => {
+    const cleanup = () => {
+      document.body.classList.remove('printing-a4-bank-directory');
+      clearDynamicPrintPageStyle();
+    };
+    window.addEventListener('afterprint', cleanup);
+    return () => {
+      window.removeEventListener('afterprint', cleanup);
+      cleanup();
+    };
+  }, []);
 
   // Vertical inline edits per IP row
   const [rowDrafts, setRowDrafts] = useState<Record<string, BankDraft>>({});
@@ -930,7 +960,7 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
           <button
             type="button"
             disabled={filtered.length === 0}
-            onClick={() => window.print()}
+            onClick={() => setShowPrintModal(true)}
             className="px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -2224,6 +2254,236 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
           onClose={() => setEditingAccount(null)}
           onSaved={onRefresh}
         />
+      )}
+      {showPrintModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Print IP Bank Details Register"
+        >
+          <div className="bg-white border border-slate-200 rounded-xl shadow-xl w-full max-w-md p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Print IP Bank Details Register
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {filtered.length} record{filtered.length === 1 ? '' : 's'} ·
+                  clean letterhead table with safe 5 mm margins
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPrintModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded-md"
+                aria-label="Close print options"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Paper Size
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {PAPER_SIZE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setPrintPaperSize(opt.value)}
+                      className={`px-2 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                        printPaperSize === opt.value
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.shortLabel}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Orientation
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(['landscape', 'portrait'] as OrientationOption[]).map(
+                    (ori) => (
+                      <button
+                        key={ori}
+                        type="button"
+                        onClick={() => setPrintOrientation(ori)}
+                        className={`px-2 py-1.5 text-xs font-semibold rounded-lg border capitalize transition-colors ${
+                          printOrientation === ori
+                            ? 'bg-teal-700 text-white border-teal-700'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        {ori}
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  2-Sided Binding
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {DUPLEX_EDGE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setPrintDuplexEdge(opt.value)}
+                      className={`px-2 py-1.5 text-[11px] font-semibold rounded-lg border transition-colors ${
+                        printDuplexEdge === opt.value
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setShowPrintModal(false)}
+                className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const styleId = 'dynamic-print-page-size';
+                  let styleEl = document.getElementById(
+                    styleId
+                  ) as HTMLStyleElement | null;
+                  if (!styleEl) {
+                    styleEl = document.createElement('style');
+                    styleEl.id = styleId;
+                    document.head.appendChild(styleEl);
+                  }
+                  styleEl.textContent = buildPrintPageStyle(
+                    printPaperSize,
+                    printOrientation,
+                    '8mm 5mm 6mm 5mm',
+                    7,
+                    printDuplexEdge
+                  );
+                  document.body.classList.add('printing-a4-bank-directory');
+                  setShowPrintModal(false);
+                  try {
+                    window.print();
+                  } catch {
+                    document.body.classList.remove(
+                      'printing-a4-bank-directory'
+                    );
+                    clearDynamicPrintPageStyle();
+                  }
+                }}
+                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Register</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {createPortal(
+        <div
+          id="a4-bank-directory-print-portal"
+          className="hidden bg-white text-slate-900"
+        >
+          <div className="pb-2 mb-2 border-b border-slate-400">
+            <OfficeLetterhead />
+            <h2 className="mt-1.5 text-center text-[10px] font-bold uppercase tracking-wide text-slate-900">
+              Insured Person (IP) Bank Details Register ({filtered.length}{' '}
+              Records)
+            </h2>
+          </div>
+          <table className="w-full border-collapse text-[7px] text-slate-900">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-400 text-left w-[5%]">
+                  Sl.
+                </th>
+                <th className="border border-slate-400 text-left w-[12%]">
+                  IP No.
+                </th>
+                <th className="border border-slate-400 text-left w-[16%]">
+                  IP Name / Mobile
+                </th>
+                <th className="border border-slate-400 text-left w-[17%]">
+                  Name as per Bank A/C
+                </th>
+                <th className="border border-slate-400 text-left w-[16%]">
+                  Account No.
+                </th>
+                <th className="border border-slate-400 text-left w-[17%]">
+                  Bank &amp; Branch
+                </th>
+                <th className="border border-slate-400 text-left w-[17%]">
+                  IFSC / MICR
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((b, idx) => (
+                <tr key={`prt-${b.ipKey}`}>
+                  <td className="border border-slate-300 font-mono align-top">
+                    {idx + 1}
+                  </td>
+                  <td className="border border-slate-300 font-mono font-semibold align-top">
+                    {b.insuredNumber}
+                  </td>
+                  <td className="border border-slate-300 align-top">
+                    <div className="font-semibold">{b.insuredName || '—'}</div>
+                    {b.mobileNumber && (
+                      <div className="font-mono text-[6.4px] text-slate-600">
+                        {b.mobileNumber}
+                      </div>
+                    )}
+                  </td>
+                  <td className="border border-slate-300 align-top">
+                    {b.accountHolderName || '—'}
+                  </td>
+                  <td className="border border-slate-300 font-mono font-semibold align-top">
+                    {b.accountNumber || '—'}
+                  </td>
+                  <td className="border border-slate-300 align-top">
+                    <div className="font-semibold">{b.bankName || '—'}</div>
+                    {b.branchName && (
+                      <div className="text-[6.4px] text-slate-600">
+                        {b.branchName}
+                      </div>
+                    )}
+                  </td>
+                  <td className="border border-slate-300 font-mono align-top">
+                    <div>{b.ifscCode || '—'}</div>
+                    {b.micrCode && (
+                      <div className="text-[6.4px] text-slate-600">
+                        MICR: {b.micrCode}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+        document.body
       )}
     </div>
   );

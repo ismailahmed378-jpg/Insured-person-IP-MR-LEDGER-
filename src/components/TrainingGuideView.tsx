@@ -137,8 +137,8 @@ const FLOW_ROW_2: FlowStep[] = [
     icon: BarChart3,
     enTitle: 'UTR & MIS REPORT',
     knTitle: 'UTR ಮತ್ತು MIS ವರದಿ',
-    enDesc: 'Enter Sanctioned Date & Bank UTR No. to mark Settled. Export PDF/Excel reports.',
-    knDesc: 'ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು ಬ್ಯಾಂಕ್ UTR ನಮೂದಿಸಿ ಇತ್ಯರ್ಥಗೊಳಿಸಿ. ವರದಿ ಪಡೆಯಿರಿ.',
+    enDesc: 'Enter Sanctioned Date & Bank UTR No. to mark Settled. Use Year-wise MIS for Year-End Settlement Summary (Opening/Closing pending, UTR checks, stage split) and PDF/Excel.',
+    knDesc: 'ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು ಬ್ಯಾಂಕ್ UTR ನಮೂದಿಸಿ ಇತ್ಯರ್ಥಗೊಳಿಸಿ. ವಾರ್ಷಿಕ MIS ನಲ್ಲಿ Year-End Settlement Summary (ಆರಂಭಿಕ/ಅಂತ್ಯ ಬಾಕಿ, UTR, ಹಂತವಾರು ವಿವರ) ಮತ್ತು PDF/Excel ಪಡೆಯಿರಿ.',
     roleEn: 'MIS Report',
     roleKn: 'MIS ವರದಿ ವಿಭಾಗ',
     accent: 'border-t-slate-700 bg-slate-50/80',
@@ -205,8 +205,129 @@ const ROLE_CARDS = [
         kn: 'ಉಳಿಸಿದ ಡಿ.ಸಿ. ಬಿಲ್‌ಗಳು, MR IP ಬಿಲ್ ಪುಸ್ತಕ ಮತ್ತು ಕುಂದುಕೊರತೆ ಇತಿಹಾಸ ನೋಡಿ.',
       },
       {
-        en: 'Record Sanctioned Date & Bank UTR, and export PDF / Excel summaries.',
-        kn: 'ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು ಬ್ಯಾಂಕ್ UTR ದಾಖಲಿಸಿ PDF / Excel ವರದಿ ಪಡೆಯಿರಿ.',
+        en: 'Record Sanctioned Date & Bank UTR; run Year-End Settlement Summary (Opening/Closing pending, UTR checks, Remaining ₹ by stage, Rejected, 12-Month ₹) and export Print, PDF & Excel "Year-End Summary".',
+        kn: 'ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು ಬ್ಯಾಂಕ್ UTR ದಾಖಲಿಸಿ; Year-End Settlement Summary (ಆರಂಭಿಕ/ಅಂತ್ಯ ಬಾಕಿ, UTR ಪರಿಶೀಲನೆ, ಹಂತವಾರು ಬಾಕಿ, ತಿರಸ್ಕೃತ, 12-Month ₹) ನೋಡಿ Print / PDF / Excel ಪಡೆಯಿರಿ.',
+      },
+      {
+        en: 'Open Spectacles (5-Yr) tab to check IP + family member eligibility, catch repeat flags, print register & export Excel.',
+        kn: 'Spectacles (5-Yr) ಟ್ಯಾಬ್ ತೆರೆದು IP ಮತ್ತು ಕುಟುಂಬ ಸದಸ್ಯರ 5 ವರ್ಷದ ಅರ್ಹತೆ, Repeat Flags ಪರಿಶೀಲಿಸಿ Print / Excel ಪಡೆಯಿರಿ.',
+      },
+    ],
+  },
+];
+
+const MIS_DEEP_DIVE_CARDS: Array<{
+  badge: string;
+  titleEn: string;
+  titleKn: string;
+  accent: string;
+  points: Array<{ en: string; kn: string }>;
+}> = [
+  {
+    badge: '01 · FILTERS & PERIODS',
+    titleEn: 'Smart Period Presets & Multi-Filter Control',
+    titleKn: 'ಅವಧಿ ಆಯ್ಕೆಗಳು ಮತ್ತು ಫಿಲ್ಟರ್ ನಿಯಂತ್ರಣ',
+    accent: 'border-l-slate-700 bg-slate-50/70',
+    points: [
+      {
+        en: 'Switch instantly between Date-wise, Month-wise, Quarter-wise (Q1–Q4), and Year-wise (Financial Year Apr–Mar or Calendar Year Jan–Dec).',
+        kn: 'ದಿನಾಂಕ, ತಿಂಗಳು, ತ್ರೈಮಾಸಿಕ (Q1–Q4), ಮತ್ತು ವರ್ಷವಾರು (ಆರ್ಥಿಕ ವರ್ಷ / ಕ್ಯಾಲೆಂಡರ್ ವರ್ಷ) ತಕ್ಷಣ ಬದಲಾಯಿಸಿ.',
+      },
+      {
+        en: 'Filter by Bill Type (Medicine / Lab / Spectacles / Super Speciality / Grievance Cell), Slab (≤ ₹10,000 or > ₹10,000), Hospital Approval / Objection, or Reset in 1 click.',
+        kn: 'ಬಿಲ್ ಪ್ರಕಾರ, ಮೊತ್ತದ ಗುಂಪು (≤/＞ ₹10,000), ಆಸ್ಪತ್ರೆ ಅನುಮೋದನೆ/ಆಕ್ಷೇಪಣೆ ಪ್ರಕಾರ ಫಿಲ್ಟರ್ ಮಾಡಿ ಅಥವಾ 1 ಕ್ಲಿಕ್‌ನಲ್ಲಿ Reset ಮಾಡಿ.',
+      },
+    ],
+  },
+  {
+    badge: '02 · YEAR-END SUMMARY',
+    titleEn: 'Year-End Settlement Reconciliation (Exact Paise Math)',
+    titleKn: 'ವರ್ಷಾಂತ್ಯದ ಇತ್ಯರ್ಥ ಸಮನ್ವಯ (ನಿಖರ ಪೈಸೆ ಲೆಕ್ಕ)',
+    accent: 'border-l-indigo-700 bg-indigo-50/50',
+    points: [
+      {
+        en: 'Formula: Opening Pending (carry-forward) + Received This Year − Settled This Year − Rejected = Closing Pending (carry-forward to next year).',
+        kn: 'ಸೂತ್ರ: ಆರಂಭಿಕ ಬಾಕಿ + ಈ ವರ್ಷ ಸ್ವೀಕರಿಸಿದ್ದು − ಇತ್ಯರ್ಥಗೊಂಡಿದ್ದು − ತಿರಸ್ಕೃತ = ಅಂತ್ಯ ಬಾಕಿ (ಮುಂದಿನ ವರ್ಷಕ್ಕೆ).',
+      },
+      {
+        en: 'Highlights both Settled (With Bank UTR) and any Settled bills Missing Bank UTR (amber audit alert), plus Prior-Year Bills Settled This Year.',
+        kn: 'ಬ್ಯಾಂಕ್ UTR ಇರುವ ಇತ್ಯರ್ಥ ಬಿಲ್‌ಗಳು, UTR ಇಲ್ಲದ ಬಿಲ್‌ಗಳ ಎಚ್ಚರಿಕೆ, ಮತ್ತು ಹಿಂದಿನ ವರ್ಷದ ಬಿಲ್‌ಗಳ ಇತ್ಯರ್ಥವನ್ನು ಪ್ರತ್ಯೇಕವಾಗಿ ತೋರಿಸುತ್ತದೆ.',
+      },
+      {
+        en: 'All rupee totals use exact integer-paise arithmetic (zero ₹0.01 rounding drift across UI, Print, PDF, and Excel).',
+        kn: 'UI, Print, PDF, ಮತ್ತು Excel ಎಲ್ಲದರಲ್ಲೂ ನಿಖರ ಪೈಸೆ ಲೆಕ್ಕ — ₹0.01 ವ್ಯತ್ಯಾಸವೂ ಇರುವುದಿಲ್ಲ.',
+      },
+    ],
+  },
+  {
+    badge: '03 · REMAINING & 12-MONTH',
+    titleEn: '4-Stage Remaining Split & 12-Month Breakdown',
+    titleKn: '4-ಹಂತದ ಬಾಕಿ ವಿಭಜನೆ ಮತ್ತು 12 ತಿಂಗಳ ವಿವರ',
+    accent: 'border-l-teal-700 bg-teal-50/50',
+    points: [
+      {
+        en: 'Remaining to Settlement splits pending bills into 4 non-overlapping clickable stages: Bill Receive / Hospital Approval, Verifier / Statement, Sent for Payment / Awaiting UTR, and Active Objections.',
+        kn: 'ಬಾಕಿ ಇರುವ ಬಿಲ್‌ಗಳನ್ನು 4 ಹಂತಗಳಲ್ಲಿ ತೋರಿಸುತ್ತದೆ: ಬಿಲ್ ಸ್ವೀಕಾರ / ಆಸ್ಪತ್ರೆ ಅನುಮೋದನೆ, ಪರಿಶೀಲಕರು, ಪಾವತಿಗೆ ಕಳುಹಿಸಿದ/UTR ಬಾಕಿ, ಮತ್ತು ಆಕ್ಷೇಪಣೆ.',
+      },
+      {
+        en: '12-Month Breakdown shows each month’s Received, Settled count & ₹, Pending count & Remaining ₹, and Rejected count — printable & exported in Excel.',
+        kn: '12 ತಿಂಗಳ ಪಟ್ಟಿಯಲ್ಲಿ ಪ್ರತಿ ತಿಂಗಳ ಇತ್ಯರ್ಥ (ಸಂಖ್ಯೆ & ₹), ಬಾಕಿ (ಸಂಖ್ಯೆ & ₹), ಮತ್ತು ತಿರಸ್ಕೃತ ಸಂಖ್ಯೆಯನ್ನು ತೋರಿಸುತ್ತದೆ.',
+      },
+    ],
+  },
+  {
+    badge: '04 · SPECTACLES 5-YR RULE',
+    titleEn: 'Spectacles 5-Year Eligibility Tracker & Duplicate Blocker',
+    titleKn: 'ಕನ್ನಡಕ (Spectacles) 5 ವರ್ಷದ ಅರ್ಹತೆ ಮತ್ತು ನಕಲಿ ತಡೆ',
+    accent: 'border-l-sky-700 bg-sky-50/60',
+    points: [
+      {
+        en: 'Rule: IP and each eligible family member (Self, Spouse, Son, Daughter, Father, Mother) can reimburse Spectacles once every 5 years.',
+        kn: 'ನಿಯಮ: IP ಮತ್ತು ಪ್ರತಿ ಕುಟುಂಬ ಸದಸ್ಯರಿಗೆ 5 ವರ್ಷಕ್ಕೆ ಒಮ್ಮೆ ಮಾತ್ರ ಕನ್ನಡಕ ಮರುಪಾವತಿ ಅರ್ಹತೆ.',
+      },
+      {
+        en: 'For Son / Daughter, enter the exact child name in Bill Receive so siblings are tracked as separate 5-year slots.',
+        kn: 'ಮಗ/ಮಗಳ ಬಿಲ್‌ಗೆ ಹೆಸರನ್ನು ನಮೂದಿಸಿದರೆ ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಮಕ್ಕಳಿಗೆ ಪ್ರತ್ಯೇಕ 5 ವರ್ಷದ ಲೆಕ್ಕ ಇರುತ್ತದೆ.',
+      },
+      {
+        en: 'Auto-Objection with Last 5-Yr DC Bill Details: When an IP repeats within 5 years, Bill Receive & Verifier Objection Modal auto-fetch the previous S.No, DC Bill No. & Date, Claim/Sanctioned ₹, Status, Bank UTR & Next Eligible Date straight into the Objection column.',
+        kn: 'ಸ್ವಯಂ ಆಕ್ಷೇಪಣೆ (ಹಿಂದಿನ 5 ವರ್ಷದ DC ಬಿಲ್ ವಿವರ): ಪುನರಾವರ್ತನೆ ಬಿಲ್ ಬಂದಾಗ ಹಿಂದಿನ S.No, DC ಬಿಲ್ ಸಂಖ್ಯೆ/ದಿನಾಂಕ, ಮೊತ್ತ, UTR ಮತ್ತು ಮುಂದಿನ ಅರ್ಹ ದಿನಾಂಕವನ್ನು ಆಕ್ಷೇಪಣೆ ಕಾಲಂನಲ್ಲಿ ತಾನಾಗಿಯೇ ನಮೂದಿಸುತ್ತದೆ.',
+      },
+      {
+        en: 'Includes Old Paper Register Last Claim Date input, Verifier "Repeat 5-Yr" badge, and MIS Quick IP Family Eligibility Check (all 6 slots at a glance) + Print & Excel.',
+        kn: 'ಹಳೆಯ ಪೇಪರ್ ರಿಜಿಸ್ಟರ್ ದಿನಾಂಕ ನಮೂದು, ಪರಿಶೀಲಕರಿಗೆ Repeat 5-Yr ಬ್ಯಾಡ್ಜ್, ಮತ್ತು MIS ನಲ್ಲಿ 6 ಕುಟುಂಬ ಸದಸ್ಯರ ತಕ್ಷಣದ ಅರ್ಹತೆ ಪರಿಶೀಲನೆ + Print / Excel.',
+      },
+    ],
+  },
+  {
+    badge: '05 · REGISTERS & ARCHIVES',
+    titleEn: 'DC Bills, MR/IP Bill Book, Grievance & Objections',
+    titleKn: 'DC ಬಿಲ್, MR/IP ಬಿಲ್ ಪುಸ್ತಕ, ಗ್ರೀವೆನ್ಸ್ ಮತ್ತು ಆಕ್ಷೇಪಣೆ',
+    accent: 'border-l-amber-700 bg-amber-50/50',
+    points: [
+      {
+        en: 'Saved DC Bills tracks FY-numbered bills, Above ₹10,000 claims, Sanctioned Date & Bank UTR entry right from MIS.',
+        kn: 'Saved DC Bills ನಲ್ಲಿ FY ಸಂಖ್ಯೆ, ₹10,000 ಮೇಲ್ಪಟ್ಟ ಬಿಲ್‌ಗಳು, ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು UTR ನಮೂದು/ಟ್ರ್ಯಾಕಿಂಗ್ ಇರುತ್ತದೆ.',
+      },
+      {
+        en: 'MR/IP Bill Book splits Pending vs Printed copies; Grievance Cell History auto-fetches ESI Hospital, Mysore dates; Objections tracks Active vs All History by slab.',
+        kn: 'MR/IP ಬಿಲ್ ಪುಸ್ತಕ (Pending/Printed), ESI ಆಸ್ಪತ್ರೆ ಗ್ರೀವೆನ್ಸ್ ಇತಿಹಾಸ, ಮತ್ತು ಆಕ್ಷೇಪಣೆಗಳ ಸಕ್ರಿಯ/ಹಳೆಯ ಪಟ್ಟಿ ಪ್ರತ್ಯೇಕವಾಗಿರುತ್ತದೆ.',
+      },
+    ],
+  },
+  {
+    badge: '06 · PRINT, PDF & EXCEL',
+    titleEn: 'Chrome Multi-Size Printing & Official Export Sheets',
+    titleKn: 'ಕ್ರೋಮ್ ವಿವಿಧ ಗಾತ್ರದ ಪ್ರಿಂಟ್, PDF ಮತ್ತು Excel ರಫ್ತು',
+    accent: 'border-l-emerald-700 bg-emerald-50/50',
+    points: [
+      {
+        en: 'Works cleanly in Chrome across A4, Legal, A5, and Letter (Portrait / Landscape, 2-sided binding margins) with safe 5 mm side margins and repeating table headers.',
+        kn: 'ಕ್ರೋಮ್‌ನಲ್ಲಿ A4, Legal, A5, ಮತ್ತು Letter ಗಾತ್ರಗಳಲ್ಲಿ (5 mm ಸುರಕ್ಷಿತ ಅಂಚು & ಮರುಕಳಿಸುವ ಶೀರ್ಷಿಕೆಗಳು) ಕಟ್ ಆಗದಂತೆ ಮುದ್ರಿಸುತ್ತದೆ.',
+      },
+      {
+        en: 'Excel exports include dedicated "Year-End Summary" and "Spectacles 5-Yr Register" sheets ready for audit and higher-office submission.',
+        kn: 'Excel ನಲ್ಲಿ ಆಡಿಟ್‌ಗೆ ಸಿದ್ಧವಾದ "Year-End Summary" ಮತ್ತು "Spectacles 5-Yr Register" ಶೀಟ್‌ಗಳು ಬರುತ್ತವೆ.',
       },
     ],
   },
@@ -291,8 +412,16 @@ const DOS_LIST = [
     kn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸುವಾಗ ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ ಮತ್ತು Duplicate A/C, IFSC ಹಾಗೂ MICR ಎಚ್ಚರಿಕೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
   },
   {
-    en: 'In IP Bank Details, preview records before bulk sync and use Sync Open Bills after updating an existing IP bank record.',
-    kn: 'IP ಬ್ಯಾಂಕ್ ವಿವರಗಳಲ್ಲಿ ಬಲ್ಕ್ ಸಿಂಕ್ ಮಾಡುವ ಮೊದಲು ಪಟ್ಟಿ ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಬದಲಾವಣೆ ನಂತರ Sync Open Bills ಬಳಸಿ.',
+    en: 'In IP Bank Details, preview records before bulk sync, use Sync Open Bills after edits, and use Print Register (A4 / Legal / A5 / Letter with safe 5 mm margins in Chrome).',
+    kn: 'IP ಬ್ಯಾಂಕ್ ವಿವರಗಳಲ್ಲಿ ಬಲ್ಕ್ ಸಿಂಕ್ ಮಾಡುವ ಮೊದಲು ಪಟ್ಟಿ ಪರಿಶೀಲಿಸಿ, ಬದಲಾವಣೆ ನಂತರ Sync Open Bills ಬಳಸಿ, ಮತ್ತು A4 / Legal / A5 / Letter (ಸುರಕ್ಷಿತ 5 mm ಅಂಚು) Print Register ಬಳಸಿ.',
+  },
+  {
+    en: 'For Spectacles claims, always enter the exact child name (for Son/Daughter) and check old paper-register date — verify the 5-Yr status in Bill Receive & MIS Spectacles (5-Yr).',
+    kn: 'ಕನ್ನಡಕ (Spectacles) ಬಿಲ್‌ಗೆ ಮಕ್ಕಳ ಹೆಸರು ಮತ್ತು ಹಳೆಯ ಪೇಪರ್ ರಿಜಿಸ್ಟರ್ ದಿನಾಂಕ ಪರಿಶೀಲಿಸಿ — Bill Receive ಮತ್ತು MIS Spectacles (5-Yr) ನಲ್ಲಿ ಅರ್ಹತೆ ಖಚಿತಪಡಿಸಿ.',
+  },
+  {
+    en: 'At financial year-end, open MIS Report → Year-wise to reconcile Opening Pending, Settled (with/missing UTR), Remaining ₹ by stage & Closing Pending — export Excel "Year-End Summary" for audit.',
+    kn: 'ಆರ್ಥಿಕ ವರ್ಷಾಂತ್ಯದಲ್ಲಿ MIS Report → Year-wise ತೆರೆದು ಆರಂಭಿಕ/ಅಂತ್ಯ ಬಾಕಿ, UTR ಪರಿಶೀಲನೆ, ಮತ್ತು ಹಂತವಾರು ಬಾಕಿ ಪರಿಶೀಲಿಸಿ Excel "Year-End Summary" ಪಡೆಯಿರಿ.',
   },
 ];
 
@@ -624,6 +753,7 @@ export const TrainingGuideView: React.FC = () => {
         'printing-training-full',
         'printing-training-ip'
       );
+      document.getElementById('training-print-page-style')?.remove();
     };
     window.addEventListener('afterprint', cleanup);
     return () => {
@@ -1918,6 +2048,74 @@ export const TrainingGuideView: React.FC = () => {
     </section>
   );
 
+  const renderMisDeepDive = (isPrint: boolean) => (
+    <section
+      className={`bg-white ${
+        isPrint ? 'p-1 break-before-page' : 'border border-indigo-200 rounded-xl p-4 sm:p-5'
+      } space-y-3`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-100">
+        <div>
+          <span className="inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded bg-indigo-100 text-indigo-900 border border-indigo-200">
+            DEEP DIVE TRAINING · ಪ್ರಮುಖ MIS ತರಬೇತಿ
+          </span>
+          <h2 className="mt-1 text-sm sm:text-base font-bold text-slate-900">
+            {showEn ? 'MIS Report, Year-End Settlement & Spectacles 5-Year Rule' : ''}
+            {showEn && showKn ? ' · ' : ''}
+            {showKn ? 'MIS ವರದಿ, ವರ್ಷಾಂತ್ಯದ ಲೆಕ್ಕ ಮತ್ತು ಕನ್ನಡಕ 5 ವರ್ಷದ ನಿಯಮ' : ''}
+          </h2>
+          {showEn && (
+            <p className="text-[11px] text-slate-600 mt-0.5">
+              Complete step-by-step guide for MIS staff, Verifier, Bill Receive &amp; Office Admin — including exact reconciliation formulas, duplicate prevention, and Chrome multi-size printouts.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        {MIS_DEEP_DIVE_CARDS.map((card) => (
+          <div
+            key={card.badge}
+            className={`border border-slate-200 border-l-4 ${card.accent} rounded-lg p-3 break-inside-avoid space-y-1.5`}
+          >
+            <div className="text-[9.5px] font-mono font-bold text-slate-600 uppercase tracking-wide">
+              {card.badge}
+            </div>
+            <h3 className="text-xs font-bold text-slate-900 leading-snug">
+              {showEn && <span>{card.titleEn}</span>}
+              {showEn && showKn && <span className="text-slate-400"> · </span>}
+              {showKn && <span className="text-slate-700 font-semibold">{card.titleKn}</span>}
+            </h3>
+            <ul className="space-y-1 text-[10.5px] text-slate-800 leading-snug">
+              {card.points.map((pt, idx) => (
+                <li key={idx} className="flex items-start gap-1.5">
+                  <span className="text-indigo-700 font-bold shrink-0">•</span>
+                  <span>
+                    {showEn && <span className="block">{pt.en}</span>}
+                    {showKn && <span className="block text-slate-600">{pt.kn}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-lg bg-slate-900 text-white px-3 py-2 text-[10.5px] leading-snug break-inside-avoid">
+        {showEn && (
+          <p className="font-semibold">
+            Quick Audit Formula: Opening Pending + Received This Year − Settled (UTR + Missing UTR) − Rejected = Closing Pending Carry-Forward · Spectacles: 1 claim / 5 yrs / member (Son/Daughter separated by name; Rejected ignored).
+          </p>
+        )}
+        {showKn && (
+          <p className="text-slate-200 mt-0.5">
+            ಸಮನ್ವಯ ಸೂತ್ರ: ಆರಂಭಿಕ ಬಾಕಿ + ಸ್ವೀಕೃತ − ಇತ್ಯರ್ಥ − ತಿರಸ್ಕೃತ = ಅಂತ್ಯ ಬಾಕಿ · ಕನ್ನಡಕ: 5 ವರ್ಷಕ್ಕೆ ಒಬ್ಬರಿಗೆ 1 ಬಾರಿ (ತಿರಸ್ಕೃತ ಬಿಲ್ ಅಡ್ಡಿಯಾಗುವುದಿಲ್ಲ).
+          </p>
+        )}
+      </div>
+    </section>
+  );
+
   const renderDosDontsAndQuiz = (isPrint: boolean, revealAnswers: boolean) => (
     <section
       className={`bg-white ${
@@ -2403,6 +2601,7 @@ export const TrainingGuideView: React.FC = () => {
           {renderWorkflowPoster(false)}
           {renderRoleGuideAndImage(false)}
           {renderFormatsReference(false)}
+          {renderMisDeepDive(false)}
           {renderDosDontsAndQuiz(false, showQuizAnswers)}
         </>
       ) : guideTab === 'ip' ? (
@@ -2422,6 +2621,7 @@ export const TrainingGuideView: React.FC = () => {
             <div className="training-extra-pages">
               {renderRoleGuideAndImage(true)}
               {renderFormatsReference(true)}
+              {renderMisDeepDive(true)}
               {renderDosDontsAndQuiz(true, showQuizAnswers)}
             </div>
           </div>

@@ -879,6 +879,8 @@ export interface BatchClaimEntry {
   billType: BillType;
   claimedAmount: number;
   grievanceFormJson?: string;
+  diagnosisOrNotes?: string;
+  autoObjectionReason?: string;
 }
 
 export interface CreatedClaimReceipt {
@@ -1187,7 +1189,10 @@ export async function createBatchReimbursementClaims(
       patientRelation: cleanRelation,
       billType: cleanBillType,
       providerFacility: '',
-      diagnosisOrNotes: '',
+      diagnosisOrNotes: sanitizeStr(
+        bill.diagnosisOrNotes || '',
+        VALIDATION_LIMITS.NOTES_MAX
+      ),
       attachmentsChecklist: [],
       accountNumber: cleanAccount,
       bankName: cleanBankName,
@@ -1217,7 +1222,21 @@ export async function createBatchReimbursementClaims(
       updatedAt: serverTimestamp(),
     };
 
-    if (sentToCasework) {
+    const autoObjection = sanitizeStr(
+      bill.autoObjectionReason || '',
+      VALIDATION_LIMITS.OBJECTION_REASON_MAX
+    );
+    const hasAutoObjection = autoObjection.length >= 2;
+
+    if (hasAutoObjection) {
+      claimDocData.isObjected = true;
+      claimDocData.objectionReason = autoObjection;
+      claimDocData.objectionRaisedAtIso = new Date().toISOString().slice(0, 40);
+      claimDocData.objectionRaisedByUid = actorUid;
+      claimDocData.objectionRaisedByUsername = safeReceivedByUsername;
+      claimDocData.objectionRaisedByName = safeReceivedByName;
+      claimDocData.sentToCasework = false;
+    } else if (sentToCasework) {
       claimDocData.sentToCasework = true;
       claimDocData.sentToCaseworkAtIso = sentAtIso;
       if (

@@ -57,6 +57,12 @@ import {
   toSlashDate,
 } from '../types/claims';
 import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
+import {
+  buildDcBillExtraLookup,
+  buildSpectaclesRegister,
+  getAutoSpectaclesObjectionForClaims,
+  SpectaclesRegisterRow,
+} from '../utils/spectaclesEligibility';
 import { BillObjectionModal } from './BillObjectionModal';
 import { PaperSizeOption } from '../services/reportExportService';
 import {
@@ -1106,6 +1112,18 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     }
     return ids;
   }, [savedBills]);
+
+  const dcBillExtraLookup = useMemo(
+    () => buildDcBillExtraLookup(savedBills),
+    [savedBills]
+  );
+
+  const spectaclesRowMap = useMemo(() => {
+    const reg = buildSpectaclesRegister(claims, undefined, dcBillExtraLookup);
+    const map = new Map<string, SpectaclesRegisterRow>();
+    reg.rows.forEach((r) => map.set(r.claimId, r));
+    return map;
+  }, [claims, dcBillExtraLookup]);
 
   const isHiddenAsForwarded = useCallback(
     (c: ReimbursementClaim): boolean => {
@@ -2343,7 +2361,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     styleEl.textContent = buildPrintPageStyle(
       printPaperSize,
       printOrientation,
-      '8mm 4mm 5mm 4mm',
+      '8mm 5mm 6mm 5mm',
       7,
       printDuplexEdge
     );
@@ -4956,7 +4974,53 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                               onClick={() => onSelectClaim(c.id)}
                               className="py-2 px-3 cursor-pointer text-slate-700 whitespace-nowrap"
                             >
-                              {c.billType || 'Medicine'}
+                              <div>{c.billType || 'Medicine'}</div>
+                              {c.billType === 'Spectacles' && (() => {
+                                const sr = spectaclesRowMap.get(c.id);
+                                if (!sr) return null;
+                                if (sr.eligibilityStatus === 'repeat_flag') {
+                                  const autoObj = getAutoSpectaclesObjectionForClaims(
+                                    [c],
+                                    claims,
+                                    dcBillExtraLookup
+                                  );
+                                  const prevExtra = autoObj.conflicts[0]?.existingClaim
+                                    ? dcBillExtraLookup.get(autoObj.conflicts[0].existingClaim.id)
+                                    : undefined;
+                                  return (
+                                    <div className="mt-0.5 space-y-0.5">
+                                      <div
+                                        title={autoObj.reason || `Repeat within 5 yrs of ${sr.repeatWithSerials.join(', ')}`}
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px] font-bold rounded bg-rose-100 text-rose-900 border border-rose-300"
+                                      >
+                                        <AlertTriangle className="w-2.5 h-2.5" />
+                                        <span>
+                                          Repeat 5-Yr ({sr.repeatWithSerials[0]})
+                                          {prevExtra?.dcBillNumber
+                                            ? ` · DC ${prevExtra.dcBillNumber}`
+                                            : ''}
+                                        </span>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setObjectionError(null);
+                                          setObjectionTargetClaims([c]);
+                                        }}
+                                        className="block px-1.5 py-0.5 text-[9.5px] font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded"
+                                      >
+                                        Object (Auto DC Details)
+                                      </button>
+                                    </div>
+                                  );
+                                }
+                                return (
+                                  <div className="mt-0.5 text-[9.5px] font-semibold text-emerald-700">
+                                    5-Yr OK{sr.patientName ? ` · ${sr.patientName}` : ''}
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td
                               onClick={() => onSelectClaim(c.id)}
@@ -5003,20 +5067,33 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
         </section>
       )}
 
-      {objectionTargetClaims.length > 0 && (
-        <BillObjectionModal
-          claims={objectionTargetClaims}
-          submitting={submittingObjection}
-          error={objectionError}
-          onConfirm={(reason) => void handleConfirmIncomingObjection(reason)}
-          onClose={() => {
-            if (!submittingObjection) {
-              setObjectionTargetClaims([]);
-              setObjectionError(null);
+      {objectionTargetClaims.length > 0 && (() => {
+        const autoSpecObj = getAutoSpectaclesObjectionForClaims(
+          objectionTargetClaims,
+          claims,
+          dcBillExtraLookup
+        );
+        return (
+          <BillObjectionModal
+            claims={objectionTargetClaims}
+            submitting={submittingObjection}
+            error={objectionError}
+            initialReason={autoSpecObj.reason}
+            autoFilledHint={
+              autoSpecObj.reason
+                ? 'Auto-fetched from last 5 years Spectacles claim & saved DC Bill details. Review or edit before submitting.'
+                : undefined
             }
-          }}
-        />
-      )}
+            onConfirm={(reason) => void handleConfirmIncomingObjection(reason)}
+            onClose={() => {
+              if (!submittingObjection) {
+                setObjectionTargetClaims([]);
+                setObjectionError(null);
+              }
+            }}
+          />
+        );
+      })()}
 
       {/* Compact Action & Nudi 6.0 Kannada Version Toolbar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
@@ -5198,6 +5275,19 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                   <p className="text-[11px] font-medium text-amber-900">
                     {c.billType || 'Medicine'} · Claim: Rs.{' '}
                     {formatRs(c.claimedAmount)}
+                    {c.billType === 'Spectacles' && (() => {
+                      const sr = spectaclesRowMap.get(c.id);
+                      if (!sr) return null;
+                      return sr.eligibilityStatus === 'repeat_flag' ? (
+                        <span className="ml-1.5 px-1.5 py-0.5 text-[9.5px] font-bold rounded bg-rose-100 text-rose-900 border border-rose-300">
+                          Repeat 5-Yr ({sr.repeatWithSerials[0]})
+                        </span>
+                      ) : (
+                        <span className="ml-1.5 text-[10px] font-semibold text-emerald-700">
+                          5-Yr OK
+                        </span>
+                      );
+                    })()}
                   </p>
                 </div>
                 <button

@@ -3,12 +3,14 @@ import {
   AlertTriangle,
   Calendar,
   Check,
+  Eye,
   FileText,
   Landmark,
   Lock,
   Printer,
   QrCode,
   Send,
+  ShieldCheck,
   Trash2,
   Unlock,
 } from 'lucide-react';
@@ -24,6 +26,7 @@ import {
   sendClaimToCasework,
   updateClaimGrievanceForm,
 } from '../services/claimsService';
+import { fetchDcBills } from '../services/dcBillService';
 import {
   BILL_TYPE_OPTIONS,
   BillType,
@@ -35,6 +38,9 @@ import {
   formatSerialWithShortFy,
   GRIEVANCE_HOSPITAL_LABELS,
   GrievanceCellFormData,
+  hasAdminAccess,
+  hasMisReportAccess,
+  hasVerifierAccess,
   IpBankAccount,
   isGrievanceApprovedForVerifier,
   isReviewerRole,
@@ -56,6 +62,13 @@ import {
   sanitizeEnglishBankText,
 } from '../utils/ledgerStore';
 import { UI_LABELS } from '../utils/nudiKannada';
+import {
+  buildDcBillExtraLookup,
+  checkSpectaclesEligibility,
+  ClaimExtraLookup,
+  formatSpectaclesNotes,
+  formatSpectaclesObjectionReason,
+} from '../utils/spectaclesEligibility';
 import { AcknowledgementModal, QrLinkSettingsModal } from './AcknowledgementModal';
 import { GrievanceCellFormModal } from './GrievanceCellFormModal';
 import { GrievanceHospitalApprovalModal } from './GrievanceHospitalApprovalModal';
@@ -119,6 +132,77 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   };
   const [billType, setBillType] = useState<BillType>('Medicine');
   const [claimedAmountStr, setClaimedAmountStr] = useState('');
+  const [spectaclesPatientName, setSpectaclesPatientName] = useState('');
+  const [spectaclesPriorDate, setSpectaclesPriorDate] = useState('');
+  const [spectaclesAdminOverride, setSpectaclesAdminOverride] = useState(false);
+  const [spectaclesOverrideReason, setSpectaclesOverrideReason] = useState('');
+  const [spectaclesSaveAsObjection, setSpectaclesSaveAsObjection] = useState(true);
+  const [spectaclesObjectionDraft, setSpectaclesObjectionDraft] = useState('');
+  const [spectaclesDcLookup, setSpectaclesDcLookup] = useState<
+    Map<string, ClaimExtraLookup>
+  >(() => new Map());
+  const [spectaclesDcLoading, setSpectaclesDcLoading] = useState(false);
+  const isAdminActor = hasAdminAccess(actor);
+  const canReadDcBills = hasVerifierAccess(actor) || hasMisReportAccess(actor);
+
+  useEffect(() => {
+    if (billType !== 'Spectacles' || !canReadDcBills) return;
+    let active = true;
+    setSpectaclesDcLoading(true);
+    fetchDcBills()
+      .then((bills) => {
+        if (active) {
+          setSpectaclesDcLookup(buildDcBillExtraLookup(bills));
+        }
+      })
+      .catch(() => {
+        // Fallback to claim-level details silently if DC Bills are unavailable
+      })
+      .finally(() => {
+        if (active) setSpectaclesDcLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [billType, canReadDcBills]);
+
+  const spectaclesCheck = useMemo(() => {
+    if (billType !== 'Spectacles') return null;
+    return checkSpectaclesEligibility({
+      ipNumber: insuredNumber.trim(),
+      relations: patientRelations,
+      patientName: spectaclesPatientName.trim(),
+      priorPaperDateIso: spectaclesPriorDate.trim(),
+      allClaims: existingClaims,
+      extraLookup: spectaclesDcLookup,
+    });
+  }, [
+    billType,
+    insuredNumber,
+    patientRelations,
+    spectaclesPatientName,
+    spectaclesPriorDate,
+    existingClaims,
+    spectaclesDcLookup,
+  ]);
+
+  const autoSpectaclesObjectionText = useMemo(() => {
+    if (!spectaclesCheck || spectaclesCheck.eligible || !spectaclesCheck.conflicts[0]) {
+      return '';
+    }
+    const first = spectaclesCheck.conflicts[0];
+    const prevExtra = first.existingClaim
+      ? spectaclesDcLookup.get(first.existingClaim.id)
+      : undefined;
+    return formatSpectaclesObjectionReason(first, prevExtra);
+  }, [spectaclesCheck, spectaclesDcLookup]);
+
+  useEffect(() => {
+    setSpectaclesObjectionDraft(autoSpectaclesObjectionText);
+  }, [autoSpectaclesObjectionText]);
+
+  const hasChildRelationSelected =
+    patientRelations.includes('Son') || patientRelations.includes('Daughter');
 
   // Mandatory Bank Details (auto-linked if IP exists, otherwise required inline entry)
   const [accountHolderName, setAccountHolderName] = useState('');
@@ -690,6 +774,35 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       }
     }
 
+    const effectiveSpectaclesAutoObjection =
+      billType === 'Spectacles' &&
+      spectaclesCheck &&
+      !spectaclesCheck.eligible &&
+      !(isAdminActor && spectaclesAdminOverride) &&
+      spectaclesSaveAsObjection
+        ? (spectaclesObjectionDraft.trim() || autoSpectaclesObjectionText).slice(
+            0,
+            VALIDATION_LIMITS.OBJECTION_REASON_MAX
+          )
+        : '';
+
+    if (billType === 'Spectacles' && spectaclesCheck && !spectaclesCheck.eligible) {
+      if (isAdminActor && spectaclesAdminOverride) {
+        if (spectaclesOverrideReason.trim().length < 5) {
+          setError(
+            'To proceed with Admin Override, enter a written reason (min. 5 characters).'
+          );
+          return;
+        }
+      } else if (!spectaclesSaveAsObjection || effectiveSpectaclesAutoObjection.length < 2) {
+        const first = spectaclesCheck.conflicts[0];
+        setError(
+          `Blocked — Spectacles 5-Year Rule: ${first.matchedRelation}${first.matchedPatientName ? ` (${first.matchedPatientName})` : ''} already claimed${first.existingClaim ? ` (S.No ${first.existingClaim.serialNumber})` : ''} on ${first.referenceDateDisplay}. Next eligible: ${first.nextEligibleDisplay}. Enable "Record in Objection Column" to log it with full DC Bill details.`
+        );
+        return;
+      }
+    }
+
     const duplicateMatch = existingClaims.find(
       (c) =>
         c.status !== 'rejected' &&
@@ -699,14 +812,26 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
 
     const ok = await confirmAction({
       tone: 'save',
-      title: duplicateMatch
-        ? 'Possible Duplicate Bill — Save Anyway?'
-        : 'Save Received Bill?',
-      message: duplicateMatch
-        ? `A bill with IP ${cleanIp} and Rs. ${formatRs(parsedClaimAmount)} already exists (S.No ${duplicateMatch.serialNumber}, received ${duplicateMatch.receivedDate}). Confirm only if this is a new separate bill.`
-        : 'Please verify the bill and bank details below before saving to the ledger.',
+      title: effectiveSpectaclesAutoObjection
+        ? 'Save as Objected Bill (5-Yr Spectacles Repeat)?'
+        : duplicateMatch
+          ? 'Possible Duplicate Bill — Save Anyway?'
+          : 'Save Received Bill?',
+      message: effectiveSpectaclesAutoObjection
+        ? 'This repeat Spectacles claim will be saved directly under BILL RECEIVE → Objection Bills and MIS REPORT → Objections with the last 5 years DC Bill details entered automatically.'
+        : duplicateMatch
+          ? `A bill with IP ${cleanIp} and Rs. ${formatRs(parsedClaimAmount)} already exists (S.No ${duplicateMatch.serialNumber}, received ${duplicateMatch.receivedDate}). Confirm only if this is a new separate bill.`
+          : 'Please verify the bill and bank details below before saving to the ledger.',
       details: [
-        ...(duplicateMatch
+        ...(effectiveSpectaclesAutoObjection
+          ? [
+              {
+                label: 'Objection Column',
+                value: effectiveSpectaclesAutoObjection,
+              },
+            ]
+          : []),
+        ...(duplicateMatch && !effectiveSpectaclesAutoObjection
           ? [
               {
                 label: 'Existing Bill',
@@ -720,18 +845,29 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         { label: 'Bank Account Name', value: effectiveAccountHolder },
         { label: 'Account No.', value: effectiveAccount },
         { label: 'IFSC', value: effectiveIfsc },
-        ...(sentToCasework
+        ...(effectiveSpectaclesAutoObjection
           ? [
               {
-                label: 'Send To',
-                value: selectedStaff
-                  ? `@${selectedStaff.username}`
-                  : 'VERIFIER',
+                label: 'Saved To',
+                value: 'Objection Bills & MIS Report (Held)',
               },
             ]
-          : []),
+          : sentToCasework
+            ? [
+                {
+                  label: 'Send To',
+                  value: selectedStaff
+                    ? `@${selectedStaff.username}`
+                    : 'VERIFIER',
+                },
+              ]
+            : []),
       ],
-      confirmLabel: duplicateMatch ? 'Save Separate Bill' : 'Confirm & Save Bill',
+      confirmLabel: effectiveSpectaclesAutoObjection
+        ? 'Save to Objection Bills'
+        : duplicateMatch
+          ? 'Save Separate Bill'
+          : 'Confirm & Save Bill',
     });
     if (!ok) return;
 
@@ -766,6 +902,21 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
               grievanceFormJson: preparedGrievanceData
                 ? serializeGrievanceForm(preparedGrievanceData)
                 : undefined,
+              diagnosisOrNotes:
+                billType === 'Spectacles'
+                  ? formatSpectaclesNotes({
+                      patientName: spectaclesPatientName,
+                      priorPaperDateIso: spectaclesPriorDate,
+                      overrideReason:
+                        spectaclesCheck &&
+                        !spectaclesCheck.eligible &&
+                        isAdminActor &&
+                        spectaclesAdminOverride
+                          ? `${spectaclesOverrideReason.trim()} (by @${actor.username})`
+                          : '',
+                    })
+                  : undefined,
+              autoObjectionReason: effectiveSpectaclesAutoObjection || undefined,
             },
           ],
         },
@@ -790,6 +941,12 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setPatientRelations(['Self']);
       setBillType('Medicine');
       setClaimedAmountStr('');
+      setSpectaclesPatientName('');
+      setSpectaclesPriorDate('');
+      setSpectaclesAdminOverride(false);
+      setSpectaclesOverrideReason('');
+      setSpectaclesSaveAsObjection(true);
+      setSpectaclesObjectionDraft('');
       setAccountHolderName('');
       setBankLangWarning(null);
       setAccountNumber('');
@@ -1437,6 +1594,258 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                     <strong>Approved by ESI Hospital, Mysore</strong> with both dates, after which you can send to VERIFIER.
                   </p>
                 </div>
+              </div>
+            )}
+
+            {billType === 'Spectacles' && (
+              <div
+                className={`sm:col-span-2 lg:col-span-4 px-4 py-3.5 rounded-lg border space-y-3 ${
+                  spectaclesCheck && !spectaclesCheck.eligible
+                    ? 'bg-rose-50/80 border-rose-300'
+                    : 'bg-sky-50/60 border-sky-200'
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-start gap-2">
+                    <Eye
+                      className={`w-4 h-4 shrink-0 mt-0.5 ${
+                        spectaclesCheck && !spectaclesCheck.eligible
+                          ? 'text-rose-700'
+                          : 'text-sky-700'
+                      }`}
+                    />
+                    <div className="text-xs">
+                      <p
+                        className={`font-semibold ${
+                          spectaclesCheck && !spectaclesCheck.eligible
+                            ? 'text-rose-950'
+                            : 'text-sky-950'
+                        }`}
+                      >
+                        Spectacles 5-Year Eligibility Tracker (Once in 5 Years per Member)
+                      </p>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        Automatically checks IP No. + each selected family member. Rejected claims do not block re-submission.
+                      </p>
+                    </div>
+                  </div>
+                  {insuredNumber.trim() && spectaclesCheck && (
+                    <span
+                      className={`px-2 py-0.5 text-[11px] font-semibold rounded border ${
+                        spectaclesCheck.eligible
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-rose-100 text-rose-900 border-rose-300'
+                      }`}
+                    >
+                      {spectaclesCheck.eligible ? 'Eligible Now' : `Blocked (${spectaclesCheck.conflicts.length})`}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Patient / Family Member Name{' '}
+                      {hasChildRelationSelected ? '(Recommended for Son/Daughter)' : '(Optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={spectaclesPatientName}
+                      onChange={(e) => setSpectaclesPatientName(e.target.value)}
+                      placeholder={
+                        hasChildRelationSelected
+                          ? 'Enter exact child name to separate siblings'
+                          : 'Optional exact member name'
+                      }
+                      className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-600/20 focus:border-sky-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Old Paper Register Last Claim Date (Optional)
+                    </label>
+                    <input
+                      type="date"
+                      value={spectaclesPriorDate}
+                      onChange={(e) => setSpectaclesPriorDate(e.target.value)}
+                      className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-600/20 focus:border-sky-700"
+                    />
+                  </div>
+                </div>
+
+                {insuredNumber.trim() && spectaclesCheck && !spectaclesCheck.eligible && (
+                  <div className="space-y-2 pt-2 border-t border-rose-200">
+                    {spectaclesDcLoading && (
+                      <p className="text-[11px] text-rose-800">
+                        Fetching saved DC Bill details from last 5 years...
+                      </p>
+                    )}
+                    {spectaclesCheck.conflicts.map((cf, idx) => {
+                      const prevExtra = cf.existingClaim
+                        ? spectaclesDcLookup.get(cf.existingClaim.id)
+                        : undefined;
+                      return (
+                        <div
+                          key={`${cf.existingClaim?.id || 'paper'}-${cf.relation}-${idx}`}
+                          className="p-2.5 bg-white border border-rose-200 rounded-md text-xs text-rose-950 space-y-1"
+                        >
+                          <div className="font-semibold flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <AlertTriangle className="w-3.5 h-3.5 text-rose-700 shrink-0" />
+                            <span>
+                              {cf.matchedRelation}
+                              {cf.matchedPatientName ? ` (${cf.matchedPatientName})` : ''} —{' '}
+                              {cf.reason === 'active_pipeline'
+                                ? 'Active claim in progress'
+                                : cf.reason === 'prior_paper_within_5_years'
+                                  ? 'Old paper register claim within 5 years'
+                                  : 'Already settled within 5 years'}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-1 text-[11px] text-rose-900">
+                            {cf.existingClaim && (
+                              <div>
+                                <span className="text-slate-500">Prev S.No:</span>{' '}
+                                <span className="font-mono font-semibold">{cf.existingClaim.serialNumber}</span>
+                              </div>
+                            )}
+                            <div>
+                              <span className="text-slate-500">Claim Date:</span>{' '}
+                              <span className="font-mono">{cf.referenceDateDisplay}</span>
+                            </div>
+                            {prevExtra?.dcBillNumber && (
+                              <div>
+                                <span className="text-slate-500">DC Bill:</span>{' '}
+                                <span className="font-mono font-semibold">
+                                  {prevExtra.dcBillNumber}
+                                  {prevExtra.dcBillDate ? ` (${prevExtra.dcBillDate})` : ''}
+                                </span>
+                              </div>
+                            )}
+                            {prevExtra?.billNumber && (
+                              <div>
+                                <span className="text-slate-500">Bill No:</span>{' '}
+                                <span className="font-mono">{prevExtra.billNumber}</span>
+                              </div>
+                            )}
+                            {cf.existingClaim && (
+                              <div>
+                                <span className="text-slate-500">Claim / Sanct:</span>{' '}
+                                <span className="font-mono">
+                                  Rs. {formatRs(cf.existingClaim.claimedAmount)}
+                                  {prevExtra?.sanctionedAmount
+                                    ? ` / Rs. ${formatRs(prevExtra.sanctionedAmount)}`
+                                    : cf.existingClaim.approvedAmount > 0
+                                      ? ` / Rs. ${formatRs(cf.existingClaim.approvedAmount)}`
+                                      : ''}
+                                </span>
+                              </div>
+                            )}
+                            <div>
+                              <span className="text-slate-500">Status:</span>{' '}
+                              <strong>{cf.statusLabel}</strong>
+                            </div>
+                            {prevExtra?.utrNumber && (
+                              <div className="sm:col-span-2">
+                                <span className="text-slate-500">Bank UTR:</span>{' '}
+                                <span className="font-mono font-semibold">
+                                  {prevExtra.utrNumber}
+                                  {prevExtra.sanctionedDate ? ` (${prevExtra.sanctionedDate})` : ''}
+                                </span>
+                              </div>
+                            )}
+                            <div className="sm:col-span-2">
+                              <span className="text-slate-500">Next Eligible:</span>{' '}
+                              <strong className="font-mono">{cf.nextEligibleDisplay}</strong>
+                              {cf.daysRemaining > 0 ? ` (${cf.daysRemaining} days left)` : ''}
+                            </div>
+                          </div>
+                          {cf.missingChildNameHint && (
+                            <p className="text-[11px] text-amber-800">
+                              Tip: If this is for a different Son/Daughter, enter the exact child name above to separate siblings.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    <div className="p-2.5 bg-white border border-rose-300 rounded-md space-y-2">
+                      <label className="flex items-start gap-2 text-xs font-semibold text-rose-950 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={spectaclesSaveAsObjection && !(isAdminActor && spectaclesAdminOverride)}
+                          disabled={isAdminActor && spectaclesAdminOverride}
+                          onChange={(e) => setSpectaclesSaveAsObjection(e.target.checked)}
+                          className="accent-rose-700 w-3.5 h-3.5 mt-0.5"
+                        />
+                        <span>
+                          Auto-enter in Objection Column (Save directly to Objection Bills &amp; MIS Report with last 5-year DC Bill details)
+                        </span>
+                      </label>
+                      {spectaclesSaveAsObjection && !(isAdminActor && spectaclesAdminOverride) && (
+                        <div>
+                          <textarea
+                            rows={3}
+                            maxLength={VALIDATION_LIMITS.OBJECTION_REASON_MAX}
+                            value={spectaclesObjectionDraft}
+                            onChange={(e) => setSpectaclesObjectionDraft(e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-[11px] font-mono bg-rose-50/40 border border-rose-200 rounded text-rose-950 focus:outline-none focus:ring-2 focus:ring-rose-600/20"
+                          />
+                          <div className="mt-0.5 flex items-center justify-between text-[10px] text-slate-500">
+                            <span>
+                              {canReadDcBills
+                                ? 'Auto-fetched from previous claim & saved DC Bill register.'
+                                : 'Auto-fetched from previous claim record (Verifier adds DC Bill No. if needed).'}
+                            </span>
+                            <span className="font-mono">
+                              {spectaclesObjectionDraft.length}/{VALIDATION_LIMITS.OBJECTION_REASON_MAX}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {isAdminActor ? (
+                      <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-md space-y-2">
+                        <label className="flex items-center gap-2 text-xs font-semibold text-amber-950 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={spectaclesAdminOverride}
+                            onChange={(e) => setSpectaclesAdminOverride(e.target.checked)}
+                            className="accent-amber-700 w-3.5 h-3.5"
+                          />
+                          <span>Admin Override — Allow exceptional repeat Spectacles claim without Objection</span>
+                        </label>
+                        {spectaclesAdminOverride && (
+                          <input
+                            type="text"
+                            value={spectaclesOverrideReason}
+                            onChange={(e) => setSpectaclesOverrideReason(e.target.value)}
+                            placeholder="Mandatory written justification (e.g., broken frame re-sanctioned by AIMO order)"
+                            className="w-full px-3 py-1.5 text-xs bg-white border border-amber-300 rounded focus:outline-none focus:ring-2 focus:ring-amber-600/20"
+                          />
+                        )}
+                      </div>
+                    ) : !spectaclesSaveAsObjection ? (
+                      <p className="text-[11px] font-semibold text-rose-800">
+                        Saving without recording in Objection is blocked for non-Admin staff. Tick &quot;Auto-enter in Objection Column&quot; above to log this repeat claim cleanly.
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+
+                {insuredNumber.trim() && spectaclesCheck && spectaclesCheck.eligible && (
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      No active or settled Spectacles claim found in the last 5 years for{' '}
+                      {patientRelations.join(', ')}
+                      {spectaclesPatientName.trim() ? ` (${spectaclesPatientName.trim()})` : ''}.
+                      {spectaclesCheck.history.some((h) => h.status === 'rejected')
+                        ? ' (Previous rejected claim ignored — eligible to re-submit.)'
+                        : ''}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 

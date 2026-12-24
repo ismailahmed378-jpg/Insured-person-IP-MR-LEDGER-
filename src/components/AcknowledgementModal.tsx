@@ -24,7 +24,10 @@ import {
   OFFICE_INFO,
   StaffPublic,
 } from '../types/claims';
-import { buildPrintPageStyle } from '../utils/printLayout';
+import {
+  buildPrintPageStyle,
+  clearDynamicPrintPageStyle,
+} from '../utils/printLayout';
 
 interface AcknowledgementModalProps {
   receipts: CreatedClaimReceipt[];
@@ -718,11 +721,13 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
   useEffect(() => {
     const handleAfterPrint = () => {
       document.body.classList.remove('printing-a7-ack');
+      clearDynamicPrintPageStyle();
     };
     window.addEventListener('afterprint', handleAfterPrint);
     return () => {
       window.removeEventListener('afterprint', handleAfterPrint);
       document.body.classList.remove('printing-a7-ack');
+      clearDynamicPrintPageStyle();
     };
   }, []);
 
@@ -946,6 +951,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
       window.print();
     } catch {
       document.body.classList.remove('printing-a7-ack');
+      clearDynamicPrintPageStyle();
     }
   };
 

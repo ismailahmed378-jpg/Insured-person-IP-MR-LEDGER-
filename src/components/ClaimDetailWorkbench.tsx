@@ -23,6 +23,7 @@ import {
 } from '../services/reportExportService';
 import {
   buildPrintPageStyle,
+  clearDynamicPrintPageStyle,
   DUPLEX_EDGE_OPTIONS,
   DuplexEdgeOption,
   getDuplexEdgeLabel,
@@ -341,7 +342,16 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
       7,
       printDuplexEdge
     );
-    window.print();
+    const cleanup = () => {
+      clearDynamicPrintPageStyle();
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    try {
+      window.print();
+    } catch {
+      cleanup();
+    }
   };
 
   if (loading) {

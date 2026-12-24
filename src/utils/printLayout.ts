@@ -211,7 +211,7 @@ function parseMarginsMm(marginCss: string): [number, number, number, number] {
   if (parts.length === 2) return [parts[0], parts[1], parts[0], parts[1]];
   if (parts.length === 3) return [parts[0], parts[1], parts[2], parts[1]];
   if (parts.length >= 4) return [parts[0], parts[1], parts[2], parts[3]];
-  return [8, 4, 5, 4];
+  return [8, 5, 6, 5];
 }
 
 export function getDuplexEdgeLabel(edge?: DuplexEdgeOption): string {
@@ -280,4 +280,18 @@ export function buildPrintPageStyle(
   }
 
   return `@media print { @page { size: ${sizeCss} ${orientation}; margin: ${marginCss};${topRightCss ? ` ${topRightCss}` : ''} }${duplexRules} }`;
+}
+
+/**
+ * Removes the shared dynamic @page stylesheet after printing so the last used
+ * paper size/orientation never leaks into a subsequent Chrome print job.
+ */
+export function clearDynamicPrintPageStyle(
+  styleId = 'dynamic-print-page-size'
+): void {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById(styleId);
+  if (el) {
+    el.remove();
+  }
 }

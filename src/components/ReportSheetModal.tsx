@@ -23,10 +23,12 @@ import {
 } from '../types/claims';
 import {
   buildPrintPageStyle,
+  clearDynamicPrintPageStyle,
   DUPLEX_EDGE_OPTIONS,
   DuplexEdgeOption,
   getDuplexEdgeLabel,
 } from '../utils/printLayout';
+import { YearEndReconciliation } from '../utils/yearEndSummary';
 
 interface ReportSheetModalProps {
   claims: ReimbursementClaim[];
@@ -39,6 +41,7 @@ interface ReportSheetModalProps {
   initialDuplexEdge?: DuplexEdgeOption;
   initialSections?: ReportPrintSections;
   sentInDcBillIds?: Set<string>;
+  yearEndSummary?: YearEndReconciliation | null;
   autoPrint?: boolean;
   onClose: () => void;
 }
@@ -95,6 +98,7 @@ const CompressedReportSheet: React.FC<{
   orientation: OrientationOption;
   sections: ReportPrintSections;
   sentInDcBillIds?: Set<string>;
+  yearEndSummary?: YearEndReconciliation | null;
 }> = ({
   claims,
   bankMap,
@@ -105,6 +109,7 @@ const CompressedReportSheet: React.FC<{
   orientation,
   sections,
   sentInDcBillIds,
+  yearEndSummary,
 }) => {
   const generatedDate = formatDdMmYyyy(new Date());
   const isPortrait = orientation === 'portrait';
@@ -723,6 +728,188 @@ const CompressedReportSheet: React.FC<{
         )}
       </div>
 
+      {/* Year-End Settlement Reconciliation & 12-Month Breakdown */}
+      {yearEndSummary && (
+        <div className="mt-2.5 space-y-2 print-break-avoid">
+          <div>
+            <p
+              className={`font-bold text-slate-800 uppercase mb-0.5 ${
+                isA5 ? 'text-[6.5px]' : isPortrait ? 'text-[7.2px]' : 'text-[8.2px]'
+              }`}
+            >
+              Year-End Settlement Reconciliation ({yearEndSummary.yearLabel})
+            </p>
+            <table
+              className={`w-full table-fixed text-left border-collapse border border-slate-400 ${
+                isA5 ? 'text-[5.5px]' : isPortrait ? 'text-[6.3px]' : 'text-[7.2px]'
+              }`}
+            >
+              <colgroup>
+                <col style={{ width: '40%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '17%' }} />
+                <col style={{ width: '17%' }} />
+                <col style={{ width: '17%' }} />
+              </colgroup>
+              <thead>
+                <tr className="bg-slate-800 text-white font-semibold">
+                  <th className={`py-0.5 px-1 ${thWrap} border border-slate-600`}>Stage / Reconciliation</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-slate-600 text-right`}>Bills</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-slate-600 text-right`}>Claimed (Rs.)</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-slate-600 text-right`}>Appr. / Paid (Rs.)</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-slate-600 text-right`}>Remaining (Rs.)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="bg-slate-50">
+                  <td className={`py-0.5 px-1 ${tdTextWrap} border border-slate-300 font-semibold`}>Opening Pending (Prior Years)</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{yearEndSummary.openingPendingCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.openingPendingClaimed)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.openingPendingApproved)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right font-semibold`}>{formatRs(yearEndSummary.openingPendingEffective)}</td>
+                </tr>
+                <tr>
+                  <td className={`py-0.5 px-1 ${tdTextWrap} border border-slate-300 font-semibold`}>Received During Year</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{yearEndSummary.receivedCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.receivedClaimed)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.receivedApproved)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                </tr>
+                <tr>
+                  <td className={`py-0.5 px-1 ${tdTextWrap} border border-slate-300 text-emerald-800 font-semibold`}>Settled (With Bank UTR)</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{yearEndSummary.settledWithUtrCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.settledWithUtrClaimed)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right font-semibold text-emerald-800`}>{formatRs(yearEndSummary.settledWithUtrApproved)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                </tr>
+                {yearEndSummary.settledNoUtrCount > 0 && (
+                  <tr className="bg-amber-50/70">
+                    <td className={`py-0.5 px-1 ${tdTextWrap} border border-slate-300 text-amber-900 font-semibold`}>Settled (Missing Bank UTR)</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{yearEndSummary.settledNoUtrCount}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.settledNoUtrClaimed)}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.settledNoUtrApproved)}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                  </tr>
+                )}
+                <tr className="bg-sky-50/60">
+                  <td className={`py-0.5 px-1 ${tdTextWrap} border border-slate-300 font-semibold text-sky-900`}>Remaining to Settlement (This Year)</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right font-semibold`}>{yearEndSummary.remainingCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.remainingClaimed)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.remainingApproved)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right font-bold text-sky-900`}>{formatRs(yearEndSummary.remainingEffective)}</td>
+                </tr>
+                <tr>
+                  <td className={`py-0.5 pl-3 pr-1 ${tdTextWrap} border border-slate-300`}>• At Bill Receive / Hospital Approval</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{yearEndSummary.atBillReceiveCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.atBillReceiveAmount)}</td>
+                </tr>
+                <tr>
+                  <td className={`py-0.5 pl-3 pr-1 ${tdTextWrap} border border-slate-300`}>• At Verifier / Statement</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{yearEndSummary.atVerifierCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.atVerifierAmount)}</td>
+                </tr>
+                <tr>
+                  <td className={`py-0.5 pl-3 pr-1 ${tdTextWrap} border border-slate-300`}>• Sent for Payment (Awaiting UTR)</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{yearEndSummary.awaitingUtrCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.awaitingUtrAmount)}</td>
+                </tr>
+                <tr>
+                  <td className={`py-0.5 pl-3 pr-1 ${tdTextWrap} border border-slate-300`}>• Active Objections</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{yearEndSummary.activeObjectionCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.activeObjectionAmount)}</td>
+                </tr>
+                <tr>
+                  <td className={`py-0.5 px-1 ${tdTextWrap} border border-slate-300`}>Rejected</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{yearEndSummary.rejectedCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.rejectedClaimed)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>0.00</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>0.00</td>
+                </tr>
+                {yearEndSummary.priorSettledThisYearCount > 0 && (
+                  <tr>
+                    <td className={`py-0.5 px-1 ${tdTextWrap} border border-slate-300`}>Prior-Year Bills Settled This Year</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{yearEndSummary.priorSettledThisYearCount}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(yearEndSummary.priorSettledThisYearAmount)}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>—</td>
+                  </tr>
+                )}
+                <tr className="bg-slate-200 font-bold">
+                  <td className={`py-0.5 px-1 ${tdTextWrap} border border-slate-400`}>CLOSING PENDING (Carry-Forward)</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{yearEndSummary.closingPendingCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{formatRs(yearEndSummary.closingPendingClaimed)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{formatRs(yearEndSummary.closingPendingApproved)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{formatRs(yearEndSummary.closingPendingEffective)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <p
+              className={`font-bold text-slate-800 uppercase mb-0.5 ${
+                isA5 ? 'text-[6.5px]' : isPortrait ? 'text-[7.2px]' : 'text-[8.2px]'
+              }`}
+            >
+              12-Month Breakdown ({yearEndSummary.yearLabel})
+            </p>
+            <table
+              className={`w-full table-fixed text-left border-collapse border border-slate-400 ${
+                isA5 ? 'text-[5.4px]' : isPortrait ? 'text-[6.1px]' : 'text-[7px]'
+              }`}
+            >
+              <thead>
+                <tr className="bg-teal-800 text-white font-semibold">
+                  <th className={`py-0.5 px-1 ${thWrap} border border-teal-700`}>Month</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-teal-700 text-right`}>Bills</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-teal-700 text-right`}>Claimed</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-teal-700 text-right`}>Approved</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-teal-700 text-right`}>Settled</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-teal-700 text-right`}>Settled (Rs.)</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-teal-700 text-right`}>Pend.</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-teal-700 text-right`}>Remaining (Rs.)</th>
+                  <th className={`py-0.5 px-1 ${thWrap} border border-teal-700 text-right`}>Rej.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {yearEndSummary.months.map((m) => (
+                  <tr key={`prt-ye-${m.key}`}>
+                    <td className={`py-0.5 px-1 ${tdTextWrap} border border-slate-300 font-medium`}>{m.labelEn}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{m.count}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(m.claimed)}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(m.approved)}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{m.settledCount}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right text-emerald-800`}>{formatRs(m.settledAmount)}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{m.pendingCount}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{formatRs(m.remainingAmount)}</td>
+                    <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-300 text-right`}>{m.rejectedCount}</td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-100 font-bold">
+                  <td className={`py-0.5 px-1 ${tdTextWrap} border border-slate-400`}>TOTAL</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{yearEndSummary.receivedCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{formatRs(yearEndSummary.receivedClaimed)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{formatRs(yearEndSummary.receivedApproved)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{yearEndSummary.settledTotalCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right text-emerald-800`}>{formatRs(yearEndSummary.settledTotalAmount)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{yearEndSummary.remainingCount}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{formatRs(yearEndSummary.remainingEffective)}</td>
+                  <td className={`py-0.5 px-1 ${tdNumWrap} border border-slate-400 text-right`}>{yearEndSummary.rejectedCount}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Signatures Footer */}
       {sections.includeSignatures && (
         <div
@@ -765,6 +952,7 @@ export const ReportSheetModal: React.FC<ReportSheetModalProps> = ({
   initialDuplexEdge = 'none',
   initialSections = DEFAULT_REPORT_SECTIONS,
   sentInDcBillIds,
+  yearEndSummary = null,
   autoPrint = false,
   onClose,
 }) => {
@@ -785,6 +973,7 @@ export const ReportSheetModal: React.FC<ReportSheetModalProps> = ({
   };
 
   const hasAnyContent =
+    Boolean(yearEndSummary) ||
     sections.includeSummaryStrip ||
     sections.includeRegister ||
     sections.includeBillTypeSummary ||
@@ -816,7 +1005,7 @@ export const ReportSheetModal: React.FC<ReportSheetModalProps> = ({
     styleEl.textContent = buildPrintPageStyle(
       paperSize,
       orientation,
-      '8mm 4mm 5mm 4mm',
+      '8mm 5mm 6mm 5mm',
       7,
       duplexEdge
     );
@@ -827,11 +1016,13 @@ export const ReportSheetModal: React.FC<ReportSheetModalProps> = ({
   useEffect(() => {
     const handleAfterPrint = () => {
       document.body.classList.remove('printing-a4-report');
+      clearDynamicPrintPageStyle();
     };
     window.addEventListener('afterprint', handleAfterPrint);
     return () => {
       window.removeEventListener('afterprint', handleAfterPrint);
       document.body.classList.remove('printing-a4-report');
+      clearDynamicPrintPageStyle();
     };
   }, []);
 
@@ -868,6 +1059,7 @@ export const ReportSheetModal: React.FC<ReportSheetModalProps> = ({
         orientation,
         duplexEdge,
         sections,
+        yearEndSummary,
       });
     } finally {
       setExportingPdf(false);
@@ -890,6 +1082,7 @@ export const ReportSheetModal: React.FC<ReportSheetModalProps> = ({
       periodLabel: `${periodLabel} (${selectionLabel})`,
       paperSize,
       orientation,
+      yearEndSummary,
     });
   };
 
@@ -1052,6 +1245,7 @@ export const ReportSheetModal: React.FC<ReportSheetModalProps> = ({
               orientation={orientation}
               sections={sections}
               sentInDcBillIds={sentInDcBillIds}
+              yearEndSummary={yearEndSummary}
             />
           ) : (
             <div className="max-w-md mx-auto mt-16 p-6 bg-white rounded-xl border border-slate-300 text-center text-xs text-slate-600">
@@ -1075,6 +1269,7 @@ export const ReportSheetModal: React.FC<ReportSheetModalProps> = ({
             orientation={orientation}
             sections={sections}
             sentInDcBillIds={sentInDcBillIds}
+            yearEndSummary={yearEndSummary}
           />
         </div>,
         document.body

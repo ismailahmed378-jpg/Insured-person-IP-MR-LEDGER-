@@ -586,4 +586,69 @@
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
+  /* Isolated IP Bank Details Directory print portal */
+  body.printing-a4-bank-directory #root {
+    display: none !important;
+  }
+  body.printing-a4-bank-directory #a4-bank-directory-print-portal {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  body.printing-a4-bank-directory #a4-bank-directory-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+  body.printing-a4-bank-directory #a4-bank-directory-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-a4-bank-directory #a4-bank-directory-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-a4-bank-directory #a4-bank-directory-print-portal th,
+  body.printing-a4-bank-directory #a4-bank-directory-print-portal td {
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    padding: 2px 3px !important;
+    line-height: 1.16 !important;
+  }
+  /* Isolated Spectacles 5-Year Register print portal */
+  body.printing-spectacles-register #root {
+    display: none !important;
+  }
+  body.printing-spectacles-register #spectacles-register-print-portal {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-spectacles-register #spectacles-register-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-spectacles-register #spectacles-register-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }
