@@ -16,6 +16,7 @@ import {
   Layers,
   Link2,
   Lock,
+  Presentation,
   Printer,
   QrCode,
   RefreshCw,
@@ -31,9 +32,10 @@ import trainingPosterImg from '../assets/images/esis_training_chart_179802726283
 import { OFFICE_INFO } from '../types/claims';
 import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
 import { buildPrintPageStyle } from '../utils/printLayout';
+import { HrPresentationBuilder } from './HrPresentationBuilder';
 
 type DisplayLang = 'both' | 'en' | 'kn';
-type GuideTab = 'staff' | 'ip';
+type GuideTab = 'staff' | 'ip' | 'hr_ppt';
 type PrintMode = 'poster' | 'full_pack' | 'ip_guide';
 
 interface FlowStep {
@@ -2086,22 +2088,30 @@ export const TrainingGuideView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <GraduationCap className="w-5 h-5 text-teal-700 shrink-0" />
+              {guideTab === 'hr_ppt' ? (
+                <Presentation className="w-5 h-5 text-teal-700 shrink-0" />
+              ) : (
+                <GraduationCap className="w-5 h-5 text-teal-700 shrink-0" />
+              )}
               <h1 className="text-sm sm:text-base font-bold text-slate-900">
                 {guideTab === 'staff'
                   ? 'Training Guide & Workflow Chart'
-                  : 'IP Guide — How to Check Bill Status'}
+                  : guideTab === 'ip'
+                    ? 'IP Guide — How to Check Bill Status'
+                    : 'HR Presentation Builder (.pptx)'}
               </h1>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               {guideTab === 'staff'
                 ? 'Bilingual English & Kannada printable poster and staff training pack.'
-                : 'Simple bilingual A4 notice-board poster for Insured Persons (ವಿಮಾದಾರರಿಗೆ ಮಾರ್ಗದರ್ಶಿ).'}
+                : guideTab === 'ip'
+                  ? 'Simple bilingual A4 notice-board poster for Insured Persons (ವಿಮಾದಾರರಿಗೆ ಮಾರ್ಗದರ್ಶಿ).'
+                  : 'Upload screenshots and download a ready 18-slide PowerPoint deck for HR submission.'}
             </p>
           </div>
 
           <div
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+            className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-100 p-0.5 gap-0.5"
             role="tablist"
             aria-label="Training section"
           >
@@ -2139,102 +2149,121 @@ export const TrainingGuideView: React.FC = () => {
               <QrCode className="w-3.5 h-3.5" />
               <span>IP Guide (Check Status)</span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={guideTab === 'hr_ppt'}
+              onClick={() => {
+                setGuideTab('hr_ppt');
+                setPrintNotice(null);
+              }}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors inline-flex items-center gap-1.5 ${
+                guideTab === 'hr_ppt'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-900'
+              }`}
+            >
+              <Presentation className="w-3.5 h-3.5" />
+              <span>HR PPT (.pptx)</span>
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
-          <div
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
-            role="group"
-            aria-label="Guide language"
-          >
-            {(
-              [
-                ['both', 'EN + KN'],
-                ['en', 'English'],
-                ['kn', 'ಕನ್ನಡ'],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setDisplayLang(val)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
-                  displayLang === val
-                    ? 'bg-white text-teal-800 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+        {guideTab !== 'hr_ppt' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+            <div
+              className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+              role="group"
+              aria-label="Guide language"
+            >
+              {(
+                [
+                  ['both', 'EN + KN'],
+                  ['en', 'English'],
+                  ['kn', 'ಕನ್ನಡ'],
+                ] as const
+              ).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setDisplayLang(val)}
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
+                    displayLang === val
+                      ? 'bg-white text-teal-800 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {guideTab === 'staff' ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={downloadingPdf}
+                    onClick={() => void handleDownloadPosterPdf()}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60 inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{downloadingPdf ? 'Saving...' : 'Poster PDF (A4)'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={downloadingPackPdf}
+                    onClick={() => void handleDownloadFullPackPdf()}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-white text-teal-800 hover:bg-teal-50 disabled:opacity-60 inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{downloadingPackPdf ? 'Saving...' : 'Full Pack PDF'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePrint('poster')}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Poster (A4)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePrint('full_pack')}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Full Pack</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={downloadingIpPdf}
+                    onClick={() => void handleDownloadIpGuidePdf()}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60 inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{downloadingIpPdf ? 'Saving...' : 'Download IP Poster PDF (A4)'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePrint('ip_guide')}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print IP Poster (A4)</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {guideTab === 'staff' ? (
-              <>
-                <button
-                  type="button"
-                  disabled={downloadingPdf}
-                  onClick={() => void handleDownloadPosterPdf()}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60 inline-flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>{downloadingPdf ? 'Saving...' : 'Poster PDF (A4)'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={downloadingPackPdf}
-                  onClick={() => void handleDownloadFullPackPdf()}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-white text-teal-800 hover:bg-teal-50 disabled:opacity-60 inline-flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>{downloadingPackPdf ? 'Saving...' : 'Full Pack PDF'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePrint('poster')}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Poster (A4)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePrint('full_pack')}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Full Pack</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  disabled={downloadingIpPdf}
-                  onClick={() => void handleDownloadIpGuidePdf()}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60 inline-flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>{downloadingIpPdf ? 'Saving...' : 'Download IP Poster PDF (A4)'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePrint('ip_guide')}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 inline-flex items-center gap-1.5"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print IP Poster (A4)</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+        )}
       </div>
 
       {printNotice && (
@@ -2282,8 +2311,10 @@ export const TrainingGuideView: React.FC = () => {
           {renderFormatsReference(false)}
           {renderDosDontsAndQuiz(false, showQuizAnswers)}
         </>
-      ) : (
+      ) : guideTab === 'ip' ? (
         renderIpGuide(false)
+      ) : (
+        <HrPresentationBuilder />
       )}
 
       {/* Always-mounted isolated Print Portal so window.print() fires synchronously */}
