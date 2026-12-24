@@ -720,6 +720,11 @@ function WorkspaceApp() {
     icon: React.ReactNode;
   }> = [
     {
+      id: 'queue',
+      label: labels.navQueue,
+      icon: <ClipboardList className="w-4 h-4 shrink-0" />,
+    },
+    {
       id: 'intake',
       label: labels.navIntake,
       icon: <FilePlus2 className="w-4 h-4 shrink-0" />,
@@ -748,11 +753,6 @@ function WorkspaceApp() {
       id: 'team',
       label: navLabelForTab('team'),
       icon: <Users className="w-4 h-4 shrink-0" />,
-    },
-    {
-      id: 'queue',
-      label: labels.navQueue,
-      icon: <ClipboardList className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'training',
@@ -788,20 +788,20 @@ function WorkspaceApp() {
         }`}
       >
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 bg-white border-r border-slate-200 shrink-0">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-3">
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:sticky lg:top-0 lg:h-screen bg-white border-r border-slate-200 shrink-0">
+        <div className="px-4 h-[68px] border-b border-slate-200 flex items-center gap-3 shrink-0">
           <img
             src={OFFICE_INFO.logoPath}
             alt="ESIS Logo"
             referrerPolicy="no-referrer"
-            className="w-9 h-9 object-contain shrink-0"
+            className="w-10 h-10 object-contain shrink-0"
           />
-          <span className="text-sm font-bold tracking-tight text-slate-900 font-display whitespace-nowrap truncate">
+          <span className="text-sm font-bold tracking-tight text-slate-900 font-display leading-tight">
             {OFFICE_INFO.dispensary}
           </span>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {navItems.map((item) => {
             const active = !selectedClaimId && effectiveTab === item.id;
             return (
@@ -900,9 +900,9 @@ function WorkspaceApp() {
 
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        <header className="no-print sticky top-0 z-20 lg:static bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 h-14 lg:h-auto lg:px-6 lg:py-3 flex items-center">
-          <div className="flex items-center justify-between gap-2 lg:gap-4 w-full min-w-0">
-            <div className="flex items-center gap-2 lg:gap-3 min-w-0">
+        <header className="no-print sticky top-0 z-20 lg:static bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 min-h-14 py-1.5 lg:min-h-[68px] lg:px-6 lg:py-2 flex items-center">
+          <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-4 w-full min-w-0">
+            <div className="flex items-center gap-2 lg:gap-3 min-w-0 flex-1 lg:flex-initial">
               <button
                 type="button"
                 onClick={() => {
@@ -925,11 +925,11 @@ function WorkspaceApp() {
                   {formatStaffRoles(profile)}
                 </span>
               </div>
-              {/* Tablet & Desktop breadcrumb + active role(s) */}
+              {/* Tablet & Desktop title/breadcrumb + active role(s) */}
               <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 min-w-0">
-                <span className="truncate max-w-[14rem] xl:max-w-none">{OFFICE_INFO.dispensary}</span>
-                <span aria-hidden="true" className="shrink-0">/</span>
-                <span className="font-semibold text-slate-900 truncate">
+                <span className="lg:hidden truncate max-w-[14rem]">{OFFICE_INFO.dispensary}</span>
+                <span aria-hidden="true" className="lg:hidden shrink-0">/</span>
+                <span className="font-semibold text-slate-900 lg:text-sm lg:font-bold lg:tracking-tight truncate">
                   {breadcrumbTitle}
                 </span>
                 <span
@@ -941,8 +941,8 @@ function WorkspaceApp() {
               </div>
             </div>
 
-            {/* Desktop single-row utility controls + Primary CTA + Logout */}
-            <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+            {/* Desktop utility controls + Primary CTA + Logout (wraps cleanly on 1024-1366px laptops so Logout never clips) */}
+            <div className="hidden lg:flex flex-wrap items-center justify-end gap-2 min-w-0">
               <PWAInstallButton />
               <SecurityToolbarControl userUid={profile.uid} />
               {isAdminProfile && <ThemeToolbarControl />}

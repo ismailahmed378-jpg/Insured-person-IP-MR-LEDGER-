@@ -83,7 +83,7 @@ export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
       </button>
 
       {open && (
-        <div className="fixed inset-x-3 top-20 lg:absolute lg:inset-auto lg:right-0 lg:mt-2 lg:w-80 bg-white border border-slate-200 rounded-xl shadow-xl p-4 z-50 space-y-3.5 text-xs">
+        <div className="fixed inset-x-3 top-20 lg:absolute lg:inset-auto lg:right-0 lg:mt-2 lg:w-80 max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl p-4 z-50 space-y-3.5 text-xs">
           <div className="pb-2.5 border-b border-slate-100">
             <p className="font-semibold text-slate-900">
               Security, MPIN &amp; Privacy Wall

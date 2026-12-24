@@ -70,14 +70,14 @@ export const BillObjectionModal: React.FC<BillObjectionModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="bill-objection-modal-title"
-      className="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+      className="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) {
           onClose();
         }
       }}
     >
-      <div className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
+      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto my-auto bg-white border border-slate-200 rounded-2xl shadow-2xl">
         <div className="px-5 py-4 bg-rose-50 border-b border-rose-200 flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <div className="p-2 rounded-lg bg-rose-100 text-rose-700 shrink-0">

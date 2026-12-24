@@ -289,7 +289,7 @@ export const Nudi6Toolbar: React.FC<{ layout?: 'inline' | 'stacked' }> = ({
               ? 'KaGaPa: k=ಕ, K=ಖ, g=ಗ, c=ಚ, j=ಜ, t=ತ, d=ದ, n=ನ, p=ಪ, b=ಬ, m=ಮ, f=್ (vattu)'
               : 'Phonetic: Type English + Space/Tab (e.g. belawadi -> ಬೆಳವಾಡಿ, ramesh -> ರಮೇಶ್)'}
           </p>
-          <div className="grid grid-cols-10 gap-1">
+          <div className="grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-10 gap-1.5 lg:gap-1">
             {NUDI_QUICK_CHARS.map((item) => (
               <button
                 key={item.value}
@@ -298,7 +298,7 @@ export const Nudi6Toolbar: React.FC<{ layout?: 'inline' | 'stacked' }> = ({
                   e.preventDefault();
                   insertKannadaChar(item.value);
                 }}
-                className="py-1.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded hover:bg-teal-50 hover:border-teal-300"
+                className="min-h-10 lg:min-h-0 py-1.5 text-base lg:text-sm font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded hover:bg-teal-50 hover:border-teal-300"
               >
                 {item.label}
               </button>

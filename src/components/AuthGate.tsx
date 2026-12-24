@@ -266,15 +266,21 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </p>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setStatusLookup({ open: true, ip: '', serial: '' })}
-              className="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Check Bill Status</span>
-              <span className="sm:hidden">Bill Status</span>
-            </button>
+            {publicStatusEnabled ? (
+              <button
+                type="button"
+                onClick={() => setStatusLookup({ open: true, ip: '', serial: '' })}
+                className="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Check Bill Status</span>
+                <span className="sm:hidden">Bill Status</span>
+              </button>
+            ) : (
+              <span className="px-2.5 py-1 text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg whitespace-nowrap">
+                Status Paused
+              </span>
+            )}
             <div className="hidden md:block text-right">
               <p className="text-xs text-slate-600 leading-tight">
                 Reimbursement Bill &amp; Pharmacist Statement Portal
@@ -287,15 +293,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 flex items-center justify-center px-3 sm:px-6 py-4 sm:py-8">
+        <main className="flex-1 flex items-center justify-center px-3 sm:px-6 py-4 sm:py-6">
           <div className="w-full max-w-[460px] lg:max-w-[920px] bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_24px_60px_-28px_rgba(15,23,42,0.22)]">
             <div className="h-1.5 w-full bg-teal-700" aria-hidden="true" />
 
             <div className="lg:grid lg:grid-cols-[0.95fr_1.05fr]">
               {/* Left Identity Panel (compact on mobile, full crest on desktop) */}
-              <div className="px-4 py-4 sm:px-7 sm:py-6 lg:px-10 lg:py-10 text-center border-b lg:border-b-0 lg:border-r border-slate-100 lg:border-slate-200/80 lg:bg-gradient-to-b lg:from-teal-50/60 lg:via-white lg:to-slate-50 flex flex-col items-center justify-center">
+              <div className="px-4 py-4 sm:px-7 sm:py-5 lg:px-9 lg:py-8 text-center border-b lg:border-b-0 lg:border-r border-slate-100 lg:border-slate-200/80 lg:bg-gradient-to-b lg:from-teal-50/60 lg:via-white lg:to-slate-50 flex flex-col items-center justify-center">
                 <div className="flex items-center gap-3 lg:flex-col lg:gap-0">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 lg:w-24 lg:h-24 shrink-0 flex items-center justify-center">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 lg:w-20 lg:h-20 shrink-0 flex items-center justify-center">
                     <img
                       src={OFFICE_INFO.logoPath}
                       alt="ESIS Medical Services Karnataka Logo"
@@ -304,7 +310,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     />
                   </div>
 
-                  <div className="text-left lg:text-center lg:mt-5 space-y-0.5 lg:space-y-2">
+                  <div className="text-left lg:text-center lg:mt-4 space-y-0.5 lg:space-y-1.5">
                     <div>
                       <p className="text-[11px] lg:text-xs font-semibold text-teal-800 tracking-wide">
                         {OFFICE_INFO.government}
@@ -342,7 +348,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               </div>
 
               {/* Right Sign-In Form Panel */}
-              <div className="px-5 py-5 sm:px-8 sm:py-7 lg:px-10 lg:py-9 bg-slate-50/50 flex flex-col items-center justify-center">
+              <div className="px-4 py-4 sm:px-8 sm:py-6 lg:px-9 lg:py-6 bg-slate-50/50 flex flex-col items-center justify-center">
                 <div className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900 font-display text-center">
                   <KeyRound className="w-4 h-4 text-teal-700 shrink-0" />
                   <span>Office Staff Sign-In / ಕಚೇರಿ ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್</span>
@@ -397,7 +403,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                         placeholder="1234567 or username / ಬಳಕೆದಾರರ ಹೆಸರು"
                         maxLength={VALIDATION_LIMITS.USERNAME_MAX}
                         disabled={signingInPassword || signingIn}
-                        className="w-full h-10 pl-7 pr-3 text-sm font-mono bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
+                        className="w-full h-10 pl-7 pr-3 text-base sm:text-sm font-mono bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:font-sans placeholder:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
                       />
                     </div>
                   </div>
@@ -419,7 +425,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                         onChange={(e) => setLoginPassword(e.target.value)}
                         placeholder="Enter password / ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ"
                         disabled={signingInPassword || signingIn}
-                        className="w-full h-10 pl-3 pr-10 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
+                        className="w-full h-10 pl-3 pr-11 text-base sm:text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
                       />
                       <button
                         type="button"
@@ -429,7 +435,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                             ? 'Hide password / ಪಾಸ್‌ವರ್ಡ್ ಮರೆಮಾಡಿ'
                             : 'Show password / ಪಾಸ್‌ವರ್ಡ್ ತೋರಿಸಿ'
                         }
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/40"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-slate-800 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/40"
                       >
                         {showPassword ? (
                           <EyeOff className="w-4 h-4" />
@@ -449,7 +455,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   <button
                     type="submit"
                     disabled={signingInPassword || signingIn}
-                    className="mt-1 w-full h-11 px-5 bg-teal-800 hover:bg-teal-900 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all duration-150 disabled:opacity-60 flex items-center justify-center gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                    className="mt-0.5 w-full min-h-11 py-2 px-4 bg-teal-800 hover:bg-teal-900 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all duration-150 disabled:opacity-60 flex items-center justify-center gap-2 text-center leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
                   >
                     {signingInPassword
                       ? 'Signing in... / ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...'
@@ -457,7 +463,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   </button>
                 </form>
 
-                <div className="my-3.5 w-full flex items-center gap-3">
+                <div className="my-3 w-full flex items-center gap-3">
                   <div className="flex-1 h-px bg-slate-200" />
                   <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
                     or / ಅಥವಾ
@@ -469,36 +475,36 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={signingIn || signingInPassword}
-                  className="w-full h-10 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-300 text-xs font-semibold rounded-xl transition-all duration-150 disabled:opacity-60 inline-flex items-center justify-center gap-1.5 text-center leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                  className="w-full min-h-10 py-2 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-300 text-xs font-semibold rounded-xl transition-all duration-150 disabled:opacity-60 inline-flex items-center justify-center gap-1.5 text-center leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
                 >
                   {signingIn
                     ? 'Signing in... / ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...'
                     : 'Sign in with Google / ಗೂಗಲ್ ಮೂಲಕ ಸೈನ್ ಇನ್'}
                 </button>
 
-                <p className="mt-2 text-[11px] font-medium text-amber-800 text-center leading-snug">
+                <p className="mt-1.5 text-[11px] font-medium text-amber-800 text-center leading-snug">
                   Verified Admin email ID only · Other Google accounts are not allowed.
                   <br />
                   ಪರಿಶೀಲಿಸಿದ ಆಡಳಿತಾಧಿಕಾರಿ ಇಮೇಲ್ ಐಡಿ ಮಾತ್ರ · ಇತರ ಖಾತೆಗಳಿಗೆ ಅನುಮತಿ ಇಲ್ಲ.
                 </p>
 
-                <p className="mt-2.5 text-[11px] text-slate-500 leading-snug text-center max-w-[40ch]">
+                <p className="mt-1.5 text-[11px] text-slate-500 leading-snug text-center max-w-[40ch]">
                   Staff accounts are created by the Office Administrator only.
                 </p>
 
-                <div className="mt-4 pt-3.5 border-t border-slate-200/80 w-full text-center">
+                <div className="mt-3 pt-3 border-t border-slate-200/80 w-full text-center">
                   {publicStatusEnabled ? (
                     <>
-                      <p className="text-[11px] font-medium text-slate-600 mb-2">
+                      <p className="text-[11px] font-medium text-slate-600 mb-1.5">
                         Insured Person (IP)? Track your reimbursement bill without signing in:
                       </p>
                       <button
                         type="button"
                         onClick={() => setStatusLookup({ open: true, ip: '', serial: '' })}
-                        className="w-full h-10 px-4 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
+                        className="w-full min-h-10 py-2 px-4 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 text-center leading-snug transition-colors"
                       >
-                        <Search className="w-3.5 h-3.5 text-teal-700" />
-                        <span>Check Bill Status / ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ</span>
+                        <Search className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                        <span>Check Bill Status / ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ</span>
                       </button>
                     </>
                   ) : (

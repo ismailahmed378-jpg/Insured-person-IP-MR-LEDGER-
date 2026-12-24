@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Insured Person (IP) Medical Reimbursement Bill Status</title>
+  <meta
+    name="description"
+    content="Private and secure medical reimbursement bill status check for ESI Dispensary Belawadi, Mysuru insured persons."
+  />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --teal: #0f766e;
+      --teal-dark: #115e59;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-900: #0f172a;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --amber-text: #78350f;
+      --rose-bg: #fff1f2;
+      --rose-border: #fecdd3;
+      --rose-text: #881337;
+      --emerald-bg: #ecfdf5;
+      --emerald-border: #a7f3d0;
+      --emerald-text: #065f46;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --red-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Inter", "Noto Sans Kannada", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #f1f5f9 0%, #f8fafc 55%, #f0fdfa 100%);
+      color: var(--slate-900);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.45;
+    }
+
+    header {
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom: 1px solid var(--slate-200);
+      padding: 12px 16px;
+    }
+    .header-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .hdr-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--slate-900);
+    }
+    .hdr-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--teal-dark);
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 20px 14px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .top-bar { height: 6px; background: var(--teal); }
+    .card-body { padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; }
+
+    .hero { text-align: center; display: flex; flex-direction: column; gap: 5px; align-items: center; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--teal-soft);
+      border: 1px solid var(--teal-border);
+      color: var(--teal-dark);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    h1 {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--slate-900);
+      line-height: 1.3;
+    }
+    .hero-kn {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--teal-dark);
+      line-height: 1.35;
+    }
+    .hero-desc {
+      font-size: 12px;
+      color: var(--slate-500);
+      max-width: 440px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 580px) {
+      .form-grid { grid-template-columns: 1fr 1fr 0.72fr; align-items: end; }
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--slate-700);
+      margin-bottom: 4px;
+    }
+    label span { color: var(--slate-500); font-weight: 500; }
+    input {
+      width: 100%;
+      height: 44px;
+      padding: 0 12px;
+      font-size: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--slate-900);
+      background: #fff;
+      border: 1px solid var(--slate-300);
+      border-radius: 12px;
+      outline: none;
+    }
+    @media (min-width: 580px) {
+      input { font-size: 14px; }
+    }
+    input:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
+    }
+    input.mob4 {
+      border-color: #14b8a6;
+      text-align: center;
+      letter-spacing: 0.25em;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 44px;
+      border: none;
+      border-radius: 12px;
+      background: var(--teal);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s ease;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--teal-dark); }
+    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .note {
+      font-size: 11.5px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid;
+      line-height: 1.45;
+    }
+    .note-teal { background: var(--teal-soft); border-color: var(--teal-border); color: var(--teal-dark); }
+    .note-amber { background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber-text); }
+    .note-red { background: var(--red-bg); border-color: var(--red-border); color: var(--red-text); }
+    .note-rose { background: var(--rose-bg); border-color: var(--rose-border); color: var(--rose-text); }
+    .note-emerald { background: var(--emerald-bg); border-color: var(--emerald-border); color: var(--emerald-text); }
+
+    .paused-box {
+      padding: 20px 16px;
+      text-align: center;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      border-radius: 12px;
+      color: var(--amber-text);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .paused-title { font-size: 15px; font-weight: 700; }
+    .paused-kn { font-size: 13px; font-weight: 600; }
+    .paused-body { font-size: 12px; }
+
+    .loading-row {
+      padding: 22px 0;
+      text-align: center;
+      font-size: 12px;
+      color: var(--slate-500);
+    }
+
+    .summary-head {
+      padding: 12px 16px;
+      background: var(--teal-soft);
+      border-bottom: 1px solid var(--slate-200);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .summary-title { font-size: 14px; font-weight: 700; }
+    .summary-sub { font-size: 11px; color: var(--teal-dark); font-weight: 500; }
+    .summary-totals { display: flex; gap: 14px; font-size: 12px; text-align: right; }
+    .summary-totals small { display: block; font-size: 10px; color: var(--slate-500); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .badge-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      border: 1px solid;
+      white-space: nowrap;
+    }
+    .st-received { background: #f0f9ff; color: #075985; border-color: #bae6fd; }
+    .st-under_review { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+    .st-objected { background: #fff1f2; color: #9f1239; border-color: #fecdd3; }
+    .st-dc_bill_ready { background: #f0fdfa; color: #115e59; border-color: #99f6e4; }
+    .st-payment_sent { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    .st-settled { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .st-rejected { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+
+    .bill-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 560px) { .bill-grid { grid-template-columns: 1fr 1fr; } }
+    .bill-btn {
+      width: 100%;
+      text-align: left;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--slate-200);
+      background: #fff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bill-btn:hover { background: var(--slate-50); }
+    .bill-btn.active {
+      border-color: var(--teal);
+      background: rgba(240, 253, 250, 0.55);
+      box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.14);
+    }
+    .bill-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .bill-serial { font-size: 12px; font-weight: 700; color: var(--slate-900); }
+    .bill-meta { font-size: 10.5px; color: var(--slate-500); }
+    .bill-amts {
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid var(--slate-100);
+      padding-top: 6px;
+      font-size: 11px;
+      color: var(--slate-600);
+    }
+
+    .detail-head {
+      padding: 14px 18px;
+      background: var(--slate-50);
+      border-bottom: 1px solid var(--slate-200);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .detail-serial { font-size: 16px; font-weight: 700; color: var(--slate-900); }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (min-width: 560px) { .info-grid { grid-template-columns: repeat(4, 1fr); } }
+    .info-box {
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+    }
+    .info-label { font-size: 10px; font-weight: 600; color: var(--slate-500); }
+    .info-val { font-size: 12px; font-weight: 700; color: var(--slate-900); margin-top: 2px; word-break: break-word; }
+
+    .amt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .amt-box { padding: 12px; border-radius: 12px; background: var(--slate-50); border: 1px solid var(--slate-200); }
+    .amt-box.ok { background: var(--emerald-bg); border-color: var(--emerald-border); }
+    .amt-label { font-size: 11px; color: var(--slate-500); }
+    .amt-val { font-size: 18px; font-weight: 700; margin-top: 3px; }
+    .amt-val.ok { color: var(--emerald-text); }
+    .amt-val.pending { color: #94a3b8; }
+
+    .timeline-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--slate-700);
+      margin-bottom: 10px;
+    }
+    .timeline { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .tl-item { display: flex; gap: 10px; align-items: flex-start; }
+    .tl-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--slate-200);
+      color: var(--slate-500);
+    }
+    .tl-dot.done { background: #059669; color: #fff; }
+    .tl-dot.current { background: var(--teal); color: #fff; box-shadow: 0 0 0 4px #ccfbf1; }
+    .tl-dot.obj { background: #e11d48; color: #fff; box-shadow: 0 0 0 4px #ffe4e6; }
+    .tl-dot.rej { background: #dc2626; color: #fff; box-shadow: 0 0 0 4px #fee2e2; }
+    .tl-name { font-size: 12px; font-weight: 700; color: var(--slate-900); }
+    .tl-name.muted { color: #94a3b8; }
+    .tl-name.obj { color: #9f1239; }
+    .tl-desc { font-size: 11px; color: var(--slate-500); }
+    .tl-desc-kn { font-size: 10.5px; color: #94a3b8; }
+
+    .card-foot {
+      padding-top: 10px;
+      border-top: 1px solid var(--slate-100);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10.5px;
+      color: var(--slate-500);
+    }
+
+    footer {
+      border-top: 1px solid var(--slate-200);
+      background: rgba(255, 255, 255, 0.78);
+      padding: 10px 16px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--slate-500);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <img
+        src="./esis-logo.png"
+        alt="ESIS Logo"
+        class="logo"
+        onerror="this.style.display='none'"
+      />
+      <div>
+        <div class="hdr-title">ESI DISPENSARY BELAWADI, MYSURU.</div>
+        <div class="hdr-sub">ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು</div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="top-bar"></div>
+      <div class="card-body">
+        <div class="hero">
+          <div class="pill">🔒 Private &amp; Secure Status Check</div>
+          <h1>Insured Person (IP) Medical Reimbursement Bill Status</h1>
+          <div class="hero-kn">ವಿಮಾದಾರರ (IP) ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ</div>
+          <p class="hero-desc" id="hero-desc">
+            Enter your <strong>IP Number</strong>, <strong>Receipt / Serial No.</strong>,
+            and the <strong>last 4 digits of your registered mobile number</strong>.
+          </p>
+        </div>
+
+        <div id="checking-service" class="loading-row">
+          Checking service availability...
+        </div>
+
+        <div id="paused-banner" class="paused-box hidden">
+          <div class="paused-title">Bill Status Check Is Temporarily Paused</div>
+          <div class="paused-kn">ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲನೆ ಸೇವೆಯನ್ನು ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಲ್ಲಿಸಲಾಗಿದೆ</div>
+          <div class="paused-body">
+            Online bill status lookup has been temporarily turned off by the
+            dispensary office. Please enquire at the
+            <strong>ESI DISPENSARY BELAWADI, MYSURU.</strong> counter with your
+            IP Number and Ack Slip.
+          </div>
+          <div class="paused-body">
+            ದಯವಿಟ್ಟು ನಿಮ್ಮ IP ಸಂಖ್ಯೆ ಮತ್ತು Ack Slip ನೊಂದಿಗೆ ಚಿಕಿತ್ಸಾಲಯದ ಕೌಂಟರ್‌ನಲ್ಲಿ ವಿಚಾರಿಸಿ.
+          </div>
+        </div>
+
+        <form id="lookup-form" class="hidden" autocomplete="off">
+          <div class="form-grid">
+            <div>
+              <label for="ip-input">IP Number / <span>ವಿಮಾ ಸಂಖ್ಯೆ</span></label>
+              <input id="ip-input" type="text" required maxlength="40" placeholder="e.g. 4901234567" />
+            </div>
+            <div>
+              <label for="sn-input">Receipt / Serial No. / <span>ಸ್ವೀಕೃತಿ ಸಂ.</span></label>
+              <input id="sn-input" type="text" required maxlength="240" placeholder="e.g. 12/2026-2027" />
+            </div>
+            <div>
+              <label for="mob-input">Last 4 Mobile / <span>ಕೊನೆಯ 4</span></label>
+              <input
+                id="mob-input"
+                class="mob4"
+                type="password"
+                inputmode="numeric"
+                pattern="[0-9]{4}"
+                maxlength="4"
+                required
+                placeholder="••••"
+              />
+            </div>
+          </div>
+
+          <div id="qr-hint" class="note note-teal hidden" style="margin-top: 12px;">
+            For your privacy, enter the <strong>last 4 digits</strong> of your
+            registered mobile number above and tap <strong>Check Status</strong>.
+            <br />
+            ಗೌಪ್ಯತೆಗಾಗಿ, ನಿಮ್ಮ ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಿ
+            <strong>ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ</strong> ಒತ್ತಿ.
+          </div>
+
+          <button id="submit-btn" type="submit" class="btn-primary" style="margin-top: 12px;">
+            Check Status / ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ
+          </button>
+        </form>
+
+        <div id="error-box" class="note note-red hidden"></div>
+        <div id="not-found-box" class="note note-amber hidden">
+          <strong>No matching bill found / ಯಾವುದೇ ಹೊಂದಾಣಿಕೆಯ ಬಿಲ್ ಕಂಡುಬಂದಿಲ್ಲ</strong>
+          <div style="margin-top: 4px;">
+            Please double-check your <strong>IP Number</strong>,
+            <strong>Receipt / Serial Number</strong>, and the
+            <strong>last 4 digits of your registered mobile number</strong>. If
+            submitted earlier and still missing, please ask the dispensary
+            counter to click <strong>Sync IP Status</strong>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="summary-section" class="card hidden"></section>
+    <section id="detail-section" class="card hidden"></section>
+  </main>
+
+  <footer>
+    ESI DISPENSARY BELAWADI, MYSURU. · ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು ·
+    HUNSUR MAIN ROAD, SRS HOOTAGALLI, MYSURU-570018.
+  </footer>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+    import {
+      doc,
+      getDoc,
+      getFirestore,
+    } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+
+    // Public client Firebase config (protected by Firestore Security Rules — read-only exact 3-factor hash lookup)
+    const FIREBASE_CONFIG = {
+      projectId: 'automated-phosphene-lc43l',
+      appId: '1:172093634347:web:7a101e8487183d40fcf76e',
+      apiKey: 'AIzaSyBnzpRKT5UxrnpqAlw6BLMuiHa2GbGCTWs',
+      authDomain: 'automated-phosphene-lc43l.firebaseapp.com',
+      storageBucket: 'automated-phosphene-lc43l.firebasestorage.app',
+      messagingSenderId: '172093634347',
+    };
+    const DATABASE_ID = 'ai-studio-de6e6e81-4a0e-439d-8db1-71f7de66f043';
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const db = getFirestore(app, DATABASE_ID);
+
+    const STAGE_META = {
+      received: { en: 'Bill Received', kn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಲಾಗಿದೆ', stepIndex: 0 },
+      under_review: { en: 'Under Verification', kn: 'ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ', stepIndex: 1 },
+      objected: { en: 'Objection / Document Needed', kn: 'ಆಕ್ಷೇಪಣೆ / ದಾಖಲೆ ಅಗತ್ಯವಿದೆ', stepIndex: 2 },
+      dc_bill_ready: { en: 'DC Bill Prepared', kn: 'ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ', stepIndex: 3 },
+      payment_sent: { en: 'Sent to Payment Section', kn: 'ಪಾವತಿ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ', stepIndex: 4 },
+      settled: { en: 'Paid / Settled', kn: 'ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ', stepIndex: 5 },
+      rejected: { en: 'Not Approved / Rejected', kn: 'ಅನುಮೋದನೆಯಾಗಿಲ್ಲ / ತಿರಸ್ಕೃತ', stepIndex: 2 },
+    };
+
+    const TIMELINE_STEPS = [
+      {
+        key: 'received',
+        en: 'Bill Received at Dispensary',
+        kn: 'ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಬಿಲ್ ಸ್ವೀಕಾರ',
+        descEn: 'Your bill has been recorded and an acknowledgement receipt issued.',
+        descKn: 'ನಿಮ್ಮ ಬಿಲ್ ದಾಖಲಾಗಿದ್ದು ಸ್ವೀಕೃತಿ ರಸೀದಿ ನೀಡಲಾಗಿದೆ.',
+      },
+      {
+        key: 'under_review',
+        en: 'Under Verification',
+        kn: 'ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ',
+        descEn: 'Office verifier is checking prescriptions, bills, and supporting papers.',
+        descKn: 'ಸಿಬ್ಬಂದಿ ವೈದ್ಯರ ಚೀಟಿ, ಬಿಲ್ ಮತ್ತು ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದ್ದಾರೆ.',
+      },
+      {
+        key: 'objection_check',
+        en: 'Scrutiny / Objection Check',
+        kn: 'ಆಕ್ಷೇಪಣೆ ಪರಿಶೀಲನೆ',
+        descEn: 'If any document is missing, the objection reason appears here.',
+        descKn: 'ಯಾವುದೇ ದಾಖಲೆ ಕೊರತೆಯಿದ್ದರೆ ಆಕ್ಷೇಪಣೆ ಕಾರಣ ಇಲ್ಲಿ ತೋರಿಸಲಾಗುತ್ತದೆ.',
+      },
+      {
+        key: 'dc_bill_ready',
+        en: 'DC Bill Prepared & Sanctioned',
+        kn: 'ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧ ಮತ್ತು ಮಂಜೂರು',
+        descEn: 'Pharmacist / Officer prepares the sanction DC Bill.',
+        descKn: 'ಫಾರ್ಮಸಿಸ್ಟ್ / ಅಧಿಕಾರಿಗಳು ಮಂಜೂರಾತಿ ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧಪಡಿಸಿದ್ದಾರೆ.',
+      },
+      {
+        key: 'payment_sent',
+        en: 'Sent to Payment Section',
+        kn: 'ಪಾವತಿ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ',
+        descEn: 'Approved bill has been forwarded for bank payment release.',
+        descKn: 'ಮಂಜೂರಾದ ಬಿಲ್ ಬ್ಯಾಂಕ್ ಪಾವತಿಗಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ.',
+      },
+      {
+        key: 'settled',
+        en: 'Payment Completed',
+        kn: 'ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ',
+        descEn: 'Reimbursement amount has been processed to your bank account.',
+        descKn: 'ಮರುಪಾವತಿ ಮೊತ್ತವು ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ಜಮೆಯಾಗುವ ಪ್ರಕ್ರಿಯೆ ಪೂರ್ಣಗೊಂಡಿದೆ.',
+      },
+    ];
+
+    const MAX_QR_SERIALS = 20;
+
+    function normalizeToken(raw) {
+      return String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    }
+
+    function extractMobileLast4(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      return digits.length < 4 ? '' : digits.slice(-4);
+    }
+
+    function decodeSerialsFromQr(raw) {
+      const trimmed = String(raw || '').trim();
+      if (!trimmed) return [];
+      let candidates = [];
+      const colonIdx = trimmed.indexOf(':');
+      if (colonIdx > 0 && !trimmed.includes('/')) {
+        const suffix = trimmed.slice(0, colonIdx).trim();
+        const listPart = trimmed.slice(colonIdx + 1);
+        if (suffix && /^[0-9]{4}-[0-9]{2,4}$/.test(suffix)) {
+          candidates = listPart
+            .split(',')
+            .map((n) => n.trim())
+            .filter(Boolean)
+            .map((n) => `${n}/${suffix}`);
+        } else {
+          candidates = trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+        }
+      } else {
+        candidates = trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+      }
+      const unique = [];
+      const seen = new Set();
+      for (const c of candidates) {
+        const tok = normalizeToken(c);
+        if (!tok || seen.has(tok)) continue;
+        seen.add(tok);
+        unique.push(c);
+        if (unique.length >= MAX_QR_SERIALS) break;
+      }
+      return unique;
+    }
+
+    async function sha256Hex32(combined) {
+      if (window.crypto?.subtle) {
+        const bytes = new TextEncoder().encode(combined);
+        const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(digest))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('')
+          .slice(0, 32);
+      }
+      let h1 = 0xdeadbeef ^ combined.length;
+      let h2 = 0x41c6ce57 ^ combined.length;
+      for (let i = 0; i < combined.length; i++) {
+        const ch = combined.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      const a = (h1 >>> 0).toString(16).padStart(8, '0');
+      const b = (h2 >>> 0).toString(16).padStart(8, '0');
+      return `${a}${b}${a}${b}`.slice(0, 32);
+    }
+
+    async function computeLookupId(ip, serial, mob4) {
+      return sha256Hex32(
+        `esis-bill-status::${normalizeToken(ip)}::${normalizeToken(serial)}::${extractMobileLast4(mob4)}`
+      );
+    }
+
+    function formatRs(val) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return '0';
+      return n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    function safeNum(val) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < 0) return 0;
+      return Math.min(100000000, Math.round(n * 100) / 100);
+    }
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    const checkingEl = document.getElementById('checking-service');
+    const pausedEl = document.getElementById('paused-banner');
+    const formEl = document.getElementById('lookup-form');
+    const heroDescEl = document.getElementById('hero-desc');
+    const ipInput = document.getElementById('ip-input');
+    const snInput = document.getElementById('sn-input');
+    const mobInput = document.getElementById('mob-input');
+    const qrHintEl = document.getElementById('qr-hint');
+    const submitBtn = document.getElementById('submit-btn');
+    const errorBox = document.getElementById('error-box');
+    const notFoundBox = document.getElementById('not-found-box');
+    const summarySection = document.getElementById('summary-section');
+    const detailSection = document.getElementById('detail-section');
+
+    let currentResults = [];
+    let currentMissing = [];
+    let activeIndex = 0;
+
+    async function fetchServiceEnabled() {
+      const snap = await getDoc(doc(db, 'appSettings', 'publicStatus'));
+      if (!snap.exists()) return true;
+      return snap.data()?.enabled !== false;
+    }
+
+    function showPaused() {
+      checkingEl.classList.add('hidden');
+      formEl.classList.add('hidden');
+      heroDescEl.classList.add('hidden');
+      summarySection.classList.add('hidden');
+      detailSection.classList.add('hidden');
+      errorBox.classList.add('hidden');
+      notFoundBox.classList.add('hidden');
+      pausedEl.classList.remove('hidden');
+    }
+
+    function renderResults() {
+      summarySection.replaceChildren();
+      detailSection.replaceChildren();
+
+      if (currentResults.length === 0) {
+        summarySection.classList.add('hidden');
+        detailSection.classList.add('hidden');
+        return;
+      }
+
+      const isMulti =
+        currentResults.length > 1 ||
+        (currentResults.length === 1 && currentMissing.length > 0);
+
+      if (isMulti) {
+        summarySection.classList.remove('hidden');
+        const totalClaimed = currentResults.reduce((s, r) => s + r.claimedAmount, 0);
+        const totalSanctioned = currentResults.reduce((s, r) => s + r.sanctionedAmount, 0);
+
+        const head = el('div', 'summary-head');
+        const left = el('div');
+        left.appendChild(
+          el('div', 'summary-title', `Combined Slip — ${currentResults.length} Bill${currentResults.length === 1 ? '' : 's'} Found`)
+        );
+        left.appendChild(
+          el('div', 'summary-sub', `ಒಂದೇ ಸ್ವೀಕೃತಿಯ ${currentResults.length} ಬಿಲ್‌ಗಳ ಸ್ಥಿತಿ · Tap any bill below`)
+        );
+        const totals = el('div', 'summary-totals');
+        const tc = el('div');
+        tc.appendChild(el('small', '', 'Total Claimed'));
+        tc.appendChild(el('strong', 'mono', `₹${formatRs(totalClaimed)}`));
+        const ts = el('div');
+        ts.appendChild(el('small', '', 'Total Sanctioned'));
+        ts.appendChild(
+          el('strong', 'mono', totalSanctioned > 0 ? `₹${formatRs(totalSanctioned)}` : 'Pending')
+        );
+        totals.append(tc, ts);
+        head.append(left, totals);
+        summarySection.appendChild(head);
+
+        const body = el('div', 'card-body');
+        const counts = {};
+        for (const r of currentResults) counts[r.stage] = (counts[r.stage] || 0) + 1;
+        const badgeRow = el('div', 'badge-row');
+        for (const [stKey, cnt] of Object.entries(counts)) {
+          const meta = STAGE_META[stKey] || STAGE_META.received;
+          badgeRow.appendChild(el('span', `badge st-${stKey}`, `${cnt} ${meta.en}`));
+        }
+        body.appendChild(badgeRow);
+
+        const grid = el('div', 'bill-grid');
+        currentResults.forEach((b, idx) => {
+          const meta = STAGE_META[b.stage] || STAGE_META.received;
+          const btn = el('button', `bill-btn${idx === activeIndex ? ' active' : ''}`);
+          btn.type = 'button';
+          btn.addEventListener('click', () => {
+            activeIndex = idx;
+            renderResults();
+          });
+
+          const top = el('div', 'bill-top');
+          const tLeft = el('div');
+          tLeft.appendChild(el('div', 'bill-serial mono', b.serialNumber));
+          tLeft.appendChild(el('div', 'bill-meta', `${b.billType} · ${b.patientRelation} · ${b.receivedDate}`));
+          top.appendChild(tLeft);
+          top.appendChild(el('span', `badge st-${b.stage}`, meta.en));
+          btn.appendChild(top);
+
+          const amts = el('div', 'bill-amts');
+          amts.appendChild(el('span', '', `Claim: ₹${formatRs(b.claimedAmount)}`));
+          amts.appendChild(
+            el('span', '', `Sanctioned: ${b.sanctionedAmount > 0 ? `₹${formatRs(b.sanctionedAmount)}` : 'Pending'}`)
+          );
+          btn.appendChild(amts);
+
+          if (b.stage === 'objected' && b.objectionReason) {
+            btn.appendChild(el('div', 'note note-rose', `Objection: ${b.objectionReason}`));
+          }
+          grid.appendChild(btn);
+        });
+        body.appendChild(grid);
+
+        if (currentMissing.length > 0) {
+          body.appendChild(
+            el(
+              'div',
+              'note note-amber',
+              `Not yet synced / not found: ${currentMissing.join(', ')}. Please ask the dispensary counter to sync if submitted recently.`
+            )
+          );
+        }
+        summarySection.appendChild(body);
+      } else {
+        summarySection.classList.add('hidden');
+      }
+
+      const r = currentResults[activeIndex] || currentResults[0];
+      const stageInfo = STAGE_META[r.stage] || STAGE_META.received;
+      detailSection.classList.remove('hidden');
+
+      const dHead = el('div', 'detail-head');
+      const dLeft = el('div');
+      dLeft.appendChild(el('div', 'info-label', 'Receipt No. / ಸ್ವೀಕೃತಿ ಸಂ.'));
+      dLeft.appendChild(el('div', 'detail-serial mono', r.serialNumber));
+      dHead.appendChild(dLeft);
+      dHead.appendChild(el('span', `badge st-${r.stage}`, `${stageInfo.en} · ${stageInfo.kn}`));
+      detailSection.appendChild(dHead);
+
+      const dBody = el('div', 'card-body');
+      const infoGrid = el('div', 'info-grid');
+      const cells = [
+        ['IP Name / ಹೆಸರು', r.insuredInitials || '—', true],
+        ['Received / ದಿನಾಂಕ', r.receivedDate || '—', true],
+        ['Bill Type / ಬಿಲ್ ವಿಧ', r.billType || '—', false],
+        ['Relation / ಸಂಬಂಧ', r.patientRelation || '—', false],
+      ];
+      for (const [lbl, val, mono] of cells) {
+        const box = el('div', 'info-box');
+        box.appendChild(el('div', 'info-label', lbl));
+        box.appendChild(el('div', `info-val${mono ? ' mono' : ''}`, val));
+        infoGrid.appendChild(box);
+      }
+      dBody.appendChild(infoGrid);
+
+      const amtGrid = el('div', 'amt-grid');
+      const claimBox = el('div', 'amt-box');
+      claimBox.appendChild(el('div', 'amt-label', 'Claimed Amount / ಕ್ಲೈಮ್ ಮೊತ್ತ'));
+      claimBox.appendChild(el('div', 'amt-val mono', `₹${formatRs(r.claimedAmount)}`));
+      const sancBox = el('div', `amt-box${r.sanctionedAmount > 0 ? ' ok' : ''}`);
+      sancBox.appendChild(el('div', 'amt-label', 'Sanctioned Amount / ಮಂಜೂರು ಮೊತ್ತ'));
+      sancBox.appendChild(
+        el(
+          'div',
+          `amt-val mono${r.sanctionedAmount > 0 ? ' ok' : ' pending'}`,
+          r.sanctionedAmount > 0 ? `₹${formatRs(r.sanctionedAmount)}` : 'Pending / ಬಾಕಿ'
+        )
+      );
+      amtGrid.append(claimBox, sancBox);
+      dBody.appendChild(amtGrid);
+
+      if (r.stage === 'objected') {
+        const obj = el('div', 'note note-rose');
+        obj.appendChild(el('strong', '', 'Action Required — Objection Raised / ಆಕ್ಷೇಪಣೆ ಕಾರಣ'));
+        obj.appendChild(
+          el(
+            'div',
+            '',
+            r.objectionReason || 'Please visit the dispensary office to check the required document.'
+          )
+        );
+        obj.appendChild(
+          el(
+            'div',
+            '',
+            'ದಯವಿಟ್ಟು ಕೊರತೆಯಿರುವ/ಸರಿಪಡಿಸಿದ ದಾಖಲೆಯನ್ನು ಚಿಕಿತ್ಸಾಲಯಕ್ಕೆ ತೆಗೆದುಕೊಂಡು ಬನ್ನಿ.'
+          )
+        );
+        dBody.appendChild(obj);
+      }
+
+      if (r.stage === 'settled') {
+        const pay = el('div', 'note note-emerald');
+        pay.appendChild(el('strong', '', 'Payment Processed / ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ'));
+        const extra = [];
+        if (r.paymentDate) extra.push(`Date / ದಿನಾಂಕ: ${r.paymentDate}`);
+        if (r.bankLast4) extra.push(`A/C ••••${r.bankLast4}`);
+        if (extra.length) pay.appendChild(el('div', 'mono', extra.join('  ·  ')));
+        dBody.appendChild(pay);
+      }
+
+      if (r.stage === 'rejected') {
+        const rej = el('div', 'note note-red');
+        rej.appendChild(el('strong', '', 'Bill Not Approved / ಬಿಲ್ ಅನುಮೋದನೆಯಾಗಿಲ್ಲ'));
+        rej.appendChild(
+          el('div', '', `Please visit ESI DISPENSARY BELAWADI, MYSURU. with Receipt No. ${r.serialNumber} for details.`)
+        );
+        dBody.appendChild(rej);
+      }
+
+      const tlWrap = el('div');
+      tlWrap.appendChild(el('div', 'timeline-title', 'Bill Progress Timeline / ಬಿಲ್ ಪ್ರಗತಿ ವಿವರ'));
+      const list = el('ol', 'timeline');
+      TIMELINE_STEPS.forEach((step, idx) => {
+        const isObj = step.key === 'objection_check' && r.stage === 'objected';
+        const isRej = step.key === 'objection_check' && r.stage === 'rejected';
+        const isCurr = idx === stageInfo.stepIndex;
+        const isDone = idx < stageInfo.stepIndex || (r.stage === 'settled' && idx === 5);
+
+        const li = el('li', 'tl-item');
+        const dotCls = isObj ? 'obj' : isRej ? 'rej' : isCurr ? 'current' : isDone ? 'done' : '';
+        li.appendChild(el('div', `tl-dot ${dotCls}`, isDone ? '✓' : isObj ? '!' : isRej ? '✕' : String(idx + 1)));
+
+        const textCol = el('div');
+        const nameCls = isObj ? 'obj' : isRej ? 'obj' : isCurr || isDone ? '' : 'muted';
+        textCol.appendChild(el('div', `tl-name ${nameCls}`, `${step.en} · ${step.kn}`));
+        textCol.appendChild(el('div', 'tl-desc', step.descEn));
+        textCol.appendChild(el('div', 'tl-desc-kn', step.descKn));
+        li.appendChild(textCol);
+        list.appendChild(li);
+      });
+      tlWrap.appendChild(list);
+      dBody.appendChild(tlWrap);
+
+      const foot = el('div', 'card-foot');
+      foot.appendChild(
+        el(
+          'span',
+          '',
+          r.dcBillNumber
+            ? `DC Bill: ${r.dcBillNumber}`
+            : 'Only non-sensitive summary details are displayed for your privacy.'
+        )
+      );
+      if (r.updatedAtIso) {
+        foot.appendChild(el('span', 'mono', `Updated: ${r.updatedAtIso.slice(0, 10)}`));
+      }
+      dBody.appendChild(foot);
+      detailSection.appendChild(dBody);
+    }
+
+    mobInput.addEventListener('input', () => {
+      mobInput.value = mobInput.value.replace(/\D/g, '').slice(0, 4);
+    });
+
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorBox.classList.add('hidden');
+      notFoundBox.classList.add('hidden');
+      currentResults = [];
+      currentMissing = [];
+      activeIndex = 0;
+      renderResults();
+
+      const ipVal = ipInput.value.trim();
+      const serials = decodeSerialsFromQr(snInput.value);
+      const mob4 = extractMobileLast4(mobInput.value);
+
+      if (normalizeToken(ipVal).length < 3 || serials.length === 0) {
+        errorBox.textContent =
+          'Please enter both your IP Number and Receipt / Serial Number. / ದಯವಿಟ್ಟು ನಿಮ್ಮ ವಿಮಾ ಸಂಖ್ಯೆ ಮತ್ತು ಸ್ವೀಕೃತಿ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+      if (mob4.length !== 4) {
+        errorBox.textContent =
+          'Please enter the last 4 digits of your registered mobile number. / ದಯವಿಟ್ಟು ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಿ.';
+        errorBox.classList.remove('hidden');
+        mobInput.focus();
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Checking status... / ಪರಿಶೀಲಿಸುತ್ತಿದೆ...';
+      try {
+        const lookups = await Promise.all(
+          serials.map(async (sn) => {
+            const id = await computeLookupId(ipVal, sn, mob4);
+            const snap = await getDoc(doc(db, 'publicBillStatus', id));
+            if (!snap.exists()) return { sn, rec: null };
+            const d = snap.data();
+            return {
+              sn,
+              rec: {
+                lookupId: String(d.lookupId || id),
+                serialNumber: String(d.serialNumber || sn),
+                receivedDate: String(d.receivedDate || ''),
+                insuredInitials: String(d.insuredInitials || ''),
+                billType: String(d.billType || 'Medicine'),
+                patientRelation: String(d.patientRelation || 'Self'),
+                stage: String(d.stage || 'received'),
+                claimedAmount: safeNum(d.claimedAmount),
+                sanctionedAmount: safeNum(d.sanctionedAmount),
+                objectionReason: String(d.objectionReason || ''),
+                dcBillNumber: String(d.dcBillNumber || ''),
+                paymentDate: String(d.paymentDate || ''),
+                bankLast4: String(d.bankLast4 || ''),
+                updatedAtIso: String(d.updatedAtIso || ''),
+              },
+            };
+          })
+        );
+
+        for (const item of lookups) {
+          if (item.rec) currentResults.push(item.rec);
+          else currentMissing.push(item.sn);
+        }
+
+        if (currentResults.length === 0) {
+          notFoundBox.classList.remove('hidden');
+        } else {
+          qrHintEl.classList.add('hidden');
+          const objIdx = currentResults.findIndex((x) => x.stage === 'objected');
+          activeIndex = objIdx >= 0 ? objIdx : 0;
+          renderResults();
+        }
+      } catch (err) {
+        const msg = String(err?.message || '').toLowerCase();
+        if (msg.includes('permission') || msg.includes('insufficient')) {
+          const enabled = await fetchServiceEnabled().catch(() => true);
+          if (!enabled) {
+            showPaused();
+            return;
+          }
+          errorBox.textContent =
+            'Public bill status lookup is temporarily unavailable. Please check with the dispensary office.';
+        } else {
+          errorBox.textContent =
+            'Unable to connect right now. Please check your internet connection and try again.';
+        }
+        errorBox.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Check Status / ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ';
+      }
+    });
+
+    // Startup: check Admin ON/OFF switch, then pre-fill QR params (never auto-submit before Last 4 Mobile)
+    (async () => {
+      let enabled = true;
+      try {
+        enabled = await fetchServiceEnabled();
+      } catch {
+        enabled = true;
+      }
+      if (!enabled) {
+        showPaused();
+        return;
+      }
+      checkingEl.classList.add('hidden');
+      formEl.classList.remove('hidden');
+
+      const sp = new URLSearchParams(window.location.search);
+      const qIp = (sp.get('ip') || sp.get('i') || '').trim();
+      const qSn = (sp.get('sn') || sp.get('n') || '').trim();
+      if (qIp) ipInput.value = qIp;
+      if (qSn) snInput.value = decodeSerialsFromQr(qSn).join(', ') || qSn;
+      if (qIp && qSn) {
+        qrHintEl.classList.remove('hidden');
+        setTimeout(() => mobInput.focus(), 80);
+      }
+    })();
+  </script>
+</body>
+</html>

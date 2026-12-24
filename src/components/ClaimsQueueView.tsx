@@ -504,9 +504,9 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         </div>
       </div>
 
-      {/* Role-based Quick Actions Bar (visible on both mobile & desktop) */}
+      {/* Role-based Quick Actions Bar (scrollable strip on phones, clean wrapped grid on tablet/desktop) */}
       {quickActions.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+        <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-0.5">
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (

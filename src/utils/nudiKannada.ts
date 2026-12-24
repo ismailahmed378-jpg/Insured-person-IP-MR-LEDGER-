@@ -396,7 +396,7 @@ export const UI_LABELS = {
     navCaseWork: 'VERIFIER',
     navPayment: 'PAYMENT SECTION',
     navIntake: 'BILL RECEIVE',
-    navBank: 'INSURED PERSON (IP) BANK DETAILS',
+    navBank: 'IP BANK DETAILS',
     navReports: 'MIS REPORT',
     navTeam: 'USERNAMES & ROLES',
     navTraining: 'TRAINING GUIDE',

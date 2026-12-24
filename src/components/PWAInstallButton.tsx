@@ -36,8 +36,8 @@ export const PWAInstallButton: React.FC = () => {
         </button>
 
         {showIOSGuide && (
-          <div className="no-print fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/50 p-4">
-            <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl border border-slate-200 space-y-3">
+          <div className="no-print fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/50 p-4 overflow-y-auto">
+            <div className="w-full max-w-sm max-h-[90vh] overflow-y-auto my-auto rounded-xl bg-white p-6 shadow-xl border border-slate-200 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-slate-900">
                   Install on iPhone / iPad

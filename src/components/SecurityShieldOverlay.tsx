@@ -51,9 +51,9 @@ export const SecurityShieldOverlay: React.FC<SecurityShieldOverlayProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Session Locked — Enter MPIN"
-        className="fixed inset-0 z-[100] bg-slate-900/95 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 z-[100] bg-slate-900/95 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
       >
-        <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-2xl text-center space-y-5">
+        <div className="w-full max-w-sm my-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-2xl text-center space-y-5">
           <div className="flex flex-col items-center gap-2.5">
             <img
               src={OFFICE_INFO.logoPath}

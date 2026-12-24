@@ -343,7 +343,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
             ) : (
             <>
             <form onSubmit={handleSubmit} className="space-y-3.5 pt-1">
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_0.75fr] gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_0.75fr] gap-3 items-end">
                 <div>
                   <label
                     htmlFor="public-status-ip"
@@ -359,7 +359,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                     onChange={(e) => setIpNumber(e.target.value)}
                     placeholder="e.g. 4901234567"
                     maxLength={40}
-                    className="w-full h-11 px-3 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className="w-full h-11 px-3 text-base sm:text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   />
                 </div>
                 <div>
@@ -378,7 +378,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                     onChange={(e) => setSerialNumber(e.target.value)}
                     placeholder="e.g. 12/2026-2027"
                     maxLength={240}
-                    className="w-full h-11 px-3 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className="w-full h-11 px-3 text-base sm:text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   />
                 </div>
                 <div>
@@ -403,7 +403,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                     }
                     placeholder="••••"
                     maxLength={4}
-                    className="w-full h-11 px-3 text-sm font-mono tracking-[0.25em] text-center bg-white border border-teal-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/25 focus:border-teal-700"
+                    className="w-full h-11 px-3 text-base sm:text-sm font-mono tracking-[0.25em] text-center bg-white border border-teal-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/25 focus:border-teal-700"
                   />
                 </div>
               </div>

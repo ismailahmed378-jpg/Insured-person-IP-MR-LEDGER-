@@ -1888,8 +1888,8 @@ export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full overflow-hidden shadow-xl">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full max-h-[92vh] overflow-y-auto my-auto shadow-xl">
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
@@ -1948,6 +1948,44 @@ export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
                 URL above, and click <strong>Save QR Link</strong>.
               </div>
             )}
+          </div>
+
+          <div className="p-3 bg-teal-50/70 border border-teal-200 rounded-lg text-[11px] text-teal-950 space-y-2">
+            <p className="font-bold">
+              Standalone Public-Only Status Site (Zero Staff Code)
+            </p>
+            <p className="text-teal-900 leading-relaxed">
+              Download these 2 files and upload them to free hosting (Firebase
+              Hosting, Netlify Drop, or Cloudflare Pages). Paste that new{' '}
+              <span className="font-mono">https://...</span> URL above and click{' '}
+              <strong>Save for All Computers</strong>.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href="/status-portal/index.html"
+                download="index.html"
+                className="px-2.5 py-1.5 rounded-md bg-teal-700 text-white font-semibold hover:bg-teal-800 inline-flex items-center gap-1"
+              >
+                <Download className="w-3 h-3" />
+                <span>Download index.html</span>
+              </a>
+              <a
+                href="/status-portal/esis-logo.png"
+                download="esis-logo.png"
+                className="px-2.5 py-1.5 rounded-md bg-white border border-teal-300 text-teal-900 font-semibold hover:bg-teal-50 inline-flex items-center gap-1"
+              >
+                <Download className="w-3 h-3" />
+                <span>Download esis-logo.png</span>
+              </a>
+              <a
+                href="/status-portal/index.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1.5 rounded-md bg-white border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50"
+              >
+                Preview Page
+              </a>
+            </div>
           </div>
 
           {error && (

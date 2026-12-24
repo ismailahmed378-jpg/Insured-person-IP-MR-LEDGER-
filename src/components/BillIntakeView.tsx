@@ -758,7 +758,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-6">
+    <div className="max-w-7xl mx-auto space-y-3.5 sm:space-y-6">
       <OfficeLetterhead />
 
       <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 pb-3 sm:pb-4 border-b border-slate-200">
@@ -921,8 +921,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
               />
             </div>
 
-            <div className="sm:col-span-2 lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
+            <div className="sm:col-span-2 lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
+              <div className="sm:col-span-2 lg:col-span-6">
                 <span className="block text-xs font-medium text-slate-700 mb-1">
                   {labels.relationToIp} * (Select 1 or more)
                 </span>
@@ -955,7 +955,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                 </div>
               </div>
 
-              <div>
+              <div className="lg:col-span-3">
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   {labels.billType} *
                 </label>
@@ -975,7 +975,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                 </select>
               </div>
 
-              <div>
+              <div className="lg:col-span-3">
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   {labels.claimAmount} *
                 </label>
@@ -1412,7 +1412,176 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
               : 'All received bills have been sent to VERIFIER. To print an Ack Slip for an older bill, open it from Dashboard or MIS REPORT and click Ack Slip. You can still set your QR Link using the button above.'}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Cards (<768px) */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {pendingIntakeClaims.slice(0, 50).map((c) => {
+                const allowDelete = canDeleteClaim(c);
+                const isConfirming = confirmDeleteId === c.id;
+                const isDeleting = deletingId === c.id;
+                const isSelected = selectedAckIds.has(c.id);
+                const canSendCasework =
+                  c.status === 'received' &&
+                  (c.receivedByUid === actor.uid || isReviewerRole(actor.role));
+
+                return (
+                  <div
+                    key={c.id}
+                    onClick={() => onOpenClaim(c.id)}
+                    className={`p-3.5 space-y-2.5 cursor-pointer transition-colors ${
+                      isSelected ? 'bg-teal-50/50' : 'bg-white'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select bill ${c.serialNumber}`}
+                          checked={isSelected}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={() => toggleAckSelection(c.id)}
+                          className="mt-0.5 w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600 cursor-pointer shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-mono font-bold text-teal-800">
+                            {c.serialNumber} ·{' '}
+                            <span className="font-normal text-slate-500">
+                              {c.receivedDate}
+                            </span>
+                          </p>
+                          <p className="mt-0.5 text-sm font-semibold text-slate-900 uppercase truncate">
+                            {c.insuredFullName}
+                          </p>
+                          <p className="text-[11px] font-mono text-slate-500">
+                            IP: {c.insuredNumber}
+                            {c.mobileNumber ? ` · ${c.mobileNumber}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">
+                        ₹{formatRs(c.claimedAmount)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-600 pl-6">
+                      <span>{c.billType || 'Medicine'}</span>
+                      <span>·</span>
+                      <span>{STATUS_LABELS[c.status]}</span>
+                      <span>·</span>
+                      <span className="text-teal-700 font-medium">
+                        {c.pharmacistUsername
+                          ? `@${c.pharmacistUsername}`
+                          : c.assignedCaseworkUsername
+                            ? `Forwarded @${c.assignedCaseworkUsername}`
+                            : c.sentToCasework
+                              ? 'VERIFIER'
+                              : 'Case Worker'}
+                      </span>
+                    </div>
+
+                    <div
+                      className="flex flex-wrap items-center gap-1.5 pl-6"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {canSendCasework &&
+                        (c.isObjected ||
+                          (!c.sentToVerify &&
+                            !c.sentToDcBill &&
+                            !c.sentToStatement &&
+                            !c.forwardedToPayment &&
+                            c.status !== 'statement_ready' &&
+                            c.status !== 'settled' &&
+                            c.status !== 'rejected')) && (
+                          <button
+                            type="button"
+                            disabled={sendingCaseworkId === c.id}
+                            onClick={() => void handleSendRowToCasework(c)}
+                            className="px-2.5 py-1.5 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1 disabled:opacity-60"
+                          >
+                            <Send className="w-3 h-3" />
+                            <span>
+                              {sendingCaseworkId === c.id
+                                ? 'Sending...'
+                                : c.isObjected
+                                  ? 'Re-send VERIFIER'
+                                  : c.sentToCasework
+                                    ? 'Sent (Update)'
+                                    : 'Send to VERIFIER'}
+                            </span>
+                          </button>
+                        )}
+
+                      {c.billType === 'Grievance Cell Bill' && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveRowGrievanceClaim(c)}
+                          className="px-2.5 py-1.5 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 inline-flex items-center gap-1"
+                        >
+                          <FileText className="w-3 h-3" />
+                          <span>Form</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => openReceiptForClaim(c)}
+                        className={`px-2.5 py-1.5 text-[11px] font-medium rounded-lg border inline-flex items-center gap-1 ${
+                          printedAckIds.has(c.id)
+                            ? 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
+                            : 'text-slate-700 bg-white border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {printedAckIds.has(c.id) ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <Printer className="w-3 h-3" />
+                        )}
+                        <span>{printedAckIds.has(c.id) ? 'Ack Printed' : 'Ack Slip'}</span>
+                      </button>
+
+                      {allowDelete ? (
+                        isConfirming ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={() => void handleDeleteWrongBill(c)}
+                              className="px-2.5 py-1.5 text-[11px] font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-60"
+                            >
+                              {isDeleting ? 'Deleting...' : 'Confirm Delete'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-2.5 py-1.5 text-[11px] font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(c.id)}
+                            className="px-2.5 py-1.5 text-[11px] font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 inline-flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Delete</span>
+                          </button>
+                        )
+                      ) : (
+                        <span className="text-[11px] text-slate-400 px-1">
+                          Locked
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table (>=768px) */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
@@ -1639,7 +1808,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </section>
 
