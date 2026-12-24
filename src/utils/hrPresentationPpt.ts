@@ -114,15 +114,15 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Choose Single Strip, Double Copy, or Full Sheet (8 per A4).',
       'Tick multiple bills of the same IP to Combine into 1 slip.',
-      'Pick starting Row 1–8 to reuse the same A4 sheet cleanly.',
+      'Pick Row 1–8 to reuse A4 cleanly (10 mm safe top margin, full Kannada spacing).',
     ],
-    exampleLabel: 'Repeat & Multi-Bill',
+    exampleLabel: 'QR Guide & Reprint',
     exampleLines: [
-      'QR Label: Scan Status / Scan All (N)',
-      'Reprint: Click Ack Slip / Ack Printed',
-      'Output: Direct Print or A4 PDF download',
+      'QR Label: Scan QR · Last 4 / Scan All (N)',
+      'Footer: Built-in EN + KN camera/Lens scan guide',
+      'Output: Direct Print (no Row 1 header) or A4 PDF',
     ],
-    highlights: ['Bilingual EN + KN labels', 'Cuts paper waste by 8x'],
+    highlights: ['Bilingual EN + KN + QR guide', 'Cuts paper waste by 8x'],
   },
   {
     id: 'verifier',

@@ -57,17 +57,20 @@ export default defineConfig(() => {
             '**/sw.js',
             '**/workbox-*.js',
             '**/registerSW.js',
-            '**/assets/aistudio/IMG_*.jpg',
+            '**/assets/aistudio/**',
+            '**/src/assets/**',
+            '**/status-portal/**',
             '**/assets/xlsx-*.js',
             '**/assets/jspdf*.js',
             '**/assets/html2canvas-*.js',
             '**/assets/purify.es-*.js',
             '**/assets/index.es-*.js',
+            '**/assets/pptxgen*.js',
           ],
           runtimeCaching: [
-            // Runtime-cache heavy PDF/Excel export libraries only after the user clicks export
+            // Runtime-cache heavy PDF/Excel/PPT export libraries only after the user clicks export
             {
-              urlPattern: /\/assets\/(xlsx|jspdf|html2canvas|purify\.es|index\.es).*\.js$/i,
+              urlPattern: /\/assets\/(xlsx|jspdf|html2canvas|purify\.es|index\.es|pptxgen).*\.js$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'export-libs-cache',

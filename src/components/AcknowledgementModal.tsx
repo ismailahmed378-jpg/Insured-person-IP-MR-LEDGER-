@@ -145,13 +145,13 @@ async function generateQrDataUrl(
 const ACK_FORMAT_STORAGE_KEY = 'ack_straight_format_v2';
 const ACK_ROW_STORAGE_KEY = 'ack_straight_row_v2';
 
-// A4 height is 297mm: 6mm top + 6mm bottom + 8*32mm + 7*1.5mm = 278.5mm (18.5mm safe margin)
+// A4 height is 297mm: 10mm top + 10mm bottom + 8*32mm + 7*1.5mm = 286.5mm (10.5mm safe margin)
 const ROWS_PER_A4 = 8;
 const STRIP_WIDTH_MM = 190;
 const STRIP_HEIGHT_MM = 32;
 const STRIP_GAP_MM = 1.5;
 const PAGE_MARGIN_X_MM = 10;
-const PAGE_MARGIN_TOP_MM = 6;
+const PAGE_MARGIN_TOP_MM = 10;
 
 const KN_OFFICE_TITLE = 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ಕಚೇರಿ';
 const KN_OFFICE_DISP = 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು';
@@ -387,7 +387,7 @@ function renderKannadaTextPng(
   const fontPx = opts.fontPx ?? 28;
   const weight = opts.weight ?? '700';
   const color = opts.color ?? '#0f172a';
-  const height = Math.ceil(fontPx * 1.6);
+  const height = Math.ceil(fontPx * 1.75);
   const font = `${weight} ${fontPx}px 'Noto Sans Kannada', 'Public Sans', sans-serif`;
 
   const measureCanvas = document.createElement('canvas');
@@ -410,7 +410,7 @@ function renderKannadaTextPng(
   ctx.fillStyle = color;
   ctx.font = font;
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 2, height / 2 + 1, width - 4);
+  ctx.fillText(text, 2, height / 2, width - 4);
   return { dataUrl: canvas.toDataURL('image/png'), aspect: width / height };
 }
 
@@ -421,7 +421,7 @@ const SingleStraightStrip: React.FC<{
   showTopCut?: boolean;
 }> = ({ slip, qrUrl, showTopCut = false }) => (
   <div
-    className={`relative bg-white text-slate-900 border border-slate-900 px-3 py-1.5 flex flex-col justify-between box-border overflow-hidden ${
+    className={`relative bg-white text-slate-900 border border-slate-900 px-3 py-1 flex flex-col justify-between box-border overflow-hidden ${
       showTopCut ? 'border-t border-t-dashed border-t-slate-500' : ''
     } border-b border-b-dashed border-b-slate-600`}
     style={{
@@ -431,19 +431,19 @@ const SingleStraightStrip: React.FC<{
     }}
   >
     {/* Top Office Header Bar */}
-    <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-300">
+    <div className="flex items-center justify-between gap-2 pb-0.5 border-b border-slate-300 shrink-0">
       <div className="flex items-center gap-1.5 min-w-0">
         <img
           src={OFFICE_INFO.logoPath}
           alt="ESIS Logo"
-          className="w-[5.5mm] h-[5.5mm] object-contain shrink-0"
+          className="w-[5mm] h-[5mm] object-contain shrink-0"
         />
-        <p className="text-[8px] font-bold text-slate-900 leading-none truncate">
+        <p className="text-[8px] font-bold text-slate-900 leading-[1.35] truncate">
           {KN_OFFICE_TITLE} · {KN_OFFICE_DISP}
         </p>
       </div>
-      <div className="flex items-center gap-2.5 shrink-0 text-[8px] text-slate-900 leading-none">
-        <span>
+      <div className="flex items-center gap-2.5 shrink-0 text-[8px] text-slate-900 leading-[1.35]">
+        <span className="whitespace-nowrap">
           <span className="font-semibold text-slate-600">{KN_LABEL_BILL_NO} </span>
           <strong className="font-mono">{slip.serialLabel}</strong>
           {slip.billCount > 1 && (
@@ -452,7 +452,7 @@ const SingleStraightStrip: React.FC<{
             </span>
           )}
         </span>
-        <span>
+        <span className="whitespace-nowrap">
           <span className="font-semibold text-slate-600">{KN_LABEL_DATE}: </span>
           <strong className="font-mono">{slip.receivedDate}</strong>
         </span>
@@ -461,57 +461,67 @@ const SingleStraightStrip: React.FC<{
     </div>
 
     {/* Main Horizontal Data Row + Scannable Status QR */}
-    <div className="flex-1 grid grid-cols-[1.4fr_0.82fr_0.72fr_0.52fr_19mm] items-center gap-2 pt-0.5">
-      <div className="min-w-0 pr-2 border-r border-slate-200">
-        <p className="text-[7px] font-bold text-slate-600 leading-tight">
-          {KN_LABEL_IP_NAME}
+    <div className="flex-1 min-h-0 flex items-stretch gap-2 pt-0.5">
+      <div className="flex-1 min-w-0 flex flex-col justify-between">
+        <div className="flex-1 min-h-0 grid grid-cols-[1.4fr_0.82fr_0.72fr_0.52fr] items-center gap-2">
+          <div className="min-w-0 pr-2 border-r border-slate-200">
+            <p className="text-[7px] font-bold text-slate-600 leading-[1.35]">
+              {KN_LABEL_IP_NAME}
+            </p>
+            <p className="text-[9.5px] font-bold text-slate-900 uppercase leading-[1.25] truncate">
+              {slip.insuredFullName}
+            </p>
+            {slip.metaLine && (
+              <p className="text-[6.2px] text-slate-500 leading-[1.25] truncate">
+                {slip.metaLine}
+              </p>
+            )}
+          </div>
+          <div className="min-w-0 pr-2 border-r border-slate-200">
+            <p className="text-[7px] font-bold text-slate-600 leading-[1.35]">
+              {KN_LABEL_IP_NUMBER}
+            </p>
+            <p className="text-[9.5px] font-mono font-bold text-slate-900 leading-[1.25] truncate">
+              {slip.insuredNumber}
+            </p>
+          </div>
+          <div className="min-w-0 pr-2 border-r border-slate-200">
+            <p className="text-[7px] font-bold text-slate-600 leading-[1.35]">
+              {KN_LABEL_CLAIM_AMOUNT}
+            </p>
+            <p className="text-[10.5px] font-mono font-bold text-slate-900 leading-[1.25] whitespace-nowrap">
+              ₹{formatRs(slip.amount)}
+            </p>
+          </div>
+          <div className="h-full flex flex-col justify-between items-center text-center pr-1.5 border-r border-slate-200">
+            <p className="text-[6.5px] font-semibold text-slate-500 leading-[1.35]">
+              {KN_LABEL_SIGN}
+            </p>
+            <div className="w-full border-b border-dotted border-slate-400 mb-0.5" />
+          </div>
+        </div>
+        <p className="pt-[0.4mm] border-t border-slate-200 text-[5.8px] font-medium text-slate-600 leading-[1.35] truncate">
+          QR ಸ್ಥಿತಿ: ಕ್ಯಾಮೆರಾ / Google Lens ನಿಂದ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ → ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ ನಮೂದಿಸಿ · Scan QR → Enter last 4 mobile digits
         </p>
-        <p className="mt-0.5 text-[10px] font-bold text-slate-900 uppercase leading-tight truncate">
-          {slip.insuredFullName}
-        </p>
-        {slip.metaLine && (
-          <p className="text-[6.5px] text-slate-500 leading-tight truncate">
-            {slip.metaLine}
-          </p>
-        )}
       </div>
-      <div className="min-w-0 pr-2 border-r border-slate-200">
-        <p className="text-[7px] font-bold text-slate-600 leading-tight">
-          {KN_LABEL_IP_NUMBER}
-        </p>
-        <p className="mt-0.5 text-[10px] font-mono font-bold text-slate-900 leading-tight truncate">
-          {slip.insuredNumber}
-        </p>
-      </div>
-      <div className="min-w-0 pr-2 border-r border-slate-200">
-        <p className="text-[7px] font-bold text-slate-600 leading-tight">
-          {KN_LABEL_CLAIM_AMOUNT}
-        </p>
-        <p className="mt-0.5 text-[11px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
-          ₹{formatRs(slip.amount)}
-        </p>
-      </div>
-      <div className="h-full flex flex-col justify-between items-center text-center pr-1.5 border-r border-slate-200">
-        <p className="text-[6.8px] font-semibold text-slate-500 leading-tight">
-          {KN_LABEL_SIGN}
-        </p>
-        <div className="w-full border-b border-dotted border-slate-400 mb-0.5" />
-      </div>
-      <div className="flex flex-col items-center justify-center leading-none">
+
+      <div className="w-[19mm] shrink-0 flex flex-col items-center justify-center leading-tight">
         {qrUrl ? (
           <img
             src={qrUrl}
             alt={`QR status for ${slip.primarySerial}`}
-            className="w-[17mm] h-[17mm] object-contain bg-white"
+            className="w-[15.5mm] h-[15.5mm] object-contain bg-white"
             style={{ imageRendering: 'pixelated' }}
           />
         ) : (
-          <div className="w-[16.5mm] h-[16.5mm] border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[6px] text-slate-400">
+          <div className="w-[15mm] h-[15mm] border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[6px] text-slate-400">
             QR
           </div>
         )}
-        <span className="mt-[0.5mm] text-[6px] font-semibold text-slate-600 tracking-tight whitespace-nowrap">
-          {slip.billCount > 1 ? `Scan All (${slip.billCount})` : 'Scan Status'}
+        <span className="mt-[0.4mm] text-[5.4px] font-bold text-slate-700 tracking-tight whitespace-nowrap leading-tight">
+          {slip.billCount > 1
+            ? `Scan All (${slip.billCount})`
+            : 'Scan QR · Last 4'}
         </span>
       </div>
     </div>
@@ -526,27 +536,27 @@ const DoubleCopyStrip: React.FC<{
 }> = ({ slip, qrUrl, showTopCut = false }) => {
   const renderHalf = (copyLabel: string, isLeft: boolean) => (
     <div
-      className={`flex-1 min-w-0 px-2 py-1.5 flex flex-col justify-between ${
+      className={`flex-1 min-w-0 px-2 py-1 flex flex-col justify-between ${
         isLeft ? 'border-r border-dashed border-slate-500' : ''
       }`}
     >
-      <div className="flex items-center justify-between gap-1 pb-0.5 border-b border-slate-300">
+      <div className="flex items-center justify-between gap-1 pb-0.5 border-b border-slate-300 shrink-0">
         <div className="flex items-center gap-1 min-w-0">
           <img
             src={OFFICE_INFO.logoPath}
             alt="ESIS Logo"
-            className="w-[4.5mm] h-[4.5mm] object-contain shrink-0"
+            className="w-[4.2mm] h-[4.2mm] object-contain shrink-0"
           />
-          <p className="text-[6.5px] font-bold text-slate-900 leading-none truncate">
+          <p className="text-[6.5px] font-bold text-slate-900 leading-[1.35] truncate">
             {KN_OFFICE_DISP}
           </p>
         </div>
-        <span className="text-[6.5px] font-bold text-slate-700 whitespace-nowrap shrink-0">
+        <span className="text-[6.5px] font-bold text-slate-700 leading-[1.35] whitespace-nowrap shrink-0">
           {copyLabel}
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-1.5 text-[6.8px] text-slate-700 leading-none pt-0.5">
+      <div className="flex items-center justify-between gap-1.5 text-[6.6px] text-slate-700 leading-[1.35] pt-[0.3mm] shrink-0">
         <span className="truncate">
           {KN_LABEL_BILL_NO}{' '}
           <strong className="font-mono text-slate-900">{slip.serialLabel}</strong>
@@ -559,61 +569,66 @@ const DoubleCopyStrip: React.FC<{
         </span>
       </div>
 
-      <div className="flex items-center gap-1.5 pt-0.5 flex-1 min-h-0">
+      <div className="flex items-center gap-1.5 pt-[0.3mm] flex-1 min-h-0">
         <div className="flex-1 min-w-0 flex flex-col justify-between h-full">
           <div className="grid grid-cols-[1.25fr_0.9fr_0.8fr] items-end gap-1">
             <div className="min-w-0">
-              <p className="text-[6.2px] font-bold text-slate-500 leading-none">
+              <p className="text-[6px] font-bold text-slate-500 leading-[1.35]">
                 {KN_LABEL_IP_NAME}
               </p>
-              <p className="mt-0.5 text-[7.8px] font-bold text-slate-900 uppercase leading-tight truncate">
+              <p className="text-[7.6px] font-bold text-slate-900 uppercase leading-[1.25] truncate">
                 {slip.insuredFullName}
               </p>
             </div>
             <div className="min-w-0">
-              <p className="text-[6.2px] font-bold text-slate-500 leading-none">
+              <p className="text-[6px] font-bold text-slate-500 leading-[1.35]">
                 {KN_LABEL_IP_NUMBER}
               </p>
-              <p className="mt-0.5 text-[7.5px] font-mono font-bold text-slate-900 leading-tight truncate">
+              <p className="text-[7.4px] font-mono font-bold text-slate-900 leading-[1.25] truncate">
                 {slip.insuredNumber}
               </p>
             </div>
             <div className="min-w-0 text-right">
-              <p className="text-[6.2px] font-bold text-slate-500 leading-none">
+              <p className="text-[6px] font-bold text-slate-500 leading-[1.35]">
                 {KN_LABEL_CLAIM_AMOUNT}
               </p>
-              <p className="mt-0.5 text-[8.5px] font-mono font-bold text-slate-900 leading-tight whitespace-nowrap">
+              <p className="text-[8.2px] font-mono font-bold text-slate-900 leading-[1.25] whitespace-nowrap">
                 ₹{formatRs(slip.amount)}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-1.5 pt-0.5">
-            <span className="text-[6.2px] text-slate-500 truncate">
+          <div className="flex items-center justify-between gap-1.5 pt-[0.3mm]">
+            <span className="text-[5.8px] text-slate-500 leading-[1.25] truncate">
               {slip.metaLine || ' '}
             </span>
             <div className="flex items-center gap-1 shrink-0">
-              <span className="text-[6.2px] text-slate-500">{KN_LABEL_SIGN}:</span>
-              <span className="inline-block w-11 border-b border-dotted border-slate-400" />
+              <span className="text-[5.8px] text-slate-500 leading-[1.35]">{KN_LABEL_SIGN}:</span>
+              <span className="inline-block w-10 border-b border-dotted border-slate-400" />
             </div>
           </div>
+          {isLeft && (
+            <p className="pt-[0.3mm] border-t border-slate-200 text-[5px] font-medium text-slate-600 leading-[1.35] truncate">
+              ಸ್ಕ್ಯಾನ್ → ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ | Scan QR → Last 4 digits
+            </p>
+          )}
         </div>
 
-        <div className="w-[15mm] shrink-0 flex flex-col items-center justify-center leading-none">
+        <div className="w-[15mm] shrink-0 flex flex-col items-center justify-center leading-tight">
           {qrUrl ? (
             <img
               src={qrUrl}
               alt={`QR status for ${slip.primarySerial}`}
-              className="w-[14.2mm] h-[14.2mm] object-contain bg-white"
+              className="w-[13.2mm] h-[13.2mm] object-contain bg-white"
               style={{ imageRendering: 'pixelated' }}
             />
           ) : (
-            <div className="w-[13.5mm] h-[13.5mm] border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[5.6px] text-slate-400">
+            <div className="w-[13mm] h-[13mm] border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[5.6px] text-slate-400">
               QR
             </div>
           )}
-          <span className="mt-[0.4mm] text-[5.5px] font-semibold text-slate-600 whitespace-nowrap">
-            {slip.billCount > 1 ? `All (${slip.billCount})` : 'Status'}
+          <span className="mt-[0.35mm] text-[4.8px] font-bold text-slate-700 whitespace-nowrap leading-tight">
+            {slip.billCount > 1 ? `All (${slip.billCount})` : 'Scan · Last 4'}
           </span>
         </div>
       </div>
@@ -920,7 +935,9 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
       'a4',
       'portrait',
       `${PAGE_MARGIN_TOP_MM}mm ${PAGE_MARGIN_X_MM}mm ${PAGE_MARGIN_TOP_MM}mm ${PAGE_MARGIN_X_MM}mm`,
-      7
+      7,
+      'none',
+      false
     );
 
     setPrintNotice(true);
@@ -1027,10 +1044,10 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     const colQrX = x + 168.5;
 
     doc.setDrawColor(226, 232, 240);
-    doc.line(colIpX - 2.5, y + 11.2, colIpX - 2.5, y + h - 2.5);
-    doc.line(colAmtX - 2.5, y + 11.2, colAmtX - 2.5, y + h - 2.5);
-    doc.line(colSignX - 2.5, y + 11.2, colSignX - 2.5, y + h - 2.5);
-    doc.line(colQrX - 2.0, y + 11.2, colQrX - 2.0, y + h - 2.5);
+    doc.line(colIpX - 2.5, y + 10.6, colIpX - 2.5, y + 25.8);
+    doc.line(colAmtX - 2.5, y + 10.6, colAmtX - 2.5, y + 25.8);
+    doc.line(colSignX - 2.5, y + 10.6, colSignX - 2.5, y + 25.8);
+    doc.line(colQrX - 2.0, y + 10.6, colQrX - 2.0, y + h - 2.0);
 
     const lblName = getLabel(KN_LABEL_IP_NAME, 22, '#475569');
     const lblIp = getLabel(KN_LABEL_IP_NUMBER, 22, '#475569');
@@ -1038,7 +1055,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     const lblSign = getLabel(KN_LABEL_SIGN, 20, '#64748b');
 
     if (lblName.dataUrl) {
-      doc.addImage(lblName.dataUrl, 'PNG', colNameX, y + 11.6, Math.min(54, 3.1 * lblName.aspect), 3.1);
+      doc.addImage(lblName.dataUrl, 'PNG', colNameX, y + 10.8, Math.min(54, 3.0 * lblName.aspect), 3.0);
     }
     const hasNonAsciiName = /[^\x20-\x7E]/.test(slip.insuredFullName);
     if (hasNonAsciiName) {
@@ -1049,59 +1066,80 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
         maxWidthPx: 560,
       });
       if (nameImg.dataUrl) {
-        doc.addImage(nameImg.dataUrl, 'PNG', colNameX, y + 16.4, Math.min(56, 5.1 * nameImg.aspect), 5.1);
+        doc.addImage(nameImg.dataUrl, 'PNG', colNameX, y + 15.0, Math.min(56, 4.9 * nameImg.aspect), 4.9);
       }
     } else {
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.8);
-      doc.text(slip.insuredFullName.toUpperCase(), colNameX, y + 20.6, { maxWidth: 56 });
+      doc.setFontSize(8.6);
+      doc.text(slip.insuredFullName.toUpperCase(), colNameX, y + 19.2, { maxWidth: 56 });
     }
     if (slip.metaLine) {
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.2);
+      doc.setFontSize(5.8);
       doc.setTextColor(100, 116, 139);
-      doc.text(slip.metaLine, colNameX, y + 26.8, { maxWidth: 56 });
+      doc.text(slip.metaLine, colNameX, y + 24.4, { maxWidth: 56 });
       doc.setTextColor(15, 23, 42);
     }
 
     if (lblIp.dataUrl) {
-      doc.addImage(lblIp.dataUrl, 'PNG', colIpX, y + 11.6, Math.min(34, 3.1 * lblIp.aspect), 3.1);
+      doc.addImage(lblIp.dataUrl, 'PNG', colIpX, y + 10.8, Math.min(34, 3.0 * lblIp.aspect), 3.0);
     }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.8);
-    doc.text(slip.insuredNumber, colIpX, y + 20.8, { maxWidth: 35 });
+    doc.setFontSize(8.6);
+    doc.text(slip.insuredNumber, colIpX, y + 19.4, { maxWidth: 35 });
 
     if (lblAmt.dataUrl) {
-      doc.addImage(lblAmt.dataUrl, 'PNG', colAmtX, y + 11.6, Math.min(30, 3.1 * lblAmt.aspect), 3.1);
+      doc.addImage(lblAmt.dataUrl, 'PNG', colAmtX, y + 10.8, Math.min(30, 3.0 * lblAmt.aspect), 3.0);
     }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.8);
-    doc.text(`Rs. ${formatRs(slip.amount)}`, colAmtX, y + 20.8);
+    doc.setFontSize(9.5);
+    doc.text(`Rs. ${formatRs(slip.amount)}`, colAmtX, y + 19.4);
 
     if (lblSign.dataUrl) {
-      doc.addImage(lblSign.dataUrl, 'PNG', colSignX + 7, y + 11.6, Math.min(12, 2.9 * lblSign.aspect), 2.9);
+      doc.addImage(lblSign.dataUrl, 'PNG', colSignX + 7, y + 10.8, Math.min(12, 2.8 * lblSign.aspect), 2.8);
     }
     doc.setDrawColor(148, 163, 184);
     if (typeof doc.setLineDashPattern === 'function') {
       doc.setLineDashPattern([0.8, 0.8], 0);
     }
-    doc.line(colSignX, y + 27.5, colQrX - 3.5, y + 27.5);
+    doc.line(colSignX, y + 24.4, colQrX - 3.5, y + 24.4);
     if (typeof doc.setLineDashPattern === 'function') {
       doc.setLineDashPattern([], 0);
     }
 
+    // Compact bilingual QR scan instruction footer inside left 163mm
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.18);
+    doc.line(colNameX, y + 26.4, colQrX - 3.0, y + 26.4);
+    const qrHintImg = getLabel(
+      'QR ಸ್ಥಿತಿ: ಕ್ಯಾಮೆರಾ / Google Lens ನಿಂದ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ → ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ ನಮೂದಿಸಿ  |  Scan QR → Enter last 4 mobile digits',
+      17,
+      '#475569'
+    );
+    if (qrHintImg.dataUrl) {
+      const hh = 2.9;
+      doc.addImage(
+        qrHintImg.dataUrl,
+        'PNG',
+        colNameX,
+        y + 27.3,
+        Math.min(colQrX - colNameX - 3.5, hh * qrHintImg.aspect),
+        hh
+      );
+    }
+
     const pdfQr = qrDataUrl;
     if (pdfQr) {
-      doc.addImage(pdfQr, 'PNG', colQrX + 0.5, y + 10.6, 17.5, 17.5);
+      doc.addImage(pdfQr, 'PNG', colQrX + 0.5, y + 10.4, 17.5, 17.5);
     }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(5.0);
-    doc.setTextColor(71, 85, 105);
+    doc.setFontSize(4.7);
+    doc.setTextColor(51, 65, 85);
     doc.text(
-      slip.billCount > 1 ? `Scan All (${slip.billCount})` : 'Scan Status',
+      slip.billCount > 1 ? `Scan All (${slip.billCount})` : 'Scan QR · Last 4',
       colQrX + 9.25,
-      y + 30.1,
+      y + 30.2,
       { align: 'center' }
     );
     doc.setTextColor(15, 23, 42);
@@ -1143,12 +1181,17 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     }
     doc.line(x - 4, y + h, x + w + 4, y + h);
     if (y > PAGE_MARGIN_TOP_MM + 1) doc.line(x - 4, y, x + w + 4, y);
-    doc.line(x + halfW, y - 1.5, x + halfW, y + h + 1.5);
+    doc.line(
+      x + halfW,
+      y > PAGE_MARGIN_TOP_MM + 1 ? y - 1.0 : y,
+      x + halfW,
+      y + h + 1.0
+    );
     if (typeof doc.setLineDashPattern === 'function') {
       doc.setLineDashPattern([], 0);
     }
 
-    const drawHalf = (hx: number, copyText: string) => {
+    const drawHalf = (hx: number, copyText: string, isIpCopy: boolean) => {
       doc.setDrawColor(203, 213, 225);
       doc.setLineWidth(0.2);
       doc.line(hx + 2.5, y + 7.5, hx + halfW - 2.5, y + 7.5);
@@ -1176,17 +1219,17 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
       // Kannada Receipt No label (matches screen!) + date
       const snoLbl = getLabel(KN_LABEL_BILL_NO, 19, '#475569');
       if (snoLbl.dataUrl) {
-        doc.addImage(snoLbl.dataUrl, 'PNG', hx + 2.5, y + 9.0, Math.min(16, 2.6 * snoLbl.aspect), 2.6);
+        doc.addImage(snoLbl.dataUrl, 'PNG', hx + 2.5, y + 8.8, Math.min(16, 2.5 * snoLbl.aspect), 2.5);
       }
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.2);
+      doc.setFontSize(6.1);
       const snoStr =
         slip.billCount > 1
           ? `${slip.serialLabel} (${slip.billCount})`
           : slip.serialLabel;
-      doc.text(snoStr, hx + 16.5, y + 11.2, { maxWidth: 50 });
-      doc.text(slip.receivedDate, hx + halfW - 2.5, y + 11.2, { align: 'right' });
+      doc.text(snoStr, hx + 16.5, y + 10.9, { maxWidth: 50 });
+      doc.text(slip.receivedDate, hx + halfW - 2.5, y + 10.9, { align: 'right' });
 
       const lblName = getLabel(KN_LABEL_IP_NAME, 19, '#64748b');
       const lblIp = getLabel(KN_LABEL_IP_NUMBER, 19, '#64748b');
@@ -1194,7 +1237,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 
       // Fixed non-overlapping columns inside 74mm data area + 15mm QR box on right
       if (lblName.dataUrl) {
-        doc.addImage(lblName.dataUrl, 'PNG', hx + 2.5, y + 13.8, Math.min(28, 2.5 * lblName.aspect), 2.5);
+        doc.addImage(lblName.dataUrl, 'PNG', hx + 2.5, y + 13.0, Math.min(28, 2.4 * lblName.aspect), 2.4);
       }
       const hasNonAsciiName = /[^\x20-\x7E]/.test(slip.insuredFullName);
       if (hasNonAsciiName) {
@@ -1205,49 +1248,74 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
           maxWidthPx: 290,
         });
         if (nameImg.dataUrl) {
-          doc.addImage(nameImg.dataUrl, 'PNG', hx + 2.5, y + 16.9, Math.min(28, 4.0 * nameImg.aspect), 4.0);
+          doc.addImage(nameImg.dataUrl, 'PNG', hx + 2.5, y + 16.0, Math.min(28, 3.8 * nameImg.aspect), 3.8);
         }
       } else {
-        doc.setFontSize(6.6);
-        doc.text(slip.insuredFullName.toUpperCase(), hx + 2.5, y + 20.4, { maxWidth: 28 });
+        doc.setFontSize(6.5);
+        doc.text(slip.insuredFullName.toUpperCase(), hx + 2.5, y + 19.3, { maxWidth: 28 });
       }
 
       if (lblIp.dataUrl) {
-        doc.addImage(lblIp.dataUrl, 'PNG', hx + 33, y + 13.8, Math.min(21, 2.5 * lblIp.aspect), 2.5);
+        doc.addImage(lblIp.dataUrl, 'PNG', hx + 33, y + 13.0, Math.min(21, 2.4 * lblIp.aspect), 2.4);
       }
-      doc.setFontSize(6.6);
-      doc.text(slip.insuredNumber, hx + 33, y + 20.4, { maxWidth: 22 });
+      doc.setFontSize(6.5);
+      doc.text(slip.insuredNumber, hx + 33, y + 19.3, { maxWidth: 22 });
 
       if (lblAmt.dataUrl) {
-        doc.addImage(lblAmt.dataUrl, 'PNG', hx + 57, y + 13.8, Math.min(16, 2.5 * lblAmt.aspect), 2.5);
+        doc.addImage(lblAmt.dataUrl, 'PNG', hx + 57, y + 13.0, Math.min(16, 2.4 * lblAmt.aspect), 2.4);
       }
-      doc.setFontSize(7.4);
-      doc.text(`Rs. ${formatRs(slip.amount)}`, hx + 74, y + 20.4, { align: 'right' });
+      doc.setFontSize(7.2);
+      doc.text(`Rs. ${formatRs(slip.amount)}`, hx + 74, y + 19.3, { align: 'right' });
 
-      // Meta line + bottom signature line inside left 74mm data area
+      // Meta line + signature line inside left 74mm data area
+      const metaY = isIpCopy ? y + 24.4 : y + 28.0;
+      const signY = isIpCopy ? y + 24.8 : y + 28.4;
       if (slip.metaLine) {
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(5.4);
+        doc.setFontSize(5.2);
         doc.setTextColor(100, 116, 139);
-        doc.text(slip.metaLine, hx + 2.5, y + 28.0, { maxWidth: 38 });
+        doc.text(slip.metaLine, hx + 2.5, metaY, { maxWidth: 38 });
         doc.setTextColor(15, 23, 42);
       }
       const signImg = getLabel(KN_LABEL_SIGN, 18, '#64748b');
       if (signImg.dataUrl) {
-        doc.addImage(signImg.dataUrl, 'PNG', hx + 44, y + 26.0, Math.min(9, 2.3 * signImg.aspect), 2.3);
+        doc.addImage(signImg.dataUrl, 'PNG', hx + 44, signY - 2.3, Math.min(9, 2.2 * signImg.aspect), 2.2);
       }
       doc.setDrawColor(148, 163, 184);
-      doc.line(hx + 52, y + 28.4, hx + 74, y + 28.4);
+      doc.line(hx + 52, signY, hx + 74, signY);
+
+      // Compact QR instruction footer on IP Copy half only
+      if (isIpCopy) {
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.16);
+        doc.line(hx + 2.5, y + 26.5, hx + 74, y + 26.5);
+        const halfHintImg = getLabel(
+          'ಸ್ಕ್ಯಾನ್ → ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ | Scan QR → Last 4 digits',
+          15,
+          '#475569'
+        );
+        if (halfHintImg.dataUrl) {
+          const hh = 2.6;
+          doc.addImage(
+            halfHintImg.dataUrl,
+            'PNG',
+            hx + 2.5,
+            y + 27.5,
+            Math.min(71.5, hh * halfHintImg.aspect),
+            hh
+          );
+        }
+      }
 
       // Scannable Status QR box on far right of each half
       if (qrDataUrl) {
-        doc.addImage(qrDataUrl, 'PNG', hx + 76.5, y + 13.2, 15.0, 15.0);
+        doc.addImage(qrDataUrl, 'PNG', hx + 76.5, y + 13.0, 15.0, 15.0);
       }
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(4.6);
-      doc.setTextColor(71, 85, 105);
+      doc.setFontSize(4.2);
+      doc.setTextColor(51, 65, 85);
       doc.text(
-        slip.billCount > 1 ? `All (${slip.billCount})` : 'Status',
+        slip.billCount > 1 ? `All (${slip.billCount})` : 'Scan · Last 4',
         hx + 84.0,
         y + 30.1,
         { align: 'center' }
@@ -1255,8 +1323,8 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
       doc.setTextColor(15, 23, 42);
     };
 
-    drawHalf(x, KN_COPY_IP);
-    drawHalf(x + halfW, KN_COPY_OFFICE);
+    drawHalf(x, KN_COPY_IP, true);
+    drawHalf(x + halfW, KN_COPY_OFFICE, false);
   };
 
   const handleDownloadPdf = async () => {

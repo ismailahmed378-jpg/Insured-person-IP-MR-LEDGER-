@@ -242,9 +242,9 @@ const QR_GUIDE_CARDS: Array<{
     titleEn: 'Repeat Download & Reprint Anytime',
     titleKn: 'ಯಾವಾಗ ಬೇಕಾದರೂ ಮರುಡೌನ್‌ಲೋಡ್ / ಮರುಮುದ್ರಣ',
     descEn:
-      'Use Ack Slip (first time) or Ack Printed (repeat) in Bill Receive or on any bill page to reprint or re-download a lost slip with the live QR code.',
+      'Use Ack Slip (first time) or Ack Printed (repeat) in Bill Receive or on any bill page to reprint or re-download a lost slip with the live QR code, bilingual scan guide (Scan QR · Last 4), and safe 10 mm A4 top margin.',
     descKn:
-      'ಕಳೆದುಹೋದ ರಸೀದಿಯನ್ನು Bill Receive ಅಥವಾ ಬಿಲ್ ಪುಟದಲ್ಲಿನ Ack Slip / Ack Printed ಬಟನ್‌ನಿಂದ ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಡೌನ್‌ಲೋಡ್ / ಮುದ್ರಿಸಬಹುದು.',
+      'ಕಳೆದುಹೋದ ರಸೀದಿಯನ್ನು Bill Receive ಅಥವಾ ಬಿಲ್ ಪುಟದಲ್ಲಿನ Ack Slip / Ack Printed ಬಟನ್‌ನಿಂದ ಮತ್ತೆ ಡೌನ್‌ಲೋಡ್ / ಮುದ್ರಿಸಬಹುದು. ರಸೀದಿಯಲ್ಲಿ ಸ್ಕ್ಯಾನ್ ಸೂಚನೆ (Scan QR · Last 4) ಮತ್ತು ಸುರಕ್ಷಿತ 10 mm ಮೇಲಿನ ಅಂಚು ಇದೆ.',
   },
   {
     icon: RefreshCw,
@@ -1835,20 +1835,20 @@ export const TrainingGuideView: React.FC = () => {
             {
               titleEn: 'Straight Strip (1)',
               titleKn: 'ಒಂದು ಪ್ರತಿ ಸ್ಟ್ರಿಪ್ (1)',
-              descEn: 'Prints 1 clean 190×32 mm slip across the A4 width. Make 1 straight cut and reuse Rows 2–8.',
-              descKn: 'A4 ಅಗಲದಲ್ಲಿ 1 ನೇರ ಸ್ಟ್ರಿಪ್ ಮುದ್ರಿಸುತ್ತದೆ. 1 ಕಟ್ ಮಾಡಿ ಸಾಲು 2–8 ಮರುಬಳಕೆ ಮಾಡಿ.',
+              descEn: 'Prints 1 clean 190×32 mm slip across A4 with bilingual QR scan instructions & 10 mm safe top margin. Cut once and reuse Rows 2–8.',
+              descKn: 'A4 ಅಗಲದಲ್ಲಿ 1 ನೇರ ಸ್ಟ್ರಿಪ್ (QR ಸ್ಕ್ಯಾನ್ ಸೂಚನೆ ಮತ್ತು ಸುರಕ್ಷಿತ 10 mm ಅಂಚಿನೊಂದಿಗೆ) ಮುದ್ರಿಸುತ್ತದೆ. 1 ಕಟ್ ಮಾಡಿ ಸಾಲು 2–8 ಮರುಬಳಕೆ ಮಾಡಿ.',
             },
             {
               titleEn: 'IP + Office (2)',
               titleKn: 'ವಿಮಾದಾರರ + ಕಚೇರಿ ಪ್ರತಿ (2)',
-              descEn: 'Prints both IP Copy & Office Copy side-by-side in a single straight cut.',
-              descKn: 'ವಿಮಾದಾರರ ಪ್ರತಿ ಮತ್ತು ಕಚೇರಿ ಪ್ರತಿಯನ್ನು ಒಂದೇ ಕಟ್‌ನಲ್ಲಿ ಮುದ್ರಿಸುತ್ತದೆ.',
+              descEn: 'Prints both IP Copy (with QR scan guide) & Office Copy side-by-side in 1 straight cut with unclipped Kannada headers.',
+              descKn: 'ವಿಮಾದಾರರ ಪ್ರತಿ (QR ಸ್ಕ್ಯಾನ್ ಸೂಚನೆ ಸಹಿತ) ಮತ್ತು ಕಚೇರಿ ಪ್ರತಿಯನ್ನು ಒಂದೇ ಕಟ್‌ನಲ್ಲಿ ಸ್ಪಷ್ಟ ಕನ್ನಡ ಶೀರ್ಷಿಕೆಯೊಂದಿಗೆ ಮುದ್ರಿಸುತ್ತದೆ.',
             },
             {
               titleEn: 'Full Sheet (8)',
               titleKn: 'ಪೂರ್ಣ A4 ಹಾಳೆ (8)',
-              descEn: 'Prints 8 slips filling one full A4 sheet for busy days or batch printing.',
-              descKn: 'ಒಂದು A4 ಹಾಳೆಯಲ್ಲಿ 8 ರಸೀದಿಗಳನ್ನು ಒಟ್ಟಿಗೆ ಮುದ್ರಿಸುತ್ತದೆ.',
+              descEn: 'Prints 8 slips filling one full A4 sheet (10 mm top/bottom safe margin, no running page header overlapping Row 1).',
+              descKn: 'ಒಂದು A4 ಹಾಳೆಯಲ್ಲಿ 8 ರಸೀದಿಗಳನ್ನು ಒಟ್ಟಿಗೆ ಮುದ್ರಿಸುತ್ತದೆ (10 mm ಸುರಕ್ಷಿತ ಅಂಚು, ಸಾಲು 1 ಕಟ್ ಆಗದಂತೆ).',
             },
           ].map((m) => (
             <div key={m.titleEn} className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
