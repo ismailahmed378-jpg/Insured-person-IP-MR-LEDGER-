@@ -1551,6 +1551,22 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       return activeSavedPrintId;
     }
 
+    if (!activeSavedPrintId) {
+      const normalizedLetter = letterNumber.trim().toUpperCase();
+      const collision = savedPrints.find(
+        (rec) => (rec.letterNumber || '').trim().toUpperCase() === normalizedLetter
+      );
+      if (collision) {
+        const overwriteOk = await confirmAction({
+          tone: 'danger',
+          title: `Payment Letter ${letterNumber} Already Exists`,
+          message: `A saved payment annexure with Letter No. "${collision.letterNumber}" (${collision.rowCount} rows, Rs. ${formatRs(collision.totalAmount)}) already exists. Overwriting replaces that previous record.`,
+          confirmLabel: 'Overwrite Existing Letter',
+        });
+        if (!overwriteOk) return null;
+      }
+    }
+
     setSavingPrint(true);
     setSavePrintError(null);
     try {
@@ -1604,6 +1620,8 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     printOrientation,
     totalAmount,
     activeSavedPrintId,
+    savedPrints,
+    confirmAction,
     actor,
     loadSavedPrints,
     onPaymentMutated,

@@ -3,7 +3,6 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useNudi } from '../contexts/NudiContext';
 import { useLiveCalendar } from '../hooks/useLiveCalendar';
 import { OFFICE_INFO } from '../types/claims';
-import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
 
 interface OfficeLetterheadProps {
   compact?: boolean;
@@ -12,20 +11,20 @@ interface OfficeLetterheadProps {
 export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
   compact = false,
 }) => {
-  const { uiLang } = useNudi();
+  const { uiLang, officeEn, officeKn } = useNudi();
   const { currentFyShort } = useLiveCalendar();
   const isKn = uiLang === 'kn';
   const isBoth = uiLang === 'both';
   const [expanded, setExpanded] = useState(false);
 
   const govText = isKn
-    ? KANNADA_OFFICE_INFO.government
+    ? officeKn.government
     : isBoth
-      ? `${OFFICE_INFO.government} · ${KANNADA_OFFICE_INFO.government}`
-      : OFFICE_INFO.government;
-  const titleText = isKn ? KANNADA_OFFICE_INFO.title : OFFICE_INFO.title;
-  const dispText = isKn ? KANNADA_OFFICE_INFO.dispensary : OFFICE_INFO.dispensary;
-  const addrText = isKn ? KANNADA_OFFICE_INFO.address : OFFICE_INFO.address;
+      ? `${officeEn.government} · ${officeKn.government}`
+      : officeEn.government;
+  const titleText = isKn ? officeKn.title : officeEn.title;
+  const dispText = isKn ? officeKn.dispensary : officeEn.dispensary;
+  const addrText = isKn ? officeKn.address : officeEn.address;
 
   return (
     <div
@@ -61,18 +60,18 @@ export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
             </p>
             {isBoth && (
               <p className="text-[11px] font-semibold text-slate-700 leading-snug truncate sm:whitespace-normal">
-                {KANNADA_OFFICE_INFO.dispensary}
+                {officeKn.dispensary}
               </p>
             )}
             {/* Full title & address always visible on tablet/desktop & print */}
             <div className="hidden sm:block print:block mt-0.5 space-y-0.5">
               <p className="text-[11px] font-medium text-slate-700 leading-snug">
                 {titleText}
-                {isBoth ? ` · ${KANNADA_OFFICE_INFO.title}` : ''}
+                {isBoth ? ` · ${officeKn.title}` : ''}
               </p>
               <p className="text-[11px] text-slate-500 leading-snug">
                 {addrText}
-                {isBoth ? ` · ${KANNADA_OFFICE_INFO.address}` : ''}
+                {isBoth ? ` · ${officeKn.address}` : ''}
               </p>
             </div>
           </div>
@@ -104,8 +103,8 @@ export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
           {(isKn || isBoth) && (
             <p className="text-[10px] text-slate-500 pt-0.5">
               {isBoth
-                ? `${KANNADA_OFFICE_INFO.title} · ${KANNADA_OFFICE_INFO.address}`
-                : `${OFFICE_INFO.government} · ${OFFICE_INFO.title}, ${OFFICE_INFO.dispensary}`}
+                ? `${officeKn.title} · ${officeKn.address}`
+                : `${officeEn.government} · ${officeEn.title}, ${officeEn.dispensary}`}
             </p>
           )}
         </div>

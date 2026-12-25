@@ -1065,30 +1065,56 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidLanguageOverridesSetting(data) {
+      return data.keys().hasAll([
+          'overridesJson', 'updatedByUid', 'updatedByUsername', 'updatedAtIso', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'overridesJson', 'updatedByUid', 'updatedByUsername', 'updatedAtIso', 'updatedAt'
+        ]) &&
+        data.overridesJson is string &&
+        data.overridesJson.size() >= 2 &&
+        data.overridesJson.size() <= 50000 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUsername is string && data.updatedByUsername.size() >= 2 && data.updatedByUsername.size() <= 40 &&
+        data.updatedAtIso is string && data.updatedAtIso.size() <= 40 &&
+        data.updatedAt is timestamp;
+    }
+
     function isPublicBillStatusEnabled() {
       return !exists(/databases/$(database)/documents/appSettings/publicStatus) ||
         get(/databases/$(database)/documents/appSettings/publicStatus).data.enabled == true;
     }
 
     match /appSettings/{settingId} {
-      // Single non-PII feature flag doc readable by visitors; only admins may toggle it or set office QR URL
-      allow get: if settingId == 'publicStatus';
+      // Non-PII global config docs readable by visitors/clients; only admins may write them
+      allow get: if settingId == 'publicStatus' || settingId == 'languageOverrides';
       allow list: if false;
       allow create: if isVerified() &&
-        settingId == 'publicStatus' &&
-        isValidPublicStatusSetting(incoming()) &&
         incoming().updatedByUid == request.auth.uid &&
         incoming().updatedAt == request.time &&
-        isAdmin();
+        isAdmin() && (
+          (settingId == 'publicStatus' && isValidPublicStatusSetting(incoming())) ||
+          (settingId == 'languageOverrides' && isValidLanguageOverridesSetting(incoming()))
+        );
       allow update: if isVerified() &&
-        settingId == 'publicStatus' &&
-        isValidPublicStatusSetting(incoming()) &&
         incoming().updatedByUid == request.auth.uid &&
         incoming().updatedAt == request.time &&
-        isAdmin() &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'enabled', 'publicQrBaseUrl', 'updatedByUid', 'updatedByUsername', 'updatedAtIso', 'updatedAt'
-        ]);
+        isAdmin() && (
+          (
+            settingId == 'publicStatus' &&
+            isValidPublicStatusSetting(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'enabled', 'publicQrBaseUrl', 'updatedByUid', 'updatedByUsername', 'updatedAtIso', 'updatedAt'
+            ])
+          ) || (
+            settingId == 'languageOverrides' &&
+            isValidLanguageOverridesSetting(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'overridesJson', 'updatedByUid', 'updatedByUsername', 'updatedAtIso', 'updatedAt'
+            ])
+          )
+        );
       allow delete: if false;
     }
 
@@ -1120,6 +1146,101 @@ service cloud.firestore {
       allow delete: if isVerified() &&
         isValidPublicStatusId(lookupId) &&
         (isAdmin() || isReviewer() || isIntake());
+    }
+
+    // 10. Atomic Sequence Counters (Bill S.No., DC Bill No., Payment Letter No.)
+    function isValidCounter(data, counterId) {
+      return data.keys().hasAll([
+          'counterId', 'kind', 'fy', 'lastSeq', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'counterId', 'kind', 'fy', 'lastSeq', 'updatedByUid', 'updatedAt'
+        ]) &&
+        isValidId(counterId) &&
+        data.counterId == counterId &&
+        data.kind in ['claims', 'dc', 'payment'] &&
+        data.fy is string && data.fy.size() >= 7 && data.fy.size() <= 12 &&
+        data.fy.matches('^[0-9]{4}-[0-9]{2,4}$') &&
+        data.lastSeq is int && data.lastSeq >= 0 && data.lastSeq <= 99999 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /counters/{counterId} {
+      allow get: if isVerified() && isValidId(counterId) && (isAdmin() || isIntake() || isReviewer());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(counterId) &&
+        isValidCounter(incoming(), counterId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (incoming().kind == 'claims' && isIntake()) ||
+          (incoming().kind in ['claims', 'dc', 'payment'] && isReviewer())
+        );
+      allow update: if isVerified() && isValidId(counterId) &&
+        isValidCounter(incoming(), counterId) &&
+        incoming().counterId == existing().counterId &&
+        incoming().kind == existing().kind &&
+        incoming().fy == existing().fy &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().lastSeq > existing().lastSeq &&
+            incoming().lastSeq <= existing().lastSeq + 25 && (
+              (incoming().kind == 'claims' && isIntake()) ||
+              (incoming().kind in ['claims', 'dc', 'payment'] && isReviewer())
+            )
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 11. Lightweight Non-Bank IP Claim Check Index (Cross-staff duplicate & 5-year Spectacles check)
+    function isValidIpClaimCheck(data, claimId) {
+      return data.keys().hasAll([
+          'claimId', 'ipKey', 'insuredNumber', 'serialNumber',
+          'receivedDate', 'receivedDateIso', 'billType', 'patientRelation',
+          'claimedAmount', 'status', 'isObjected', 'financialYear',
+          'receivedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'claimId', 'ipKey', 'insuredNumber', 'serialNumber',
+          'receivedDate', 'receivedDateIso', 'billType', 'patientRelation',
+          'claimedAmount', 'status', 'isObjected', 'financialYear',
+          'receivedByUid', 'updatedAt'
+        ]) &&
+        isValidId(claimId) &&
+        data.claimId == claimId &&
+        isValidId(data.ipKey) && data.ipKey.size() <= 60 &&
+        data.insuredNumber is string && data.insuredNumber.size() >= 1 && data.insuredNumber.size() <= 60 &&
+        data.serialNumber is string && data.serialNumber.size() >= 6 && data.serialNumber.size() <= 20 &&
+        data.receivedDate is string && data.receivedDate.size() == 10 &&
+        data.receivedDateIso is string && data.receivedDateIso.size() == 10 &&
+        data.billType is string && data.billType.size() <= 60 &&
+        data.patientRelation is string && data.patientRelation.size() <= 100 &&
+        data.claimedAmount is number && data.claimedAmount >= 0 && data.claimedAmount <= 10000000 &&
+        data.status in ['received', 'under_review', 'statement_ready', 'settled', 'rejected'] &&
+        data.isObjected is bool &&
+        data.financialYear is string && data.financialYear.size() >= 9 && data.financialYear.size() <= 12 &&
+        isValidId(data.receivedByUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /ipClaimChecks/{claimId} {
+      allow get, list: if isVerified() && (isAdmin() || isIntake() || isReviewer() || isMisReport());
+      allow create: if isVerified() && isValidId(claimId) &&
+        isValidIpClaimCheck(incoming(), claimId) &&
+        incoming().receivedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isIntake() || isReviewer());
+      allow update: if isVerified() && isValidId(claimId) &&
+        isValidIpClaimCheck(incoming(), claimId) &&
+        incoming().claimId == existing().claimId &&
+        incoming().receivedByUid == existing().receivedByUid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer() || existing().receivedByUid == request.auth.uid);
+      allow delete: if isVerified() && isValidId(claimId) &&
+        (isAdmin() || isReviewer() || existing().receivedByUid == request.auth.uid);
     }
   }
 }

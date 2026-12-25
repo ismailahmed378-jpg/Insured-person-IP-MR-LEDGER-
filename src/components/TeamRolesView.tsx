@@ -85,6 +85,7 @@ import {
   StaffRole,
   VALIDATION_LIMITS,
 } from '../types/claims';
+import { StartingNumbersCard } from './StartingNumbersCard';
 
 interface TeamRolesViewProps {
   currentUser: StaffPublic;
@@ -2356,7 +2357,10 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
         </div>
       )}
 
-      {/* Admin-Only App Speed & Recovery Options */}
+      {/* Admin-Only Starting Bill Numbers & App Speed Recovery Options */}
+      {isAdmin && effectiveTab === 'tools' && (
+        <StartingNumbersCard adminUid={currentUser.uid} />
+      )}
       {isAdmin && effectiveTab === 'tools' && (
         <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-3.5 py-3 sm:px-6 sm:py-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">

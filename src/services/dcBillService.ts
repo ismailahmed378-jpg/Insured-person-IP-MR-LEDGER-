@@ -21,6 +21,7 @@ import {
   getDcFinancialYearShort,
   StaffPublic,
 } from '../types/claims';
+import { allocateNextSequence } from './sequenceAndDuplicateService';
 
 function sanitizeStr(val: string, max: number): string {
   return (val ?? '').trim().slice(0, max);
@@ -236,7 +237,7 @@ export async function fetchDcBills(options?: {
   const requestVersion = dcBillsCacheVersion;
   const request = (async (): Promise<DcBillRecord[]> => {
     try {
-      const snap = await getDocs(query(collection(db, path), limit(250)));
+      const snap = await getDocs(query(collection(db, path), limit(1000)));
       const rows = snap.docs.map(
         (d) => ({ id: d.id, ...d.data() }) as DcBillRecord
       );
@@ -342,6 +343,25 @@ export async function saveDcBill(
       }
       resolvedSeq = Math.max(1, Math.min(99999, Math.floor(maxExistingSeq) + 1));
       safeNumber = `${String(resolvedSeq).padStart(2, '0')}/${safeFy}`;
+    }
+
+    // Use atomic counter transaction for brand-new DC Bills so concurrent staff never collide
+    if (!input.existingId) {
+      try {
+        const allocated = await allocateNextSequence({
+          kind: 'dc',
+          fy: safeFy,
+          count: 1,
+          seedMinLastSeq: Math.max(maxExistingSeq, collidesWithOther ? 0 : resolvedSeq - 1),
+          uid: safeActor.uid,
+        });
+        if (collidesWithOther || allocated.firstSeq > resolvedSeq) {
+          resolvedSeq = allocated.firstSeq;
+          safeNumber = `${String(resolvedSeq).padStart(2, '0')}/${safeFy}`;
+        }
+      } catch {
+        // Offline / transient fallback: keep resolvedSeq from existingSnap
+      }
     }
   } catch (err) {
     if (

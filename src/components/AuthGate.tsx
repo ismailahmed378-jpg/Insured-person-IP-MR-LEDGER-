@@ -33,7 +33,6 @@ import {
   StaffPublic,
   VALIDATION_LIMITS,
 } from '../types/claims';
-import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
 import { PWAInstallButton } from './PWAInstallButton';
 import { PublicBillStatusView } from './PublicBillStatusView';
 
@@ -76,33 +75,36 @@ const GoogleMark: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' })
 const SecondaryAuthShell: React.FC<{
   children: React.ReactNode;
   maxWidthClass?: string;
-}> = ({ children, maxWidthClass = 'max-w-lg' }) => (
-  <div className="min-h-[100dvh] app-canvas-bg flex items-center justify-center p-4 sm:p-6">
-    <div
-      className={`w-full ${maxWidthClass} bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)]`}
-    >
-      <div className="bg-teal-800 px-5 py-3.5 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-lg bg-white p-1 shrink-0 flex items-center justify-center">
-          <img
-            src={OFFICE_INFO.logoPath}
-            alt="ESIS Medical Services Karnataka Logo"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-contain"
-          />
+}> = ({ children, maxWidthClass = 'max-w-lg' }) => {
+  const { officeEn } = useNudi();
+  return (
+    <div className="min-h-[100dvh] app-canvas-bg flex items-center justify-center p-4 sm:p-6">
+      <div
+        className={`w-full ${maxWidthClass} bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)]`}
+      >
+        <div className="bg-teal-800 px-5 py-3.5 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-white p-1 shrink-0 flex items-center justify-center">
+            <img
+              src={OFFICE_INFO.logoPath}
+              alt="ESIS Medical Services Karnataka Logo"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-contain"
+            />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-white truncate tracking-tight">
+              {officeEn.dispensary}
+            </p>
+            <p className="text-[11px] text-white/80 truncate">
+              {officeEn.government}
+            </p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="text-xs font-bold text-white truncate tracking-tight">
-            {OFFICE_INFO.dispensary}
-          </p>
-          <p className="text-[11px] text-white/80 truncate">
-            {OFFICE_INFO.government}
-          </p>
-        </div>
+        <div className="p-6 sm:p-7">{children}</div>
       </div>
-      <div className="p-6 sm:p-7">{children}</div>
     </div>
-  </div>
-);
+  );
+};
 
 export const AuthGate: React.FC<AuthGateProps> = ({
   user,
@@ -112,7 +114,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   onRetryProfile,
   onProfileSaved,
 }) => {
-  const { uiLang, setUiLang, bi } = useNudi();
+  const { uiLang, setUiLang, bi, t, officeEn, officeKn } = useNudi();
   const [loginTab, setLoginTab] = useState<LoginTab>('staff');
   const [signingIn, setSigningIn] = useState(false);
   const [signingInPassword, setSigningInPassword] = useState(false);
@@ -211,7 +213,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           />
           <div>
             <p className="text-sm font-bold text-slate-900 font-display">
-              {OFFICE_INFO.dispensary}
+              {officeEn.dispensary}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               {bi('Opening workspace...', 'ಕಾರ್ಯಕ್ಷೇತ್ರ ತೆರೆಯಲಾಗುತ್ತಿದೆ...')}
@@ -407,15 +409,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   <div className="min-w-0 space-y-1">
                     <p className="text-xs font-medium text-white/80 leading-snug">
                       {bi(
-                        OFFICE_INFO.government,
-                        KANNADA_OFFICE_INFO.government
+                        officeEn.government,
+                        officeKn.government
                       )}
                     </p>
                     <h1 className="text-sm sm:text-base lg:text-xl font-bold tracking-tight leading-snug text-white font-display">
-                      {bi(OFFICE_INFO.dispensary, KANNADA_OFFICE_INFO.dispensary)}
+                      {bi(officeEn.dispensary, officeKn.dispensary)}
                     </h1>
                     <p className="text-xs text-white/80 leading-snug">
-                      {bi(OFFICE_INFO.title, KANNADA_OFFICE_INFO.title)}
+                      {bi(officeEn.title, officeKn.title)}
                     </p>
                   </div>
                 </div>
@@ -423,7 +425,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 {/* Desktop workflow overview & office address */}
                 <div className="hidden lg:block mt-7 pt-6 border-t border-white/15 space-y-3">
                   <p className="text-xs font-semibold text-white/95">
-                    {bi(
+                    {t(
+                      'auth.portalTitle',
                       'Medical Reimbursement Portal',
                       'ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಪೋರ್ಟಲ್'
                     )}
@@ -464,7 +467,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     </li>
                   </ol>
                   <p className="pt-3 text-[11px] text-white/65 leading-relaxed">
-                    {bi(OFFICE_INFO.address, KANNADA_OFFICE_INFO.address)}
+                    {bi(officeEn.address, officeKn.address)}
                   </p>
                 </div>
               </div>
@@ -482,7 +485,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     <span className="inline-flex items-center gap-2 min-w-0">
                       <Search className="w-4 h-4 shrink-0" />
                       <span className="truncate">
-                        {bi(
+                        {t(
+                          'auth.checkBillStatus',
                           'Check Bill Status (Insured Person)',
                           'ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ (ವಿಮಾದಾರರು)'
                         )}
@@ -505,10 +509,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <section className="px-5 py-6 sm:px-8 sm:py-7 lg:px-10 lg:py-9 flex flex-col justify-center bg-white">
               <div className="space-y-1">
                 <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-display tracking-tight">
-                  {bi('Sign in to your account', 'ನಿಮ್ಮ ಖಾತೆಗೆ ಲಾಗಿನ್ ಆಗಿ')}
+                  {t('auth.heading', 'Sign in to your account', 'ನಿಮ್ಮ ಖಾತೆಗೆ ಲಾಗಿನ್ ಆಗಿ')}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {bi(
+                  {t(
+                    'auth.subtitle',
                     'Select Staff or Administrator login to continue.',
                     'ಮುಂದುವರಿಯಲು ಸಿಬ್ಬಂದಿ ಅಥವಾ ಆಡಳಿತಾಧಿಕಾರಿ ಲಾಗಿನ್ ಆಯ್ಕೆಮಾಡಿ.'
                   )}
@@ -536,7 +541,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   }`}
                 >
                   <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>{bi('Staff Login', 'ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್')}</span>
+                  <span>{t('auth.staffTab', 'Staff Login', 'ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್')}</span>
                 </button>
                 <button
                   type="button"
@@ -553,7 +558,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>{bi('Admin Login', 'ಆಡಳಿತ ಲಾಗಿನ್')}</span>
+                  <span>{t('auth.adminTab', 'Admin Login', 'ಆಡಳಿತ ಲಾಗಿನ್')}</span>
                 </button>
               </div>
 
@@ -587,7 +592,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       htmlFor="staff-login-username"
                       className="block text-xs font-semibold text-slate-700 mb-1.5"
                     >
-                      {bi('Username', 'ಬಳಕೆದಾರರ ಹೆಸರು')}
+                      {t('auth.username', 'Username', 'ಬಳಕೆದಾರರ ಹೆಸರು')}
                     </label>
                     <div className="relative">
                       <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-mono select-none">
@@ -622,7 +627,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       htmlFor="staff-login-password"
                       className="block text-xs font-semibold text-slate-700 mb-1.5"
                     >
-                      {bi('Password', 'ಪಾಸ್‌ವರ್ಡ್')}
+                      {t('auth.password', 'Password', 'ಪಾಸ್‌ವರ್ಡ್')}
                     </label>
                     <div className="relative">
                       <input
@@ -683,12 +688,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     <span>
                       {signingInPassword
                         ? bi('Signing in...', 'ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...')
-                        : bi('Sign In', 'ಸೈನ್ ಇನ್')}
+                        : t('auth.signIn', 'Sign In', 'ಸೈನ್ ಇನ್')}
                     </span>
                   </button>
 
                   <p className="text-xs text-slate-500 leading-relaxed text-center pt-1">
-                    {bi(
+                    {t(
+                      'auth.forgotHelp',
                       'Forgot password? Contact the Office Administrator to reset.',
                       'ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದರೆ, ರೀಸೆಟ್ ಮಾಡಲು ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.'
                     )}
@@ -721,7 +727,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     <span>
                       {signingIn
                         ? bi('Signing in...', 'ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...')
-                        : bi('Continue with Google', 'ಗೂಗಲ್ ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ')}
+                        : t('auth.googleSignIn', 'Continue with Google', 'ಗೂಗಲ್ ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ')}
                     </span>
                   </button>
 
@@ -746,7 +752,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   >
                     <Search className="w-4 h-4 text-teal-700 shrink-0" />
                     <span>
-                      {bi(
+                      {t(
+                        'auth.checkBillStatus',
                         'Check Bill Status (Insured Person)',
                         'ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ (ವಿಮಾದಾರರು)'
                       )}
@@ -761,7 +768,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   </p>
                 )}
                 <p className="mt-3 text-center text-[11px] text-slate-500 leading-snug">
-                  {bi(OFFICE_INFO.address, KANNADA_OFFICE_INFO.address)}
+                  {bi(officeEn.address, officeKn.address)}
                 </p>
               </div>
             </section>
@@ -807,7 +814,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>{bi('Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
+              <span>{t('common.logout', 'Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
             </button>
           </div>
         </div>
@@ -853,7 +860,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>{bi('Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
+              <span>{t('common.logout', 'Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
             </button>
           </div>
         </div>
@@ -892,7 +899,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               className="min-h-[40px] px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>{bi('Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
+              <span>{t('common.logout', 'Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
             </button>
             {onRetryProfile && (
               <button
@@ -958,7 +965,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               className="min-h-[40px] px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>{bi('Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
+              <span>{t('common.logout', 'Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
             </button>
             {onRetryProfile && (
               <button
@@ -1005,7 +1012,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               className="min-h-[40px] px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>{bi('Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
+              <span>{t('common.logout', 'Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
             </button>
             {onRetryProfile && (
               <button

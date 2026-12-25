@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
+  Languages,
   Palette,
   ShieldCheck,
   SlidersHorizontal,
@@ -17,13 +18,15 @@ type OptionsTab = 'lang' | 'theme' | 'security';
 interface WorkspaceOptionsMenuProps {
   userUid: string;
   isAdmin: boolean;
+  onOpenLanguageEditor?: () => void;
 }
 
 export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
   userUid,
   isAdmin,
+  onOpenLanguageEditor,
 }) => {
-  const { uiLang, nudiEnabled, bi } = useNudi();
+  const { uiLang, nudiEnabled, bi, t } = useNudi();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<OptionsTab>('lang');
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -68,7 +71,7 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
         }`}
       >
         <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-        <span className="hidden xl:inline">{bi('Options', 'ಆಯ್ಕೆಗಳು')}</span>
+        <span className="hidden xl:inline">{t('common.options', 'Options', 'ಆಯ್ಕೆಗಳು')}</span>
         <span className="hidden sm:inline text-[11px] font-semibold text-teal-800">
           {nudiEnabled ? 'Nudi' : langBadge}
         </span>
@@ -169,6 +172,24 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
                       'ನುಡಿ 6 ಕೀಪ್ಯಾಡ್ ಆನ್ ಮಾಡಿದರೆ, ಯಾವುದೇ ಫಾರ್ಮ್‌ನಲ್ಲಿ ಟೈಪ್ ಮಾಡುವಾಗ ಕೀಪ್ಯಾಡ್ ತೆರೆದಿರುತ್ತದೆ.'
                     )}
                   </p>
+                  {isAdmin && onOpenLanguageEditor && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        onOpenLanguageEditor();
+                      }}
+                      className="w-full min-h-[38px] px-3 py-2 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg inline-flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <Languages className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {bi(
+                          'Edit Kannada & English Labels',
+                          'ಕನ್ನಡ & ಇಂಗ್ಲಿಷ್ ಪದಗಳನ್ನು ತಿದ್ದುಪಡಿ ಮಾಡಿ'
+                        )}
+                      </span>
+                    </button>
+                  )}
                   <div className="pt-2.5 border-t border-slate-100 empty:hidden">
                     <PWAInstallButton />
                   </div>

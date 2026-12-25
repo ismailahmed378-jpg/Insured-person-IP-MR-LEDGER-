@@ -1268,6 +1268,173 @@
         "updatedAtIso",
         "updatedAt"
       ]
+    },
+    "AppLanguageOverridesSetting": {
+      "title": "AppLanguageOverridesSetting",
+      "description": "Global admin-controlled Kannada and English UI wording overrides and global spelling correction rules.",
+      "type": "object",
+      "properties": {
+        "overridesJson": {
+          "type": "string",
+          "maxLength": 50000,
+          "description": "Serialized JSON object containing custom UI label overrides and word replacement rules."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "updatedByUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "overridesJson",
+        "updatedByUid",
+        "updatedByUsername",
+        "updatedAtIso",
+        "updatedAt"
+      ]
+    },
+    "SequenceCounter": {
+      "title": "SequenceCounter",
+      "description": "Atomic per-financial-year sequence counter preventing duplicate Bill S.No., DC Bill No., and Payment Letter No. across concurrent staff.",
+      "type": "object",
+      "properties": {
+        "counterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["claims", "dc", "payment"]
+        },
+        "fy": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 12,
+          "pattern": "^[0-9]{4}-[0-9]{2,4}$"
+        },
+        "lastSeq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99999
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["counterId", "kind", "fy", "lastSeq", "updatedByUid", "updatedAt"]
+    },
+    "IpClaimCheck": {
+      "title": "IpClaimCheck",
+      "description": "Lightweight non-bank index allowing cross-staff duplicate bill checks and 5-year Spectacles eligibility checks without exposing other staff bank details.",
+      "type": "object",
+      "properties": {
+        "claimId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ipKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "insuredNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "serialNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 20
+        },
+        "receivedDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "receivedDateIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "billType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "patientRelation": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "claimedAmount": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["received", "under_review", "statement_ready", "settled", "rejected"]
+        },
+        "isObjected": {
+          "type": "boolean"
+        },
+        "financialYear": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 12
+        },
+        "receivedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "claimId",
+        "ipKey",
+        "insuredNumber",
+        "serialNumber",
+        "receivedDate",
+        "receivedDateIso",
+        "billType",
+        "patientRelation",
+        "claimedAmount",
+        "status",
+        "isObjected",
+        "financialYear",
+        "receivedByUid",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1322,6 +1489,18 @@
     "/appSettings/publicStatus": {
       "schema": { "$ref": "#/entities/AppPublicStatusSetting" },
       "description": "Admin-managed ON/OFF switch controlling public bill status lookups."
+    },
+    "/appSettings/languageOverrides": {
+      "schema": { "$ref": "#/entities/AppLanguageOverridesSetting" },
+      "description": "Admin-managed Kannada and English label overrides and spelling replacement rules readable by login and workspace clients."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/SequenceCounter" },
+      "description": "Per-financial-year atomic numbering counters for Bill S.No., DC Bill No., and Payment Letter No."
+    },
+    "/ipClaimChecks/{claimId}": {
+      "schema": { "$ref": "#/entities/IpClaimCheck" },
+      "description": "Non-bank claim check index enabling cross-staff duplicate and 5-year Spectacles checks."
     }
   }
 }

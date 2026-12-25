@@ -18,6 +18,7 @@ import {
   parseSettlementDetails,
   saveDcBillSettlementDetails,
 } from '../services/dcBillService';
+import { findDuplicateUtrsInDb } from '../services/sequenceAndDuplicateService';
 import {
   OrientationOption,
   PaperSizeOption,
@@ -431,11 +432,20 @@ export const SavedDcBillReportsSection: React.FC<
   const handleSaveRow = async (row: DetailedRow) => {
     if (!actor) return;
     const d = getEffectiveDraft(row);
+    const cleanUtr = (d.bankUtrNumber || '').trim().toUpperCase();
+    const dupUtrs =
+      cleanUtr.length >= 4
+        ? await findDuplicateUtrsInDb([cleanUtr], new Set([row.claimId]))
+        : [];
+    const hasDup = dupUtrs.length > 0;
     const ok = await confirmAction({
-      tone: 'save',
-      title: 'Save Settlement Details?',
-      message:
-        'Confirm saving the sanction date and bank UTR number for this bill.',
+      tone: hasDup ? 'danger' : 'save',
+      title: hasDup ? 'Duplicate UTR Number — Save Anyway?' : 'Save Settlement Details?',
+      message: hasDup
+        ? `UTR "${cleanUtr}" is already recorded on ${dupUtrs
+            .map((m) => `S.No ${m.serialNumber} (IP ${m.insuredNumber})`)
+            .join(', ')}. Confirm only if one bank batch payment truly covers multiple bills.`
+        : 'Confirm saving the sanction date and bank UTR number for this bill.',
       details: [
         { label: 'DC Bill No.', value: row.dcBillNumber },
         { label: 'IP Number', value: row.ipNumber },
@@ -445,7 +455,7 @@ export const SavedDcBillReportsSection: React.FC<
         },
         { label: 'UTR Number', value: d.bankUtrNumber || '—' },
       ],
-      confirmLabel: 'Save Details',
+      confirmLabel: hasDup ? 'Save Duplicate UTR' : 'Save Details',
     });
     if (!ok) return;
     setSavingKeys((prev) => ({ ...prev, [row.rowKey]: true }));
@@ -510,15 +520,30 @@ export const SavedDcBillReportsSection: React.FC<
 
   const handleSaveAllDirty = async () => {
     if (!actor || dirtyRows.length === 0) return;
+    const dirtyClaimIds = new Set(dirtyRows.map((r) => r.claimId));
+    const enteredUtrs = dirtyRows
+      .map((r) => (getEffectiveDraft(r).bankUtrNumber || '').trim().toUpperCase())
+      .filter((u) => u.length >= 4);
+    const dupUtrs = await findDuplicateUtrsInDb(enteredUtrs, dirtyClaimIds);
+    const hasDup = dupUtrs.length > 0;
     const ok = await confirmAction({
-      tone: 'save',
-      title: 'Save All Settlement Updates?',
-      message:
-        'Confirm saving all modified sanction dates and bank UTR numbers.',
+      tone: hasDup ? 'danger' : 'save',
+      title: hasDup
+        ? 'Duplicate UTR Number Found — Save Anyway?'
+        : 'Save All Settlement Updates?',
+      message: hasDup
+        ? `These UTR numbers are already used on other claims: ${dupUtrs
+            .slice(0, 4)
+            .map((m) => `${m.utr} → S.No ${m.serialNumber}`)
+            .join(', ')}${dupUtrs.length > 4 ? ` (+${dupUtrs.length - 4} more)` : ''}. Confirm only if intentional.`
+        : 'Confirm saving all modified sanction dates and bank UTR numbers.',
       details: [
         { label: 'Modified Rows', value: String(dirtyRows.length) },
+        ...(hasDup
+          ? [{ label: 'Matching UTRs', value: String(dupUtrs.length) }]
+          : []),
       ],
-      confirmLabel: 'Save All',
+      confirmLabel: hasDup ? 'Save All Anyway' : 'Save All',
     });
     if (!ok) return;
     setSavingAll(true);

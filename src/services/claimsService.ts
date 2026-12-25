@@ -27,6 +27,12 @@ import {
   syncPublicBillStatusForClaim,
 } from './publicBillStatusService';
 import {
+  allocateNextSequence,
+  deleteIpClaimCheck,
+  getCounterLastSeq,
+  syncIpClaimCheck,
+} from './sequenceAndDuplicateService';
+import {
   ATTACHMENT_OPTIONS,
   AuditAction,
   BILL_TYPE_OPTIONS,
@@ -1046,40 +1052,69 @@ export async function createBatchReimbursementClaims(
   const fy = getFinancialYear(now);
   let maxSerialSeq = computeNextSerial(existingClaims, fy).serialSeq - 1;
   if (auth.currentUser) {
+    let counterExists = false;
     try {
-      const canListAll =
-        isBootstrappedAdmin(auth.currentUser.email) ||
-        actor.roles?.some((r) =>
-          ['admin', 'pharmacist', 'verifier', 'casework', 'mis_report', 'payment'].includes(
-            String(r)
-          )
-        ) ||
-        ['admin', 'pharmacist', 'verifier', 'casework', 'mis_report', 'payment'].includes(
-          String(actor.role)
-        );
-      const q = canListAll
-        ? query(collection(db, 'claims'), where('financialYear', '==', fy))
-        : query(
-            collection(db, 'claims'),
-            where('receivedByUid', '==', auth.currentUser.uid)
-          );
-      const freshSnap = await getDocs(q);
-      freshSnap.forEach((d) => {
-        const data = d.data();
-        if (
-          data.financialYear === fy &&
-          typeof data.serialSeq === 'number' &&
-          Number.isFinite(data.serialSeq) &&
-          data.serialSeq > maxSerialSeq
-        ) {
-          maxSerialSeq = data.serialSeq;
+      const existingCounterSeq = await getCounterLastSeq('claims', fy);
+      if (existingCounterSeq !== null) {
+        counterExists = true;
+        if (existingCounterSeq > maxSerialSeq) {
+          maxSerialSeq = existingCounterSeq;
         }
-      });
+      }
     } catch {
-      // Fallback to cached existingClaims if offline or restricted
+      // Proceed to fallback scan
+    }
+
+    if (!counterExists) {
+      try {
+        const canListAll =
+          isBootstrappedAdmin(auth.currentUser.email) ||
+          actor.roles?.some((r) =>
+            ['admin', 'pharmacist', 'verifier', 'casework', 'mis_report', 'payment'].includes(
+              String(r)
+            )
+          ) ||
+          ['admin', 'pharmacist', 'verifier', 'casework', 'mis_report', 'payment'].includes(
+            String(actor.role)
+          );
+        const q = canListAll
+          ? query(collection(db, 'claims'), where('financialYear', '==', fy))
+          : query(
+              collection(db, 'claims'),
+              where('receivedByUid', '==', auth.currentUser.uid)
+            );
+        const freshSnap = await getDocs(q);
+        freshSnap.forEach((d) => {
+          const data = d.data();
+          if (
+            data.financialYear === fy &&
+            typeof data.serialSeq === 'number' &&
+            Number.isFinite(data.serialSeq) &&
+            data.serialSeq > maxSerialSeq
+          ) {
+            maxSerialSeq = data.serialSeq;
+          }
+        });
+      } catch {
+        // Fallback to cached existingClaims if offline or restricted
+      }
     }
   }
-  const firstSerialSeq = Math.max(1, Math.min(99999, Math.floor(maxSerialSeq) + 1));
+  let firstSerialSeq = Math.max(1, Math.min(99999, Math.floor(maxSerialSeq) + 1));
+  if (auth.currentUser) {
+    try {
+      const allocated = await allocateNextSequence({
+        kind: 'claims',
+        fy,
+        count: validBills.length,
+        seedMinLastSeq: maxSerialSeq,
+        uid: auth.currentUser.uid,
+      });
+      firstSerialSeq = allocated.firstSeq;
+    } catch {
+      // Fallback to computed maxSerialSeq + 1 if offline or counter unavailable
+    }
+  }
   const receivedDate = formatDdMmYyyy(now);
   const receivedDateIso = formatIsoDate(now);
 
@@ -1317,7 +1352,24 @@ export async function createBatchReimbursementClaims(
   }
 
   void Promise.allSettled(
-    createdReceipts.map((r) =>
+    createdReceipts.flatMap((r) => [
+      syncIpClaimCheck({
+        id: r.id,
+        ipKey,
+        insuredNumber: r.insuredNumber,
+        serialNumber: r.serialNumber,
+        receivedDate: r.receivedDate,
+        receivedDateIso,
+        billType: r.billType,
+        patientRelation: r.patientRelation,
+        claimedAmount: r.claimedAmount,
+        status: 'received',
+        isObjected: Boolean(
+          validBills.find((b) => b.claimedAmount === r.claimedAmount)?.autoObjectionReason
+        ),
+        financialYear: fy,
+        receivedByUid: actorUid,
+      }),
       syncPublicBillStatusForClaim(
         {
           id: r.id,
@@ -1343,8 +1395,8 @@ export async function createBatchReimbursementClaims(
           forwardedToPaymentAtIso: '',
         },
         actorUid
-      )
-    )
+      ),
+    ])
   );
 
   return createdReceipts;
@@ -2388,6 +2440,7 @@ export async function deleteReimbursementClaim(
     await batch.commit();
     if (claimSnap?.exists()) {
       const data = claimSnap.data();
+      void deleteIpClaimCheck(claimId);
       void deletePublicBillStatus(
         String(data.insuredNumber || ''),
         String(data.serialNumber || ''),

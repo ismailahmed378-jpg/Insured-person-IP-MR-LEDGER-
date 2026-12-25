@@ -146,7 +146,7 @@ export async function fetchIpBillBookPrints(options?: {
   const reqVersion = cacheVersion;
   const req = (async (): Promise<IpBillBookPrintRecord[]> => {
     try {
-      const snap = await getDocs(query(collection(db, path), limit(200)));
+      const snap = await getDocs(query(collection(db, path), limit(600)));
       const rows = snap.docs.map(
         (d) => ({ id: d.id, ...d.data() }) as IpBillBookPrintRecord
       );

@@ -1,5 +1,25 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { NudiLayoutMode, UiLanguage } from '../utils/nudiKannada';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  fetchLanguageOverrides,
+  LanguageOverridesDoc,
+  readCachedLanguageOverrides,
+  writeCachedLanguageOverrides,
+} from '../services/languageService';
+import {
+  applyWordReplacements,
+  getCatalogOverride,
+  getMergedOfficeEn,
+  getMergedOfficeKn,
+  getMergedUiLabels,
+  LanguageOverridesPayload,
+  WordReplacementRule,
+} from '../utils/languageCatalog';
+import { NudiLayoutMode, UI_LABELS, UiLanguage } from '../utils/nudiKannada';
+
+interface LanguageMeta {
+  updatedByUsername?: string;
+  updatedAtIso?: string;
+}
 
 interface NudiContextValue {
   uiLang: UiLanguage;
@@ -15,6 +35,15 @@ interface NudiContextValue {
   >;
   insertKannadaChar: (char: string) => void;
   bi: (en: string, kn: string, sep?: string) => string;
+  t: (key: string, fallbackEn: string, fallbackKn: string, sep?: string) => string;
+  labels: Record<keyof typeof UI_LABELS.en, string>;
+  officeEn: ReturnType<typeof getMergedOfficeEn>;
+  officeKn: ReturnType<typeof getMergedOfficeKn>;
+  langOverrides: Record<string, string>;
+  wordRules: WordReplacementRule[];
+  langMeta: LanguageMeta;
+  applySavedLanguageDoc: (docData: LanguageOverridesDoc) => void;
+  refreshLanguageOverrides: () => Promise<void>;
 }
 
 export function formatBiText(
@@ -68,9 +97,50 @@ export const NudiProvider: React.FC<{ children: React.ReactNode }> = ({
   });
 
   const [showKeypad, setShowKeypad] = useState(false);
+  const [langPayload, setLangPayload] = useState<LanguageOverridesPayload>(() =>
+    readCachedLanguageOverrides()
+  );
+  const [langMeta, setLangMeta] = useState<LanguageMeta>({});
+
   const activeInputRef = React.useRef<
     HTMLInputElement | HTMLTextAreaElement | null
   >(null);
+
+  const refreshLanguageOverrides = React.useCallback(async () => {
+    try {
+      const loaded = await fetchLanguageOverrides();
+      setLangPayload({
+        overrides: loaded.overrides,
+        wordRules: loaded.wordRules,
+      });
+      setLangMeta({
+        updatedByUsername: loaded.updatedByUsername,
+        updatedAtIso: loaded.updatedAtIso,
+      });
+    } catch {
+      // Keep cached/default strings when offline or transient error occurs
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshLanguageOverrides();
+  }, [refreshLanguageOverrides]);
+
+  const applySavedLanguageDoc = React.useCallback(
+    (docData: LanguageOverridesDoc) => {
+      const nextPayload: LanguageOverridesPayload = {
+        overrides: docData.overrides,
+        wordRules: docData.wordRules,
+      };
+      setLangPayload(nextPayload);
+      setLangMeta({
+        updatedByUsername: docData.updatedByUsername,
+        updatedAtIso: docData.updatedAtIso,
+      });
+      writeCachedLanguageOverrides(nextPayload);
+    },
+    []
+  );
 
   const setUiLang = (lang: UiLanguage) => {
     setUiLangState(lang);
@@ -119,8 +189,44 @@ export const NudiProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const bi = (en: string, kn: string, sep = ' · ') =>
-    formatBiText(uiLang, en, kn, sep);
+  const labels = useMemo(
+    () => getMergedUiLabels(uiLang, langPayload.overrides, langPayload.wordRules),
+    [uiLang, langPayload]
+  );
+
+  const officeEn = useMemo(
+    () => getMergedOfficeEn(langPayload.overrides, langPayload.wordRules),
+    [langPayload]
+  );
+
+  const officeKn = useMemo(
+    () => getMergedOfficeKn(langPayload.overrides, langPayload.wordRules),
+    [langPayload]
+  );
+
+  const bi = (en: string, kn: string, sep = ' · ') => {
+    const fixedEn = applyWordReplacements(en, langPayload.wordRules);
+    const fixedKn = applyWordReplacements(kn, langPayload.wordRules);
+    return formatBiText(uiLang, fixedEn, fixedKn, sep);
+  };
+
+  const t = (key: string, fallbackEn: string, fallbackKn: string, sep = ' · ') => {
+    const fixedEn = getCatalogOverride(
+      langPayload.overrides,
+      key,
+      'en',
+      fallbackEn,
+      langPayload.wordRules
+    );
+    const fixedKn = getCatalogOverride(
+      langPayload.overrides,
+      key,
+      'kn',
+      fallbackKn,
+      langPayload.wordRules
+    );
+    return formatBiText(uiLang, fixedEn, fixedKn, sep);
+  };
 
   return (
     <NudiContext.Provider
@@ -136,6 +242,15 @@ export const NudiProvider: React.FC<{ children: React.ReactNode }> = ({
         activeInputRef,
         insertKannadaChar,
         bi,
+        t,
+        labels,
+        officeEn,
+        officeKn,
+        langOverrides: langPayload.overrides,
+        wordRules: langPayload.wordRules,
+        langMeta,
+        applySavedLanguageDoc,
+        refreshLanguageOverrides,
       }}
     >
       {children}

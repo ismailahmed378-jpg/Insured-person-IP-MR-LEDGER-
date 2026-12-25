@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -27,6 +27,7 @@ import {
   updateClaimGrievanceForm,
 } from '../services/claimsService';
 import { fetchDcBills } from '../services/dcBillService';
+import { fetchClaimsByIpForChecks } from '../services/sequenceAndDuplicateService';
 import {
   BILL_TYPE_OPTIONS,
   BillType,
@@ -240,6 +241,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   >('all');
 
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [ackReceipts, setAckReceipts] = useState<CreatedClaimReceipt[] | null>(
     null
@@ -631,7 +633,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || submittingRef.current) return;
     setError(null);
     setRouteNotice(null);
     setSavedBankNotice(null);
@@ -809,12 +811,61 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       }
     }
 
-    const duplicateMatch = existingClaims.find(
+    // Database-wide duplicate check across ALL years and ALL staff (even Intake-only users)
+    let allChecksForIp: Array<{
+      serialNumber: string;
+      receivedDate: string;
+      receivedDateIso: string;
+      billType: string;
+      claimedAmount: number;
+      status: string;
+    }> = existingClaims
+      .filter((c) => (c.insuredNumber || '').trim() === cleanIp)
+      .map((c) => ({
+        serialNumber: c.serialNumber,
+        receivedDate: c.receivedDate,
+        receivedDateIso: c.receivedDateIso,
+        billType: c.billType || 'Medicine',
+        claimedAmount: Number(c.claimedAmount) || 0,
+        status: c.status,
+      }));
+    try {
+      const canReadAllForIp =
+        isAdminActor || hasVerifierAccess(actor) || hasMisReportAccess(actor);
+      const dbResult = await fetchClaimsByIpForChecks({
+        ipNumber: cleanIp,
+        canReadAllClaims: canReadAllForIp,
+        localClaims: existingClaims,
+      });
+      if (dbResult.checks.length > 0) {
+        allChecksForIp = dbResult.checks.map((c) => ({
+          serialNumber: c.serialNumber,
+          receivedDate: c.receivedDate,
+          receivedDateIso: c.receivedDateIso,
+          billType: c.billType || 'Medicine',
+          claimedAmount: Number(c.claimedAmount) || 0,
+          status: c.status,
+        }));
+      }
+    } catch {
+      // Fall back to loaded claims if offline
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const exactAmountDup = allChecksForIp.find(
       (c) =>
         c.status !== 'rejected' &&
-        (c.insuredNumber || '').trim() === cleanIp &&
-        Math.abs((Number(c.claimedAmount) || 0) - parsedClaimAmount) < 0.01
+        Math.abs(c.claimedAmount - parsedClaimAmount) < 0.01
     );
+    const sameDayTypeDup = !exactAmountDup
+      ? allChecksForIp.find(
+          (c) =>
+            c.status !== 'rejected' &&
+            c.receivedDateIso === todayIso &&
+            c.billType === billType
+        )
+      : undefined;
+    const duplicateMatch = exactAmountDup || sameDayTypeDup;
 
     const ok = await confirmAction({
       tone: 'save',
@@ -825,9 +876,11 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           : 'Save Received Bill?',
       message: effectiveSpectaclesAutoObjection
         ? 'This repeat Spectacles claim will be saved directly under BILL RECEIVE → Objection Bills and MIS REPORT → Objections with the last 5 years DC Bill details entered automatically.'
-        : duplicateMatch
-          ? `A bill with IP ${cleanIp} and Rs. ${formatRs(parsedClaimAmount)} already exists (S.No ${duplicateMatch.serialNumber}, received ${duplicateMatch.receivedDate}). Confirm only if this is a new separate bill.`
-          : 'Please verify the bill and bank details below before saving to the ledger.',
+        : exactAmountDup
+          ? `A bill with IP ${cleanIp} and Rs. ${formatRs(parsedClaimAmount)} already exists (S.No ${exactAmountDup.serialNumber}, received ${exactAmountDup.receivedDate}). Confirm only if this is a new separate bill.`
+          : sameDayTypeDup
+            ? `A ${billType} bill for IP ${cleanIp} was already received today (S.No ${sameDayTypeDup.serialNumber}, Rs. ${formatRs(sameDayTypeDup.claimedAmount)}). Confirm only if this is a separate bill.`
+            : 'Please verify the bill and bank details below before saving to the ledger.',
       details: [
         ...(effectiveSpectaclesAutoObjection
           ? [
@@ -876,7 +929,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           : 'Confirm & Save Bill',
     });
     if (!ok) return;
-
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const wasExistingBank = Boolean(matchedBank);
@@ -983,6 +1037,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       }
       setError(displayMsg);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };

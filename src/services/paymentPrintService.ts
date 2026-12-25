@@ -100,7 +100,7 @@ export async function fetchPaymentPrints(options?: {
   const requestVersion = paymentPrintsCacheVersion;
   const request = (async (): Promise<PaymentPrintRecord[]> => {
     try {
-      const snap = await getDocs(query(collection(db, path), limit(200)));
+      const snap = await getDocs(query(collection(db, path), limit(600)));
       const rows = snap.docs.map(
         (d) => ({ id: d.id, ...d.data() }) as PaymentPrintRecord
       );

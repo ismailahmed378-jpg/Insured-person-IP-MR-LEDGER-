@@ -2213,11 +2213,41 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     const previewSanctionTotal = sortedClaims
       .filter((c) => !excludedClaimIds.includes(c.id))
       .reduce((sum, c) => sum + getClaimSanctionSum(c, rows), 0);
+
+    // Check for duplicate Bill No. + Date entered twice inside this DC Bill statement
+    const seenBillRefs = new Map<string, string>();
+    const dupBillLabels: string[] = [];
+    for (const c of includedForForward) {
+      const rState = rows[c.id];
+      const candidates = [
+        { num: (rState?.billNumber ?? c.billNumber ?? '').trim(), dt: (rState?.billDate ?? '').trim() },
+        ...((rState?.extraLines || []).map((ln) => ({
+          num: (ln.billNumber || '').trim(),
+          dt: (ln.billDate || '').trim(),
+        }))),
+      ];
+      for (const item of candidates) {
+        if (!item.num) continue;
+        const refKey = `${item.num.toUpperCase()}|${item.dt}`;
+        const prevSerial = seenBillRefs.get(refKey);
+        if (prevSerial) {
+          dupBillLabels.push(`${item.num}${item.dt ? ` (${item.dt})` : ''} on S.No ${prevSerial} & ${c.serialNumber}`);
+        } else {
+          seenBillRefs.set(refKey, c.serialNumber);
+        }
+      }
+    }
+
     const confirmedForward = await confirmAction({
-      tone: 'forward',
-      title: 'Forward DC Bill to Payment?',
+      tone: dupBillLabels.length > 0 ? 'danger' : 'forward',
+      title:
+        dupBillLabels.length > 0
+          ? 'Duplicate Bill Number Found — Forward Anyway?'
+          : 'Forward DC Bill to Payment?',
       message:
-        'Confirm saving this DC Bill statement and forwarding these bills to Payment. The forwarded date will be recorded in MIS REPORT.',
+        dupBillLabels.length > 0
+          ? `The same Bill Number appears more than once: ${dupBillLabels.slice(0, 3).join('; ')}. Please check before forwarding to avoid double payment.`
+          : 'Confirm saving this DC Bill statement and forwarding these bills to Payment. The forwarded date will be recorded in MIS REPORT.',
       details: [
         { label: 'DC Bill No.', value: dcBillNumber || 'Auto' },
         { label: 'Date', value: billDate || '—' },
@@ -2227,8 +2257,12 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
           label: 'Total Sanction',
           value: `Rs. ${formatRs(previewSanctionTotal)}`,
         },
+        ...(dupBillLabels.length > 0
+          ? [{ label: 'Duplicate Refs', value: String(dupBillLabels.length) }]
+          : []),
       ],
-      confirmLabel: 'Forward to Payment',
+      confirmLabel:
+        dupBillLabels.length > 0 ? 'Forward Anyway' : 'Forward to Payment',
     });
     if (!confirmedForward) return;
 
