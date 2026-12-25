@@ -1,16 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { User, signInWithPopup, signOut } from 'firebase/auth';
 import {
+  ArrowRight,
   Clock,
   Eye,
   EyeOff,
-  KeyRound,
   LogOut,
   RefreshCw,
   Search,
   ShieldAlert,
+  ShieldCheck,
+  UserCheck,
   WifiOff,
 } from 'lucide-react';
+import { useNudi } from '../contexts/NudiContext';
 import { clearSensitiveLocalData } from '../contexts/SecurityContext';
 import { auth, googleProvider } from '../lib/firebase';
 import {
@@ -43,6 +46,64 @@ interface AuthGateProps {
   onProfileSaved: (profile: StaffPublic) => void;
 }
 
+type LoginTab = 'staff' | 'admin';
+
+const GoogleMark: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    className={className}
+  >
+    <path
+      fill="#4285F4"
+      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.86c2.26-2.08 3.56-5.15 3.56-8.87Z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A12 12 0 0 0 12 24Z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.27 14.29a7.17 7.17 0 0 1 0-4.58V6.62H1.29a12 12 0 0 0 0 10.76l3.98-3.09Z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75Z"
+    />
+  </svg>
+);
+
+const SecondaryAuthShell: React.FC<{
+  children: React.ReactNode;
+  maxWidthClass?: string;
+}> = ({ children, maxWidthClass = 'max-w-lg' }) => (
+  <div className="min-h-[100dvh] app-canvas-bg flex items-center justify-center p-4 sm:p-6">
+    <div
+      className={`w-full ${maxWidthClass} bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)]`}
+    >
+      <div className="bg-teal-800 px-5 py-3.5 flex items-center gap-3">
+        <div className="w-9 h-9 rounded-lg bg-white p-1 shrink-0 flex items-center justify-center">
+          <img
+            src={OFFICE_INFO.logoPath}
+            alt="ESIS Medical Services Karnataka Logo"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-contain"
+          />
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-white truncate tracking-tight">
+            {OFFICE_INFO.dispensary}
+          </p>
+          <p className="text-[11px] text-white/80 truncate">
+            {OFFICE_INFO.government}
+          </p>
+        </div>
+      </div>
+      <div className="p-6 sm:p-7">{children}</div>
+    </div>
+  </div>
+);
+
 export const AuthGate: React.FC<AuthGateProps> = ({
   user,
   profile,
@@ -51,6 +112,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   onRetryProfile,
   onProfileSaved,
 }) => {
+  const { uiLang, setUiLang, bi } = useNudi();
+  const [loginTab, setLoginTab] = useState<LoginTab>('staff');
   const [signingIn, setSigningIn] = useState(false);
   const [signingInPassword, setSigningInPassword] = useState(false);
   const [loginUsername, setLoginUsername] = useState('');
@@ -138,18 +201,22 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   if (!authReady) {
     return (
-      <div className="min-h-[100dvh] bg-slate-50 flex items-center justify-center p-6">
-        <div className="w-full max-w-sm bg-white border border-slate-200 rounded-xl p-6 text-center space-y-2.5">
+      <div className="min-h-[100dvh] app-canvas-bg flex items-center justify-center p-6">
+        <div className="w-full max-w-xs bg-white border border-slate-200 rounded-2xl p-7 text-center space-y-3 shadow-sm">
           <img
             src={OFFICE_INFO.logoPath}
             alt="ESIS Logo"
             referrerPolicy="no-referrer"
-            className="w-11 h-11 mx-auto object-contain"
+            className="w-12 h-12 mx-auto object-contain"
           />
-          <p className="text-sm font-bold text-slate-900">
-            {OFFICE_INFO.dispensary}
-          </p>
-          <p className="text-xs text-slate-500">Opening workspace...</p>
+          <div>
+            <p className="text-sm font-bold text-slate-900 font-display">
+              {OFFICE_INFO.dispensary}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {bi('Opening workspace...', 'ಕಾರ್ಯಕ್ಷೇತ್ರ ತೆರೆಯಲಾಗುತ್ತಿದೆ...')}
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -165,7 +232,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         clearSensitiveLocalData();
         await signOut(auth);
         setAuthError(
-          'Access denied. Only a verified Google email ID is allowed to sign in.\nಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಪರಿಶೀಲಿಸಿದ ಗೂಗಲ್ ಇಮೇಲ್ ಐಡಿ ಮೂಲಕ ಮಾತ್ರ ಸೈನ್ ಇನ್ ಮಾಡಲು ಅನುಮತಿ ಇದೆ.'
+          bi(
+            'Access denied. Only a verified Google email ID is allowed to sign in.',
+            'ಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಪರಿಶೀಲಿಸಿದ ಗೂಗಲ್ ಇಮೇಲ್ ಐಡಿ ಮೂಲಕ ಮಾತ್ರ ಸೈನ್ ಇನ್ ಮಾಡಲು ಅನುಮತಿ ಇದೆ.',
+            '\n'
+          )
         );
         return;
       }
@@ -173,7 +244,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         clearSensitiveLocalData();
         await signOut(auth);
         setAuthError(
-          'This Google account is not allowed. Google Sign-In is restricted strictly to the verified Office Administrator email ID. Staff must sign in with their 7-digit Username & Password.\nಈ ಗೂಗಲ್ ಖಾತೆಗೆ ಅನುಮತಿ ಇಲ್ಲ. ಗೂಗಲ್ ಸೈನ್ ಇನ್ ಕೇವಲ ಪರಿಶೀಲಿಸಿದ ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ ಇಮೇಲ್ ಐಡಿಗೆ ಮಾತ್ರ ಸೀಮಿತವಾಗಿದೆ. ಸಿಬ್ಬಂದಿ ತಮ್ಮ 7 ಅಂಕಿಯ ಬಳಕೆದಾರರ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ ಲಾಗಿನ್ ಆಗಿ.'
+          bi(
+            'This Google account is not allowed. Google Sign-In is restricted strictly to the verified Office Administrator email ID. Staff must sign in with Username & Password.',
+            'ಈ ಗೂಗಲ್ ಖಾತೆಗೆ ಅನುಮತಿ ಇಲ್ಲ. ಗೂಗಲ್ ಸೈನ್ ಇನ್ ಕೇವಲ ಪರಿಶೀಲಿಸಿದ ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ ಇಮೇಲ್ ಐಡಿಗೆ ಮಾತ್ರ ಸೀಮಿತವಾಗಿದೆ. ಸಿಬ್ಬಂದಿ ಬಳಕೆದಾರರ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ ಲಾಗಿನ್ ಆಗಿ.',
+            '\n'
+          )
         );
         return;
       }
@@ -182,17 +257,28 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         err && typeof err === 'object' && 'code' in err
           ? String((err as { code?: unknown }).code || '')
           : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
         setAuthError(null);
       } else if (code === 'auth/popup-blocked') {
         setAuthError(
-          'Popup was blocked by Google Chrome. Click the popup-blocked icon in the Chrome address bar, allow popups for this site, and try again.\nಗೂಗಲ್ ಕ್ರೋಮ್ ಪಾಪ್‌ಅಪ್ ತಡೆದಿದೆ. ಅಡ್ರೆಸ್ ಬಾರ್‌ನಲ್ಲಿ ಪಾಪ್‌ಅಪ್ ಅನುಮತಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
+          bi(
+            'Popup was blocked by Google Chrome. Click the popup-blocked icon in the Chrome address bar, allow popups for this site, and try again.',
+            'ಗೂಗಲ್ ಕ್ರೋಮ್ ಪಾಪ್‌ಅಪ್ ತಡೆದಿದೆ. ಅಡ್ರೆಸ್ ಬಾರ್‌ನಲ್ಲಿ ಪಾಪ್‌ಅಪ್ ಅನುಮತಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+            '\n'
+          )
         );
       } else {
         setAuthError(
           err instanceof Error
             ? err.message
-            : 'Unable to complete sign-in. Please allow popups and try again.\nಸೈನ್ ಇನ್ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
+            : bi(
+                'Unable to complete sign-in. Please allow popups and try again.',
+                'ಸೈನ್ ಇನ್ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+                '\n'
+              )
         );
       }
     } finally {
@@ -213,9 +299,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       setLoginPassword('');
     } catch (err) {
       setAuthError(
-        err instanceof Error
-          ? err.message
-          : 'Invalid username or password.'
+        err instanceof Error ? err.message : 'Invalid username or password.'
       );
     } finally {
       setSigningInPassword(false);
@@ -267,54 +351,52 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         />
       );
     }
+
+    const busy = signingInPassword || signingIn;
+
     return (
-      <div className="min-h-[100dvh] bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/40 flex flex-col justify-between text-slate-900 overflow-x-hidden">
-        <header className="border-b border-slate-200/80 bg-white/85 backdrop-blur-md px-3.5 sm:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-3 sm:gap-4">
-          <div className="min-w-0">
-            <p className="text-sm sm:text-base font-bold tracking-tight text-slate-900 font-display truncate">
-              {OFFICE_INFO.dispensary}
-            </p>
-            <p className="text-[11px] font-medium text-teal-800 truncate">
-              {KANNADA_OFFICE_INFO.dispensary}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {publicStatusEnabled ? (
+      <div className="min-h-[100dvh] app-canvas-bg flex flex-col justify-center px-3 py-4 sm:px-6 sm:py-8 overflow-x-hidden">
+        {/* Minimal top-right utility controls (no repeated office name) */}
+        <div className="w-full max-w-[440px] lg:max-w-[920px] mx-auto mb-3 flex items-center justify-end gap-2">
+          <PWAInstallButton />
+          <div
+            role="group"
+            aria-label="Language mode"
+            className="inline-flex items-center p-0.5 bg-white border border-slate-200 rounded-lg"
+          >
+            {(
+              [
+                { id: 'en' as const, label: 'EN', title: 'English' },
+                { id: 'kn' as const, label: 'ಕನ್ನಡ', title: 'Kannada' },
+                { id: 'both' as const, label: 'Both', title: 'English & Kannada' },
+              ] as const
+            ).map((opt) => (
               <button
+                key={opt.id}
                 type="button"
-                onClick={() => setStatusLookup({ open: true, ip: '', serial: '' })}
-                className="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                title={opt.title}
+                aria-pressed={uiLang === opt.id}
+                onClick={() => setUiLang(opt.id)}
+                className={`px-2.5 py-1.5 min-h-[34px] text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  uiLang === opt.id
+                    ? 'bg-teal-700 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                <Search className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Check Bill Status</span>
-                <span className="sm:hidden">Bill Status</span>
+                {opt.label}
               </button>
-            ) : (
-              <span className="px-2.5 py-1 text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg whitespace-nowrap">
-                Portal Paused
-              </span>
-            )}
-            <div className="hidden md:block text-right">
-              <p className="text-xs text-slate-600 leading-tight">
-                Reimbursement Bill &amp; Pharmacist Statement Portal
-              </p>
-              <p className="text-[11px] text-slate-500 leading-tight">
-                ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ ಮತ್ತು ಫಾರ್ಮಸಿಸ್ಟ್ ಹೇಳಿಕೆ ಪೋರ್ಟಲ್
-              </p>
-            </div>
-            <PWAInstallButton />
+            ))}
           </div>
-        </header>
+        </div>
 
-        <main className="flex-1 flex items-center justify-center px-3 sm:px-6 py-4 sm:py-6">
-          <div className="w-full max-w-[460px] lg:max-w-[920px] bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_24px_60px_-28px_rgba(15,23,42,0.22)]">
-            <div className="h-1.5 w-full bg-teal-700" aria-hidden="true" />
-
-            <div className="lg:grid lg:grid-cols-[0.95fr_1.05fr]">
-              {/* Left Identity Panel (compact on mobile, full crest on desktop) */}
-              <div className="px-4 py-4 sm:px-7 sm:py-5 lg:px-9 lg:py-8 text-center border-b lg:border-b-0 lg:border-r border-slate-100 lg:border-slate-200/80 lg:bg-gradient-to-b lg:from-teal-50/60 lg:via-white lg:to-slate-50 flex flex-col items-center justify-center">
-                <div className="flex items-center gap-3 lg:flex-col lg:gap-0">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 lg:w-20 lg:h-20 shrink-0 flex items-center justify-center">
+        {/* Single Split-Screen Login Card */}
+        <main className="w-full max-w-[440px] lg:max-w-[920px] mx-auto bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-[0_24px_60px_-28px_rgba(15,23,42,0.22)]">
+          <div className="lg:grid lg:grid-cols-[0.95fr_1.05fr] items-stretch">
+            {/* Left Official Crest Panel */}
+            <section className="bg-gradient-to-br from-teal-800 via-teal-800 to-teal-950 text-white px-5 py-5 sm:px-7 sm:py-6 lg:px-9 lg:py-9 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center gap-3.5 lg:flex-col lg:items-start lg:gap-5">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-2xl bg-white p-1.5 shrink-0 flex items-center justify-center shadow-sm">
                     <img
                       src={OFFICE_INFO.logoPath}
                       alt="ESIS Medical Services Karnataka Logo"
@@ -322,88 +404,193 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       className="w-full h-full object-contain"
                     />
                   </div>
-
-                  <div className="text-left lg:text-center lg:mt-4 space-y-0.5 lg:space-y-1.5">
-                    <div>
-                      <p className="text-[11px] lg:text-xs font-semibold text-teal-800 tracking-wide">
-                        {OFFICE_INFO.government}
-                      </p>
-                      <p className="text-[11px] lg:text-xs font-semibold text-teal-700/90">
-                        {KANNADA_OFFICE_INFO.government}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs sm:text-sm lg:text-base font-bold text-slate-900 leading-snug tracking-tight font-display uppercase text-balance">
-                        {OFFICE_INFO.title}
-                      </p>
-                      <p className="text-[11px] lg:text-xs font-semibold text-slate-800 leading-snug">
-                        {KANNADA_OFFICE_INFO.title}
-                      </p>
-                    </div>
-                    <div className="hidden lg:block pt-1">
-                      <p className="text-xs font-semibold text-slate-700 leading-snug uppercase">
-                        {OFFICE_INFO.dispensary}
-                      </p>
-                      <p className="text-[11px] font-medium text-slate-600 leading-snug">
-                        {KANNADA_OFFICE_INFO.dispensary}
-                      </p>
-                    </div>
-                    <div className="hidden lg:block pt-0.5">
-                      <p className="text-[11px] text-slate-500 leading-snug uppercase">
-                        {OFFICE_INFO.address}
-                      </p>
-                      <p className="text-[11px] text-slate-500 leading-snug">
-                        {KANNADA_OFFICE_INFO.address}
-                      </p>
-                    </div>
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-medium text-white/80 leading-snug">
+                      {bi(
+                        OFFICE_INFO.government,
+                        KANNADA_OFFICE_INFO.government
+                      )}
+                    </p>
+                    <h1 className="text-sm sm:text-base lg:text-xl font-bold tracking-tight leading-snug text-white font-display">
+                      {bi(OFFICE_INFO.dispensary, KANNADA_OFFICE_INFO.dispensary)}
+                    </h1>
+                    <p className="text-xs text-white/80 leading-snug">
+                      {bi(OFFICE_INFO.title, KANNADA_OFFICE_INFO.title)}
+                    </p>
                   </div>
+                </div>
+
+                {/* Desktop workflow overview & office address */}
+                <div className="hidden lg:block mt-7 pt-6 border-t border-white/15 space-y-3">
+                  <p className="text-xs font-semibold text-white/95">
+                    {bi(
+                      'Medical Reimbursement Portal',
+                      'ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಪೋರ್ಟಲ್'
+                    )}
+                  </p>
+                  <ol className="space-y-2 text-xs text-white/80">
+                    <li className="flex items-center gap-2.5">
+                      <span className="font-mono text-[11px] font-semibold text-white/90 tabular-nums w-5">
+                        01.
+                      </span>
+                      <span>
+                        {bi(
+                          'Receive bills & print IP acknowledgement',
+                          'ಬಿಲ್ ಸ್ವೀಕಾರ ಮತ್ತು ಸ್ವೀಕೃತಿ ಚೀಟಿ ಮುದ್ರಣ'
+                        )}
+                      </span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <span className="font-mono text-[11px] font-semibold text-white/90 tabular-nums w-5">
+                        02.
+                      </span>
+                      <span>
+                        {bi(
+                          'Verify claims & prepare DC Bill statements',
+                          'ಪರಿಶೀಲನೆ ಮತ್ತು ಡಿ.ಸಿ ಬಿಲ್ ತಯಾರಿಕೆ'
+                        )}
+                      </span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <span className="font-mono text-[11px] font-semibold text-white/90 tabular-nums w-5">
+                        03.
+                      </span>
+                      <span>
+                        {bi(
+                          'Payment annexure, UTR tracking & MIS reports',
+                          'ಪಾವತಿ ಅನುಬಂಧ, UTR ಟ್ರ್ಯಾಕಿಂಗ್ ಮತ್ತು MIS ವರದಿ'
+                        )}
+                      </span>
+                    </li>
+                  </ol>
+                  <p className="pt-3 text-[11px] text-white/65 leading-relaxed">
+                    {bi(OFFICE_INFO.address, KANNADA_OFFICE_INFO.address)}
+                  </p>
                 </div>
               </div>
 
-              {/* Right Sign-In Form Panel */}
-              <div className="px-4 py-4 sm:px-8 sm:py-6 lg:px-9 lg:py-6 bg-slate-50/50 flex flex-col items-center justify-center">
-                <div className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900 font-display text-center">
-                  <KeyRound className="w-4 h-4 text-teal-700 shrink-0" />
-                  <span>Office Staff Sign-In / ಕಚೇರಿ ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್</span>
-                </div>
-                <p className="mt-1 text-xs text-slate-600 leading-snug text-center max-w-[40ch]">
-                  Sign in with your Admin-issued username and password, or use
-                  your verified Admin Google account.
-                </p>
-
-                {authError && (
-                  <div
-                    role="alert"
-                    aria-live="polite"
-                    className="mt-4 w-full p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 text-left space-y-2"
+              {/* Desktop-only Public Bill Status CTA (single button on desktop) */}
+              <div className="hidden lg:block mt-7 pt-5 border-t border-white/15">
+                {publicStatusEnabled ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStatusLookup({ open: true, ip: '', serial: '' })
+                    }
+                    className="w-full min-h-[44px] px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/25 text-white text-xs font-semibold rounded-xl flex items-center justify-between gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                   >
-                    <p className="whitespace-pre-line leading-relaxed">{authError}</p>
-                    {authError.includes('not yet enabled in Firebase Console') && (
-                      <a
-                        href={FIREBASE_AUTH_PROVIDERS_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center font-semibold text-red-800 underline underline-offset-2 hover:text-red-900"
-                      >
-                        Open Firebase Sign-in Method Settings →
-                      </a>
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <Search className="w-4 h-4 shrink-0" />
+                      <span className="truncate">
+                        {bi(
+                          'Check Bill Status (Insured Person)',
+                          'ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ (ವಿಮಾದಾರರು)'
+                        )}
+                      </span>
+                    </span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </button>
+                ) : (
+                  <p className="text-xs text-amber-200 leading-snug">
+                    {bi(
+                      'Online Bill Status is temporarily paused for maintenance.',
+                      'ಆನ್‌ಲೈನ್ ಬಿಲ್ ಸ್ಥಿತಿ ಸೇವೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿರ್ವಹಣೆಯಲ್ಲಿದೆ.'
                     )}
-                  </div>
+                  </p>
                 )}
+              </div>
+            </section>
 
+            {/* Right Sign-In Form Panel */}
+            <section className="px-5 py-6 sm:px-8 sm:py-7 lg:px-10 lg:py-9 flex flex-col justify-center bg-white">
+              <div className="space-y-1">
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-display tracking-tight">
+                  {bi('Sign in to your account', 'ನಿಮ್ಮ ಖಾತೆಗೆ ಲಾಗಿನ್ ಆಗಿ')}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {bi(
+                    'Select Staff or Administrator login to continue.',
+                    'ಮುಂದುವರಿಯಲು ಸಿಬ್ಬಂದಿ ಅಥವಾ ಆಡಳಿತಾಧಿಕಾರಿ ಲಾಗಿನ್ ಆಯ್ಕೆಮಾಡಿ.'
+                  )}
+                </p>
+              </div>
+
+              {/* Tab Switcher: Staff Login | Admin Login */}
+              <div
+                role="tablist"
+                aria-label="Login type"
+                className="mt-5 grid grid-cols-2 gap-1 p-1 bg-slate-100 border border-slate-200/80 rounded-xl"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={loginTab === 'staff'}
+                  onClick={() => {
+                    setLoginTab('staff');
+                    setAuthError(null);
+                  }}
+                  className={`min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                    loginTab === 'staff'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>{bi('Staff Login', 'ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್')}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={loginTab === 'admin'}
+                  onClick={() => {
+                    setLoginTab('admin');
+                    setAuthError(null);
+                  }}
+                  className={`min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                    loginTab === 'admin'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>{bi('Admin Login', 'ಆಡಳಿತ ಲಾಗಿನ್')}</span>
+                </button>
+              </div>
+
+              {authError && (
+                <div
+                  role="alert"
+                  aria-live="polite"
+                  className="mt-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 space-y-2"
+                >
+                  <p className="whitespace-pre-line leading-relaxed">{authError}</p>
+                  {authError.includes('not yet enabled in Firebase Console') && (
+                    <a
+                      href={FIREBASE_AUTH_PROVIDERS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center font-semibold text-red-800 underline underline-offset-2 hover:text-red-900"
+                    >
+                      Open Firebase Sign-in Method Settings
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {loginTab === 'staff' ? (
                 <form
                   onSubmit={handlePasswordSignIn}
-                  className="mt-4 sm:mt-5 w-full space-y-3.5 text-left"
+                  className="mt-5 space-y-4"
                 >
                   <div>
                     <label
                       htmlFor="staff-login-username"
-                      className="block text-xs font-medium text-slate-700 mb-1"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
                     >
-                      Username / <span className="text-slate-600">ಬಳಕೆದಾರರ ಹೆಸರು</span>
+                      {bi('Username', 'ಬಳಕೆದಾರರ ಹೆಸರು')}
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-mono select-none">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-mono select-none">
                         @
                       </span>
                       <input
@@ -419,10 +606,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                         value={loginUsername}
                         onChange={(e) => setLoginUsername(e.target.value)}
                         onBlur={() => setLoginUsername((prev) => prev.trim())}
-                        placeholder="1234567 or username / ಬಳಕೆದಾರರ ಹೆಸರು"
+                        placeholder={bi(
+                          '7-digit ID or username',
+                          '7 ಅಂಕಿಯ ಐಡಿ ಅಥವಾ ಹೆಸರು'
+                        )}
                         maxLength={VALIDATION_LIMITS.USERNAME_MAX}
-                        disabled={signingInPassword || signingIn}
-                        className="w-full h-10 pl-7 pr-3 text-base sm:text-sm font-mono bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:font-sans placeholder:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
+                        disabled={busy}
+                        className="w-full h-11 pl-8 pr-3 text-base sm:text-sm font-mono bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:font-sans placeholder:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
                       />
                     </div>
                   </div>
@@ -430,9 +620,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   <div>
                     <label
                       htmlFor="staff-login-password"
-                      className="block text-xs font-medium text-slate-700 mb-1"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
                     >
-                      Password / <span className="text-slate-600">ಪಾಸ್‌ವರ್ಡ್</span>
+                      {bi('Password', 'ಪಾಸ್‌ವರ್ಡ್')}
                     </label>
                     <div className="relative">
                       <input
@@ -451,19 +641,22 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                           setCapsLockOn(e.getModifierState('CapsLock'))
                         }
                         onBlur={() => setCapsLockOn(false)}
-                        placeholder="Enter password / ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ"
-                        disabled={signingInPassword || signingIn}
-                        className="w-full h-10 pl-3 pr-11 text-base sm:text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
+                        placeholder={bi(
+                          'Enter password',
+                          'ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ'
+                        )}
+                        disabled={busy}
+                        className="w-full h-11 pl-3.5 pr-11 text-base sm:text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
                         aria-label={
                           showPassword
-                            ? 'Hide password / ಪಾಸ್‌ವರ್ಡ್ ಮರೆಮಾಡಿ'
-                            : 'Show password / ಪಾಸ್‌ವರ್ಡ್ ತೋರಿಸಿ'
+                            ? bi('Hide password', 'ಪಾಸ್‌ವರ್ಡ್ ಮರೆಮಾಡಿ')
+                            : bi('Show password', 'ಪಾಸ್‌ವರ್ಡ್ ತೋರಿಸಿ')
                         }
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-slate-800 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/40"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/40"
                       >
                         {showPassword ? (
                           <EyeOff className="w-4 h-4" />
@@ -475,98 +668,105 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     {capsLockOn && (
                       <p
                         role="status"
-                        className="mt-1.5 px-2.5 py-1 text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg inline-block"
+                        className="mt-1.5 text-xs font-medium text-amber-800"
                       >
-                        Caps Lock is ON · ಕ್ಯಾಪ್ಸ್ ಲಾಕ್ ಆನ್ ಆಗಿದೆ
+                        {bi('Caps Lock is ON', 'ಕ್ಯಾಪ್ಸ್ ಲಾಕ್ ಆನ್ ಆಗಿದೆ')}
                       </p>
                     )}
-                    <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">
-                      Forgot username or password? Contact the Office Admin to reset.
-                      <br />
-                      ಬಳಕೆದಾರರ ಹೆಸರು ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದರೆ, ರೀಸೆಟ್ ಮಾಡಲು ಕಚೇರಿ
-                      ಆಡಳಿತಾಧಿಕಾರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.
-                    </p>
                   </div>
 
                   <button
                     type="submit"
-                    disabled={signingInPassword || signingIn}
-                    className="mt-0.5 w-full min-h-11 py-2 px-4 bg-teal-800 hover:bg-teal-900 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all duration-150 disabled:opacity-60 flex items-center justify-center gap-2 text-center leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                    disabled={busy}
+                    className="w-full min-h-[44px] py-2.5 px-4 bg-teal-800 hover:bg-teal-900 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all duration-150 disabled:opacity-60 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
                   >
-                    {signingInPassword
-                      ? 'Signing in... / ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...'
-                      : 'Sign In / ಸೈನ್ ಇನ್'}
+                    <span>
+                      {signingInPassword
+                        ? bi('Signing in...', 'ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...')
+                        : bi('Sign In', 'ಸೈನ್ ಇನ್')}
+                    </span>
                   </button>
+
+                  <p className="text-xs text-slate-500 leading-relaxed text-center pt-1">
+                    {bi(
+                      'Forgot password? Contact the Office Administrator to reset.',
+                      'ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದರೆ, ರೀಸೆಟ್ ಮಾಡಲು ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.'
+                    )}
+                  </p>
                 </form>
+              ) : (
+                <div className="mt-5 space-y-4">
+                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                    <p className="text-xs font-semibold text-slate-900">
+                      {bi(
+                        'Verified Office Administrator Only',
+                        'ಪರಿಶೀಲಿಸಿದ ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ ಮಾತ್ರ'
+                      )}
+                    </p>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {bi(
+                        'Use your authorized Google account. Other Google accounts cannot access this portal.',
+                        'ನಿಮ್ಮ ಅಧಿಕೃತ ಗೂಗಲ್ ಖಾತೆಯನ್ನು ಬಳಸಿ. ಇತರ ಗೂಗಲ್ ಖಾತೆಗಳಿಗೆ ಪ್ರವೇಶವಿಲ್ಲ.'
+                      )}
+                    </p>
+                  </div>
 
-                <div className="my-3 w-full flex items-center gap-3">
-                  <div className="flex-1 h-px bg-slate-200" />
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                    or / ಅಥವಾ
-                  </span>
-                  <div className="flex-1 h-px bg-slate-200" />
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    disabled={busy}
+                    className="w-full min-h-[44px] py-2.5 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 border border-slate-300 text-sm font-semibold rounded-xl shadow-sm transition-all duration-150 disabled:opacity-60 inline-flex items-center justify-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                  >
+                    <GoogleMark className="w-4 h-4 shrink-0" />
+                    <span>
+                      {signingIn
+                        ? bi('Signing in...', 'ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...')
+                        : bi('Continue with Google', 'ಗೂಗಲ್ ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ')}
+                    </span>
+                  </button>
+
+                  <p className="text-xs text-slate-500 text-center leading-relaxed">
+                    {bi(
+                      'Office staff should switch to Staff Login and use their assigned username & password.',
+                      'ಕಚೇರಿ ಸಿಬ್ಬಂದಿ ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಬಳಕೆದಾರರ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ.'
+                    )}
+                  </p>
                 </div>
+              )}
 
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={signingIn || signingInPassword}
-                  className="w-full min-h-10 py-2 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-300 text-xs font-semibold rounded-xl transition-all duration-150 disabled:opacity-60 inline-flex items-center justify-center gap-1.5 text-center leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
-                >
-                  {signingIn
-                    ? 'Signing in... / ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...'
-                    : 'Sign in with Google / ಗೂಗಲ್ ಮೂಲಕ ಸೈನ್ ಇನ್'}
-                </button>
-
-                <p className="mt-1.5 text-[11px] font-medium text-amber-800 text-center leading-snug">
-                  Verified Admin email ID only · Other Google accounts are not allowed.
-                  <br />
-                  ಪರಿಶೀಲಿಸಿದ ಆಡಳಿತಾಧಿಕಾರಿ ಇಮೇಲ್ ಐಡಿ ಮಾತ್ರ · ಇತರ ಖಾತೆಗಳಿಗೆ ಅನುಮತಿ ಇಲ್ಲ.
+              {/* Mobile/Tablet-only Public Bill Status button (single CTA per viewport) */}
+              <div className="lg:hidden mt-6 pt-5 border-t border-slate-200">
+                {publicStatusEnabled ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStatusLookup({ open: true, ip: '', serial: '' })
+                    }
+                    className="w-full min-h-[44px] px-4 py-2.5 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Search className="w-4 h-4 text-teal-700 shrink-0" />
+                    <span>
+                      {bi(
+                        'Check Bill Status (Insured Person)',
+                        'ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ (ವಿಮಾದಾರರು)'
+                      )}
+                    </span>
+                  </button>
+                ) : (
+                  <p className="text-center text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
+                    {bi(
+                      'Online Bill Status is temporarily paused for maintenance.',
+                      'ಆನ್‌ಲೈನ್ ಬಿಲ್ ಸ್ಥಿತಿ ಸೇವೆ ನಿರ್ವಹಣೆಯಲ್ಲಿದೆ.'
+                    )}
+                  </p>
+                )}
+                <p className="mt-3 text-center text-[11px] text-slate-500 leading-snug">
+                  {bi(OFFICE_INFO.address, KANNADA_OFFICE_INFO.address)}
                 </p>
-
-                <p className="mt-1.5 text-[11px] text-slate-500 leading-snug text-center max-w-[40ch]">
-                  Staff accounts are created by the Office Administrator only.
-                </p>
-
-                <div className="mt-3 pt-3 border-t border-slate-200/80 w-full text-center">
-                  {publicStatusEnabled ? (
-                    <>
-                      <p className="text-[11px] font-medium text-slate-600 mb-1.5">
-                        Insured Person (IP)? Track your reimbursement bill without signing in:
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setStatusLookup({ open: true, ip: '', serial: '' })}
-                        className="w-full min-h-10 py-2 px-4 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 text-center leading-snug transition-colors"
-                      >
-                        <Search className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-                        <span>Check Bill Status / ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ</span>
-                      </button>
-                    </>
-                  ) : (
-                    <div className="px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 leading-snug">
-                      <p className="font-bold">
-                        Online Bill Status Under Maintenance
-                      </p>
-                      <p className="text-amber-800">
-                        ಆನ್‌ಲೈನ್ ಬಿಲ್ ಸ್ಥಿತಿ ಸೇವೆ ನಿರ್ವಹಣೆಯಲ್ಲಿದೆ
-                      </p>
-                    </div>
-                  )}
-                </div>
               </div>
-            </div>
+            </section>
           </div>
         </main>
-
-        <footer className="border-t border-slate-200/70 bg-white/70 px-4 sm:px-8 py-2.5 sm:py-3 text-[11px] sm:text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-1 text-center sm:text-left">
-          <span className="hidden sm:inline font-medium text-slate-600">
-            {OFFICE_INFO.dispensary} · {KANNADA_OFFICE_INFO.dispensary}
-          </span>
-          <span>
-            {OFFICE_INFO.address} · {KANNADA_OFFICE_INFO.address}
-          </span>
-        </footer>
       </div>
     );
   }
@@ -580,43 +780,38 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   if (!user.emailVerified && !staffAlias) {
     return (
-      <div className="min-h-[100dvh] bg-slate-50 flex items-center justify-center p-6">
-        <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-8 space-y-5">
+      <SecondaryAuthShell>
+        <div className="space-y-5">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 shrink-0">
+            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 shrink-0">
               <ShieldAlert className="w-5 h-5" />
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">
-                {OFFICE_INFO.dispensary}
-              </p>
-              <h1 className="mt-1 text-lg font-bold text-slate-900">
-                Verified Email Required / ಪರಿಶೀಲಿಸಿದ ಇಮೇಲ್ ಅಗತ್ಯವಿದೆ
+            <div className="space-y-1.5">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">
+                {bi('Verified Email Required', 'ಪರಿಶೀಲಿಸಿದ ಇಮೇಲ್ ಅಗತ್ಯವಿದೆ')}
               </h1>
-              <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                Your account ({user.email || 'unknown email'}) does not have a
-                verified email address. Only the verified authorized email ID is
-                allowed to sign in with Google.
-              </p>
-              <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                ಈ ಖಾತೆಯ ಇಮೇಲ್ ವಿಳಾಸ ಪರಿಶೀಲಿಸಲ್ಪಟ್ಟಿಲ್ಲ. ಪರಿಶೀಲಿಸಿದ ಅಧಿಕೃತ ಇಮೇಲ್
-                ಐಡಿ ಮೂಲಕ ಮಾತ್ರ ಗೂಗಲ್ ಸೈನ್ ಇನ್ ಮಾಡಬಹುದು.
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {bi(
+                  `Your account (${user.email || 'unknown email'}) does not have a verified email address. Only the verified authorized email ID is allowed to sign in with Google.`,
+                  'ಈ ಖಾತೆಯ ಇಮೇಲ್ ವಿಳಾಸ ಪರಿಶೀಲಿಸಲ್ಪಟ್ಟಿಲ್ಲ. ಪರಿಶೀಲಿಸಿದ ಅಧಿಕೃತ ಇಮೇಲ್ ಐಡಿ ಮೂಲಕ ಮಾತ್ರ ಗೂಗಲ್ ಸೈನ್ ಇನ್ ಮಾಡಬಹುದು.',
+                  '\n'
+                )}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200">
+          <div className="flex items-center justify-end pt-3 border-t border-slate-200">
             <button
               type="button"
               onClick={handleSafeSignOut}
-              className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 flex items-center gap-1.5"
+              className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Logout</span>
+              <span>{bi('Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
             </button>
           </div>
         </div>
-      </div>
+      </SecondaryAuthShell>
     );
   }
 
@@ -624,20 +819,17 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   if (!adminMatch && !staffAlias) {
     return (
-      <div className="min-h-[100dvh] bg-slate-50 flex items-center justify-center p-6">
-        <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-8 space-y-5">
+      <SecondaryAuthShell>
+        <div className="space-y-5">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 shrink-0">
+            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 shrink-0">
               <ShieldAlert className="w-5 h-5" />
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">
-                {OFFICE_INFO.dispensary}
-              </p>
-              <h1 className="mt-1 text-lg font-bold text-slate-900">
-                Access Denied / ಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ
+            <div className="space-y-1.5">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">
+                {bi('Access Denied', 'ಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ')}
               </h1>
-              <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 Google Sign-In is allowed only for the verified Office
                 Administrator email ID. Your account (
                 <span className="font-mono text-slate-800">
@@ -645,44 +837,43 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </span>
                 ) is not allowed. Office staff must use Username &amp; Password.
               </p>
-              <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                ಗೂಗಲ್ ಸೈನ್ ಇನ್ ಕೇವಲ ಪರಿಶೀಲಿಸಿದ ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ ಇಮೇಲ್ ಐಡಿಗೆ
-                ಮಾತ್ರ ಅನುಮತಿ ಇದೆ. ಇತರ ಖಾತೆಗಳಿಗೆ ಅನುಮತಿ ಇಲ್ಲ.
-              </p>
+              {uiLang !== 'en' && (
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  ಗೂಗಲ್ ಸೈನ್ ಇನ್ ಕೇವಲ ಪರಿಶೀಲಿಸಿದ ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ ಇಮೇಲ್ ಐಡಿಗೆ
+                  ಮಾತ್ರ ಅನುಮತಿ ಇದೆ. ಇತರ ಖಾತೆಗಳಿಗೆ ಅನುಮತಿ ಇಲ್ಲ.
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200">
+          <div className="flex items-center justify-end pt-3 border-t border-slate-200">
             <button
               type="button"
               onClick={handleSafeSignOut}
-              className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 flex items-center gap-1.5"
+              className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Logout</span>
+              <span>{bi('Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
             </button>
           </div>
         </div>
-      </div>
+      </SecondaryAuthShell>
     );
   }
 
   if (profileLoadError) {
     return (
-      <div className="min-h-[100dvh] bg-slate-50 flex items-center justify-center p-6">
-        <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-8 space-y-5">
+      <SecondaryAuthShell>
+        <div className="space-y-5">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 shrink-0">
+            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 shrink-0">
               <WifiOff className="w-5 h-5" />
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">
-                {OFFICE_INFO.dispensary}
-              </p>
-              <h1 className="mt-1 text-lg font-bold text-slate-900">
-                Unable to Connect to Server
+            <div className="space-y-1.5">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">
+                {bi('Unable to Connect to Server', 'ಸರ್ವರ್ ಸಂಪರ್ಕ ಸಾಧ್ಯವಾಗಲಿಲ್ಲ')}
               </h1>
-              <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 Signed in as {user.email}, but Cloud Firestore did not respond
                 in time. Check your internet connection or network proxy and
                 retry.
@@ -690,51 +881,48 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </div>
           </div>
 
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 break-words">
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 break-words">
             {profileLoadError}
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200">
+          <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200">
             <button
               type="button"
               onClick={handleSafeSignOut}
-              className="px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5"
+              className="min-h-[40px] px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Logout</span>
+              <span>{bi('Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
             </button>
             {onRetryProfile && (
               <button
                 type="button"
                 onClick={onRetryProfile}
-                className="px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 flex items-center gap-1.5"
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Retry Connection</span>
+                <span>{bi('Retry Connection', 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ')}</span>
               </button>
             )}
           </div>
         </div>
-      </div>
+      </SecondaryAuthShell>
     );
   }
 
   if (profile && !profile.active) {
     return (
-      <div className="min-h-[100dvh] bg-slate-50 flex items-center justify-center p-6">
-        <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-8 space-y-5">
+      <SecondaryAuthShell>
+        <div className="space-y-5">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-700 shrink-0">
+            <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 shrink-0">
               <Clock className="w-5 h-5" />
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">
-                {OFFICE_INFO.dispensary}
-              </p>
-              <h1 className="mt-1 text-lg font-bold text-slate-900">
-                Account Pending Admin Approval
+            <div className="space-y-1.5">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">
+                {bi('Account Pending Admin Approval', 'ಖಾತೆ ಅನುಮೋದನೆ ಬಾಕಿಯಿದೆ')}
               </h1>
-              <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 Your office profile has been registered, but access to patient
                 claims and bank details is restricted until an Office
                 Administrator activates your account.
@@ -742,7 +930,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </div>
           </div>
 
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1.5">
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-500">Staff Name</span>
               <span className="font-semibold text-slate-900">
@@ -763,196 +951,194 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200">
+          <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200">
             <button
               type="button"
               onClick={handleSafeSignOut}
-              className="px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5"
+              className="min-h-[40px] px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Logout</span>
+              <span>{bi('Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
             </button>
             {onRetryProfile && (
               <button
                 type="button"
                 onClick={onRetryProfile}
-                className="px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 flex items-center gap-1.5"
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Check Status / Refresh</span>
+                <span>{bi('Check Status', 'ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ')}</span>
               </button>
             )}
           </div>
         </div>
-      </div>
+      </SecondaryAuthShell>
     );
   }
 
   if (staffAlias && !profile) {
     return (
-      <div className="min-h-[100dvh] bg-slate-50 flex items-center justify-center p-6">
-        <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-8 space-y-5">
+      <SecondaryAuthShell>
+        <div className="space-y-5">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 shrink-0">
+            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 shrink-0">
               <ShieldAlert className="w-5 h-5" />
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">
-                {OFFICE_INFO.dispensary}
-              </p>
-              <h1 className="mt-1 text-lg font-bold text-slate-900">
-                Access Denied — Contact Office Administrator
+            <div className="space-y-1.5">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">
+                {bi(
+                  'Access Denied — Contact Office Administrator',
+                  'ಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ — ಆಡಳಿತಾಧಿಕಾರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ'
+                )}
               </h1>
-              <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 This login account does not have an active office profile. Ask
                 the Office Administrator to verify or recreate your staff login.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200">
+          <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200">
             <button
               type="button"
               onClick={handleSafeSignOut}
-              className="px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5"
+              className="min-h-[40px] px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Logout</span>
+              <span>{bi('Logout', 'ಲಾಗ್‌ಔಟ್')}</span>
             </button>
             {onRetryProfile && (
               <button
                 type="button"
                 onClick={onRetryProfile}
-                className="px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 flex items-center gap-1.5"
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Refresh Status</span>
+                <span>{bi('Refresh Status', 'ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ')}</span>
               </button>
             )}
           </div>
         </div>
-      </div>
+      </SecondaryAuthShell>
     );
   }
 
   return (
-    <div className="min-h-[100dvh] bg-slate-50 flex items-center justify-center p-6">
-      <div className="w-full max-w-xl bg-white border border-slate-200 rounded-xl p-8">
-        <div className="flex items-start justify-between gap-4 pb-5 border-b border-slate-200">
-          <div>
-            <p className="text-xs font-medium text-teal-700">
-              {OFFICE_INFO.dispensary} · First-Time Setup
+    <SecondaryAuthShell maxWidthClass="max-w-xl">
+      <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200">
+        <div>
+          <p className="text-xs font-semibold text-teal-700">
+            First-Time Setup
+          </p>
+          <h1 className="mt-1 text-lg sm:text-xl font-bold text-slate-900">
+            Confirm Your Office Username
+          </h1>
+          <p className="mt-1 text-xs text-slate-500">
+            Signed in as {user.email} ·{' '}
+            {adminMatch
+              ? 'Administrator (Full BILL RECEIVE & VERIFIER Access)'
+              : 'Office Staff (BILL RECEIVE)'}
+          </p>
+          {!adminMatch && (
+            <p className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              Your profile will be created as Pending Approval until an Office
+              Administrator activates your account.
             </p>
-            <h1 className="mt-1 text-xl font-bold text-slate-900">
-              Confirm Your Office Username
-            </h1>
-            <p className="mt-1 text-xs text-slate-500">
-              Signed in as {user.email} ·{' '}
-              {adminMatch
-                ? 'Administrator (Full BILL RECEIVE & VERIFIER Access)'
-                : 'Office Staff (BILL RECEIVE)'}
-            </p>
-            {!adminMatch && (
-              <p className="mt-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5">
-                Your profile will be created as Pending Approval until an Office
-                Administrator activates your account.
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={handleSafeSignOut}
-            className="px-3 py-1.5 text-xs font-medium text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Logout</span>
-          </button>
+          )}
         </div>
+        <button
+          type="button"
+          onClick={handleSafeSignOut}
+          className="px-3 py-2 text-xs font-medium text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Logout</span>
+        </button>
+      </div>
 
-        <form onSubmit={handleProfileSubmit} className="mt-6 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Office Username
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-2 text-sm text-slate-400 font-mono">
-                  @
-                </span>
-                <input
-                  type="text"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. ismail.ahmed"
-                  maxLength={VALIDATION_LIMITS.USERNAME_MAX}
-                  className="w-full pl-7 pr-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Full Display Name
-              </label>
+      <form onSubmit={handleProfileSubmit} className="mt-5 space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Office Username
+            </label>
+            <div className="relative">
+              <span className="absolute left-3 top-2.5 text-sm text-slate-400 font-mono">
+                @
+              </span>
               <input
                 type="text"
                 required
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value.toUpperCase())}
-                placeholder="e.g. DR. ISMAIL AHMED"
-                maxLength={VALIDATION_LIMITS.DISPLAY_NAME_MAX}
-                className="w-full px-3 py-2 text-sm uppercase border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="e.g. ismail.ahmed"
+                maxLength={VALIDATION_LIMITS.USERNAME_MAX}
+                className="w-full h-10 pl-7 pr-3 text-base sm:text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
               />
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
-              Designation
+              Full Display Name
             </label>
             <input
               type="text"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-              maxLength={VALIDATION_LIMITS.DEPARTMENT_MAX}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+              required
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value.toUpperCase())}
+              placeholder="e.g. DR. ISMAIL AHMED"
+              maxLength={VALIDATION_LIMITS.DISPLAY_NAME_MAX}
+              className="w-full h-10 px-3 text-base sm:text-sm uppercase border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
             />
           </div>
+        </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Contact Phone (Private)
-            </label>
-            <input
-              type="text"
-              value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
-              placeholder="Optional office number"
-              maxLength={VALIDATION_LIMITS.PHONE_MAX}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">
+            Designation
+          </label>
+          <input
+            type="text"
+            value={department}
+            onChange={(e) => setDepartment(e.target.value)}
+            maxLength={VALIDATION_LIMITS.DEPARTMENT_MAX}
+            className="w-full h-10 px-3 text-base sm:text-sm border border-slate-200 rounded-lg"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">
+            Contact Phone (Private)
+          </label>
+          <input
+            type="text"
+            value={contactPhone}
+            onChange={(e) => setContactPhone(e.target.value)}
+            placeholder="Optional office number"
+            maxLength={VALIDATION_LIMITS.PHONE_MAX}
+            className="w-full h-10 px-3 text-base sm:text-sm border border-slate-200 rounded-lg"
+          />
+        </div>
+
+        {profileError && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+            {profileError}
           </div>
+        )}
 
-          {profileError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-              {profileError}
-            </div>
-          )}
-
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
-            <button
-              type="submit"
-              disabled={savingProfile}
-              className="px-5 py-2.5 text-sm font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors disabled:opacity-60 whitespace-nowrap"
-            >
-              {savingProfile
-                ? 'Saving Office Profile...'
-                : 'Save & Enter Workspace'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+          <button
+            type="submit"
+            disabled={savingProfile}
+            className="min-h-[42px] px-5 py-2.5 text-sm font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors disabled:opacity-60 whitespace-nowrap"
+          >
+            {savingProfile
+              ? 'Saving Office Profile...'
+              : 'Save & Enter Workspace'}
+          </button>
+        </div>
+      </form>
+    </SecondaryAuthShell>
   );
 };

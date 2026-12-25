@@ -14,7 +14,9 @@ import {
 
 const ALL_ROLES: StaffRole[] = ASSIGNABLE_STAFF_ROLES;
 
-export const ThemeToolbarControl: React.FC = () => {
+export const ThemeToolbarControl: React.FC<{ embedded?: boolean }> = ({
+  embedded = false,
+}) => {
   const {
     activeRole,
     allRolePrefs,
@@ -54,42 +56,28 @@ export const ThemeToolbarControl: React.FC = () => {
     THEME_COLOR_OPTIONS.find((c) => c.id === prefs.color) ||
     THEME_COLOR_OPTIONS[0];
 
-  return (
-    <div className="no-print relative" ref={popoverRef}>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        title="Customize Theme Color, Font Family, and Text Size"
-        className="px-2 lg:px-2.5 py-1.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-      >
-        <span
-          className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15"
-          style={{ backgroundColor: activeColorMeta.swatch }}
-        />
-        <Palette className="w-3.5 h-3.5 text-teal-700" />
-        <span className="hidden sm:inline">Theme &amp; Font</span>
-      </button>
-
-      {open && (
-        <div className="fixed inset-x-3 top-24 lg:absolute lg:inset-auto lg:right-0 lg:top-10 z-50 lg:w-96 max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl p-4 space-y-4">
-          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-            <div>
-              <h3 className="text-xs font-bold text-slate-900">
-                Theme Colours, Fonts &amp; Sizes
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                Customize appearance for your role or all roles
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="p-1 text-slate-400 hover:text-slate-700"
-              aria-label="Close theme settings"
-            >
-              <X className="w-4 h-4" />
-            </button>
+  const panelContent = (
+    <div className="space-y-3.5">
+      {!embedded && (
+        <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+          <div>
+            <h3 className="text-xs font-bold text-slate-900">
+              Theme Colours, Fonts &amp; Sizes
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Customize appearance for your role or all roles
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="p-1 text-slate-400 hover:text-slate-700"
+            aria-label="Close theme settings"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
           {/* Role Target Selector */}
           <div>
@@ -227,6 +215,32 @@ export const ThemeToolbarControl: React.FC = () => {
               {appliedBanner ? 'Applied to All Roles' : 'Apply to All Roles'}
             </button>
           </div>
+    </div>
+  );
+
+  if (embedded) {
+    return panelContent;
+  }
+
+  return (
+    <div className="no-print relative" ref={popoverRef}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        title="Customize Theme Color, Font Family, and Text Size"
+        className="px-2 lg:px-2.5 py-1.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+      >
+        <span
+          className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15"
+          style={{ backgroundColor: activeColorMeta.swatch }}
+        />
+        <Palette className="w-3.5 h-3.5 text-teal-700" />
+        <span className="hidden sm:inline">Theme &amp; Font</span>
+      </button>
+
+      {open && (
+        <div className="fixed inset-x-3 top-24 lg:absolute lg:inset-auto lg:right-0 lg:top-10 z-50 lg:w-96 max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl p-4">
+          {panelContent}
         </div>
       )}
     </div>

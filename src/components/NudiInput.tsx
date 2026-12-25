@@ -166,9 +166,56 @@ export const NudiTextarea: React.FC<NudiTextareaProps> = ({
   );
 };
 
-export const Nudi6Toolbar: React.FC<{ layout?: 'inline' | 'stacked' }> = ({
-  layout = 'inline',
-}) => {
+export const NudiKeypadFloating: React.FC = () => {
+  const { nudiEnabled, nudiMode, showKeypad, setShowKeypad, insertKannadaChar } =
+    useNudi();
+
+  if (!nudiEnabled || !showKeypad) return null;
+
+  return (
+    <div className="no-print fixed inset-x-2 bottom-[72px] lg:inset-x-auto lg:right-6 lg:bottom-6 z-50 lg:w-96 bg-white border border-slate-200 rounded-xl shadow-xl p-3 max-h-[60vh] overflow-y-auto">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+        <span className="text-xs font-semibold text-slate-900">
+          Nudi 6.0 Kannada Virtual Keys (
+          {nudiMode === 'kagapa' ? 'KaGaPa' : 'Phonetic'})
+        </span>
+        <button
+          type="button"
+          onClick={() => setShowKeypad(false)}
+          aria-label="Close virtual keypad"
+          className="p-1 text-slate-400 hover:text-slate-700 rounded"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      <p className="text-[11px] text-slate-500 mb-2">
+        {nudiMode === 'kagapa'
+          ? 'KaGaPa: k=ಕ, K=ಖ, g=ಗ, c=ಚ, j=ಜ, t=ತ, d=ದ, n=ನ, p=ಪ, b=ಬ, m=ಮ, f=್ (vattu)'
+          : 'Phonetic: Type English + Space/Tab (e.g. belawadi -> ಬೆಳವಾಡಿ, ramesh -> ರಮೇಶ್)'}
+      </p>
+      <div className="grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-10 gap-1.5 lg:gap-1">
+        {NUDI_QUICK_CHARS.map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              insertKannadaChar(item.value);
+            }}
+            className="min-h-10 lg:min-h-0 py-1.5 text-base lg:text-sm font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded hover:bg-teal-50 hover:border-teal-300"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export const Nudi6Toolbar: React.FC<{
+  layout?: 'inline' | 'stacked';
+  renderKeypad?: boolean;
+}> = ({ layout = 'inline', renderKeypad = true }) => {
   const {
     uiLang,
     setUiLang,
@@ -187,7 +234,7 @@ export const Nudi6Toolbar: React.FC<{ layout?: 'inline' | 'stacked' }> = ({
     <div
       className={`no-print relative ${
         isStacked
-          ? 'flex flex-col gap-2 w-full'
+          ? 'flex flex-col gap-2.5 w-full'
           : 'flex items-center gap-1.5 sm:gap-2 shrink-0'
       }`}
     >
@@ -212,7 +259,7 @@ export const Nudi6Toolbar: React.FC<{ layout?: 'inline' | 'stacked' }> = ({
             title={opt.title}
             aria-pressed={uiLang === opt.id}
             onClick={() => setUiLang(opt.id)}
-            className={`${isStacked ? 'flex-1 py-1.5' : 'px-1.5 sm:px-2 py-1'} text-[11px] font-medium rounded-md transition-colors whitespace-nowrap ${
+            className={`${isStacked ? 'flex-1 py-2' : 'px-1.5 sm:px-2 py-1'} text-xs sm:text-[11px] font-medium rounded-md transition-colors whitespace-nowrap ${
               uiLang === opt.id
                 ? 'bg-teal-700 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -229,8 +276,8 @@ export const Nudi6Toolbar: React.FC<{ layout?: 'inline' | 'stacked' }> = ({
         onClick={() => setNudiEnabled(!nudiEnabled)}
         title="Built-in Kannada Nudi 6 Typing"
         className={`${
-          isStacked ? 'w-full justify-between px-3 py-2' : 'px-2 sm:px-2.5 py-1.5'
-        } text-[11px] font-medium rounded-lg border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          isStacked ? 'w-full justify-between px-3 py-2.5' : 'px-2 sm:px-2.5 py-1.5'
+        } text-xs sm:text-[11px] font-medium rounded-lg border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
           nudiEnabled
             ? 'bg-teal-700 text-white border-teal-700'
             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -253,7 +300,7 @@ export const Nudi6Toolbar: React.FC<{ layout?: 'inline' | 'stacked' }> = ({
             }
             className={`${
               isStacked ? 'flex-1' : 'shrink-0'
-            } px-2 py-1.5 text-[11px] border border-slate-200 rounded-lg bg-white text-slate-800`}
+            } px-2 py-2 text-xs sm:text-[11px] border border-slate-200 rounded-lg bg-white text-slate-800`}
           >
             <option value="phonetic">Nudi 6 Phonetic</option>
             <option value="kagapa">Nudi 6 KaGaPa</option>
@@ -262,14 +309,14 @@ export const Nudi6Toolbar: React.FC<{ layout?: 'inline' | 'stacked' }> = ({
           <button
             type="button"
             onClick={() => setShowKeypad(!showKeypad)}
-            className="px-2.5 py-1.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="px-3 py-2 text-xs sm:text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             {showKeypad ? 'Hide Keys' : 'ಕನ್ನಡ Keys'}
           </button>
         </div>
       )}
 
-      {nudiEnabled && showKeypad && (
+      {renderKeypad && nudiEnabled && showKeypad && (
         <div className="fixed inset-x-2 bottom-20 lg:absolute lg:inset-auto lg:right-0 lg:top-10 z-50 lg:w-96 bg-white border border-slate-200 rounded-xl shadow-lg p-3 max-h-[60vh] overflow-y-auto">
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
             <span className="text-xs font-semibold text-slate-900">

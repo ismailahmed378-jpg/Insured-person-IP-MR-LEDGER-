@@ -8,10 +8,14 @@ import {
 
 interface SecurityToolbarControlProps {
   userUid: string;
+  embedded?: boolean;
+  onActionClose?: () => void;
 }
 
 export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
   userUid,
+  embedded = false,
+  onActionClose,
 }) => {
   const {
     idleMinutes,
@@ -69,29 +73,18 @@ export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
 
   const usingDefault = !hasCustomMpin(userUid);
 
-  return (
-    <div className="relative" ref={menuRef}>
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        title="Security, MPIN & Privacy Controls"
-        aria-label="Security, MPIN & Privacy Controls"
-        className="px-2 py-1.5 lg:px-2.5 lg:py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-      >
-        <ShieldCheck className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-        <span className="hidden md:inline">Security</span>
-      </button>
-
-      {open && (
-        <div className="fixed inset-x-3 top-20 lg:absolute lg:inset-auto lg:right-0 lg:mt-2 lg:w-80 max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl p-4 z-50 space-y-3.5 text-xs">
-          <div className="pb-2.5 border-b border-slate-100">
-            <p className="font-semibold text-slate-900">
-              Security, MPIN &amp; Privacy Wall
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Auto-locks with your 4-digit MPIN after inactivity on all roles.
-            </p>
-          </div>
+  const panelContent = (
+    <div className="space-y-3.5 text-xs">
+      {!embedded && (
+        <div className="pb-2.5 border-b border-slate-100">
+          <p className="font-semibold text-slate-900">
+            Security, MPIN &amp; Privacy Wall
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            Auto-locks with your 4-digit MPIN after inactivity on all roles.
+          </p>
+        </div>
+      )}
 
           <div>
             <label
@@ -232,6 +225,7 @@ export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
               type="button"
               onClick={() => {
                 setOpen(false);
+                onActionClose?.();
                 lockNow();
               }}
               className="w-full py-2 px-3 font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 inline-flex items-center justify-center gap-1.5"
@@ -240,6 +234,29 @@ export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
               <span>Lock Screen Now</span>
             </button>
           </div>
+    </div>
+  );
+
+  if (embedded) {
+    return panelContent;
+  }
+
+  return (
+    <div className="relative" ref={menuRef}>
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        title="Security, MPIN & Privacy Controls"
+        aria-label="Security, MPIN & Privacy Controls"
+        className="px-2 py-1.5 lg:px-2.5 lg:py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+      >
+        <ShieldCheck className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+        <span className="hidden md:inline">Security</span>
+      </button>
+
+      {open && (
+        <div className="fixed inset-x-3 top-20 lg:absolute lg:inset-auto lg:right-0 lg:mt-2 lg:w-80 max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl p-4 z-50">
+          {panelContent}
         </div>
       )}
     </div>

@@ -20,20 +20,19 @@ import {
   LogOut,
   Menu,
   Plus,
-  SlidersHorizontal,
   Users,
   X,
 } from 'lucide-react';
 import { AuthGate } from './components/AuthGate';
 import { ClaimsQueueView } from './components/ClaimsQueueView';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { Nudi6Toolbar } from './components/NudiInput';
+import { GlobalClaimSearch } from './components/GlobalClaimSearch';
+import { NudiKeypadFloating } from './components/NudiInput';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PipelineCounts, PipelineStrip } from './components/PipelineStrip';
 import { PublicBillStatusView } from './components/PublicBillStatusView';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { SecurityShieldOverlay } from './components/SecurityShieldOverlay';
-import { SecurityToolbarControl } from './components/SecurityToolbarControl';
-import { ThemeToolbarControl } from './components/ThemeToolbarControl';
+import { WorkspaceOptionsMenu } from './components/WorkspaceOptionsMenu';
 import { ConfirmProvider } from './contexts/ConfirmContext';
 import { NudiProvider, useNudi } from './contexts/NudiContext';
 import { SecurityProvider, useSecurity } from './contexts/SecurityContext';
@@ -336,7 +335,6 @@ function WorkspaceApp() {
   const [activeTab, setActiveTab] = useState<NavTab>('queue');
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
 
   const [claims, setClaims] = useState<ReimbursementClaim[]>([]);
   const [claimsLoading, setClaimsLoading] = useState(true);
@@ -611,6 +609,36 @@ function WorkspaceApp() {
     return map;
   }, [bankAccounts]);
 
+  const pipelineCounts = useMemo<PipelineCounts>(() => {
+    let received = 0;
+    let toVerify = 0;
+    let paymentReady = 0;
+    let settled = 0;
+    let objections = 0;
+    for (const c of claims) {
+      if (c.status === 'rejected') continue;
+      if (c.status === 'settled') {
+        settled++;
+        continue;
+      }
+      if (c.isObjected) {
+        objections++;
+        continue;
+      }
+      if (c.status === 'statement_ready' || c.forwardedToPayment) {
+        paymentReady++;
+        continue;
+      }
+      if (c.status === 'received') {
+        received++;
+      }
+      if (c.status === 'received' || c.status === 'under_review') {
+        toVerify++;
+      }
+    }
+    return { received, toVerify, paymentReady, settled, objections };
+  }, [claims]);
+
   if (statusLookup.open) {
     return (
       <PublicBillStatusView
@@ -684,13 +712,11 @@ function WorkspaceApp() {
     setActiveTab(tab);
     setSelectedClaimId(null);
     setMobileMenuOpen(false);
-    setMobileToolsOpen(false);
   };
 
   const openClaim = (claimId: string) => {
     setSelectedClaimId(claimId);
     setMobileMenuOpen(false);
-    setMobileToolsOpen(false);
   };
 
   const allowedTabs = getAllowedTabsForProfile(profile);
@@ -719,53 +745,93 @@ function WorkspaceApp() {
     ? 'DASHBOARD / PHARMACIST STATEMENT'
     : navLabelForTab(effectiveTab);
 
-  const allNavItems: Array<{
-    id: NavTab;
-    label: string;
-    icon: React.ReactNode;
+  const badgeForTab = (tab: NavTab): { count: number; warn?: boolean } | null => {
+    if (tab === 'casework' && pipelineCounts.toVerify > 0) {
+      return { count: pipelineCounts.toVerify };
+    }
+    if (tab === 'payment' && pipelineCounts.paymentReady > 0) {
+      return { count: pipelineCounts.paymentReady };
+    }
+    if (tab === 'intake' && pipelineCounts.objections > 0) {
+      return { count: pipelineCounts.objections, warn: true };
+    }
+    return null;
+  };
+
+  const rawNavGroups: Array<{
+    id: string;
+    heading: string;
+    items: Array<{
+      id: NavTab;
+      label: string;
+      icon: React.ReactNode;
+    }>;
   }> = [
     {
-      id: 'queue',
-      label: labels.navQueue,
-      icon: <ClipboardList className="w-4 h-4 shrink-0" />,
+      id: 'daily',
+      heading: uiLang === 'kn' ? 'ದೈನಂದಿನ ಕೆಲಸ' : uiLang === 'both' ? 'Daily Work · ದೈನಂದಿನ' : 'Daily Work',
+      items: [
+        {
+          id: 'queue',
+          label: labels.navQueue,
+          icon: <ClipboardList className="w-4 h-4 shrink-0" />,
+        },
+        {
+          id: 'intake',
+          label: labels.navIntake,
+          icon: <FilePlus2 className="w-4 h-4 shrink-0" />,
+        },
+        {
+          id: 'casework',
+          label: labels.navCaseWork,
+          icon: <ClipboardCheck className="w-4 h-4 shrink-0" />,
+        },
+        {
+          id: 'payment',
+          label: labels.navPayment,
+          icon: <Banknote className="w-4 h-4 shrink-0" />,
+        },
+      ],
     },
     {
-      id: 'intake',
-      label: labels.navIntake,
-      icon: <FilePlus2 className="w-4 h-4 shrink-0" />,
+      id: 'records',
+      heading: uiLang === 'kn' ? 'ದಾಖಲೆ & ವರದಿ' : uiLang === 'both' ? 'Records · ವರದಿಗಳು' : 'Records & Reports',
+      items: [
+        {
+          id: 'bank',
+          label: labels.navBank,
+          icon: <Landmark className="w-4 h-4 shrink-0" />,
+        },
+        {
+          id: 'reports',
+          label: labels.navReports,
+          icon: <BarChart3 className="w-4 h-4 shrink-0" />,
+        },
+      ],
     },
     {
-      id: 'casework',
-      label: labels.navCaseWork,
-      icon: <ClipboardCheck className="w-4 h-4 shrink-0" />,
-    },
-    {
-      id: 'payment',
-      label: labels.navPayment,
-      icon: <Banknote className="w-4 h-4 shrink-0" />,
-    },
-    {
-      id: 'bank',
-      label: labels.navBank,
-      icon: <Landmark className="w-4 h-4 shrink-0" />,
-    },
-    {
-      id: 'reports',
-      label: labels.navReports,
-      icon: <BarChart3 className="w-4 h-4 shrink-0" />,
-    },
-    {
-      id: 'team',
-      label: navLabelForTab('team'),
-      icon: <Users className="w-4 h-4 shrink-0" />,
-    },
-    {
-      id: 'training',
-      label: labels.navTraining,
-      icon: <GraduationCap className="w-4 h-4 shrink-0" />,
+      id: 'system',
+      heading: uiLang === 'kn' ? 'ಕಚೇರಿ' : uiLang === 'both' ? 'Office · ಕಚೇರಿ' : 'Office',
+      items: [
+        {
+          id: 'team',
+          label: navLabelForTab('team'),
+          icon: <Users className="w-4 h-4 shrink-0" />,
+        },
+        {
+          id: 'training',
+          label: labels.navTraining,
+          icon: <GraduationCap className="w-4 h-4 shrink-0" />,
+        },
+      ],
     },
   ];
-  const navItems = allNavItems.filter((item) => allowedTabs.includes(item.id));
+  const navGroups = rawNavGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => allowedTabs.includes(item.id)),
+    }))
+    .filter((group) => group.items.length > 0);
 
   const mobileCandidates: Array<{
     id: NavTab;
@@ -793,49 +859,76 @@ function WorkspaceApp() {
         }`}
       >
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:sticky lg:top-0 lg:h-screen bg-white border-r border-slate-200 shrink-0">
-        <div className="px-4 h-[68px] border-b border-slate-200 flex items-center gap-3 shrink-0">
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-60 lg:sticky lg:top-0 lg:h-screen bg-white border-r border-slate-200 shrink-0">
+        <div className="px-4 h-16 border-b border-slate-200 flex items-center gap-2.5 shrink-0">
           <img
             src={OFFICE_INFO.logoPath}
             alt="ESIS Logo"
             referrerPolicy="no-referrer"
-            className="w-10 h-10 object-contain shrink-0"
+            className="w-9 h-9 object-contain shrink-0"
           />
-          <span className="text-sm font-bold tracking-tight text-slate-900 font-display leading-tight">
+          <span className="text-[13px] font-bold tracking-tight text-slate-900 font-display leading-tight">
             {OFFICE_INFO.dispensary}
           </span>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {navItems.map((item) => {
-            const active = !selectedClaimId && effectiveTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigateTo(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 text-xs font-medium rounded-lg transition-colors text-left leading-snug ${
-                  active
-                    ? 'app-nav-active'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+        <nav
+          aria-label="Primary navigation"
+          className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+        >
+          {navGroups.map((group) => (
+            <div key={group.id} className="space-y-1">
+              <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400 tracking-wide">
+                {group.heading}
+              </p>
+              {group.items.map((item) => {
+                const active = !selectedClaimId && effectiveTab === item.id;
+                const badge = badgeForTab(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => navigateTo(item.id)}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium rounded-lg transition-colors text-left leading-snug ${
+                      active
+                        ? 'app-nav-active'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      {item.icon}
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {badge && (
+                      <span
+                        className={`text-[11px] font-mono font-bold tabular-nums shrink-0 ${
+                          active
+                            ? 'text-white/90'
+                            : badge.warn
+                              ? 'text-amber-700'
+                              : 'text-slate-500'
+                        }`}
+                      >
+                        {badge.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
-        <div className="p-4 border-t border-slate-200">
-          <div className="text-xs">
+        <div className="p-4 border-t border-slate-200 bg-slate-50/60">
+          <div className="text-xs space-y-0.5">
             <p className="font-semibold text-slate-900 truncate uppercase">
               {profile.displayName}
             </p>
-            <p className="font-mono text-slate-500 truncate">
+            <p className="font-mono text-[11px] text-slate-500 truncate">
               @{profile.username}
             </p>
-            <p className="mt-0.5 text-[11px] text-teal-700 leading-snug">
+            <p className="pt-0.5 text-[11px] font-medium text-teal-700 leading-snug">
               {formatStaffRoles(profile)}
             </p>
           </div>
@@ -850,15 +943,15 @@ function WorkspaceApp() {
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative w-72 max-w-[85vw] bg-white border-r border-slate-200 flex flex-col z-50 h-full">
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="px-4 h-14 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src={OFFICE_INFO.logoPath}
                   alt="ESIS Logo"
                   referrerPolicy="no-referrer"
                   className="w-7 h-7 object-contain shrink-0"
                 />
-                <span className="text-sm font-bold text-slate-900 font-display truncate">
+                <span className="text-xs font-bold text-slate-900 font-display truncate">
                   {OFFICE_INFO.dispensary}
                 </span>
               </div>
@@ -866,36 +959,65 @@ function WorkspaceApp() {
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="p-1.5 text-slate-500 rounded-lg hover:bg-slate-100"
+                className="p-2 text-slate-500 rounded-lg hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigateTo(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 text-xs font-medium rounded-lg text-left leading-snug ${
-                    !selectedClaimId && effectiveTab === item.id
-                      ? 'app-nav-active'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </button>
+            <nav
+              aria-label="Mobile drawer navigation"
+              className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+            >
+              {navGroups.map((group) => (
+                <div key={group.id} className="space-y-1">
+                  <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400 tracking-wide">
+                    {group.heading}
+                  </p>
+                  {group.items.map((item) => {
+                    const active = !selectedClaimId && effectiveTab === item.id;
+                    const badge = badgeForTab(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigateTo(item.id)}
+                        className={`w-full min-h-[42px] flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium rounded-lg text-left leading-snug ${
+                          active
+                            ? 'app-nav-active'
+                            : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          {item.icon}
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {badge && (
+                          <span
+                            className={`text-xs font-mono font-bold tabular-nums shrink-0 ${
+                              active
+                                ? 'text-white/90'
+                                : badge.warn
+                                  ? 'text-amber-700'
+                                  : 'text-slate-500'
+                            }`}
+                          >
+                            {badge.count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               ))}
             </nav>
-            <div className="p-4 border-t border-slate-200">
+            <div className="p-4 border-t border-slate-200 bg-slate-50/60">
               <p className="text-xs font-semibold text-slate-900 uppercase">
                 {profile.displayName}
               </p>
-              <p className="text-xs font-mono text-slate-500">
+              <p className="text-[11px] font-mono text-slate-500">
                 @{profile.username}
               </p>
-              <p className="mt-0.5 text-[11px] text-teal-700 leading-snug">
+              <p className="mt-0.5 text-[11px] font-medium text-teal-700 leading-snug">
                 {formatStaffRoles(profile)}
               </p>
             </div>
@@ -905,153 +1027,76 @@ function WorkspaceApp() {
 
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        <header className="no-print sticky top-0 z-20 lg:static bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 min-h-14 py-1.5 lg:min-h-[68px] lg:px-6 lg:py-2 flex items-center">
-          <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-4 w-full min-w-0">
-            <div className="flex items-center gap-2 lg:gap-3 min-w-0 flex-1 lg:flex-initial">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileToolsOpen(false);
-                  setMobileMenuOpen(true);
-                }}
-                className="lg:hidden p-2 text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 shrink-0"
-                aria-label="Open navigation menu"
-              >
-                <Menu className="w-4 h-4" />
-              </button>
-              {/* Mobile single-line title + active role(s) */}
-              <div className="sm:hidden min-w-0">
-                <span className="block text-sm font-bold text-slate-900 truncate leading-tight">
-                  {selectedClaimId
-                    ? 'Pharmacist Statement'
-                    : navLabelForTab(effectiveTab)}
-                </span>
-                <span className="block text-[11px] font-semibold text-teal-700 truncate leading-tight">
-                  {formatStaffRoles(profile)}
-                </span>
-              </div>
-              {/* Tablet & Desktop title/breadcrumb + active role(s) */}
-              <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 min-w-0">
-                <span className="lg:hidden truncate max-w-[14rem]">{OFFICE_INFO.dispensary}</span>
-                <span aria-hidden="true" className="lg:hidden shrink-0">/</span>
-                <span className="font-semibold text-slate-900 lg:text-sm lg:font-bold lg:tracking-tight truncate">
-                  {breadcrumbTitle}
-                </span>
-                <span
-                  title={`Assigned Role(s): ${formatStaffRoles(profile)}`}
-                  className="px-2 py-0.5 text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-md whitespace-nowrap shrink-0"
-                >
-                  {formatStaffRoles(profile)}
-                </span>
-              </div>
-            </div>
-
-            {/* Desktop utility controls + Primary CTA + Logout (wraps cleanly on 1024-1366px laptops so Logout never clips) */}
-            <div className="hidden lg:flex flex-wrap items-center justify-end gap-2 min-w-0">
-              <PWAInstallButton />
-              <SecurityToolbarControl userUid={profile.uid} />
-              {isAdminProfile && <ThemeToolbarControl />}
-              <Nudi6Toolbar />
-              <span className="hidden xl:inline text-xs font-mono text-slate-500 whitespace-nowrap pl-1 border-l border-slate-200">
-                @{profile.username}
-              </span>
-              {canReceiveBills && effectiveTab !== 'intake' && (
-                <button
-                  type="button"
-                  onClick={() => navigateTo('intake')}
-                  className="px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{labels.receiveNewBill}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => void secureSignOut()}
-                title="Logout"
-                className="px-3 py-2 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Logout</span>
-              </button>
-            </div>
-
-            {/* Mobile & Tablet compact actions with Logout in top-right corner */}
-            <div className="lg:hidden flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setMobileToolsOpen((prev) => !prev)}
-                aria-expanded={mobileToolsOpen}
-                aria-label="Language, Nudi 6, Theme and Security options"
-                className={`p-2 rounded-lg border transition-colors shrink-0 ${
-                  mobileToolsOpen
-                    ? 'bg-teal-50 text-teal-800 border-teal-300'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                <SlidersHorizontal className="w-4 h-4" />
-              </button>
-
-              {canReceiveBills && effectiveTab !== 'intake' && (
-                <button
-                  type="button"
-                  onClick={() => navigateTo('intake')}
-                  className="px-2.5 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span className="sm:hidden">New Bill</span>
-                  <span className="hidden sm:inline">{labels.receiveNewBill}</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => void secureSignOut()}
-                aria-label="Logout"
-                title="Logout"
-                className="px-2 py-2 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Logout</span>
-              </button>
-            </div>
+        {/* Clean single-row header on every viewport (mobile, tablet, Chrome desktop) */}
+        <header className="no-print sticky top-0 z-20 lg:sticky bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 h-14 lg:h-16 lg:px-6 flex items-center gap-2 lg:gap-4">
+          {/* Left: Menu trigger (mobile) + Page Title */}
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden h-9 w-9 inline-flex items-center justify-center text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 shrink-0"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <h1 className="text-sm lg:text-[15px] font-bold tracking-tight text-slate-900 font-display truncate">
+              {selectedClaimId
+                ? uiLang === 'kn'
+                  ? 'ಫಾರ್ಮಸಿಸ್ಟ್ ಹೇಳಿಕೆ'
+                  : 'Pharmacist Statement'
+                : navLabelForTab(effectiveTab)}
+            </h1>
+            <span className="hidden 2xl:inline text-xs text-slate-400 truncate">
+              {breadcrumbTitle !== navLabelForTab(effectiveTab) ? breadcrumbTitle : ''}
+            </span>
           </div>
 
-          {/* Mobile & Tablet Overflow Menu Panel */}
-          {mobileToolsOpen && (
-            <>
-              <div
-                className="lg:hidden fixed inset-0 z-30 bg-slate-900/20"
-                onClick={() => setMobileToolsOpen(false)}
-              />
-              <div className="lg:hidden fixed right-3 left-3 sm:left-auto sm:w-80 top-[60px] z-40 bg-white border border-slate-200 rounded-xl shadow-xl p-3.5 space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <span className="text-xs font-semibold text-slate-900">
-                    Language, Input &amp; Display
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setMobileToolsOpen(false)}
-                    aria-label="Close options menu"
-                    className="p-1 text-slate-400 hover:text-slate-700 rounded"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
+          {/* Right: Quick Search + Options + Primary Action + Logout (always 1 crisp row) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <GlobalClaimSearch claims={claims} onSelectClaim={openClaim} />
 
-                <Nudi6Toolbar layout="stacked" />
+            <WorkspaceOptionsMenu
+              userUid={profile.uid}
+              isAdmin={isAdminProfile}
+            />
 
-                <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                  {isAdminProfile && <ThemeToolbarControl />}
-                  <SecurityToolbarControl userUid={profile.uid} />
-                  <PWAInstallButton />
-                </div>
-              </div>
-            </>
-          )}
+            {canReceiveBills && effectiveTab !== 'intake' && (
+              <button
+                type="button"
+                onClick={() => navigateTo('intake')}
+                className="h-9 px-2.5 sm:px-3.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">{labels.receiveNewBill}</span>
+                <span className="sm:hidden">New</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void secureSignOut()}
+              aria-label="Logout"
+              title="Logout"
+              className="h-9 px-2.5 sm:px-3 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          </div>
         </header>
 
-        <main className="flex-1 p-2.5 pb-24 sm:p-4 sm:pb-24 lg:p-8 lg:pb-6 overflow-y-auto">
+        <main className="flex-1 p-2.5 pb-24 sm:p-4 sm:pb-24 lg:p-6 lg:pb-8 overflow-y-auto">
+          {!selectedClaimId &&
+            (effectiveTab === 'intake' ||
+              effectiveTab === 'casework' ||
+              effectiveTab === 'payment') && (
+              <PipelineStrip
+                counts={pipelineCounts}
+                activeTab={effectiveTab}
+                allowedTabs={allowedTabs}
+                onNavigate={(tab) => navigateTo(tab)}
+              />
+            )}
           {dataSyncError && (
             <div className="no-print mb-4 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center justify-between gap-3">
               <span>{dataSyncError}</span>
@@ -1185,19 +1230,33 @@ function WorkspaceApp() {
         <div className="grid grid-cols-4 gap-1 max-w-lg mx-auto">
           {mobileNavItems.map((item) => {
             const active = !selectedClaimId && effectiveTab === item.id;
+            const badge = badgeForTab(item.id);
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => navigateTo(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 min-h-[50px] py-1.5 px-1 rounded-xl text-[11px] tracking-tight transition-colors min-w-0 ${
+                className={`relative flex flex-col items-center justify-center gap-1 min-h-[50px] py-1.5 px-1 rounded-xl text-[11px] tracking-tight transition-colors min-w-0 ${
                   active
                     ? 'text-teal-700 bg-teal-50 font-semibold'
                     : 'text-slate-500 font-medium hover:text-slate-800 active:bg-slate-100'
                 }`}
               >
-                {item.icon}
+                <span className="relative inline-flex">
+                  {item.icon}
+                  {badge && (
+                    <span
+                      className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-mono font-bold tabular-nums leading-4 text-center ${
+                        badge.warn
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-teal-700 text-white'
+                      }`}
+                    >
+                      {badge.count > 99 ? '99+' : badge.count}
+                    </span>
+                  )}
+                </span>
                 <span className="leading-none whitespace-nowrap truncate max-w-full">{item.label}</span>
               </button>
             );
@@ -1205,6 +1264,7 @@ function WorkspaceApp() {
         </div>
       </nav>
 
+      <NudiKeypadFloating />
       <SecurityShieldOverlay user={user} profile={profile} />
       <OfflineIndicator />
     </>
