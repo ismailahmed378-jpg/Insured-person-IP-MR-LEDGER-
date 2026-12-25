@@ -14,6 +14,18 @@ interface NudiContextValue {
     HTMLInputElement | HTMLTextAreaElement | null
   >;
   insertKannadaChar: (char: string) => void;
+  bi: (en: string, kn: string, sep?: string) => string;
+}
+
+export function formatBiText(
+  uiLang: UiLanguage,
+  en: string,
+  kn: string,
+  sep = ' · '
+): string {
+  if (uiLang === 'kn') return kn;
+  if (uiLang === 'both') return `${en}${sep}${kn}`;
+  return en;
 }
 
 const NudiContext = createContext<NudiContextValue | null>(null);
@@ -107,6 +119,9 @@ export const NudiProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
+  const bi = (en: string, kn: string, sep = ' · ') =>
+    formatBiText(uiLang, en, kn, sep);
+
   return (
     <NudiContext.Provider
       value={{
@@ -120,6 +135,7 @@ export const NudiProvider: React.FC<{ children: React.ReactNode }> = ({
         setShowKeypad,
         activeInputRef,
         insertKannadaChar,
+        bi,
       }}
     >
       {children}

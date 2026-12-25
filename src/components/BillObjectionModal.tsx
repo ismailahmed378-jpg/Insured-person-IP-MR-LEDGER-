@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useNudi } from '../contexts/NudiContext';
 import {
   formatRs,
   ReimbursementClaim,
@@ -36,6 +37,7 @@ export const BillObjectionModal: React.FC<BillObjectionModalProps> = ({
   onConfirm,
   onClose,
 }) => {
+  const { bi } = useNudi();
   const [reason, setReason] = useState(initialReason);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -96,12 +98,13 @@ export const BillObjectionModal: React.FC<BillObjectionModalProps> = ({
                 id="bill-objection-modal-title"
                 className="text-sm sm:text-base font-bold text-slate-900"
               >
-                Raise Bill Objection
+                {bi('Raise Bill Objection', 'ಬಿಲ್ ಆಕ್ಷೇಪಣೆ ದಾಖಲಿಸಿ')}
               </h2>
               <p className="mt-0.5 text-[11px] sm:text-xs text-rose-900/80">
-                Selected bill{claims.length === 1 ? '' : 's'} will return to{' '}
-                <strong>BILL RECEIVE → Objection Bills</strong> and record the
-                objection in <strong>MIS REPORT</strong>.
+                {bi(
+                  'Selected bill(s) will return to BILL RECEIVE → Objection Bills and record the objection in MIS REPORT.',
+                  'ಆಯ್ಕೆ ಮಾಡಿದ ಬಿಲ್‌ಗಳು ಬಿಲ್ ಸ್ವೀಕಾರ → ಆಕ್ಷೇಪಣೆಯ ಬಿಲ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ MIS ವರದಿಯಲ್ಲಿ ದಾಖಲಾಗುತ್ತವೆ.'
+                )}
               </p>
             </div>
           </div>

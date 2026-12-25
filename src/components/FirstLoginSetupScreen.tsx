@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNudi } from '../contexts/NudiContext';
 import { User } from 'firebase/auth';
 import { Eye, EyeOff, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
 import {
@@ -23,6 +24,7 @@ export const FirstLoginSetupScreen: React.FC<FirstLoginSetupScreenProps> = ({
   onComplete,
   onLogout,
 }) => {
+  const { bi } = useNudi();
   const [currentPassword, setCurrentPassword] = useState(DEFAULT_STAFF_PASSWORD);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -100,11 +102,17 @@ export const FirstLoginSetupScreen: React.FC<FirstLoginSetupScreenProps> = ({
                 {OFFICE_INFO.dispensary} · First Login Security Setup
               </p>
               <h1 className="mt-0.5 text-base sm:text-lg font-bold text-slate-900 leading-snug">
-                Change Default Password &amp; Confirm Username
+                {bi(
+                  'Change Default Password & Confirm Username',
+                  'ಡೀಫಾಲ್ಟ್ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಿಸಿ ಮತ್ತು ಬಳಕೆದಾರ ಹೆಸರು ಖಚಿತಪಡಿಸಿ'
+                )}
               </h1>
               <p className="mt-1 text-xs text-slate-500">
-                For security, update your default password before entering the
-                portal. (Signed in as <span className="font-mono">@{profile.username}</span>)
+                {bi(
+                  'For security, update your default password before entering the portal.',
+                  'ಸುರಕ್ಷತೆಗಾಗಿ ಪೋರ್ಟಲ್ ಪ್ರವೇಶಿಸುವ ಮೊದಲು ನಿಮ್ಮ ಡೀಫಾಲ್ಟ್ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಿಸಿ.'
+                )}{' '}
+                (<span className="font-mono">@{profile.username}</span>)
               </p>
             </div>
           </div>
@@ -114,7 +122,7 @@ export const FirstLoginSetupScreen: React.FC<FirstLoginSetupScreenProps> = ({
             className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ml-auto"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>Logout</span>
+            <span>{bi('Logout', 'ಲಾಗೌಟ್')}</span>
           </button>
         </div>
 

@@ -4668,7 +4668,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               <span
                 className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
                   claims.length > 0
-                    ? 'bg-[#0F3D5E] text-white'
+                    ? 'bg-teal-700 text-white'
                     : 'bg-slate-100 text-slate-500'
                 }`}
               >
@@ -4718,7 +4718,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                   activeDcBillId
                     ? 'bg-emerald-600 text-white'
                     : canVerifyOrForward
-                      ? 'bg-[#0F3D5E]/15 text-[#0F3D5E]'
+                      ? 'bg-teal-100 text-teal-800'
                       : 'bg-slate-100 text-slate-400'
                 }`}
               >

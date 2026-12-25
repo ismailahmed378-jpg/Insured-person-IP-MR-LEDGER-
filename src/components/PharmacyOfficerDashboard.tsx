@@ -9,6 +9,7 @@ import {
   Send,
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
+import { useNudi } from '../contexts/NudiContext';
 import { formatFriendlyError } from '../lib/firebase';
 import {
   raiseBillObjections,
@@ -98,6 +99,7 @@ export const PharmacyOfficerDashboard: React.FC<
   savedDcBillClaimIds,
 }) => {
   const confirmAction = useConfirm();
+  const { bi } = useNudi();
   const [showPendingList, setShowPendingList] = useState(false);
   const [verifyFilter, setVerifyFilter] = useState<VerifyFilter>('all');
   const [selectedVerifyIds, setSelectedVerifyIds] = useState<Set<string>>(
@@ -483,11 +485,13 @@ export const PharmacyOfficerDashboard: React.FC<
       <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
-            VERIFIER Dashboard
+            {bi('VERIFIER Dashboard', 'ಪರಿಶೀಲಕ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್')}
           </h2>
           <p className="text-[11px] text-slate-500">
-            Verify bills in Verify Queue, forward to DC BILL (STATEMENT), then
-            send to the DC Bill format below.
+            {bi(
+              'Verify bills in Verify Queue, forward to DC BILL (STATEMENT), then send to the DC Bill format below.',
+              'ಪರಿಶೀಲನಾ ಸಾಲಿನಲ್ಲಿ ಬಿಲ್ ಪರಿಶೀಲಿಸಿ, DC BILL (STATEMENT) ಗೆ ಕಳುಹಿಸಿ, ನಂತರ ಕೆಳಗಿನ DC ಬಿಲ್ ನಮೂನೆಗೆ ಕಳುಹಿಸಿ.'
+            )}
           </p>
         </div>
         <button
@@ -498,8 +502,8 @@ export const PharmacyOfficerDashboard: React.FC<
           <FileCheck2 className="w-3.5 h-3.5" />
           <span>
             {showPendingList
-              ? 'Hide Pending List'
-              : `Pending Bills (${stats.awaitingCount})`}
+              ? bi('Hide Pending List', 'ಬಾಕಿ ಪಟ್ಟಿ ಮರೆಮಾಡಿ')
+              : `${bi('Pending Bills', 'ಬಾಕಿ ಬಿಲ್‌ಗಳು')} (${stats.awaitingCount})`}
           </span>
           {showPendingList ? (
             <ChevronUp className="w-3.5 h-3.5" />
@@ -517,49 +521,49 @@ export const PharmacyOfficerDashboard: React.FC<
           className="p-3.5 sm:p-5 text-left hover:bg-amber-50/50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
         >
           <p className="text-[11px] sm:text-xs text-slate-500">
-            Awaiting VERIFIER
+            {bi('Awaiting VERIFIER', 'ಪರಿಶೀಲನೆಗೆ ಬಾಕಿ')}
           </p>
           <p className="mt-1 sm:mt-1.5 text-2xl sm:text-3xl font-bold font-mono text-amber-700 leading-none">
             {loading ? '—' : stats.awaitingCount}
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            Pending statement
+            {bi('Pending statement', 'ಸ್ಟೇಟ್‌ಮೆಂಟ್ ಬಾಕಿ')}
           </p>
         </button>
 
         <div className="p-3.5 sm:p-5">
           <p className="text-[11px] sm:text-xs text-slate-500">
-            In Verify Queue
+            {bi('In Verify Queue', 'ಪರಿಶೀಲನಾ ಸಾಲಿನಲ್ಲಿ')}
           </p>
           <p className="mt-1 sm:mt-1.5 text-2xl sm:text-3xl font-bold font-mono text-slate-900 leading-none">
             {loading ? '—' : stats.verifyAll.length}
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            Ready to forward to DC Bill
+            {bi('Ready to forward to DC Bill', 'DC ಬಿಲ್‌ಗೆ ಕಳುಹಿಸಲು ಸಿದ್ಧ')}
           </p>
         </div>
 
         <div className="p-3.5 sm:p-5">
           <p className="text-[11px] sm:text-xs text-slate-500">
-            DC BILL (STATEMENT)
+            {bi('DC BILL (STATEMENT)', 'DC ಬಿಲ್ (ಸ್ಟೇಟ್‌ಮೆಂಟ್)')}
           </p>
           <p className="mt-1 sm:mt-1.5 text-2xl sm:text-3xl font-bold font-mono text-teal-700 leading-none">
             {loading ? '—' : stats.stmtAll.length}
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            Ready to send to statement
+            {bi('Ready to send to statement', 'ಸ್ಟೇಟ್‌ಮೆಂಟ್‌ಗೆ ಕಳುಹಿಸಲು ಸಿದ್ಧ')}
           </p>
         </div>
 
         <div className="p-3.5 sm:p-5">
           <p className="text-[11px] sm:text-xs text-slate-500">
-            Pending Claim Total
+            {bi('Pending Claim Total', 'ಬಾಕಿ ಕ್ಲೈಮ್ ಮೊತ್ತ')}
           </p>
           <p className="mt-1 sm:mt-1.5 text-base sm:text-lg font-bold font-mono text-slate-900 leading-tight">
             {loading ? '—' : `₹${formatRs(stats.awaitingClaimedSum)}`}
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            {stats.awaitingAbove10k} above ₹10,000
+            {stats.awaitingAbove10k} {bi('above ₹10,000', '₹10,000 ಮೇಲ್ಪಟ್ಟವು')}
           </p>
         </div>
       </div>
@@ -632,13 +636,13 @@ export const PharmacyOfficerDashboard: React.FC<
         <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-teal-50/50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
             <h3 className="text-xs sm:text-sm font-semibold text-slate-900">
-              Verify Queue ({stats.verifyAll.length})
+              {bi('Verify Queue', 'ಪರಿಶೀಲನಾ ಸಾಲು')} ({stats.verifyAll.length})
             </h3>
             <p className="text-[11px] text-slate-600">
-              Select verified bills to show the{' '}
-              <strong>Forward to DC Bill</strong> button. Forwarded bills move
-              out of this queue and record their date in{' '}
-              <strong>MIS REPORT</strong>.
+              {bi(
+                'Select verified bills to show the Forward to DC Bill button. Forwarded bills move out of this queue and record their date in MIS REPORT.',
+                'ಪರಿಶೀಲಿಸಿದ ಬಿಲ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಿ DC ಬಿಲ್‌ಗೆ ಕಳುಹಿಸಿ. ಕಳುಹಿಸಿದ ಬಿಲ್‌ಗಳ ದಿನಾಂಕ MIS ವರದಿಯಲ್ಲಿ ದಾಖಲಾಗುತ್ತದೆ.'
+              )}
             </p>
           </div>
 
@@ -661,7 +665,7 @@ export const PharmacyOfficerDashboard: React.FC<
                   : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              All ({stats.verifyAll.length})
+              {bi('All', 'ಎಲ್ಲಾ')} ({stats.verifyAll.length})
             </button>
             <button
               type="button"
@@ -1089,13 +1093,13 @@ export const PharmacyOfficerDashboard: React.FC<
         <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-emerald-50/50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
             <h3 className="text-xs sm:text-sm font-semibold text-slate-900">
-              DC BILL (STATEMENT) ({stats.stmtAll.length})
+              {bi('DC BILL (STATEMENT)', 'DC ಬಿಲ್ (ಸ್ಟೇಟ್‌ಮೆಂಟ್)')} ({stats.stmtAll.length})
             </h3>
             <p className="text-[11px] text-slate-600">
-              Select bills below to reveal the{' '}
-              <strong>Send to DC Bill (Statement)</strong> option. Sent bills
-              disappear from this queue and record their date in{' '}
-              <strong>MIS REPORT</strong>.
+              {bi(
+                'Select bills below to reveal the Send to DC Bill (Statement) option. Sent bills disappear from this queue and record their date in MIS REPORT.',
+                'ಕೆಳಗಿನ ಬಿಲ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಿ DC ಬಿಲ್ (ಸ್ಟೇಟ್‌ಮೆಂಟ್) ಗೆ ಕಳುಹಿಸಿ. ದಿನಾಂಕ MIS ವರದಿಯಲ್ಲಿ ದಾಖಲಾಗುತ್ತದೆ.'
+              )}
             </p>
           </div>
 
@@ -1118,7 +1122,7 @@ export const PharmacyOfficerDashboard: React.FC<
                   : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              All ({stats.stmtAll.length})
+              {bi('All', 'ಎಲ್ಲಾ')} ({stats.stmtAll.length})
             </button>
             <button
               type="button"

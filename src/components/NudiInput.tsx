@@ -214,7 +214,7 @@ export const Nudi6Toolbar: React.FC<{ layout?: 'inline' | 'stacked' }> = ({
             onClick={() => setUiLang(opt.id)}
             className={`${isStacked ? 'flex-1 py-1.5' : 'px-1.5 sm:px-2 py-1'} text-[11px] font-medium rounded-md transition-colors whitespace-nowrap ${
               uiLang === opt.id
-                ? 'bg-[#0F3D5E] text-white shadow-sm'
+                ? 'bg-teal-700 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >

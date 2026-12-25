@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNudi } from '../contexts/NudiContext';
 import { createPortal } from 'react-dom';
 import { FileSpreadsheet, FileText, Printer, X } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
@@ -106,6 +107,7 @@ export const GrievanceCaseHistoryReportSection: React.FC<
     useState<ReimbursementClaim | null>(null);
   const [showPrintPreview, setShowPrintPreview] = useState(false);
   const confirmAction = useConfirm();
+  const { bi } = useNudi();
   const [modalPaperSize, setModalPaperSize] =
     useState<PaperSizeOption>(paperSize);
   const [modalOrientation, setModalOrientation] =
@@ -597,12 +599,16 @@ export const GrievanceCaseHistoryReportSection: React.FC<
         <div className="px-3 py-2.5 sm:px-4 sm:py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
             <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
-              Grievance Cell Committee Form — 03. Case History (Auto-Fetch)
+              {bi(
+                'Grievance Cell Committee Form — 03. Case History (Auto-Fetch)',
+                'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಸಮಿತಿ ನಮೂನೆ — 03. ಕೇಸ್ ಹಿಸ್ಟರಿ (ಸ್ವಯಂ ಸಂಗ್ರಹ)'
+              )}
             </h2>
             <p className="text-[11px] text-slate-500">
-              Read-only auto-fetched summary with separate IP Number, IP Name,
-              and Relationship columns plus all 6 Case History fields. Open the
-              official A4 form to view or print an individual case.
+              {bi(
+                'Read-only auto-fetched summary with separate IP Number, IP Name, and Relationship columns plus all 6 Case History fields. Open the official A4 form to view or print an individual case.',
+                'IP ಸಂಖ್ಯೆ, ಹೆಸರು, ಸಂಬಂಧ ಹಾಗೂ 6 ಕೇಸ್ ಹಿಸ್ಟರಿ ಕ್ಷೇತ್ರಗಳ ಸಾರಾಂಶ. ಪ್ರತ್ಯೇಕ ಪ್ರಕರಣ ವೀಕ್ಷಿಸಲು ಅಥವಾ ಪ್ರಿಂಟ್ ತೆಗೆಯಲು ಅಧಿಕೃತ A4 ನಮೂನೆಯನ್ನು ತೆರೆಯಿರಿ.'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">

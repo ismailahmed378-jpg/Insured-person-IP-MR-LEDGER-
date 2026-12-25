@@ -40,7 +40,7 @@ export interface FontSizeMeta {
 }
 
 export const THEME_COLOR_OPTIONS: ThemeColorMeta[] = [
-  { id: 'teal', label: 'ESI Clinical Teal', swatch: '#0f766e', canvas: '#f8fafc' },
+  { id: 'teal', label: 'ESI Clinical Teal', swatch: '#0f3d5e', canvas: '#f6f7f9' },
   { id: 'navy', label: 'Karnataka Navy', swatch: '#1d4ed8', canvas: '#f4f7fb' },
   { id: 'emerald', label: 'Dispensary Emerald', swatch: '#047857', canvas: '#f4faf7' },
   { id: 'indigo', label: 'Official Indigo', swatch: '#4338ca', canvas: '#f6f7fc' },
@@ -67,7 +67,7 @@ const DEFAULT_ROLE_THEMES: Record<StaffRole, ThemePreferences> = {
   intake: { color: 'teal', font: 'public', size: 'standard' },
   casework: { color: 'indigo', font: 'public', size: 'standard' },
   pharmacist: { color: 'emerald', font: 'public', size: 'standard' },
-  mis_report: { color: 'emerald', font: 'public', size: 'standard' },
+  mis_report: { color: 'slate', font: 'public', size: 'standard' },
   admin: { color: 'navy', font: 'public', size: 'standard' },
 };
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNudi } from '../contexts/NudiContext';
 import {
   AlertTriangle,
   Building2,
@@ -37,6 +38,7 @@ export const MsSanctionModal: React.FC<MsSanctionModalProps> = ({
   onSaved,
   onClose,
 }) => {
+  const { bi } = useNudi();
   const existing = parseMsSanction(claim);
   const [sentDateIso, setSentDateIso] = useState(
     existing?.sentDateIso || new Date().toISOString().slice(0, 10)
@@ -181,10 +183,13 @@ export const MsSanctionModal: React.FC<MsSanctionModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                MS Sanction Tracking (&gt; Rs. 10,000)
+                {bi('MS Sanction Tracking (> Rs. 10,000)', 'MS ಮಂಜೂರಾತಿ ಟ್ರ್ಯಾಕಿಂಗ್ (> ರೂ. 10,000)')}
               </h2>
               <p className="text-[11px] text-amber-900/80 mt-0.5">
-                Medical Superintendent, ESI Hospital, Mysore — Approval &amp; Objection Date log
+                {bi(
+                  'Medical Superintendent, ESI Hospital, Mysore — Approval & Objection Date log',
+                  'ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು — ಅನುಮೋದನೆ ಮತ್ತು ಆಕ್ಷೇಪಣೆ ದಿನಾಂಕ'
+                )}
               </p>
             </div>
           </div>
@@ -212,7 +217,7 @@ export const MsSanctionModal: React.FC<MsSanctionModalProps> = ({
             </div>
             <div className="text-right">
               <div className="text-[10px] text-slate-500 uppercase font-semibold">
-                Claimed Amount
+                {bi('Claimed Amount', 'ಕ್ಲೈಮ್ ಮೊತ್ತ')}
               </div>
               <div className="font-mono text-sm font-bold text-amber-900">
                 Rs. {formatRs(claim.claimedAmount)}

@@ -56,7 +56,7 @@ export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
                 FY {currentFyShort}
               </span>
             </div>
-            <p className="text-xs sm:text-sm font-bold text-[#0F3D5E] leading-snug truncate sm:whitespace-normal">
+            <p className="text-xs sm:text-sm font-bold text-teal-700 leading-snug truncate sm:whitespace-normal">
               {dispText}
             </p>
             {isBoth && (

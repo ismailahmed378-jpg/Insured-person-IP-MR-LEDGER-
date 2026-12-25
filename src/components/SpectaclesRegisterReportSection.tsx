@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNudi } from '../contexts/NudiContext';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -69,6 +70,7 @@ const STATUS_BADGE_MAP: Record<
 export const SpectaclesRegisterReportSection: React.FC<
   SpectaclesRegisterReportSectionProps
 > = ({ claims, periodClaimIds, periodLabel, extraLookup, onSelectClaim }) => {
+  const { bi } = useNudi();
   const [scopeMode, setScopeMode] = useState<'all' | 'period'>('all');
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -253,10 +255,15 @@ export const SpectaclesRegisterReportSection: React.FC<
         <div className="min-w-0">
           <h2 className="text-xs sm:text-sm font-semibold text-sky-950 flex items-center gap-1.5">
             <Eye className="w-4 h-4 text-sky-700 shrink-0" />
-            <span>Spectacles 5-Year Eligibility Register ({register.totalClaims})</span>
+            <span>
+              {bi('Spectacles 5-Year Eligibility Register', 'ಕನ್ನಡಕ 5-ವರ್ಷ ಅರ್ಹತಾ ರಿಜಿಸ್ಟರ್')} ({register.totalClaims})
+            </span>
           </h2>
           <p className="mt-0.5 text-[11px] sm:text-xs text-sky-900/80">
-            Rule: Once every 5 years per IP &amp; each eligible family member (Self, Spouse, Son, Daughter, Father, Mother). Rejected claims do not block re-submission.
+            {bi(
+              'Rule: Once every 5 years per IP & each eligible family member (Self, Spouse, Son, Daughter, Father, Mother). Rejected claims do not block re-submission.',
+              'ನಿಯಮ: ಪ್ರತಿ IP ಮತ್ತು ಅರ್ಹ ಕುಟುಂಬ ಸದಸ್ಯರಿಗೆ 5 ವರ್ಷಗಳಿಗೊಮ್ಮೆ ಮಾತ್ರ. ತಿರಸ್ಕೃತ ಬಿಲ್‌ಗಳು ಮರು ಸಲ್ಲಿಕೆಗೆ ಅಡ್ಡಿಯಾಗುವುದಿಲ್ಲ.'
+            )}
           </p>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">
@@ -266,7 +273,7 @@ export const SpectaclesRegisterReportSection: React.FC<
             className="px-2.5 py-1.5 text-[11px] font-semibold text-sky-900 bg-white border border-sky-300 rounded-lg hover:bg-sky-50 inline-flex items-center gap-1.5"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>Print</span>
+            <span>{bi('Print', 'ಪ್ರಿಂಟ್')}</span>
           </button>
           <button
             type="button"

@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
+import { useNudi } from '../contexts/NudiContext';
 import {
   FONT_FAMILY_OPTIONS,
   FONT_SIZE_OPTIONS,
@@ -103,6 +104,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   onDataCleared,
 }) => {
   const confirmAction = useConfirm();
+  const { bi } = useNudi();
   const isAdmin = hasAdminAccess(currentUser);
   const isStrictAdmin = isAdmin && isBootstrappedAdmin(userEmail);
   const {
@@ -868,13 +870,19 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       <div className="pb-3 sm:pb-4 border-b border-slate-200">
         <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-snug">
           {isAdmin
-            ? 'Office Usernames & Role Permissions'
-            : 'My Profile & Display Settings'}
+            ? bi('Office Usernames & Role Permissions', 'ಕಚೇರಿ ಬಳಕೆದಾರ ಹೆಸರುಗಳು ಮತ್ತು ಪಾತ್ರಗಳು')
+            : bi('My Profile & Display Settings', 'ನನ್ನ ಪ್ರೊಫೈಲ್ ಮತ್ತು ಡಿಸ್‌ಪ್ಲೇ ಸೆಟ್ಟಿಂಗ್ಸ್')}
         </h1>
         <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-slate-500">
           {isAdmin
-            ? 'Manage your verified office username, staff logins, and colleague permissions.'
-            : 'View your office username, update your designation, and customize your display preferences.'}
+            ? bi(
+                'Manage your verified office username, staff logins, and colleague permissions.',
+                'ಕಚೇರಿ ಬಳಕೆದಾರ ಹೆಸರುಗಳು, ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್‌ಗಳು ಮತ್ತು ಅನುಮತಿಗಳನ್ನು ನಿರ್ವಹಿಸಿ.'
+              )
+            : bi(
+                'View your office username, update your designation, and customize your display preferences.',
+                'ನಿಮ್ಮ ಕಚೇರಿ ಬಳಕೆದಾರ ಹೆಸರು, ಹುದ್ದೆ ಮತ್ತು ಡಿಸ್‌ಪ್ಲೇ ಆಯ್ಕೆಗಳನ್ನು ನವೀಕರಿಸಿ.'
+              )}
         </p>
 
         {isAdmin && (

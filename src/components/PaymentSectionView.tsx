@@ -3375,7 +3375,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
             type="button"
             onClick={() => setShowPrintPreview(true)}
             disabled={includedRows.length === 0}
-            className="px-2.5 py-1.5 text-xs font-semibold text-[#0F3D5E] bg-[#0F3D5E]/8 border border-[#0F3D5E]/25 rounded-md hover:bg-[#0F3D5E]/15 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+            className="px-2.5 py-1.5 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             <Eye className="w-3.5 h-3.5" />
             <span>Preview</span>
@@ -3385,7 +3385,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
             type="button"
             onClick={handleToolbarPrintPop}
             disabled={savingPrint}
-            className="px-3 py-1.5 text-xs font-medium text-white bg-[#0F3D5E] rounded-md hover:bg-[#0B2E47] disabled:opacity-60 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+            className="px-3 py-1.5 text-xs font-medium text-white bg-teal-700 rounded-md hover:bg-teal-800 disabled:opacity-60 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>
@@ -3427,7 +3427,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
             onClick={() => setHideTestOrZero((prev) => !prev)}
             className={`px-3 py-1 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap ${
               hideTestOrZero
-                ? 'bg-[#0F3D5E] text-white border-[#0F3D5E]'
+                ? 'bg-teal-700 text-white border-teal-700'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >

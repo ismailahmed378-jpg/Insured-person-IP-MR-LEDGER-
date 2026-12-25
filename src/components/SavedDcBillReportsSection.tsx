@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
+import { useNudi } from '../contexts/NudiContext';
 import { formatFriendlyError } from '../lib/firebase';
 import { syncClaimsSettlementFromDcBill } from '../services/claimsService';
 import {
@@ -199,6 +200,7 @@ export const SavedDcBillReportsSection: React.FC<
   const [slabFilter, setSlabFilter] = useState<SlabFilter>('all');
   const [drafts, setDrafts] = useState<Record<string, SettlementDraft>>({});
   const confirmAction = useConfirm();
+  const { bi } = useNudi();
   const [savingKeys, setSavingKeys] = useState<Record<string, boolean>>({});
   const [savingAll, setSavingAll] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
@@ -1188,13 +1190,16 @@ export const SavedDcBillReportsSection: React.FC<
         <div className="px-3 py-2.5 sm:px-4 sm:py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
             <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
-              Saved DC Bill Reports (Full Tracking, Sanctioned Date &amp; Bank
-              UTR)
+              {bi(
+                'Saved DC Bill Reports (Full Tracking, Sanctioned Date & Bank UTR)',
+                'ಉಳಿಸಿದ DC ಬಿಲ್ ವರದಿಗಳು (ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು ಬ್ಯಾಂಕ್ UTR)'
+              )}
             </h2>
             <p className="text-[11px] text-slate-500">
-              Shows IP number, bill received date, sent to pharmacy case worker
-              date, DC bill save date, bank details, claim/sanctioned amount,
-              plus editable Amount Sanctioned Date &amp; Bank UTR Number.
+              {bi(
+                'Shows IP number, bill received date, sent to pharmacy case worker date, DC bill save date, bank details, claim/sanctioned amount, plus editable Amount Sanctioned Date & Bank UTR Number.',
+                'IP ಸಂಖ್ಯೆ, ಬಿಲ್ ಸ್ವೀಕರಿಸಿದ/DC ಬಿಲ್ ದಿನಾಂಕ, ಬ್ಯಾಂಕ್ ವಿವರಗಳು, ಮೊತ್ತ ಹಾಗೂ ತಿದ್ದುಪಡಿ ಮಾಡಬಹುದಾದ ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು ಬ್ಯಾಂಕ್ UTR ಸಂಖ್ಯೆ.'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1208,7 +1213,7 @@ export const SavedDcBillReportsSection: React.FC<
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Full Report ({detailedRows.length})
+                {bi('Full Report', 'ಪೂರ್ಣ ವರದಿ')} ({detailedRows.length})
               </button>
               <button
                 type="button"

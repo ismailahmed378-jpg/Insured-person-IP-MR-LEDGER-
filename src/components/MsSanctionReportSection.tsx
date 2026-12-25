@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNudi } from '../contexts/NudiContext';
 import { createPortal } from 'react-dom';
 import {
   Building2,
@@ -65,6 +66,7 @@ export const MsSanctionReportSection: React.FC<MsSanctionReportSectionProps> = (
   onClaimUpdated,
   onSelectClaim,
 }) => {
+  const { bi } = useNudi();
   const [scopeMode, setScopeMode] = useState<'all' | 'period'>('all');
   const [filterMode, setFilterMode] = useState<MsRegisterFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -209,11 +211,14 @@ export const MsSanctionReportSection: React.FC<MsSanctionReportSectionProps> = (
           <h2 className="text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5">
             <Building2 className="w-4 h-4 text-amber-700 shrink-0" />
             <span>
-              MS Sanction Register — Above Rs. 10,000 ({summary.totalCount})
+              {bi('MS Sanction Register — Above Rs. 10,000', 'MS ಮಂಜೂರಾತಿ ರಿಜಿಸ್ಟರ್ — ರೂ. 10,000 ಮೇಲ್ಪಟ್ಟವು')} ({summary.totalCount})
             </span>
           </h2>
           <p className="mt-0.5 text-[11px] sm:text-xs text-amber-900/80">
-            Track bills sent to Medical Superintendent, ESI Hospital, Mysore — Sent Date, Return/Approved Date, Approved ₹, or Objection Date.
+            {bi(
+              'Track bills sent to Medical Superintendent, ESI Hospital, Mysore — Sent Date, Return/Approved Date, Approved ₹, or Objection Date.',
+              'ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಅವರಿಗೆ ಕಳುಹಿಸಿದ ಬಿಲ್‌ಗಳ ಕಳುಹಿಸಿದ/ಅನುಮೋದನೆ/ಆಕ್ಷೇಪಣೆ ದಿನಾಂಕ ಮತ್ತು ಮೊತ್ತ.'
+            )}
           </p>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">

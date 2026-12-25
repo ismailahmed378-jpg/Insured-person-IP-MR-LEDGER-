@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
+import { useNudi } from '../contexts/NudiContext';
 import {
   deleteIpBankAccount,
   syncBankAccountToOpenClaims,
@@ -147,6 +148,7 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
   onRefresh,
 }) => {
   const confirmAction = useConfirm();
+  const { bi } = useNudi();
   const [search, setSearch] = useState('');
   const [filterKey, setFilterKey] = useState<FilterKey>('all');
   const [bankFilter, setBankFilter] = useState<string>('all');
@@ -1006,11 +1008,13 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
       <div className="print:hidden flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 pb-3 sm:pb-4 border-b border-slate-200">
         <div className="min-w-0">
           <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-snug">
-            INSURED PERSON (IP) BANK DETAILS
+            {bi('INSURED PERSON (IP) BANK DETAILS', 'ವಿಮಾ ವ್ಯಕ್ತಿ (IP) ಬ್ಯಾಂಕ್ ವಿವರಗಳು')}
           </h1>
           <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-slate-500">
-            English only (Kannada not supported). Name as per Bank Account
-            auto-fetches into Payment Annexure.
+            {bi(
+              'English only (Kannada not supported). Name as per Bank Account auto-fetches into Payment Annexure.',
+              'ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ. ಬ್ಯಾಂಕ್ ಖಾತೆಯ ಹೆಸರು ಪಾವತಿ ಅನುಬಂಧದಲ್ಲಿ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಬರುತ್ತದೆ.'
+            )}
           </p>
         </div>
 

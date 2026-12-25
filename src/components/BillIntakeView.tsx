@@ -99,7 +99,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   onCancel,
 }) => {
   const confirmAction = useConfirm();
-  const { uiLang, nudiEnabled } = useNudi();
+  const { uiLang, nudiEnabled, bi } = useNudi();
   const labels = UI_LABELS[uiLang];
 
   const { todayDdMmYyyy: autoDate, currentFyLong: autoFy, currentFyShort: autoFyShort } =
@@ -1214,7 +1214,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           onClick={onCancel}
           className="px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0"
         >
-          Back to Dashboard
+          {bi('Back to Dashboard', 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹಿಂತಿರುಗಿ')}
         </button>
       </div>
 
@@ -1222,7 +1222,10 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         {/* Section 1: Automated Date, IP Details & Live Linked Bank Display */}
         <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-6">
           <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
-            01. Insured Person (IP) Details &amp; Auto Date
+            {bi(
+              '01. Insured Person (IP) Details & Auto Date',
+              '01. ವಿಮಾ ವ್ಯಕ್ತಿ (IP) ವಿವರಗಳು ಮತ್ತು ಸ್ವಯಂ ದಿನಾಂಕ'
+            )}
           </h2>
 
           <div className="mt-3 sm:mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -2259,11 +2262,13 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         <div className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <div>
             <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
-              Received Persons &amp; Bills List
+              {bi('Received Persons & Bills List', 'ಸ್ವೀಕರಿಸಿದ ವ್ಯಕ್ತಿಗಳು ಮತ್ತು ಬಿಲ್ ಪಟ್ಟಿ')}
             </h2>
             <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500">
-              Pending received bills only. Once sent to VERIFIER, bills move
-              out of this list and stay in Dashboard &amp; MIS REPORT.
+              {bi(
+                'Pending received bills only. Once sent to VERIFIER, bills move out of this list and stay in Dashboard & MIS REPORT.',
+                'ಬಾಕಿ ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು ಮಾತ್ರ. ಪರಿಶೀಲಕರಿಗೆ ಕಳುಹಿಸಿದ ನಂತರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಮತ್ತು MIS ವರದಿಯಲ್ಲಿ ಇರುತ್ತವೆ.'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -2869,12 +2874,15 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           <div className="min-w-0">
             <h2 className="text-xs sm:text-sm font-semibold text-rose-950 flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-rose-700 shrink-0" />
-              <span>Objection Bills ({objectedIntakeClaims.length})</span>
+              <span>
+                {bi('Objection Bills', 'ಆಕ್ಷೇಪಣೆಯ ಬಿಲ್‌ಗಳು')} ({objectedIntakeClaims.length})
+              </span>
             </h2>
             <p className="mt-0.5 text-[11px] sm:text-xs text-rose-900/80">
-              Bills returned by VERIFIER with an objection reason (≤ Rs. 10,000
-              and &gt; Rs. 10,000). Open to correct details, then re-send to
-              VERIFIER.
+              {bi(
+                'Bills returned by VERIFIER with an objection reason (≤ Rs. 10,000 and > Rs. 10,000). Open to correct details, then re-send to VERIFIER.',
+                'ಪರಿಶೀಲಕರು ಆಕ್ಷೇಪಣೆಯೊಂದಿಗೆ ಹಿಂತಿರುಗಿಸಿದ ಬಿಲ್‌ಗಳು. ವಿವರಗಳನ್ನು ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಪರಿಶೀಲಕರಿಗೆ ಕಳುಹಿಸಿ.'
+              )}
             </p>
           </div>
           <div className="inline-flex items-center p-0.5 bg-white border border-rose-200 rounded-lg shrink-0">

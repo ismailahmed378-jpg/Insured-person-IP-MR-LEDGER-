@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNudi } from '../contexts/NudiContext';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -72,6 +73,7 @@ export const PendingBudgetReportSection: React.FC<
   sentInDcBillIds,
   onSelectClaim,
 }) => {
+  const { bi } = useNudi();
   const [scope, setScope] = useState<'all_ledger' | 'filtered'>('all_ledger');
   const [stageFilter, setStageFilter] = useState<'all' | PendingStageKey>('all');
   const [slabFilter, setSlabFilter] = useState<'all' | 'below_10000' | 'above_10000'>('all');
@@ -319,11 +321,14 @@ export const PendingBudgetReportSection: React.FC<
           <h2 className="text-xs sm:text-sm font-bold text-emerald-950 flex items-center gap-1.5">
             <Wallet className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>
-              Pending Bills &amp; Budget Required ({summary.totalPendingCount} Bills · ₹{formatRs(summary.totalBudgetRequired)})
+              {bi('Pending Bills & Budget Required', 'ಬಾಕಿ ಬಿಲ್‌ಗಳು ಮತ್ತು ಅಗತ್ಯ ಬಜೆಟ್')} ({summary.totalPendingCount} {bi('Bills', 'ಬಿಲ್')} · ₹{formatRs(summary.totalBudgetRequired)})
             </span>
           </h2>
           <p className="mt-0.5 text-[11px] sm:text-xs text-emerald-900/80">
-            Exact paise estimate using Sanctioned ₹ where certified (DC Bill / Payment stage) and Claimed ₹ elsewhere. Excludes Settled &amp; Rejected bills.
+            {bi(
+              'Exact paise estimate using Sanctioned ₹ where certified (DC Bill / Payment stage) and Claimed ₹ elsewhere. Excludes Settled & Rejected bills.',
+              'DC ಬಿಲ್ / ಪಾವತಿ ಹಂತದಲ್ಲಿ ಮಂಜೂರಾದ ಮೊತ್ತ ಹಾಗೂ ಉಳಿದ ಹಂತಗಳಲ್ಲಿ ಕ್ಲೈಮ್ ಮೊತ್ತದ ಆಧಾರದ ಮೇಲೆ ಅಂದಾಜು. ಪಾವತಿಯಾದ ಮತ್ತು ತಿರಸ್ಕೃತ ಬಿಲ್‌ಗಳನ್ನು ಹೊರತುಪಡಿಸಲಾಗಿದೆ.'
+            )}
           </p>
         </div>
 

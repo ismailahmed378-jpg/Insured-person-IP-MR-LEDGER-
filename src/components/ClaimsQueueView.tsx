@@ -524,7 +524,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
       labelKn: KN_STAGE_LABELS.annexure_ready,
       label: stageLabel('annexure_ready'),
       count: kpis.annexureReadyCount,
-      barClass: 'bg-[#0F3D5E]',
+      barClass: 'bg-teal-700',
       target: canPayment ? 'payment' : canReports ? 'reports' : undefined,
     },
     {
@@ -632,7 +632,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
       {/* Section Header + Date Range Switch */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4 pt-0.5">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold text-[#0F3D5E] tracking-tight leading-snug">
+          <h1 className="text-lg sm:text-xl font-bold text-teal-700 tracking-tight leading-snug">
             {bi('Dashboard', 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್')}
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -661,7 +661,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               onClick={() => setDateRange(opt.id)}
               className={`px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                 dateRange === opt.id
-                  ? 'bg-[#0F3D5E] text-white'
+                  ? 'bg-teal-700 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
@@ -683,7 +683,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                 onClick={() => handleGo(action.key)}
                 className={`shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left ${
                   action.primary
-                    ? 'text-white bg-[#0F3D5E] hover:bg-[#0B2E47]'
+                    ? 'text-white bg-teal-700 hover:bg-teal-800'
                     : 'text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300'
                 }`}
               >
@@ -1084,7 +1084,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             )}
           </div>
           <div className="mt-2 sm:mt-3">
-            <p className="text-2xl sm:text-3xl font-bold text-[#0F3D5E] tabular-nums leading-none">
+            <p className="text-2xl sm:text-3xl font-bold text-teal-700 tabular-nums leading-none">
               {loading && claims.length === 0 ? '—' : kpis.annexureReadyCount}
             </p>
             <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums leading-snug">
@@ -1099,7 +1099,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             <p className="text-xs font-medium text-slate-500 leading-snug">
               {bi('Approved / Claimed', 'ಮಂಜೂರಾದ / ಕ್ಲೈಮ್')}
             </p>
-            <span className="text-[11px] font-semibold text-[#0F3D5E] tabular-nums shrink-0">
+            <span className="text-[11px] font-semibold text-teal-700 tabular-nums shrink-0">
               {kpis.approvalPct}%
             </span>
           </div>
@@ -1122,7 +1122,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               aria-label="Approved versus claimed amount ratio"
             >
               <div
-                className="h-full bg-[#0F3D5E] rounded-full transition-all duration-300"
+                className="h-full bg-teal-700 rounded-full transition-all duration-300"
                 style={{ width: `${kpis.approvalPct}%` }}
               />
             </div>
@@ -1294,7 +1294,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                   approved: slabs.below10k.approved,
                   diff: belowDiff,
                   pct: slabs.below10k.pct,
-                  barColor: 'bg-[#0F3D5E]',
+                  barColor: 'bg-teal-700',
                 },
               ] as const
             ).map((slab) => (
@@ -1536,7 +1536,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             <button
               type="button"
               onClick={() => handleGo('reports')}
-              className="text-xs font-semibold text-[#0F3D5E] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+              className="text-xs font-semibold text-teal-700 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
             >
               <span>{bi('View MIS REPORT', 'MIS ವರದಿ ನೋಡಿ')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -1644,7 +1644,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                         onClick={() => onSelectClaim(c.id)}
                         className="cursor-pointer hover:bg-slate-50 transition-colors"
                       >
-                        <td className="py-2.5 px-4 font-mono font-semibold text-[#0F3D5E] whitespace-nowrap">
+                        <td className="py-2.5 px-4 font-mono font-semibold text-teal-700 whitespace-nowrap">
                           {c.serialNumber}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">

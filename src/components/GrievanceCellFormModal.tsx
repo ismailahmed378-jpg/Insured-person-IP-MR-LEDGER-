@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Eye, FileText, Pencil, Printer, X } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
+import { useNudi } from '../contexts/NudiContext';
 import {
   ALL_LISTED_PRIVATE_HOSPITALS,
   DEFAULT_ESIC_BRANCH_OFFICE,
@@ -611,6 +612,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
   onClose,
 }) => {
   const confirmAction = useConfirm();
+  const { bi } = useNudi();
   const [draft, setDraft] = useState<GrievanceCellFormData>(() => {
     const merged = {
       ...createDefaultGrievanceFormData(),
@@ -950,7 +952,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                     }`}
                   >
                     <Pencil className="w-3 h-3" />
-                    <span>Fill Up Details</span>
+                    <span>{bi('Fill Up Details', 'ವಿವರ ಭರ್ತಿ ಮಾಡಿ')}</span>
                   </button>
                   <button
                     type="button"
@@ -962,7 +964,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                     }`}
                   >
                     <Eye className="w-3 h-3" />
-                    <span>Official Form</span>
+                    <span>{bi('Official Form', 'ಅಧಿಕೃತ ನಮೂನೆ')}</span>
                   </button>
                 </div>
               )}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNudi } from '../contexts/NudiContext';
 import { Calendar, CheckCircle2, Send, X, XCircle } from 'lucide-react';
 import {
   formatCompactDateToSlash,
@@ -35,6 +36,7 @@ export const GrievanceHospitalApprovalModal: React.FC<
   onSave,
   onClose,
 }) => {
+  const { bi } = useNudi();
   const [sentToApprovalDate, setSentToApprovalDate] = useState(
     initialData.sentToApprovalDate || ''
   );
@@ -112,7 +114,10 @@ export const GrievanceHospitalApprovalModal: React.FC<
         <div className="sticky top-0 z-10 bg-white px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-sm sm:text-base font-bold text-slate-900">
-              {GRIEVANCE_HOSPITAL_LABELS.sectionTitle}
+              {bi(
+                GRIEVANCE_HOSPITAL_LABELS.sectionTitle,
+                'ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಅನುಮೋದನೆ ವಿವರಗಳು'
+              )}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5 truncate">
               S.No {claim.serialNumber} · {claim.insuredFullName} · IP{' '}

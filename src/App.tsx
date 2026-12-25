@@ -1193,7 +1193,7 @@ function WorkspaceApp() {
                 onClick={() => navigateTo(item.id)}
                 className={`flex flex-col items-center justify-center gap-1 min-h-[50px] py-1.5 px-1 rounded-xl text-[11px] tracking-tight transition-colors min-w-0 ${
                   active
-                    ? 'text-[#0F3D5E] bg-[#0F3D5E]/8 font-semibold'
+                    ? 'text-teal-700 bg-teal-50 font-semibold'
                     : 'text-slate-500 font-medium hover:text-slate-800 active:bg-slate-100'
                 }`}
               >
