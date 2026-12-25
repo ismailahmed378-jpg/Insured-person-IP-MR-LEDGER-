@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { formatFriendlyError } from '../lib/firebase';
+import { syncClaimsSettlementFromDcBill } from '../services/claimsService';
 import {
   parseDcRows,
   parseIncludedClaimIds,
@@ -460,13 +461,41 @@ export const SavedDcBillReportsSection: React.FC<
         actor
       );
       onSettlementSaved(row.bill.id, newJson);
+      let syncMsg = '';
+      if (row.claim) {
+        try {
+          const { settledCount } = await syncClaimsSettlementFromDcBill({
+            entries: [
+              {
+                claim: row.claim,
+                amountSanctionedDate: d.amountSanctionedDate,
+                bankUtrNumber: d.bankUtrNumber,
+                dcBillNumber: row.dcBillNumber,
+              },
+            ],
+            actor,
+          });
+          if (settledCount > 0) {
+            syncMsg = ' Claim marked Settled & Public Tracker updated.';
+          } else if (d.bankUtrNumber.trim().length >= 4) {
+            syncMsg = ' Claim & Public Tracker synced.';
+          }
+        } catch (syncErr) {
+          setSaveError(
+            formatFriendlyError(
+              syncErr,
+              'DC Bill saved, but syncing settlement status to the claim record failed. Please check permissions or retry.'
+            )
+          );
+        }
+      }
       setDrafts((prev) => {
         const copy = { ...prev };
         delete copy[row.rowKey];
         return copy;
       });
       setSaveNotice(
-        `Saved sanction date & UTR for DC ${row.dcBillNumber} · IP ${row.ipNumber}.`
+        `Saved sanction date & UTR for DC ${row.dcBillNumber} · IP ${row.ipNumber}.${syncMsg}`
       );
     } catch (err) {
       setSaveError(
@@ -531,13 +560,44 @@ export const SavedDcBillReportsSection: React.FC<
         clearedKeys.push(...group.keys);
       }
 
+      const claimSyncEntries = dirtyRows
+        .filter((row): row is DetailedRow & { claim: ReimbursementClaim } =>
+          Boolean(row.claim)
+        )
+        .map((row) => {
+          const d = getEffectiveDraft(row);
+          return {
+            claim: row.claim,
+            amountSanctionedDate: d.amountSanctionedDate,
+            bankUtrNumber: d.bankUtrNumber,
+            dcBillNumber: row.dcBillNumber,
+          };
+        });
+      let settledCount = 0;
+      if (claimSyncEntries.length > 0) {
+        try {
+          const res = await syncClaimsSettlementFromDcBill({
+            entries: claimSyncEntries,
+            actor,
+          });
+          settledCount = res.settledCount;
+        } catch (syncErr) {
+          setSaveError(
+            formatFriendlyError(
+              syncErr,
+              'DC Bills saved, but syncing settlement status to claim records failed. Please check permissions or retry.'
+            )
+          );
+        }
+      }
+
       setDrafts((prev) => {
         const copy = { ...prev };
         for (const k of clearedKeys) delete copy[k];
         return copy;
       });
       setSaveNotice(
-        `Saved ${clearedKeys.length} row${clearedKeys.length === 1 ? '' : 's'} with Sanctioned Date & Bank UTR Number.`
+        `Saved ${clearedKeys.length} row${clearedKeys.length === 1 ? '' : 's'} with Sanctioned Date & Bank UTR Number.${settledCount > 0 ? ` ${settledCount} claim${settledCount === 1 ? '' : 's'} marked Settled & Public Tracker updated.` : ''}`
       );
     } catch (err) {
       setSaveError(

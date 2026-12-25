@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   Download,
+  FileSpreadsheet,
   Landmark,
   Lock,
   Pencil,
@@ -919,6 +920,72 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleExportExcel = async () => {
+    if (filtered.length === 0) return;
+    const XLSX = await import('xlsx');
+    const headers = [
+      'SL No',
+      'IP Number',
+      'IP Name',
+      'Name as per Bank Account',
+      'Mobile Number',
+      'Account Number',
+      'Bank Name',
+      'Branch Name',
+      'MICR Code',
+      'IFSC Code',
+      'Linked Bills',
+      'Open Bills',
+      'Last Updated By',
+      'Last Updated Date',
+    ];
+    const aoa: (string | number)[][] = [
+      ['INSURED PERSON (IP) BANK DETAILS REGISTER'],
+      [`Generated: ${new Date().toLocaleDateString('en-IN')} | Records: ${filtered.length}`],
+      [],
+      headers,
+      ...filtered.map((b, idx) => {
+        const st = claimStatsByIp.get(b.ipKey);
+        return [
+          idx + 1,
+          b.insuredNumber,
+          b.insuredName,
+          b.accountHolderName || '',
+          b.mobileNumber || '',
+          b.accountNumber || '',
+          b.bankName,
+          b.branchName,
+          b.micrCode || '',
+          b.ifscCode,
+          st?.total || 0,
+          st?.open || 0,
+          b.updatedByUsername || '',
+          formatUpdatedDate(b.updatedAt),
+        ];
+      }),
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [
+      { wch: 6 },
+      { wch: 15 },
+      { wch: 24 },
+      { wch: 24 },
+      { wch: 14 },
+      { wch: 20 },
+      { wch: 22 },
+      { wch: 20 },
+      { wch: 12 },
+      { wch: 14 },
+      { wch: 11 },
+      { wch: 10 },
+      { wch: 16 },
+      { wch: 15 },
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'IP Bank Register');
+    XLSX.writeFile(wb, `IP_Bank_Register_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   const hasActiveFilters =
     Boolean(search.trim()) ||
     filterKey !== 'all' ||
@@ -955,7 +1022,16 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
             className="px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
+            <span>CSV</span>
+          </button>
+          <button
+            type="button"
+            disabled={filtered.length === 0}
+            onClick={() => void handleExportExcel()}
+            className="px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>Excel</span>
           </button>
           <button
             type="button"
@@ -2353,6 +2429,9 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
               </div>
             </div>
 
+            <p className="text-[11px] text-slate-500">
+              Chrome tip: Enable <strong>Background graphics</strong> · Margins: <strong>Default</strong>.
+            </p>
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
               <button
                 type="button"

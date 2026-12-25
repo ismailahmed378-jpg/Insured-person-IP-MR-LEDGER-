@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Building2,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -19,10 +20,17 @@ import {
   formatRs,
   getClaimDisplayStatus,
   isClaimSentForPayment,
+  parseGrievanceFormJson,
   ReimbursementClaim,
   StaffPublic,
 } from '../types/claims';
+import {
+  computeHospitalDays,
+  formatIsoDdMmYyyy,
+  parseMsSanction,
+} from '../utils/msSanction';
 import { BillObjectionModal } from './BillObjectionModal';
+import { MsSanctionModal } from './MsSanctionModal';
 
 export type DcSlabMode = 'below_10000' | 'above_10000';
 type VerifyFilter = 'all' | 'below_10000' | 'above_10000';
@@ -49,6 +57,28 @@ function isAbove10kClaim(c: ReimbursementClaim): boolean {
   const claimed = Number(c.claimedAmount) || 0;
   const approved = Number(c.approvedAmount) || 0;
   return claimed > 10000 || approved > 10000;
+}
+
+function renderGrievanceHospBadge(
+  c: ReimbursementClaim,
+  compact = false
+): React.ReactNode {
+  if (c.billType !== 'Grievance Cell Bill') return null;
+  const gf = parseGrievanceFormJson(c.grievanceFormJson);
+  if (!gf || gf.hospitalApprovalStatus !== 'approved') return null;
+  const dt = (gf.hospitalApprovalDate || '').trim();
+  return (
+    <span
+      className={`inline-block font-semibold rounded bg-sky-50 text-sky-900 border border-sky-300 ${
+        compact
+          ? 'mt-0.5 px-1.5 py-0.5 text-[9.5px]'
+          : 'px-1.5 py-0.5 text-[10px]'
+      }`}
+      title="Grievance Cell Bill approved by ESI Hospital, Mysore"
+    >
+      Gr. Hosp OK{dt ? ` · ${dt}` : ''}
+    </span>
+  );
 }
 
 export const PharmacyOfficerDashboard: React.FC<
@@ -95,6 +125,8 @@ export const PharmacyOfficerDashboard: React.FC<
   >([]);
   const [submittingObjection, setSubmittingObjection] = useState(false);
   const [objectionError, setObjectionError] = useState<string | null>(null);
+  const [msSanctionClaim, setMsSanctionClaim] =
+    useState<ReimbursementClaim | null>(null);
 
   const stats = useMemo(() => {
     const awaitingClaims: ReimbursementClaim[] = [];
@@ -583,7 +615,8 @@ export const PharmacyOfficerDashboard: React.FC<
                         {formatRs(c.claimedAmount)}
                       </td>
                       <td className="py-2 px-3 text-amber-700 font-medium whitespace-nowrap">
-                        {getClaimDisplayStatus(c, savedDcBillClaimIds)}
+                        <div>{getClaimDisplayStatus(c, savedDcBillClaimIds)}</div>
+                        {renderGrievanceHospBadge(c, true)}
                       </td>
                     </tr>
                   ))}
@@ -746,7 +779,124 @@ export const PharmacyOfficerDashboard: React.FC<
             and click <strong>Send to Verify</strong>.
           </div>
         ) : (
-          <div className="overflow-x-auto max-h-72 overflow-y-auto">
+          <>
+          <div className="md:hidden divide-y divide-slate-200 max-h-96 overflow-y-auto">
+            {activeVerifyList.map((c) => {
+              const isChecked = selectedVerifyIds.has(c.id);
+              const above = isAbove10kClaim(c);
+              const sentVerifyDate = c.sentToVerifyAtIso
+                ? formatIsoTimestampDdMmYyyy(c.sentToVerifyAtIso)
+                : 'Today';
+              const ms = above ? parseMsSanction(c) : null;
+              return (
+                <div
+                  key={`verify-mob-${c.id}`}
+                  className={`p-3 space-y-2 transition-colors ${
+                    isChecked ? 'bg-teal-50/70' : 'bg-white'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select verified bill ${c.serialNumber}`}
+                      checked={isChecked}
+                      onChange={() => toggleVerifyRow(c.id)}
+                      className="mt-1 w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 shrink-0"
+                    />
+                    <div
+                      onClick={() => onSelectClaim(c.id)}
+                      className="min-w-0 flex-1 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-teal-800">
+                          {c.serialNumber}
+                        </span>
+                        <span
+                          className={`font-mono text-xs font-bold ${
+                            above ? 'text-amber-800' : 'text-slate-900'
+                          }`}
+                        >
+                          ₹{formatRs(c.claimedAmount)}
+                        </span>
+                      </div>
+                      <div className="text-xs font-semibold text-slate-900 truncate mt-0.5">
+                        {c.insuredFullName}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-600 mt-0.5">
+                        <span className="font-mono">IP {c.insuredNumber}</span>
+                        <span>·</span>
+                        <span>{c.billType || 'Medicine'}</span>
+                        <span>·</span>
+                        <span className="font-mono">{sentVerifyDate}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        <span
+                          className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border ${
+                            above
+                              ? 'bg-amber-50 text-amber-900 border-amber-200'
+                              : 'bg-teal-50 text-teal-900 border-teal-200'
+                          }`}
+                        >
+                          {above ? '> ₹10,000' : '≤ ₹10,000'}
+                        </span>
+                        <span className="text-[11px] text-slate-700">
+                          {getClaimDisplayStatus(c, savedDcBillClaimIds)}
+                        </span>
+                        {renderGrievanceHospBadge(c)}
+                        {above && !ms && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-slate-100 text-slate-700 border border-slate-300">
+                            MS: Not Sent
+                          </span>
+                        )}
+                        {above && ms?.status === 'approved' && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+                            MS OK ₹{formatRs(ms.approvedAmount)} · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                          </span>
+                        )}
+                        {above && ms?.status === 'objection' && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-rose-100 text-rose-900 border border-rose-300">
+                            MS Obj · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                          </span>
+                        )}
+                        {above && ms?.status === 'pending' && (() => {
+                          const days = computeHospitalDays(ms.sentDateIso);
+                          return (
+                            <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-900 border border-amber-300">
+                              MS Pending{days !== null ? ` (${days}d)` : ''}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-2 pl-6">
+                    {above && (
+                      <button
+                        type="button"
+                        onClick={() => setMsSanctionClaim(c)}
+                        className="px-3 py-1.5 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded-lg hover:bg-amber-100 inline-flex items-center gap-1"
+                      >
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>MS</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setObjectionError(null);
+                        setObjectionTargetClaims([c]);
+                      }}
+                      className="px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 inline-flex items-center gap-1"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>Objection</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden md:block overflow-x-auto max-h-72 overflow-y-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 font-medium z-10">
                 <tr>
@@ -861,24 +1011,68 @@ export const PharmacyOfficerDashboard: React.FC<
                         onClick={() => onSelectClaim(c.id)}
                         className="py-2 px-3 cursor-pointer text-slate-700 whitespace-nowrap"
                       >
-                        {getClaimDisplayStatus(c, savedDcBillClaimIds)}
+                        <div>{getClaimDisplayStatus(c, savedDcBillClaimIds)}</div>
+                        {renderGrievanceHospBadge(c, true)}
+                        {above && (() => {
+                          const ms = parseMsSanction(c);
+                          if (!ms) {
+                            return (
+                              <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-slate-100 text-slate-700 border border-slate-300">
+                                MS: Not Sent
+                              </span>
+                            );
+                          }
+                          if (ms.status === 'approved') {
+                            return (
+                              <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+                                MS OK ₹{formatRs(ms.approvedAmount)} · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                              </span>
+                            );
+                          }
+                          if (ms.status === 'objection') {
+                            return (
+                              <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-rose-100 text-rose-900 border border-rose-300">
+                                MS Obj · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                              </span>
+                            );
+                          }
+                          const days = computeHospitalDays(ms.sentDateIso);
+                          return (
+                            <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-amber-100 text-amber-900 border border-amber-300">
+                              MS Pending{days !== null ? ` (${days}d)` : ''}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td
                         className="py-2 px-3 text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setObjectionError(null);
-                            setObjectionTargetClaims([c]);
-                          }}
-                          title="Raise bill objection and return to BILL RECEIVE"
-                          className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
-                        >
-                          <AlertTriangle className="w-3 h-3" />
-                          <span>Objection</span>
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          {above && (
+                            <button
+                              type="button"
+                              onClick={() => setMsSanctionClaim(c)}
+                              title="Record MS, ESI Hospital, Mysore approval / return / objection date"
+                              className="px-2 py-1 text-[11px] font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded hover:bg-amber-100 inline-flex items-center gap-1"
+                            >
+                              <Building2 className="w-3 h-3" />
+                              <span>MS</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setObjectionError(null);
+                              setObjectionTargetClaims([c]);
+                            }}
+                            title="Raise bill objection and return to BILL RECEIVE"
+                            className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
+                          >
+                            <AlertTriangle className="w-3 h-3" />
+                            <span>Objection</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -886,6 +1080,7 @@ export const PharmacyOfficerDashboard: React.FC<
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
@@ -1043,7 +1238,124 @@ export const PharmacyOfficerDashboard: React.FC<
             <strong>Verify Queue</strong> above.
           </div>
         ) : (
-          <div className="overflow-x-auto max-h-72 overflow-y-auto">
+          <>
+          <div className="md:hidden divide-y divide-slate-200 max-h-96 overflow-y-auto">
+            {activeStmtList.map((c) => {
+              const isChecked = selectedStmtIds.has(c.id);
+              const above = isAbove10kClaim(c);
+              const sentDcDate = c.sentToDcBillAtIso
+                ? formatIsoTimestampDdMmYyyy(c.sentToDcBillAtIso)
+                : 'Today';
+              const ms = above ? parseMsSanction(c) : null;
+              return (
+                <div
+                  key={`stmt-mob-${c.id}`}
+                  className={`p-3 space-y-2 transition-colors ${
+                    isChecked ? 'bg-emerald-50/70' : 'bg-white'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select statement bill ${c.serialNumber}`}
+                      checked={isChecked}
+                      onChange={() => toggleStmtRow(c.id)}
+                      className="mt-1 w-4 h-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-700 shrink-0"
+                    />
+                    <div
+                      onClick={() => onSelectClaim(c.id)}
+                      className="min-w-0 flex-1 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-teal-800">
+                          {c.serialNumber}
+                        </span>
+                        <span
+                          className={`font-mono text-xs font-bold ${
+                            above ? 'text-amber-800' : 'text-slate-900'
+                          }`}
+                        >
+                          ₹{formatRs(c.claimedAmount)}
+                        </span>
+                      </div>
+                      <div className="text-xs font-semibold text-slate-900 truncate mt-0.5">
+                        {c.insuredFullName}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-600 mt-0.5">
+                        <span className="font-mono">IP {c.insuredNumber}</span>
+                        <span>·</span>
+                        <span>{c.billType || 'Medicine'}</span>
+                        <span>·</span>
+                        <span className="font-mono text-emerald-700">{sentDcDate}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        <span
+                          className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border ${
+                            above
+                              ? 'bg-amber-50 text-amber-900 border-amber-200'
+                              : 'bg-teal-50 text-teal-900 border-teal-200'
+                          }`}
+                        >
+                          {above ? '> ₹10,000' : '≤ ₹10,000'}
+                        </span>
+                        <span className="text-[11px] text-slate-700">
+                          {getClaimDisplayStatus(c, savedDcBillClaimIds)}
+                        </span>
+                        {renderGrievanceHospBadge(c)}
+                        {above && !ms && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-slate-100 text-slate-700 border border-slate-300">
+                            MS: Not Sent
+                          </span>
+                        )}
+                        {above && ms?.status === 'approved' && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+                            MS OK ₹{formatRs(ms.approvedAmount)} · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                          </span>
+                        )}
+                        {above && ms?.status === 'objection' && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-rose-100 text-rose-900 border border-rose-300">
+                            MS Obj · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                          </span>
+                        )}
+                        {above && ms?.status === 'pending' && (() => {
+                          const days = computeHospitalDays(ms.sentDateIso);
+                          return (
+                            <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-900 border border-amber-300">
+                              MS Pending{days !== null ? ` (${days}d)` : ''}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-2 pl-6">
+                    {above && (
+                      <button
+                        type="button"
+                        onClick={() => setMsSanctionClaim(c)}
+                        className="px-3 py-1.5 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded-lg hover:bg-amber-100 inline-flex items-center gap-1"
+                      >
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>MS</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setObjectionError(null);
+                        setObjectionTargetClaims([c]);
+                      }}
+                      className="px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 inline-flex items-center gap-1"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>Objection</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden md:block overflow-x-auto max-h-72 overflow-y-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 font-medium z-10">
                 <tr>
@@ -1158,24 +1470,68 @@ export const PharmacyOfficerDashboard: React.FC<
                         onClick={() => onSelectClaim(c.id)}
                         className="py-2 px-3 cursor-pointer text-slate-700 whitespace-nowrap"
                       >
-                        {getClaimDisplayStatus(c, savedDcBillClaimIds)}
+                        <div>{getClaimDisplayStatus(c, savedDcBillClaimIds)}</div>
+                        {renderGrievanceHospBadge(c, true)}
+                        {above && (() => {
+                          const ms = parseMsSanction(c);
+                          if (!ms) {
+                            return (
+                              <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-slate-100 text-slate-700 border border-slate-300">
+                                MS: Not Sent
+                              </span>
+                            );
+                          }
+                          if (ms.status === 'approved') {
+                            return (
+                              <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+                                MS OK ₹{formatRs(ms.approvedAmount)} · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                              </span>
+                            );
+                          }
+                          if (ms.status === 'objection') {
+                            return (
+                              <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-rose-100 text-rose-900 border border-rose-300">
+                                MS Obj · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                              </span>
+                            );
+                          }
+                          const days = computeHospitalDays(ms.sentDateIso);
+                          return (
+                            <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-amber-100 text-amber-900 border border-amber-300">
+                              MS Pending{days !== null ? ` (${days}d)` : ''}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td
                         className="py-2 px-3 text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setObjectionError(null);
-                            setObjectionTargetClaims([c]);
-                          }}
-                          title="Raise bill objection and return to BILL RECEIVE"
-                          className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
-                        >
-                          <AlertTriangle className="w-3 h-3" />
-                          <span>Objection</span>
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          {above && (
+                            <button
+                              type="button"
+                              onClick={() => setMsSanctionClaim(c)}
+                              title="Record MS, ESI Hospital, Mysore approval / return / objection date"
+                              className="px-2 py-1 text-[11px] font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded hover:bg-amber-100 inline-flex items-center gap-1"
+                            >
+                              <Building2 className="w-3 h-3" />
+                              <span>MS</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setObjectionError(null);
+                              setObjectionTargetClaims([c]);
+                            }}
+                            title="Raise bill objection and return to BILL RECEIVE"
+                            className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
+                          >
+                            <AlertTriangle className="w-3 h-3" />
+                            <span>Objection</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1183,6 +1539,7 @@ export const PharmacyOfficerDashboard: React.FC<
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
@@ -1198,6 +1555,25 @@ export const PharmacyOfficerDashboard: React.FC<
               setObjectionError(null);
             }
           }}
+        />
+      )}
+
+      {msSanctionClaim && (
+        <MsSanctionModal
+          claim={msSanctionClaim}
+          actor={actor}
+          onSaved={(_json, ms, objected) => {
+            setForwardNotice(
+              objected
+                ? `S.No ${msSanctionClaim.serialNumber}: MS Objection recorded & returned to Objection Bills.`
+                : ms.status === 'approved'
+                  ? `S.No ${msSanctionClaim.serialNumber}: MS Approved ₹${formatRs(ms.approvedAmount)} on ${formatIsoDdMmYyyy(ms.returnDateIso)}.`
+                  : `S.No ${msSanctionClaim.serialNumber}: MS Sanction status updated (${ms.status || 'pending'}).`
+            );
+            setMsSanctionClaim(null);
+            onCaseMutated();
+          }}
+          onClose={() => setMsSanctionClaim(null)}
         />
       )}
     </section>

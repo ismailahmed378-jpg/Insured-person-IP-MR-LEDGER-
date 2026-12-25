@@ -149,6 +149,8 @@ export const FirstLoginSetupScreen: React.FC<FirstLoginSetupScreenProps> = ({
               </span>
               <input
                 type="text"
+                name="username"
+                autoComplete="username"
                 inputMode="numeric"
                 maxLength={7}
                 value={preferredUsername}
@@ -172,6 +174,8 @@ export const FirstLoginSetupScreen: React.FC<FirstLoginSetupScreenProps> = ({
             <div className="relative">
               <input
                 type={showCurrent ? 'text' : 'password'}
+                name="current-password"
+                autoComplete="current-password"
                 required
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
@@ -201,6 +205,8 @@ export const FirstLoginSetupScreen: React.FC<FirstLoginSetupScreenProps> = ({
               <div className="relative">
                 <input
                   type={showNew ? 'text' : 'password'}
+                  name="new-password"
+                  autoComplete="new-password"
                   required
                   minLength={MIN_STAFF_PASSWORD_LENGTH}
                   maxLength={MAX_STAFF_PASSWORD_LENGTH}
@@ -229,6 +235,8 @@ export const FirstLoginSetupScreen: React.FC<FirstLoginSetupScreenProps> = ({
               </label>
               <input
                 type={showNew ? 'text' : 'password'}
+                name="confirm-password"
+                autoComplete="new-password"
                 required
                 minLength={MIN_STAFF_PASSWORD_LENGTH}
                 maxLength={MAX_STAFF_PASSWORD_LENGTH}

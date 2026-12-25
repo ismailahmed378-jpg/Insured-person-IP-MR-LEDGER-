@@ -1051,7 +1051,7 @@ function WorkspaceApp() {
           )}
         </header>
 
-        <main className="flex-1 p-2.5 pb-20 sm:p-4 sm:pb-20 lg:p-8 lg:pb-8 overflow-y-auto">
+        <main className="flex-1 p-2.5 pb-24 sm:p-4 sm:pb-24 lg:p-8 lg:pb-6 overflow-y-auto">
           {dataSyncError && (
             <div className="no-print mb-4 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center justify-between gap-3">
               <span>{dataSyncError}</span>

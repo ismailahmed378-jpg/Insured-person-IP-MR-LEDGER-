@@ -378,6 +378,11 @@ export interface ReimbursementClaim {
   recommendation: PharmacistRecommendation;
   isCertified: boolean;
   certifiedAtIso: string;
+  hospitalApprovalUpdatedAtIso?: string;
+  amountSanctionedDate?: string; // yyyy-mm-dd or dd-mm-yyyy
+  bankUtrNumber?: string;
+  settledAtIso?: string;
+  rejectedAtIso?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -759,6 +764,32 @@ export function formatCompactDateToSlash(raw: string): string {
   return raw;
 }
 
+export function formatCompactDateToDash(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const expandYear = (yy: string) => (Number(yy) >= 80 ? `19${yy}` : `20${yy}`);
+  const compact = trimmed.replace(/\s+/g, '');
+  // Pure 6-digit compact date: ddmmyy (e.g. 251226 -> 25-12-2026)
+  if (/^\d{6}$/.test(compact)) {
+    return `${compact.slice(0, 2)}-${compact.slice(2, 4)}-${expandYear(compact.slice(4, 6))}`;
+  }
+  // Pure 8-digit compact date: ddmmyyyy (e.g. 25122026 -> 25-12-2026)
+  if (/^\d{8}$/.test(compact)) {
+    return `${compact.slice(0, 2)}-${compact.slice(2, 4)}-${compact.slice(4, 8)}`;
+  }
+  // Separated dd/mm/yy, dd-mm-yy, dd.mm.yy -> dd-mm-yyyy
+  const sep6 = /^(\d{2})[/.\-\s]+(\d{2})[/.\-\s]+(\d{2})$/.exec(trimmed);
+  if (sep6) {
+    return `${sep6[1]}-${sep6[2]}-${expandYear(sep6[3])}`;
+  }
+  // Separated dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy -> dd-mm-yyyy
+  const sep8 = /^(\d{2})[/.\-\s]+(\d{2})[/.\-\s]+(\d{4})$/.exec(trimmed);
+  if (sep8) {
+    return `${sep8[1]}-${sep8[2]}-${sep8[3]}`;
+  }
+  return raw;
+}
+
 export function computeNextGrievanceRefNumber(
   claims: Array<{ grievanceFormJson?: string | null }>,
   fyShort = getDcFinancialYearShort()
@@ -863,7 +894,7 @@ export function createDefaultGrievanceFormData(prefill?: {
     relationship,
     esiDispensary: 'ESI Dispensary Belawadi, Mysuru',
     esicBranchOffice: DEFAULT_ESIC_BRANCH_OFFICE,
-    dateOfRegistration: prefill?.dateOfRegistration || todaySlash,
+    dateOfRegistration: prefill?.dateOfRegistration ?? '',
     mlc: '',
     roadAccidentInjury: '',
     privateHospitalName: '',
@@ -942,4 +973,37 @@ export function serializeGrievanceForm(
     return '';
   }
 }
+
+/**
+ * Serializes GrievanceCellFormData while preserving sibling keys stored in
+ * the same claim.grievanceFormJson field (such as `msSanction` for > ₹10,000
+ * ESI Hospital, Mysore approval tracking).
+ */
+export function serializeGrievanceFormPreservingExtras(
+  data?: GrievanceCellFormData | null,
+  existingRaw?: string | null
+): string {
+  if (!data) return '';
+  let extras: Record<string, unknown> = {};
+  if (existingRaw && typeof existingRaw === 'string') {
+    try {
+      const parsed = JSON.parse(existingRaw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const rec = parsed as Record<string, unknown>;
+        if (rec.msSanction && typeof rec.msSanction === 'object') {
+          extras = { msSanction: rec.msSanction };
+        }
+      }
+    } catch {
+      extras = {};
+    }
+  }
+  try {
+    const json = JSON.stringify({ ...extras, ...data });
+    return json.length <= GRIEVANCE_FORM_JSON_MAX ? json : '';
+  } catch {
+    return '';
+  }
+}
+
 

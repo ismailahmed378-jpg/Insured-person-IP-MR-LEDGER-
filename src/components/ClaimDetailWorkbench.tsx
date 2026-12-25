@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Building2,
   CheckCircle2,
   FileText,
   Landmark,
@@ -45,13 +46,20 @@ import {
   parseGrievanceFormJson,
   PharmacistRecommendation,
   ReimbursementClaim,
-  serializeGrievanceForm,
+  serializeGrievanceFormPreservingExtras,
   StaffPublic,
   toSlashDate,
 } from '../types/claims';
+import {
+  computeHospitalDays,
+  formatIsoDdMmYyyy,
+  isAbove10kClaim,
+  parseMsSanction,
+} from '../utils/msSanction';
 import { AcknowledgementModal } from './AcknowledgementModal';
 import { BankDetailsModal } from './BankDetailsModal';
 import { GrievanceCellFormModal } from './GrievanceCellFormModal';
+import { MsSanctionModal } from './MsSanctionModal';
 import { PharmacistCaseWorkView } from './PharmacistCaseWorkView';
 
 interface ClaimDetailWorkbenchProps {
@@ -113,6 +121,7 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
   const [showBankModal, setShowBankModal] = useState(false);
   const [showAckModal, setShowAckModal] = useState(false);
   const [showGrievanceModal, setShowGrievanceModal] = useState(false);
+  const [showMsSanctionModal, setShowMsSanctionModal] = useState(false);
   const [showDcBillModal, setShowDcBillModal] = useState(false);
   const [savingGrievance, setSavingGrievance] = useState(false);
   const [printPaper, setPrintPaper] = useState<PaperSizeOption>('a4');
@@ -623,6 +632,60 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
           </div>
         </dl>
 
+        {isAbove10kClaim(claim) && (() => {
+          const ms = parseMsSanction(claim);
+          const days = ms
+            ? computeHospitalDays(ms.sentDateIso, ms.returnDateIso)
+            : null;
+          const badgeCls =
+            ms?.status === 'approved'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+              : ms?.status === 'objection'
+                ? 'bg-rose-50 border-rose-200 text-rose-950'
+                : 'bg-amber-50 border-amber-200 text-amber-950';
+          return (
+            <div className={`mt-4 rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${badgeCls}`}>
+              <div className="min-w-0 space-y-1 text-xs">
+                <div className="font-bold flex items-center gap-1.5">
+                  <Building2 className="w-4 h-4 shrink-0" />
+                  <span>MS Sanction (&gt; ₹10,000) — ESI Hospital, Mysore</span>
+                </div>
+                {!ms ? (
+                  <p className="text-[11px] opacity-90">
+                    Not yet sent to Medical Superintendent for approval. Payment forwarding is locked until approved.
+                  </p>
+                ) : (
+                  <p className="text-[11px] font-mono flex flex-wrap gap-x-3 gap-y-0.5">
+                    <span>Status: <strong className="uppercase">{ms.status || 'pending'}</strong></span>
+                    <span>Sent: <strong>{formatIsoDdMmYyyy(ms.sentDateIso)}</strong></span>
+                    {ms.dispatchRef && <span>Ref: <strong>{ms.dispatchRef}</strong></span>}
+                    {ms.returnDateIso && (
+                      <span>
+                        {ms.status === 'objection' ? 'Objection Dt' : 'Return/Appr Dt'}:{' '}
+                        <strong>{formatIsoDdMmYyyy(ms.returnDateIso)}</strong>
+                      </span>
+                    )}
+                    {days !== null && <span>Days: <strong>{days}d</strong></span>}
+                    {ms.status === 'approved' && ms.approvedAmount > 0 && (
+                      <span>MS Approved: <strong>₹{formatRs(ms.approvedAmount)}</strong></span>
+                    )}
+                  </p>
+                )}
+              </div>
+              {isReviewer && (
+                <button
+                  type="button"
+                  onClick={() => setShowMsSanctionModal(true)}
+                  className="no-print px-3 py-1.5 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-lg whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+                >
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>{ms ? 'Update MS Sanction' : 'Record MS Sanction'}</span>
+                </button>
+              )}
+            </div>
+          );
+        })()}
+
         {/* Bank Details Strip */}
         <div className="mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-xs flex-1">
@@ -907,10 +970,7 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
               ipCardNo: claim.insuredNumber,
               relationship: claim.patientRelation || 'Self',
               approxAmountClaimed: String(claim.claimedAmount || ''),
-              dateOfRegistration: toSlashDate(
-                claim.receivedDate,
-                claim.receivedDateIso
-              ),
+              dateOfRegistration: '',
               dated: toSlashDate(claim.receivedDate, claim.receivedDateIso),
             })
           }
@@ -922,7 +982,10 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
           onSave={async (draft: GrievanceCellFormData) => {
             setSavingGrievance(true);
             try {
-              const serialized = serializeGrievanceForm(draft);
+              const serialized = serializeGrievanceFormPreservingExtras(
+                draft,
+                claim.grievanceFormJson
+              );
               await updateClaimGrievanceForm({
                 claim,
                 grievanceFormJson: serialized,
@@ -937,6 +1000,20 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
             }
           }}
           onClose={() => setShowGrievanceModal(false)}
+        />
+      )}
+      {showMsSanctionModal && claim && (
+        <MsSanctionModal
+          claim={claim}
+          actor={actor}
+          onSaved={(updatedJson) => {
+            setClaim((prev) =>
+              prev ? { ...prev, grievanceFormJson: updatedJson } : prev
+            );
+            setShowMsSanctionModal(false);
+            onClaimMutated();
+          }}
+          onClose={() => setShowMsSanctionModal(false)}
         />
       )}
       {showDcBillModal && (

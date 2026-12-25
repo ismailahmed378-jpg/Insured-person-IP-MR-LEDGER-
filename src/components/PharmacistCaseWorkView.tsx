@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Building2,
   CheckCircle2,
   CheckSquare,
   ChevronDown,
@@ -63,7 +64,15 @@ import {
   getAutoSpectaclesObjectionForClaims,
   SpectaclesRegisterRow,
 } from '../utils/spectaclesEligibility';
+import {
+  computeHospitalDays,
+  formatIsoDdMmYyyy,
+  isAbove10kClaim,
+  isMsSanctionApprovedForPayment,
+  parseMsSanction,
+} from '../utils/msSanction';
 import { BillObjectionModal } from './BillObjectionModal';
+import { MsSanctionModal } from './MsSanctionModal';
 import { PaperSizeOption } from '../services/reportExportService';
 import {
   buildPrintPageStyle,
@@ -394,7 +403,7 @@ const DC_BILL_COL_MIN_PCT: [
   number,
   number,
   number,
-] = [3.5, 10, 13, 10.5, 10, 8.5, 8.5, 8.5, 8.5];
+] = [3.2, 9.5, 12.5, 10, 9.5, 9.5, 8.3, 9.5, 9.5];
 
 const DC_BILL_COL_MAX_PCT: [
   number,
@@ -406,7 +415,7 @@ const DC_BILL_COL_MAX_PCT: [
   number,
   number,
   number,
-] = [5.5, 12.5, 22, 16.5, 14.5, 11.5, 14, 12, 12];
+] = [5, 12.5, 22, 16, 14, 13.5, 13.5, 13.5, 13.5];
 
 function estimateTextLen(val: string | number | undefined | null): number {
   if (val === undefined || val === null) return 0;
@@ -503,45 +512,86 @@ function computeDcBillColumnWidths(
     maxLens[8] = Math.max(maxLens[8], estimateTextLen(formatRs(groupSanctionSum)));
   }
 
-  maxLens[5] = Math.max(maxLens[5], estimateTextLen(formatRs(totals.claimTotal)));
-  maxLens[7] = Math.max(
-    maxLens[7],
-    estimateTextLen(formatRs(totals.sanctionTotal))
-  );
-  maxLens[8] = Math.max(
-    maxLens[8],
-    estimateTextLen(formatRs(totals.sanctionTotal))
-  );
+  const claimTotalLen = estimateTextLen(formatRs(totals.claimTotal));
+  const sanctionTotalLen = estimateTextLen(formatRs(totals.sanctionTotal));
 
-  // Give slightly higher weight to readable text columns vs tiny numeric columns
+  maxLens[5] = Math.max(maxLens[5], claimTotalLen);
+  maxLens[7] = Math.max(maxLens[7], sanctionTotalLen);
+  maxLens[8] = Math.max(maxLens[8], sanctionTotalLen);
+
+  // Give slightly higher weight to monospace numeric columns (+ bold totals)
+  // so digits never touch borders or bleed into adjacent columns on A4 Portrait.
+  const amtWeight = (len: number) => Math.max(9.5, len * 1.24 + 1.2);
+
   const weights = [
-    Math.max(3.5, maxLens[0] * 0.75),
-    Math.max(9, maxLens[1] * 0.95),
-    Math.max(13, maxLens[2] * 1.12),
-    Math.max(10.5, maxLens[3] * 1.02),
-    Math.max(9.5, maxLens[4] * 1.0),
-    Math.max(8.5, maxLens[5] * 0.98),
-    Math.max(8.5, maxLens[6] * 1.0),
-    Math.max(8.5, maxLens[7] * 1.0),
-    Math.max(8.5, maxLens[8] * 1.0),
+    Math.max(3.2, maxLens[0] * 0.72),
+    Math.max(9.2, maxLens[1] * 0.94),
+    Math.max(12.5, maxLens[2] * 1.06),
+    Math.max(10, maxLens[3] * 0.98),
+    Math.max(9.2, maxLens[4] * 0.96),
+    amtWeight(maxLens[5]),
+    Math.max(8.3, maxLens[6] * 0.96),
+    amtWeight(maxLens[7]),
+    amtWeight(maxLens[8]),
   ];
 
   const actionWidth = includeActions ? 4.5 : 0;
   const availablePct = 100 - actionWidth;
-  const rawTotal = weights.reduce((a, b) => a + b, 0) || 1;
-
-  // Initial proportional widths clamped between sensible min & max percentages
   const scaleFactor = availablePct / 100;
-  const clamped = weights.map((w, idx) => {
-    const pct = (w / rawTotal) * availablePct;
-    const minP = DC_BILL_COL_MIN_PCT[idx] * scaleFactor;
-    const maxP = DC_BILL_COL_MAX_PCT[idx] * scaleFactor;
-    return Math.min(maxP, Math.max(minP, pct));
-  });
 
-  // Normalize precisely to availablePct
-  const clampedSum = clamped.reduce((a, b) => a + b, 0) || 1;
-  const colWidths = clamped.map((p) => (p / clampedSum) * availablePct);
+  // Dynamic hard floors for amount columns (Col 6, 8, 9) so large numbers
+  // like 1,25,000.00 or bold totals always stay on one crisp line inside their cell.
+  const amtMinPct = (len: number) =>
+    Math.min(13.5, Math.max(9.5, len * 0.92 + 1.4)) * scaleFactor;
+
+  const minBounds = weights.map((_, idx) => {
+    if (idx === 5) return amtMinPct(maxLens[5]);
+    if (idx === 7) return amtMinPct(maxLens[7]);
+    if (idx === 8) return amtMinPct(maxLens[8]);
+    return DC_BILL_COL_MIN_PCT[idx] * scaleFactor;
+  });
+  const maxBounds = weights.map(
+    (_, idx) => DC_BILL_COL_MAX_PCT[idx] * scaleFactor
+  );
+
+  // Iterative water-filling distribution so locked min/max floors are strictly preserved
+  // even after normalization (never shrinking an amount column below its minimum width).
+  const colWidths = new Array<number>(weights.length).fill(0);
+  const locked = new Array<boolean>(weights.length).fill(false);
+  let remainingPct = availablePct;
+
+  for (let pass = 0; pass < weights.length; pass++) {
+    let unlockedWeightSum = 0;
+    for (let i = 0; i < weights.length; i++) {
+      if (!locked[i]) unlockedWeightSum += weights[i];
+    }
+    if (unlockedWeightSum <= 0) break;
+
+    let anyLockedThisPass = false;
+    for (let i = 0; i < weights.length; i++) {
+      if (locked[i]) continue;
+      const proposed = (weights[i] / unlockedWeightSum) * remainingPct;
+      if (proposed < minBounds[i]) {
+        colWidths[i] = minBounds[i];
+        locked[i] = true;
+        remainingPct -= minBounds[i];
+        anyLockedThisPass = true;
+      } else if (proposed > maxBounds[i]) {
+        colWidths[i] = maxBounds[i];
+        locked[i] = true;
+        remainingPct -= maxBounds[i];
+        anyLockedThisPass = true;
+      }
+    }
+    if (!anyLockedThisPass) {
+      for (let i = 0; i < weights.length; i++) {
+        if (!locked[i]) {
+          colWidths[i] = (weights[i] / unlockedWeightSum) * remainingPct;
+        }
+      }
+      break;
+    }
+  }
 
   // Estimate wrapped row density so print padding & fonts auto-compress
   let estimatedLines = 0;
@@ -577,13 +627,13 @@ function getPrintDensity(
         colNumText: 'text-[6.8px] leading-[1.05] font-bold',
         bodyText: 'text-[7px] leading-[1.12]',
         subText: 'text-[6.8px] leading-[1.08]',
-        amtText: 'text-[7px] leading-[1.12]',
-        totalAmtText: 'text-[7.5px] leading-[1.14]',
-        cellPad: 'px-[2px] py-[2px]',
-        headPad: 'px-[2px] py-[2.5px]',
-        colNumPad: 'px-[1.5px] py-[1.5px]',
-        totalPad: 'px-[3px] py-[3px]',
-      };
+      amtText: 'text-[6.8px] leading-[1.12]',
+      totalAmtText: 'text-[7.2px] leading-[1.14]',
+      cellPad: 'px-[2px] py-[2px]',
+      headPad: 'px-[2px] py-[2.5px]',
+      colNumPad: 'px-[1.5px] py-[1.5px]',
+      totalPad: 'px-[2.5px] py-[3px]',
+    };
     }
     if (crowded) {
       return {
@@ -592,12 +642,12 @@ function getPrintDensity(
         colNumText: 'text-[6.8px] leading-[1.08] font-bold',
         bodyText: 'text-[7.3px] leading-[1.14]',
         subText: 'text-[6.8px] leading-[1.1]',
-        amtText: 'text-[7.3px] leading-[1.14]',
-        totalAmtText: 'text-[8px] leading-[1.16]',
-        cellPad: 'px-[2.5px] py-[2.5px]',
+        amtText: 'text-[7px] leading-[1.14]',
+        totalAmtText: 'text-[7.5px] leading-[1.16]',
+        cellPad: 'px-[2px] py-[2.5px]',
         headPad: 'px-[2px] py-[3px]',
         colNumPad: 'px-[2px] py-[1.5px]',
-        totalPad: 'px-[3.5px] py-[3.5px]',
+        totalPad: 'px-[2.5px] py-[3.5px]',
       };
     }
     return {
@@ -606,12 +656,12 @@ function getPrintDensity(
       colNumText: 'text-[7px] leading-[1.1] font-bold',
       bodyText: 'text-[7.8px] leading-[1.18]',
       subText: 'text-[6.8px] leading-[1.14]',
-      amtText: 'text-[7.8px] leading-[1.18]',
-      totalAmtText: 'text-[8.5px] leading-[1.18]',
-      cellPad: 'px-[3px] py-[3.5px]',
+      amtText: 'text-[7.4px] leading-[1.16]',
+      totalAmtText: 'text-[7.8px] leading-[1.18]',
+      cellPad: 'px-[2.5px] py-[3.5px]',
       headPad: 'px-[2.5px] py-[3.5px]',
       colNumPad: 'px-[2px] py-[2px]',
-      totalPad: 'px-[4px] py-[4px]',
+      totalPad: 'px-[3px] py-[4px]',
     };
   }
   if (veryCrowded) {
@@ -809,6 +859,8 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     claim: ReimbursementClaim;
     dcBill?: DcBillRecord;
   } | null>(null);
+  const [msSanctionClaim, setMsSanctionClaim] =
+    useState<ReimbursementClaim | null>(null);
   const [showPrintPreview, setShowPrintPreview] = useState(false);
   const [printPaperSize, setPrintPaperSize] = useState<PaperSizeOption>('a4');
   const [printOrientation, setPrintOrientation] = useState<
@@ -2138,9 +2190,23 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
       }
     }
 
-    const previewCount = sortedClaims.filter(
+    const includedForForward = sortedClaims.filter(
       (c) => !excludedClaimIds.includes(c.id)
-    ).length;
+    );
+    const unapprovedAbove10k = includedForForward.filter(
+      (c) => isAbove10kClaim(c) && !isMsSanctionApprovedForPayment(c)
+    );
+    if (unapprovedAbove10k.length > 0) {
+      const pendingSerials = unapprovedAbove10k
+        .map((c) => `S.No ${c.serialNumber}`)
+        .join(', ');
+      setError(
+        `Cannot forward to Payment: ${pendingSerials} (> Rs. 10,000) require MS, ESI Hospital, Mysore approval with Return/Approved Date and Approved Amount (₹). Click "MS Sanction" to update.`
+      );
+      return;
+    }
+
+    const previewCount = includedForForward.length;
     const previewClaimTotal = sortedClaims
       .filter((c) => !excludedClaimIds.includes(c.id))
       .reduce((sum, c) => sum + (Number(c.claimedAmount) || 0), 0);
@@ -3129,6 +3195,24 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                                 = Claim
                               </button>
                             )}
+                            {(() => {
+                              const ms = isAbove10kClaim(c) ? parseMsSanction(c) : null;
+                              if (!ms || ms.status !== 'approved' || !(ms.approvedAmount > 0)) {
+                                return null;
+                              }
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateSanctionAmount(c.id, ms.approvedAmount.toFixed(2))
+                                  }
+                                  title={`Use MS, ESI Hospital Mysore approved amount Rs. ${formatRs(ms.approvedAmount)}`}
+                                  className="px-1.5 py-0 text-[10px] font-semibold text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded shrink-0"
+                                >
+                                  = MS ₹
+                                </button>
+                              );
+                            })()}
                           </div>
                           <input
                             type="text"
@@ -3148,6 +3232,25 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                             placeholder="0.00"
                             className="w-full px-2.5 py-1.5 text-right text-xs sm:text-sm font-mono tabular-nums font-bold text-teal-950 bg-teal-50/40 border border-teal-300 rounded-lg focus:outline-none focus:bg-white focus:ring-2 focus:ring-teal-600/25 focus:border-teal-700"
                           />
+                          {(() => {
+                            const ms = isAbove10kClaim(c) ? parseMsSanction(c) : null;
+                            if (!ms || ms.status !== 'approved' || !(ms.approvedAmount > 0)) {
+                              return null;
+                            }
+                            const cur = parseFloat(String(sancVal || '').replace(/[^0-9.]/g, ''));
+                            if (!Number.isFinite(cur) || Math.abs(cur - ms.approvedAmount) < 0.01) {
+                              return (
+                                <div className="mt-0.5 text-[10px] font-medium text-emerald-800 text-right">
+                                  Matches MS ₹{formatRs(ms.approvedAmount)} ({formatIsoDdMmYyyy(ms.returnDateIso)})
+                                </div>
+                              );
+                            }
+                            return (
+                              <div className="mt-0.5 text-[10px] font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded px-1.5 py-0.5 text-right">
+                                Differs from MS Approved ₹{formatRs(ms.approvedAmount)} ({formatIsoDdMmYyyy(ms.returnDateIso)})
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
 
@@ -3829,10 +3932,10 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                       {/* 6. Claim Amount */}
                       <td
                         rowSpan={rowSpan}
-                        className={`border whitespace-nowrap ${
+                        className={`border ${
                           isPrintView
-                            ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums font-medium`
-                            : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums font-medium'
+                            ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums font-medium break-words [overflow-wrap:anywhere] overflow-hidden`
+                            : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums font-medium whitespace-nowrap'
                         }`}
                       >
                         {formatRs(c.claimedAmount)}
@@ -3892,14 +3995,14 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
 
                       {/* 8. Sanction Amount (Editable + Add Row Below Option) */}
                       <td
-                        className={`border whitespace-nowrap ${
+                        className={`border ${
                           isPrintView
-                            ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums`
-                            : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums'
+                            ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums break-words [overflow-wrap:anywhere] overflow-hidden`
+                            : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums whitespace-nowrap'
                         }`}
                       >
                         {isPrintView ? (
-                          <span className="font-bold whitespace-nowrap">
+                          <span className="font-bold">
                             {sancNum !== null ? formatRs(sancNum) : ''}
                           </span>
                         ) : (
@@ -3940,10 +4043,10 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                       {/* 9. Net Amount (Synced total from Sanction Amt. for this bill) */}
                       <td
                         rowSpan={rowSpan}
-                        className={`border whitespace-nowrap ${
+                        className={`border ${
                           isPrintView
-                            ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums font-bold`
-                            : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums font-bold text-teal-900 bg-teal-50/40'
+                            ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums font-bold break-words [overflow-wrap:anywhere] overflow-hidden`
+                            : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums font-bold text-teal-900 bg-teal-50/40 whitespace-nowrap'
                         }`}
                       >
                         {isPrintView
@@ -4136,14 +4239,14 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
 
                           {/* 7. Extra Sanction Amount below */}
                           <td
-                            className={`border whitespace-nowrap ${
+                            className={`border ${
                               isPrintView
-                                ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums`
-                                : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums'
+                                ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums break-words [overflow-wrap:anywhere] overflow-hidden`
+                                : 'border-slate-300 px-1.5 py-1.5 text-right align-middle font-mono tabular-nums whitespace-nowrap'
                             }`}
                           >
                             {isPrintView ? (
-                              <span className="font-bold whitespace-nowrap">
+                              <span className="font-bold">
                                 {lnAmtNum !== null ? formatRs(lnAmtNum) : ''}
                               </span>
                             ) : (
@@ -4235,7 +4338,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     </span>
                   </td>
                   <td
-                    className={`border border-black ${density.totalPad} ${density.totalAmtText} text-right align-middle font-mono tabular-nums font-bold`}
+                    className={`border border-black ${density.totalPad} ${density.totalAmtText} text-right align-middle font-mono tabular-nums font-bold break-words [overflow-wrap:anywhere] overflow-hidden`}
                   >
                     {totals.claimTotal > 0 ? formatRs(totals.claimTotal) : ''}
                   </td>
@@ -4243,14 +4346,14 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     className={`border border-black ${density.totalPad}`}
                   />
                   <td
-                    className={`border border-black ${density.totalPad} ${density.totalAmtText} text-right align-middle font-mono tabular-nums font-bold`}
+                    className={`border border-black ${density.totalPad} ${density.totalAmtText} text-right align-middle font-mono tabular-nums font-bold break-words [overflow-wrap:anywhere] overflow-hidden`}
                   >
                     {totals.sanctionTotal > 0
                       ? formatRs(totals.sanctionTotal)
                       : ''}
                   </td>
                   <td
-                    className={`border border-black ${density.totalPad} ${density.totalAmtText} text-right align-middle font-mono tabular-nums font-bold`}
+                    className={`border border-black ${density.totalPad} ${density.totalAmtText} text-right align-middle font-mono tabular-nums font-bold break-words [overflow-wrap:anywhere] overflow-hidden`}
                   >
                     {totals.sanctionTotal > 0
                       ? formatRs(totals.sanctionTotal)
@@ -5036,24 +5139,67 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                               onClick={() => onSelectClaim(c.id)}
                               className="py-2 px-3 cursor-pointer text-slate-700 whitespace-nowrap"
                             >
-                              {STATUS_LABELS[c.status] || c.status}
+                              <div>{STATUS_LABELS[c.status] || c.status}</div>
+                              {(isAboveSlabMode || isAbove10kClaim(c)) && (() => {
+                                const ms = parseMsSanction(c);
+                                if (!ms) {
+                                  return (
+                                    <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-slate-100 text-slate-700 border border-slate-300">
+                                      MS: Not Sent
+                                    </span>
+                                  );
+                                }
+                                if (ms.status === 'approved') {
+                                  return (
+                                    <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+                                      MS OK ₹{formatRs(ms.approvedAmount)} · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                                    </span>
+                                  );
+                                }
+                                if (ms.status === 'objection') {
+                                  return (
+                                    <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-rose-100 text-rose-900 border border-rose-300">
+                                      MS Obj · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                                    </span>
+                                  );
+                                }
+                                const days = computeHospitalDays(ms.sentDateIso);
+                                return (
+                                  <span className="mt-0.5 inline-block px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-amber-100 text-amber-900 border border-amber-300">
+                                    MS Pending{days !== null ? ` (${days}d)` : ''}
+                                  </span>
+                                );
+                              })()}
                             </td>
                             <td
                               className="py-2 px-3 text-right whitespace-nowrap"
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setObjectionError(null);
-                                  setObjectionTargetClaims([c]);
-                                }}
-                                title="Raise bill objection and return to BILL RECEIVE"
-                                className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
-                              >
-                                <AlertTriangle className="w-3 h-3" />
-                                <span>Objection</span>
-                              </button>
+                              <div className="inline-flex items-center gap-1">
+                                {(isAboveSlabMode || isAbove10kClaim(c)) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setMsSanctionClaim(c)}
+                                    title="Record MS, ESI Hospital, Mysore approval / return / objection date"
+                                    className="px-2 py-1 text-[11px] font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded hover:bg-amber-100 inline-flex items-center gap-1"
+                                  >
+                                    <Building2 className="w-3 h-3" />
+                                    <span>MS Sanction</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setObjectionError(null);
+                                    setObjectionTargetClaims([c]);
+                                  }}
+                                  title="Raise bill objection and return to BILL RECEIVE"
+                                  className="px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 inline-flex items-center gap-1"
+                                >
+                                  <AlertTriangle className="w-3 h-3" />
+                                  <span>Objection</span>
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -5095,6 +5241,26 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
         );
       })()}
 
+      {msSanctionClaim && (
+        <MsSanctionModal
+          claim={msSanctionClaim}
+          actor={actor}
+          onSaved={(_json, ms, objected) => {
+            setError(null);
+            setNotice(
+              objected
+                ? `S.No ${msSanctionClaim.serialNumber}: MS Objection recorded & returned to Objection Bills.`
+                : ms.status === 'approved'
+                  ? `S.No ${msSanctionClaim.serialNumber}: MS Approved ₹${formatRs(ms.approvedAmount)} on ${formatIsoDdMmYyyy(ms.returnDateIso)} — ready to forward to Payment.`
+                  : `S.No ${msSanctionClaim.serialNumber}: MS Sanction updated (${ms.status || 'pending'}).`
+            );
+            setMsSanctionClaim(null);
+            onCaseMutated();
+          }}
+          onClose={() => setMsSanctionClaim(null)}
+        />
+      )}
+
       {/* Compact Action & Nudi 6.0 Kannada Version Toolbar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
         <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-full pb-0.5 sm:pb-0 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -5134,9 +5300,39 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
           )}
 
           {isSingleFocus ? (
-            <span className="text-[11px] font-medium text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5 whitespace-nowrap">
-              Above Rs. 10,000 Bill · S.No {focusClaim?.serialNumber} (Same DC Bill Format)
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5 whitespace-nowrap">
+                Above Rs. 10,000 Bill · S.No {focusClaim?.serialNumber} (Same DC Bill Format)
+              </span>
+              {focusClaim && isAbove10kClaim(focusClaim) && (() => {
+                const ms = parseMsSanction(focusClaim);
+                const approved = isMsSanctionApprovedForPayment(focusClaim);
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setMsSanctionClaim(focusClaim)}
+                    className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-md border inline-flex items-center gap-1 whitespace-nowrap ${
+                      approved
+                        ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
+                        : ms?.status === 'objection'
+                          ? 'bg-rose-50 text-rose-900 border-rose-300 hover:bg-rose-100'
+                          : 'bg-amber-100 text-amber-950 border-amber-400 hover:bg-amber-200'
+                    }`}
+                  >
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>
+                      {approved && ms
+                        ? `MS Approved ₹${formatRs(ms.approvedAmount)} (${formatIsoDdMmYyyy(ms.returnDateIso)})`
+                        : ms?.status === 'objection'
+                          ? 'MS Objection — Update'
+                          : ms?.status === 'pending'
+                            ? `MS Pending (${computeHospitalDays(ms.sentDateIso) ?? 0}d) — Update`
+                            : 'MS Sanction: Not Sent'}
+                    </span>
+                  </button>
+                );
+              })()}
+            </div>
           ) : (
             <>
               {savedBills.length > 0 && (
@@ -5289,14 +5485,53 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                       );
                     })()}
                   </p>
+                  {(() => {
+                    const ms = parseMsSanction(c);
+                    if (!ms) {
+                      return (
+                        <p className="mt-0.5 text-[10px] font-semibold text-slate-600">
+                          MS Mysore: Not Sent (Payment locked)
+                        </p>
+                      );
+                    }
+                    if (ms.status === 'approved') {
+                      return (
+                        <p className="mt-0.5 text-[10px] font-semibold text-emerald-800">
+                          MS Approved ₹{formatRs(ms.approvedAmount)} · Ret {formatIsoDdMmYyyy(ms.returnDateIso)}
+                        </p>
+                      );
+                    }
+                    if (ms.status === 'objection') {
+                      return (
+                        <p className="mt-0.5 text-[10px] font-semibold text-rose-800">
+                          MS Objection · {formatIsoDdMmYyyy(ms.returnDateIso)}
+                        </p>
+                      );
+                    }
+                    return (
+                      <p className="mt-0.5 text-[10px] font-semibold text-amber-800">
+                        MS Pending · Sent {formatIsoDdMmYyyy(ms.sentDateIso)} ({computeHospitalDays(ms.sentDateIso) ?? 0}d)
+                      </p>
+                    );
+                  })()}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setFocusedAboveBill({ claim: c })}
-                  className="px-2.5 py-1.5 text-[11px] font-medium text-white bg-teal-700 rounded hover:bg-teal-800 whitespace-nowrap shrink-0 self-center"
-                >
-                  DC Bill Format
-                </button>
+                <div className="flex flex-col gap-1 shrink-0 self-center">
+                  <button
+                    type="button"
+                    onClick={() => setMsSanctionClaim(c)}
+                    className="px-2 py-1 text-[10.5px] font-semibold text-amber-950 bg-amber-100 border border-amber-300 rounded hover:bg-amber-200 whitespace-nowrap inline-flex items-center justify-center gap-1"
+                  >
+                    <Building2 className="w-3 h-3" />
+                    <span>MS Sanction</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFocusedAboveBill({ claim: c })}
+                    className="px-2.5 py-1.5 text-[11px] font-medium text-white bg-teal-700 rounded hover:bg-teal-800 whitespace-nowrap"
+                  >
+                    DC Bill Format
+                  </button>
+                </div>
               </div>
             ))}
           </div>

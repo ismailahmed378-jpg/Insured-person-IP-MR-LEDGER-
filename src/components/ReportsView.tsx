@@ -68,7 +68,15 @@ import {
 } from './ReceivedPersonsPrintModal';
 import { ReportSheetModal } from './ReportSheetModal';
 import { SavedDcBillReportsSection } from './SavedDcBillReportsSection';
+import { PendingBudgetReportSection } from './PendingBudgetReportSection';
+import { MsSanctionReportSection } from './MsSanctionReportSection';
 import { SpectaclesRegisterReportSection } from './SpectaclesRegisterReportSection';
+import {
+  buildMsSanctionRegister,
+  formatIsoDdMmYyyy,
+  parseMsSanction,
+} from '../utils/msSanction';
+import { buildPendingBudgetSummary } from '../utils/pendingBudgetSummary';
 import {
   buildSpectaclesRegister,
   ClaimExtraLookup,
@@ -116,6 +124,8 @@ type ReportSectionTab =
   | 'grievance'
   | 'objection'
   | 'spectacles'
+  | 'ms_sanction'
+  | 'pending_budget'
   | 'all';
 
 const MONTH_NAMES = [
@@ -1089,6 +1099,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     activeSection === 'objection' || activeSection === 'all';
   const showSpectacles =
     activeSection === 'spectacles' || activeSection === 'all';
+  const showMsSanction =
+    activeSection === 'ms_sanction' || activeSection === 'all';
+  const showPendingBudget =
+    activeSection === 'pending_budget' || activeSection === 'all';
+
+  const msSanctionSummary = useMemo(
+    () => buildMsSanctionRegister(claims),
+    [claims]
+  );
+
+  const pendingBudgetAll = useMemo(
+    () =>
+      buildPendingBudgetSummary({
+        claims,
+        ledger,
+        sentInDcBillIds,
+      }),
+    [claims, ledger, sentInDcBillIds]
+  );
 
   const spectaclesExtraLookup = useMemo(() => {
     const map = new Map<string, ClaimExtraLookup>();
@@ -1158,7 +1187,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Separate Report Section Tabs */}
       <nav
         aria-label="Report Sections"
-        className="no-print bg-white border border-slate-200 rounded-xl p-1 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="no-print bg-white border border-slate-200 rounded-xl p-1 flex items-center gap-1 overflow-x-auto scroll-smooth lg:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <button
           type="button"
@@ -1349,6 +1378,54 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         <button
           type="button"
+          onClick={() => setActiveSection('ms_sanction')}
+          title="Above Rs. 10,000 — MS, ESI Hospital, Mysore Sanction Tracker"
+          className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
+            activeSection === 'ms_sanction'
+              ? 'bg-amber-700 text-white shadow-sm'
+              : 'text-amber-900 hover:bg-amber-50'
+          }`}
+        >
+          <span>MS Sanction (&gt;10k)</span>
+          <span
+            className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
+              activeSection === 'ms_sanction'
+                ? 'bg-white/20 text-white'
+                : msSanctionSummary.notSentCount + msSanctionSummary.pendingCount > 0
+                  ? 'bg-amber-100 text-amber-900'
+                  : 'bg-emerald-100 text-emerald-900'
+            }`}
+          >
+            {msSanctionSummary.notSentCount + msSanctionSummary.pendingCount > 0
+              ? msSanctionSummary.notSentCount + msSanctionSummary.pendingCount
+              : msSanctionSummary.totalCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('pending_budget')}
+          title="Pending Bills & Budget Required"
+          className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
+            activeSection === 'pending_budget'
+              ? 'bg-emerald-700 text-white shadow-sm'
+              : 'text-emerald-900 hover:bg-emerald-50'
+          }`}
+        >
+          <span>Pending &amp; Budget</span>
+          <span
+            className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
+              activeSection === 'pending_budget'
+                ? 'bg-white/20 text-white'
+                : 'bg-emerald-100 text-emerald-900'
+            }`}
+          >
+            {pendingBudgetAll.totalPendingCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveSection('all')}
           title="All Sections"
           className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
@@ -1379,9 +1456,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         ? 'Objection Bills Report (Returned to BILL RECEIVE)'
                         : activeSection === 'spectacles'
                           ? 'Spectacles 5-Year Eligibility Register'
-                          : activeSection === 'all'
-                            ? bi('All Office Reports', 'ಎಲ್ಲಾ ಕಚೇರಿ ವರದಿಗಳು')
-                            : bi('MIS REPORT', 'MIS ವರದಿ')}
+                          : activeSection === 'ms_sanction'
+                            ? 'MS Sanction Register (> Rs. 10,000) — ESI Hospital, Mysore'
+                            : activeSection === 'pending_budget'
+                              ? 'Pending Bills & Budget Required'
+                              : activeSection === 'all'
+                                ? bi('All Office Reports', 'ಎಲ್ಲಾ ಕಚೇರಿ ವರದಿಗಳು')
+                                : bi('MIS REPORT', 'MIS ವರದಿ')}
           </h1>
           <p className="text-[11px] text-slate-500">
             {activeSection === 'received_list'
@@ -1398,10 +1479,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         ? 'Bills returned by VERIFIER with objection reasons.'
                         : activeSection === 'spectacles'
                           ? 'Once every 5 years per IP & family member — check eligibility, repeat flags, Print & Excel.'
-                          : bi(
-                              'Filter Date-wise, Month-wise, Quarter-wise, or Year-wise and export with full IP bank columns.',
-                              'ದಿನಾಂಕ, ತಿಂಗಳು, ತ್ರೈಮಾಸಿಕ ಅಥವಾ ವರ್ಷದ ಪ್ರಕಾರ ಫಿಲ್ಟರ್ ಮಾಡಿ PDF / Excel ಪಡೆಯಿರಿ.'
-                            )}
+                          : activeSection === 'ms_sanction'
+                            ? 'Sent to MS Date, Return / Approved Date, MS Objection Date, Approved ₹ & Payment Gate for bills > Rs. 10,000.'
+                            : activeSection === 'pending_budget'
+                              ? 'Exact live count of pending bills and rupee budget required by stage, slab, bill type & financial year.'
+                              : bi(
+                                  'Filter Date-wise, Month-wise, Quarter-wise, or Year-wise and export with full IP bank columns.',
+                                  'ದಿನಾಂಕ, ತಿಂಗಳು, ತ್ರೈಮಾಸಿಕ ಅಥವಾ ವರ್ಷದ ಪ್ರಕಾರ ಫಿಲ್ಟರ್ ಮಾಡಿ PDF / Excel ಪಡೆಯಿರಿ.'
+                                )}
           </p>
         </div>
 
@@ -1509,6 +1594,54 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </button>
               );
             })}
+            {(() => {
+              const threeMoFrom = addDaysIso(todayIso, -90);
+              const sixMoFrom = addDaysIso(todayIso, -180);
+              const is3mActive =
+                dateFrom === threeMoFrom &&
+                dateTo === todayIso &&
+                slabFilter === 'below_10000';
+              const is6mActive =
+                dateFrom === sixMoFrom &&
+                dateTo === todayIso &&
+                slabFilter === 'above_10000';
+              return (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFrom(threeMoFrom);
+                      setDateTo(todayIso);
+                      setSlabFilter('below_10000');
+                    }}
+                    title="Filter bills ≤ Rs. 10,000 over the last 3 months"
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+                      is3mActive
+                        ? 'bg-teal-700 text-white border-teal-700'
+                        : 'bg-teal-50 text-teal-900 border-teal-200 hover:bg-teal-100'
+                    }`}
+                  >
+                    {bi('≤ ₹10,000 · 3 Months', '≤ ₹10,000 · 3 ತಿಂಗಳು')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFrom(sixMoFrom);
+                      setDateTo(todayIso);
+                      setSlabFilter('above_10000');
+                    }}
+                    title="Filter bills > Rs. 10,000 over the last 6 months"
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+                      is6mActive
+                        ? 'bg-amber-700 text-white border-amber-700'
+                        : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                    }`}
+                  >
+                    {bi('> ₹10,000 · 6 Months', '> ₹10,000 · 6 ತಿಂಗಳು')}
+                  </button>
+                </>
+              );
+            })()}
           </div>
         )}
 
@@ -1720,8 +1853,61 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
       </div>
 
-      {/* Year-End Settlement Summary & 12-Month Breakdown (shown in Year-wise mode) */}
-      {reportMode === 'year_wise' && yearEndSummary && (
+      {/* Live Pending Bills & Budget Required Strip (main MIS REPORT tab only) */}
+      {activeSection === 'bill_receive' && (
+        <section className="no-print bg-emerald-50/70 border border-emerald-200 rounded-xl px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+                {bi('Pending Bills (All Open)', 'ಬಾಕಿ ಬಿಲ್‌ಗಳು (ಎಲ್ಲಾ)')}
+              </div>
+              <div className="text-sm sm:text-base font-bold font-mono text-slate-900">
+                {pendingBudgetAll.totalPendingCount}{' '}
+                <span className="text-[11px] font-sans font-normal text-slate-600">
+                  ({pendingBudgetAll.activePendingCount} active · {pendingBudgetAll.objectionCount} obj.)
+                </span>
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+                {bi('Full Budget Required', 'ಒಟ್ಟು ಬೇಕಾದ ಬಜೆಟ್')}
+              </div>
+              <div className="text-sm sm:text-base font-bold font-mono text-emerald-950">
+                ₹{formatRs(pendingBudgetAll.totalBudgetRequired)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-indigo-800">
+                {bi('Immediate (Awaiting UTR)', 'ತಕ್ಷಣದ ಪಾವತಿ (UTR ಬಾಕಿ)')}
+              </div>
+              <div className="text-sm sm:text-base font-bold font-mono text-indigo-950">
+                ₹{formatRs(pendingBudgetAll.immediateUtrBudget)}{' '}
+                <span className="text-[11px] font-sans font-normal text-indigo-700">
+                  ({pendingBudgetAll.immediateUtrCount})
+                </span>
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-teal-800">
+                {bi('Active Excl. Objections', 'ಆಕ್ಷೇಪಣೆ ಹೊರತುಪಡಿಸಿ')}
+              </div>
+              <div className="text-sm sm:text-base font-bold font-mono text-teal-950">
+                ₹{formatRs(pendingBudgetAll.activeBudgetRequired)}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveSection('pending_budget')}
+            className="px-3 py-1.5 text-[11px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg whitespace-nowrap shrink-0"
+          >
+            {bi('Open Budget Breakdown →', 'ಬಜೆಟ್ ವಿವರ ತೆರೆಯಿರಿ →')}
+          </button>
+        </section>
+      )}
+
+      {/* Year-End Settlement Summary & 12-Month Breakdown (shown on MIS REPORT / All in Year-wise mode) */}
+      {showBillReceive && reportMode === 'year_wise' && yearEndSummary && (
         <section className="no-print bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
             <div>
@@ -1758,14 +1944,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{bi('Print Year-End', 'ವರ್ಷಾಂತ್ಯ ಪ್ರಿಂಟ್')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDownloadExcel()}
-                className="px-2.5 py-1.5 text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>{bi('Excel Summary', 'ಎಕ್ಸೆಲ್')}</span>
               </button>
             </div>
           </div>
@@ -2140,11 +2318,37 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         />
       )}
 
+      {/* Pending Bills & Budget Required Report */}
+      {showPendingBudget && (
+        <PendingBudgetReportSection
+          allClaims={claims}
+          filteredClaims={periodMatchedClaims}
+          periodLabel={periodLabel}
+          ledger={ledger}
+          sentInDcBillIds={sentInDcBillIds}
+          onSelectClaim={onSelectClaim}
+        />
+      )}
+
       {/* Spectacles 5-Year Eligibility Register */}
       {showSpectacles && (
         <SpectaclesRegisterReportSection
           claims={claims}
+          periodClaimIds={new Set(periodMatchedClaims.map((c) => c.id))}
+          periodLabel={periodLabel}
           extraLookup={spectaclesExtraLookup}
+          onSelectClaim={onSelectClaim}
+        />
+      )}
+
+      {/* MS Sanction (> Rs. 10,000) Register — ESI Hospital, Mysore */}
+      {showMsSanction && (
+        <MsSanctionReportSection
+          claims={claims}
+          periodClaims={periodMatchedClaims}
+          periodLabel={periodLabel}
+          actor={actor}
+          onClaimUpdated={() => onDcBillMutated?.()}
           onSelectClaim={onSelectClaim}
         />
       )}
@@ -2898,55 +3102,128 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           </div>
                         </td>
                         <td className="py-2 px-2.5 whitespace-nowrap tabular-nums">
-                          {c.sentToVerifyAtIso ||
-                          c.sentToDcBillAtIso ||
-                          c.sentToStatementAtIso ||
-                          c.forwardedToPaymentAtIso ||
-                          c.objectionRaisedAtIso ? (
-                            <div className="space-y-0.5 text-[11px] leading-tight">
-                              {c.sentToVerifyAtIso && (
-                                <div className="text-sky-700">
-                                  Verify:{' '}
-                                  {formatIsoTimestampDdMmYyyy(c.sentToVerifyAtIso)}
-                                </div>
-                              )}
-                              {c.sentToDcBillAtIso && (
-                                <div className="text-[#0F3D5E]">
-                                  DC:{' '}
-                                  {formatIsoTimestampDdMmYyyy(c.sentToDcBillAtIso)}
-                                </div>
-                              )}
-                              {c.sentToStatementAtIso && (
-                                <div className="text-indigo-700">
-                                  Stmt:{' '}
-                                  {formatIsoTimestampDdMmYyyy(
-                                    c.sentToStatementAtIso
-                                  )}
-                                </div>
-                              )}
-                              {c.forwardedToPaymentAtIso && (
-                                <div className="text-emerald-700 font-semibold">
-                                  Pay:{' '}
-                                  {formatIsoTimestampDdMmYyyy(
-                                    c.forwardedToPaymentAtIso
-                                  )}
-                                </div>
-                              )}
-                              {c.objectionRaisedAtIso && (
-                                <div
-                                  className="text-rose-700 font-semibold"
-                                  title={c.objectionReason || 'Objection raised'}
-                                >
-                                  Obj:{' '}
-                                  {formatIsoTimestampDdMmYyyy(
-                                    c.objectionRaisedAtIso
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            '—'
-                          )}
+                          {(() => {
+                            const ms = parseMsSanction(c);
+                            const hasAny =
+                              c.sentToCaseworkAtIso ||
+                              c.sentToVerifyAtIso ||
+                              c.sentToDcBillAtIso ||
+                              c.sentToStatementAtIso ||
+                              c.forwardedToPaymentAtIso ||
+                              c.objectionRaisedAtIso ||
+                              c.objectionResolvedAtIso ||
+                              ms?.sentDateIso ||
+                              ms?.returnDateIso ||
+                              c.settledAtIso ||
+                              c.amountSanctionedDate ||
+                              c.rejectedAtIso;
+                            if (!hasAny) return '—';
+                            return (
+                              <div className="space-y-0.5 text-[11px] leading-tight">
+                                {c.sentToCaseworkAtIso && (
+                                  <div className="text-slate-600">
+                                    Sent:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.sentToCaseworkAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {c.sentToVerifyAtIso && (
+                                  <div className="text-sky-700">
+                                    Verify:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.sentToVerifyAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {ms?.sentDateIso && (
+                                  <div className="text-violet-700">
+                                    MS Sent:{' '}
+                                    {formatIsoDdMmYyyy(ms.sentDateIso)}
+                                  </div>
+                                )}
+                                {ms?.returnDateIso && (
+                                  <div
+                                    className={
+                                      ms.status === 'objection'
+                                        ? 'text-rose-700 font-semibold'
+                                        : 'text-violet-800 font-semibold'
+                                    }
+                                  >
+                                    {ms.status === 'objection'
+                                      ? 'MS Obj'
+                                      : 'MS Appr'}
+                                    : {formatIsoDdMmYyyy(ms.returnDateIso)}
+                                  </div>
+                                )}
+                                {c.sentToDcBillAtIso && (
+                                  <div className="text-[#0F3D5E]">
+                                    DC:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.sentToDcBillAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {c.sentToStatementAtIso && (
+                                  <div className="text-indigo-700">
+                                    Stmt:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.sentToStatementAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {c.forwardedToPaymentAtIso && (
+                                  <div className="text-emerald-700 font-semibold">
+                                    Pay:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.forwardedToPaymentAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {(c.settledAtIso || c.amountSanctionedDate) && (
+                                  <div className="text-emerald-800 font-semibold">
+                                    Settled:{' '}
+                                    {c.amountSanctionedDate
+                                      ? /^\d{4}-\d{2}-\d{2}$/.test(
+                                          c.amountSanctionedDate
+                                        )
+                                        ? isoToDdMmYyyy(c.amountSanctionedDate)
+                                        : c.amountSanctionedDate
+                                      : formatIsoTimestampDdMmYyyy(
+                                          c.settledAtIso
+                                        )}
+                                  </div>
+                                )}
+                                {c.objectionRaisedAtIso && (
+                                  <div
+                                    className="text-rose-700 font-semibold"
+                                    title={c.objectionReason || 'Objection raised'}
+                                  >
+                                    Obj:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.objectionRaisedAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {c.objectionResolvedAtIso && (
+                                  <div className="text-amber-700">
+                                    Obj Clr:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.objectionResolvedAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {c.rejectedAtIso && (
+                                  <div className="text-rose-800 font-semibold">
+                                    Rej:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.rejectedAtIso
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td
                           className={`py-2 px-2.5 whitespace-nowrap ${
@@ -3077,59 +3354,128 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           {getRoutingLabel(c)}
                         </td>
                         <td className="py-2 px-3 font-mono text-[11px] whitespace-nowrap">
-                          {c.sentToVerifyAtIso ||
-                          c.sentToDcBillAtIso ||
-                          c.sentToStatementAtIso ||
-                          c.forwardedToPaymentAtIso ||
-                          c.objectionRaisedAtIso ? (
-                            <div className="space-y-0.5">
-                              {c.sentToVerifyAtIso && (
-                                <div className="text-sky-700">
-                                  Verify:{' '}
-                                  {formatIsoTimestampDdMmYyyy(
-                                    c.sentToVerifyAtIso
-                                  )}
-                                </div>
-                              )}
-                              {c.sentToDcBillAtIso && (
-                                <div className="text-teal-700">
-                                  DC:{' '}
-                                  {formatIsoTimestampDdMmYyyy(
-                                    c.sentToDcBillAtIso
-                                  )}
-                                </div>
-                              )}
-                              {c.sentToStatementAtIso && (
-                                <div className="text-indigo-700">
-                                  Stmt:{' '}
-                                  {formatIsoTimestampDdMmYyyy(
-                                    c.sentToStatementAtIso
-                                  )}
-                                </div>
-                              )}
-                              {c.forwardedToPaymentAtIso && (
-                                <div className="text-emerald-700 font-semibold">
-                                  Pay:{' '}
-                                  {formatIsoTimestampDdMmYyyy(
-                                    c.forwardedToPaymentAtIso
-                                  )}
-                                </div>
-                              )}
-                              {c.objectionRaisedAtIso && (
-                                <div
-                                  className="text-rose-700 font-semibold"
-                                  title={c.objectionReason || 'Objection raised'}
-                                >
-                                  Obj:{' '}
-                                  {formatIsoTimestampDdMmYyyy(
-                                    c.objectionRaisedAtIso
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            '—'
-                          )}
+                          {(() => {
+                            const ms = parseMsSanction(c);
+                            const hasAny =
+                              c.sentToCaseworkAtIso ||
+                              c.sentToVerifyAtIso ||
+                              c.sentToDcBillAtIso ||
+                              c.sentToStatementAtIso ||
+                              c.forwardedToPaymentAtIso ||
+                              c.objectionRaisedAtIso ||
+                              c.objectionResolvedAtIso ||
+                              ms?.sentDateIso ||
+                              ms?.returnDateIso ||
+                              c.settledAtIso ||
+                              c.amountSanctionedDate ||
+                              c.rejectedAtIso;
+                            if (!hasAny) return '—';
+                            return (
+                              <div className="space-y-0.5">
+                                {c.sentToCaseworkAtIso && (
+                                  <div className="text-slate-600">
+                                    Sent:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.sentToCaseworkAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {c.sentToVerifyAtIso && (
+                                  <div className="text-sky-700">
+                                    Verify:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.sentToVerifyAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {ms?.sentDateIso && (
+                                  <div className="text-violet-700">
+                                    MS Sent:{' '}
+                                    {formatIsoDdMmYyyy(ms.sentDateIso)}
+                                  </div>
+                                )}
+                                {ms?.returnDateIso && (
+                                  <div
+                                    className={
+                                      ms.status === 'objection'
+                                        ? 'text-rose-700 font-semibold'
+                                        : 'text-violet-800 font-semibold'
+                                    }
+                                  >
+                                    {ms.status === 'objection'
+                                      ? 'MS Obj'
+                                      : 'MS Appr'}
+                                    : {formatIsoDdMmYyyy(ms.returnDateIso)}
+                                  </div>
+                                )}
+                                {c.sentToDcBillAtIso && (
+                                  <div className="text-teal-700">
+                                    DC:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.sentToDcBillAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {c.sentToStatementAtIso && (
+                                  <div className="text-indigo-700">
+                                    Stmt:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.sentToStatementAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {c.forwardedToPaymentAtIso && (
+                                  <div className="text-emerald-700 font-semibold">
+                                    Pay:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.forwardedToPaymentAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {(c.settledAtIso || c.amountSanctionedDate) && (
+                                  <div className="text-emerald-800 font-semibold">
+                                    Settled:{' '}
+                                    {c.amountSanctionedDate
+                                      ? /^\d{4}-\d{2}-\d{2}$/.test(
+                                          c.amountSanctionedDate
+                                        )
+                                        ? isoToDdMmYyyy(c.amountSanctionedDate)
+                                        : c.amountSanctionedDate
+                                      : formatIsoTimestampDdMmYyyy(
+                                          c.settledAtIso
+                                        )}
+                                  </div>
+                                )}
+                                {c.objectionRaisedAtIso && (
+                                  <div
+                                    className="text-rose-700 font-semibold"
+                                    title={c.objectionReason || 'Objection raised'}
+                                  >
+                                    Obj:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.objectionRaisedAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {c.objectionResolvedAtIso && (
+                                  <div className="text-amber-700">
+                                    Obj Clr:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.objectionResolvedAtIso
+                                    )}
+                                  </div>
+                                )}
+                                {c.rejectedAtIso && (
+                                  <div className="text-rose-800 font-semibold">
+                                    Rej:{' '}
+                                    {formatIsoTimestampDdMmYyyy(
+                                      c.rejectedAtIso
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td
                           className={`py-2 px-3 whitespace-nowrap ${

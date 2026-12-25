@@ -171,8 +171,8 @@ const ROLE_CARDS = [
         kn: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (ಕೊನೆಯ 4 ಅಂಕಿಗಳ QR ಸುರಕ್ಷತೆಗೆ) ಮತ್ತು ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ (ಪಾವತಿ ಅನುಬಂಧಕ್ಕೆ ಸ್ವಯಂ ಸೇರುತ್ತದೆ).',
       },
       {
-        en: 'For Grievance Cell Bills: enter Sent & Approved/Objection dates for ESI Hospital, Mysore before sending to VERIFIER (MLC hides when Unmarked).',
-        kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗೆ ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಕಳುಹಿಸಿದ ಮತ್ತು ಅನುಮೋದನೆ/ಆಕ್ಷೇಪಣೆ ದಿನಾಂಕ ನಮೂದಿಸಿದ ನಂತರವೇ VERIFIER ಗೆ ಕಳುಹಿಸಿ.',
+        en: 'For Grievance Cell Bills: Date of Registration starts empty (type ddmmyy → auto dd-mm-yyyy); ERC File No. & Token No. are optional and all other Section 02 & 03 fields (incl. MLC YES/NO) are mandatory. Enter ESI Hospital, Mysore dates before sending to VERIFIER.',
+        kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗೆ Date of Registration ಖಾಲಿ ಇರುತ್ತದೆ (ddmmyy ಟೈಪ್ ಮಾಡಿದರೆ dd-mm-yyyy ಆಗುತ್ತದೆ); ERC File No. & Token No. ಐಚ್ಛಿಕ, ಉಳಿದ ಎಲ್ಲಾ ವಿವರಗಳು (MLC YES/NO ಸೇರಿ) ಕಡ್ಡಾಯ. ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ದಿನಾಂಕಗಳ ನಂತರವೇ VERIFIER ಗೆ ಕಳುಹಿಸಿ.',
       },
       {
         en: 'Print single or combined Ack Slips (Scan All QR), reprint via Ack Printed, and clear objections.',
@@ -273,6 +273,14 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         en: '12-Month Breakdown shows each month’s Received, Settled count & ₹, Pending count & Remaining ₹, and Rejected count — printable & exported in Excel.',
         kn: '12 ತಿಂಗಳ ಪಟ್ಟಿಯಲ್ಲಿ ಪ್ರತಿ ತಿಂಗಳ ಇತ್ಯರ್ಥ (ಸಂಖ್ಯೆ & ₹), ಬಾಕಿ (ಸಂಖ್ಯೆ & ₹), ಮತ್ತು ತಿರಸ್ಕೃತ ಸಂಖ್ಯೆಯನ್ನು ತೋರಿಸುತ್ತದೆ.',
       },
+      {
+        en: 'Pending & Budget Tab (plus Dashboard Action Strip & Aging Buckets 0–15d / 16–30d / 31–60d / 60+d): Shows live Pending Bills count & exact Full Budget Required (₹), Immediate Cash (Awaiting UTR), Active Budget (excl. Objections), and Contingent Objections — split by Stage, Authority Slab (≤/＞ ₹10k), Bill Type & Financial Year with Print & Excel ("Budget Summary" + "Pending Bills List").',
+        kn: 'Pending & Budget ಟ್ಯಾಬ್ (ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಎಚ್ಚರಿಕೆ ಪಟ್ಟಿ ಮತ್ತು Aging Buckets ಸಹಿತ): ಬಾಕಿ ಬಿಲ್‌ಗಳ ಸಂಖ್ಯೆ ಮತ್ತು ನಿಖರ ಬೇಕಾದ ಬಜೆಟ್ (₹) — ತಕ್ಷಣದ UTR ಪಾವತಿ, ಸಕ್ರಿಯ ಬಾಕಿ, ಆಕ್ಷೇಪಣೆ ಬಾಕಿ, ಹಂತ/ಗುಂಪು/ವಿಧ/ಆರ್ಥಿಕ ವರ್ಷವಾರು ವಿವರ + Print / Excel.',
+      },
+      {
+        en: 'Quick Slab Period Toggles: 1-click "≤ ₹10,000 · 3 Months" and "> ₹10,000 · 6 Months" filters in MIS Date-wise presets, plus All-Time / Period toggle inside MS Sanction (>10k) and Spectacles (5-Yr) tabs.',
+        kn: 'ತ್ವರಿತ ಅವಧಿ ಬಟನ್‌ಗಳು: MIS ನಲ್ಲಿ "≤ ₹10,000 · 3 ತಿಂಗಳು" ಮತ್ತು "> ₹10,000 · 6 ತಿಂಗಳು" 1-ಕ್ಲಿಕ್ ಫಿಲ್ಟರ್‌ಗಳು.',
+      },
     ],
   },
   {
@@ -306,8 +314,12 @@ const MIS_DEEP_DIVE_CARDS: Array<{
     accent: 'border-l-amber-700 bg-amber-50/50',
     points: [
       {
-        en: 'Saved DC Bills tracks FY-numbered bills, Above ₹10,000 claims, Sanctioned Date & Bank UTR entry right from MIS.',
-        kn: 'Saved DC Bills ನಲ್ಲಿ FY ಸಂಖ್ಯೆ, ₹10,000 ಮೇಲ್ಪಟ್ಟ ಬಿಲ್‌ಗಳು, ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು UTR ನಮೂದು/ಟ್ರ್ಯಾಕಿಂಗ್ ಇರುತ್ತದೆ.',
+        en: 'Saved DC Bills tracks FY-numbered bills, Above ₹10,000 claims, and Sanctioned Date & Bank UTR entry — saving a UTR automatically marks the claim Settled and updates the Public Bill Status Tracker. MIS Stage Dates show Sent, Verify, MS Sanction, DC, Statement, Payment, Settled, Objection/Cleared, and Rejected dates.',
+        kn: 'Saved DC Bills ನಲ್ಲಿ FY ಸಂಖ್ಯೆ, ₹10,000 ಮೇಲ್ಪಟ್ಟ ಬಿಲ್‌ಗಳು, ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು UTR ನಮೂದು ಇರುತ್ತದೆ — UTR ಉಳಿಸಿದ ತಕ್ಷಣ ಕ್ಲೈಮ್ Settled ಎಂದು ಗುರುತಾಗಿ Public Bill Status Tracker ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತದೆ. MIS Stage Dates ನಲ್ಲಿ ಎಲ್ಲಾ ಹಂತದ ದಿನಾಂಕಗಳು (Sent, Verify, MS Sanction, DC, Statement, Payment, Settled, Objection/Cleared, Rejected) ಕಾಣಿಸುತ್ತವೆ.',
+      },
+      {
+        en: 'MS Sanction (>10k) Tab — ESI Hospital, Mysore: For every bill above ₹10,000, record Sent Date, Dispatch Ref., Status (Pending / Approved / Objection), Return/Approved Date or MS Objection Date, MS Approved Amount (₹) & live days at hospital. Forwarding to Payment is blocked until MS Approved + Return Date + Approved ₹ are saved; MS Objection can return the bill directly to Objection Bills. Includes Print & Excel.',
+        kn: 'MS Sanction (>10k) ಟ್ಯಾಬ್ — ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು: ₹10,000 ಮೇಲ್ಪಟ್ಟ ಪ್ರತಿ ಬಿಲ್‌ಗೆ ಕಳುಹಿಸಿದ ದಿನಾಂಕ, ರೆಫರೆನ್ಸ್, ಸ್ಥಿತಿ (ಬಾಕಿ / ಅನುಮೋದಿತ / ಆಕ್ಷೇಪಣೆ), ವಾಪಸು/ಅನುಮೋದನೆ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ದಿನಾಂಕ, ಮಂಜೂರಾದ ಮೊತ್ತ (₹) ಮತ್ತು ಆಸ್ಪತ್ರೆಯಲ್ಲಿರುವ ದಿನಗಳನ್ನು ದಾಖಲಿಸಿ. MS ಅನುಮೋದನೆ ಮತ್ತು ಮೊತ್ತ ನಮೂದಿಸುವವರೆಗೆ Payment ಗೆ ಕಳುಹಿಸಲು ನಿರ್ಬಂಧ ಇರುತ್ತದೆ. Print & Excel ಲಭ್ಯ.',
       },
       {
         en: 'MR/IP Bill Book splits Pending vs Printed copies; Grievance Cell History auto-fetches ESI Hospital, Mysore dates; Objections tracks Active vs All History by slab.',
@@ -408,6 +420,10 @@ const DOS_LIST = [
     kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗಳನ್ನು VERIFIER ಗೆ ಕಳುಹಿಸುವ ಮೊದಲು ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಕಳುಹಿಸಿದ ಮತ್ತು ಅನುಮೋದನೆ ದಿನಾಂಕಗಳನ್ನು ದಾಖಲಿಸಿ.',
   },
   {
+    en: 'For Above ₹10,000 bills, record MS, ESI Hospital, Mysore Sent Date, Return/Approved Date (or Objection Date) & Approved Amount (₹) via "MS Sanction" — Payment forwarding stays locked until MS approval is entered.',
+    kn: '₹10,000 ಮೇಲ್ಪಟ್ಟ ಬಿಲ್‌ಗಳಿಗೆ "MS Sanction" ನಲ್ಲಿ ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಕಳುಹಿಸಿದ ದಿನಾಂಕ, ಅನುಮೋದನೆ/ಆಕ್ಷೇಪಣೆ ದಿನಾಂಕ ಮತ್ತು ಮಂಜೂರಾದ ಮೊತ್ತ (₹) ದಾಖಲಿಸಿ — ಅನುಮೋದನೆಯಿಲ್ಲದೆ Payment ಗೆ ಕಳುಹಿಸಲು ಆಗುವುದಿಲ್ಲ.',
+  },
+  {
     en: 'Enter the exact Name as per Bank Account in English only in Bill Receive (it does not auto-copy IP Name) and verify Duplicate A/C, 11-char IFSC & 9-digit MICR warnings.',
     kn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸುವಾಗ ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ ಮತ್ತು Duplicate A/C, IFSC ಹಾಗೂ MICR ಎಚ್ಚರಿಕೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
   },
@@ -422,6 +438,10 @@ const DOS_LIST = [
   {
     en: 'At financial year-end, open MIS Report → Year-wise to reconcile Opening Pending, Settled (with/missing UTR), Remaining ₹ by stage & Closing Pending — export Excel "Year-End Summary" for audit.',
     kn: 'ಆರ್ಥಿಕ ವರ್ಷಾಂತ್ಯದಲ್ಲಿ MIS Report → Year-wise ತೆರೆದು ಆರಂಭಿಕ/ಅಂತ್ಯ ಬಾಕಿ, UTR ಪರಿಶೀಲನೆ, ಮತ್ತು ಹಂತವಾರು ಬಾಕಿ ಪರಿಶೀಲಿಸಿ Excel "Year-End Summary" ಪಡೆಯಿರಿ.',
+  },
+  {
+    en: 'In Google Chrome printing, enable "Background graphics" with Margins: "Default" (5 mm safe margins). On phones, Verifier queues show tap-friendly cards, inputs prevent auto-zoom, and popups support Esc to close.',
+    kn: 'Google Chrome ಪ್ರಿಂಟ್ ಮಾಡುವಾಗ "Background graphics" ಆನ್ ಮಾಡಿ ಮತ್ತು Margins: "Default" (5 mm ಸುರಕ್ಷಿತ ಅಂಚು) ಇಡಿ. ಮೊಬೈಲ್‌ನಲ್ಲಿ Verifier ಕಾರ್ಡ್ ವೀಕ್ಷಣೆ, ಆಟೋ-ಝೂಮ್ ರಹಿತ ಇನ್‌ಪುಟ್ ಮತ್ತು Esc ಮೂಲಕ ಪಾಪ್‌ಅಪ್ ಮುಚ್ಚುವ ಸೌಲಭ್ಯವಿದೆ.',
   },
 ];
 
@@ -1291,6 +1311,42 @@ export const TrainingGuideView: React.FC = () => {
         py += 21;
       });
 
+      // Page 5: MIS Report Deep-Dive (Year-End, Pending Budget & Aging, Spectacles 5-Yr, MS Sanction >10k)
+      doc.addPage('a4', 'portrait');
+      py = drawTitle('MIS Report Deep-Dive: Year-End, Budget, Spectacles 5-Yr & MS Sanction (>10k)', 'MIS ವರದಿ ವಿವರ', 12);
+      for (const card of MIS_DEEP_DIVE_CARDS) {
+        const estimatedH = 8 + card.points.length * 10.5;
+        if (py + estimatedH > 282) {
+          doc.addPage('a4', 'portrait');
+          py = 14;
+        }
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(148, 163, 184);
+        doc.roundedRect(marginX, py, usableW, Math.max(22, estimatedH), 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(30, 58, 138);
+        doc.text(`${card.badge}  —  ${card.titleEn}`, marginX + 3.5, py + 5.5);
+        let cy = py + 7.5;
+        for (const pt of card.points) {
+          const lineTxt = showEn ? `• ${pt.en}` : `• ${pt.kn}`;
+          const png = renderWrappedTextPng(lineTxt, {
+            widthPx: Math.round((usableW - 7) * 3.7795),
+            fontPx: 7.4,
+            color: '#1e293b',
+            lineHeight: 1.24,
+          });
+          if (cy + png.heightMm > 284) {
+            doc.addPage('a4', 'portrait');
+            cy = 14;
+            py = 14;
+          }
+          doc.addImage(png.dataUrl, 'PNG', marginX + 3.5, cy, png.widthMm, png.heightMm);
+          cy += png.heightMm + 1.2;
+        }
+        py = Math.max(py + 24, cy + 3);
+      }
+
       doc.save('ESIS_Training_Full_Pack.pdf');
     } finally {
       setDownloadingPackPdf(false);
@@ -2060,9 +2116,9 @@ export const TrainingGuideView: React.FC = () => {
             DEEP DIVE TRAINING · ಪ್ರಮುಖ MIS ತರಬೇತಿ
           </span>
           <h2 className="mt-1 text-sm sm:text-base font-bold text-slate-900">
-            {showEn ? 'MIS Report, Year-End Settlement & Spectacles 5-Year Rule' : ''}
+            {showEn ? 'MIS Report, Pending Budget, MS Sanction (>10k) & Spectacles 5-Yr Rule' : ''}
             {showEn && showKn ? ' · ' : ''}
-            {showKn ? 'MIS ವರದಿ, ವರ್ಷಾಂತ್ಯದ ಲೆಕ್ಕ ಮತ್ತು ಕನ್ನಡಕ 5 ವರ್ಷದ ನಿಯಮ' : ''}
+            {showKn ? 'MIS ವರದಿ, ಬಜೆಟ್, MS ಅನುಮೋದನೆ (>10k) ಮತ್ತು ಕನ್ನಡಕ 5 ವರ್ಷದ ನಿಯಮ' : ''}
           </h2>
           {showEn && (
             <p className="text-[11px] text-slate-600 mt-0.5">

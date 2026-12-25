@@ -58,6 +58,11 @@ import {
   validateClaimForAnnexure,
 } from '../utils/ledgerStore';
 import {
+  formatIsoDdMmYyyy,
+  isAbove10kClaim,
+  parseMsSanction,
+} from '../utils/msSanction';
+import {
   buildPrintPageStyle,
   DUPLEX_EDGE_OPTIONS,
   DuplexEdgeOption,
@@ -1667,6 +1672,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           c!.status !== 'settled' &&
           !c!.forwardedToPaymentAtIso
       );
+    let paymentStampWarning: string | null = null;
     if (claimsToStamp.length > 0) {
       try {
         await forwardClaimsToPayment({
@@ -1674,8 +1680,11 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           actor,
           dcBillNumber: prevLetterNumber,
         });
-      } catch {
-        // Non-fatal: payment annexure record is already saved with its timestamp
+      } catch (err) {
+        paymentStampWarning = formatFriendlyError(
+          err,
+          `Payment annexure ${prevLetterNumber} was saved, but recording the payment date on ${claimsToStamp.length} claim${claimsToStamp.length === 1 ? '' : 's'} failed. Please check MIS dates or retry.`
+        );
       }
     }
 
@@ -1721,7 +1730,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     setLetterNumber(formatLetterNumber(nextSeq, fyShort));
     setLetterDate(formatDdMmYyyy());
 
-    setSavePrintError(null);
+    setSavePrintError(paymentStampWarning);
     setSavePrintNotice(
       `Saved ${prevLetterNumber} on ${savedDateLabel} (${savedRowCount} row${savedRowCount === 1 ? '' : 's'}, Rs. ${formatRs(savedTotal)}). Date recorded — cleared from active queue & entry.`
     );
@@ -2445,6 +2454,41 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                                     </span>
                                   )
                                 )}
+                                {(() => {
+                                  if (!row.isAbove10k) return null;
+                                  const cleanSerial = (row.dcBillNumber || '').trim();
+                                  const cleanIp = (row.ipNumber || '').trim();
+                                  const linked = claims.find(
+                                    (c) =>
+                                      isAbove10kClaim(c) &&
+                                      ((cleanSerial &&
+                                        c.serialNumber === cleanSerial) ||
+                                        (cleanIp &&
+                                          c.insuredNumber === cleanIp))
+                                  );
+                                  if (!linked) return null;
+                                  const ms = parseMsSanction(linked);
+                                  if (!ms) {
+                                    return (
+                                      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+                                        MS: Pending
+                                      </span>
+                                    );
+                                  }
+                                  if (ms.status === 'approved') {
+                                    return (
+                                      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-900 border border-emerald-300">
+                                        MS OK {formatIsoDdMmYyyy(ms.returnDateIso)}
+                                        {ms.dispatchRef ? ` · Ref ${ms.dispatchRef}` : ''}
+                                      </span>
+                                    );
+                                  }
+                                  return (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-900 border border-rose-300">
+                                      MS {ms.status || 'pending'}
+                                    </span>
+                                  );
+                                })()}
                               </div>
                               <p
                                 className={`text-xs font-semibold truncate leading-snug ${

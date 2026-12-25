@@ -585,6 +585,26 @@
           "type": "string",
           "maxLength": 40
         },
+        "hospitalApprovalUpdatedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "amountSanctionedDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "bankUtrNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "settledAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "rejectedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

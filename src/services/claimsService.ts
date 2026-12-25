@@ -1405,12 +1405,18 @@ export async function savePharmacistStatement(params: {
   const disallowed = clampNum(
     Math.max(0, params.claim.claimedAmount - approved)
   );
+  const nowIso = new Date().toISOString();
   const certifiedAtIso = params.isCertified
-    ? sanitizeStr(
-        params.claim.certifiedAtIso || new Date().toISOString(),
-        40
-      )
+    ? sanitizeStr(params.claim.certifiedAtIso || nowIso, 40)
     : '';
+  const settledAtIso =
+    params.status === 'settled'
+      ? sanitizeStr(params.claim.settledAtIso || nowIso, 40)
+      : undefined;
+  const rejectedAtIso =
+    params.status === 'rejected'
+      ? sanitizeStr(params.claim.rejectedAtIso || nowIso, 40)
+      : undefined;
   const safeLineCount = Math.max(
     0,
     Math.min(200, Math.floor(params.claim.lineItemCount || 0))
@@ -1418,7 +1424,7 @@ export async function savePharmacistStatement(params: {
 
   try {
     const batch = writeBatch(db);
-    batch.update(doc(db, 'claims', claimId), {
+    const updatePayload: Record<string, unknown> = {
       status: params.status,
       approvedAmount: approved,
       disallowedAmount: disallowed,
@@ -1436,7 +1442,10 @@ export async function savePharmacistStatement(params: {
       isCertified: params.isCertified,
       certifiedAtIso,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (settledAtIso) updatePayload.settledAtIso = settledAtIso;
+    if (rejectedAtIso) updatePayload.rejectedAtIso = rejectedAtIso;
+    batch.update(doc(db, 'claims', claimId), updatePayload);
 
     for (const item of params.lineItemUpdates) {
       batch.update(doc(db, 'claims', claimId, 'lineItems', item.id), {
@@ -2145,6 +2154,199 @@ export async function updateClaimGrievanceForm(params: {
     throw new Error('Grievance Cell form data exceeds allowed size limit.');
   }
 
+  let hospitalApprovalUpdatedAtIso: string | undefined;
+  try {
+    const parsed = JSON.parse(cleanJson) as Record<string, unknown>;
+    const approvalStatus = String(parsed?.hospitalApprovalStatus || '').trim();
+    const approvalDate = String(parsed?.hospitalApprovalDate || '').trim();
+    let prevStatus = '';
+    let prevDate = '';
+    if (params.claim.grievanceFormJson) {
+      try {
+        const prev = JSON.parse(params.claim.grievanceFormJson) as Record<string, unknown>;
+        prevStatus = String(prev?.hospitalApprovalStatus || '').trim();
+        prevDate = String(prev?.hospitalApprovalDate || '').trim();
+      } catch {
+        // ignore previous JSON parse error
+      }
+    }
+    if (
+      (approvalStatus === 'approved' || approvalStatus === 'objection') &&
+      (!params.claim.hospitalApprovalUpdatedAtIso ||
+        prevStatus !== approvalStatus ||
+        prevDate !== approvalDate)
+    ) {
+      hospitalApprovalUpdatedAtIso = new Date().toISOString().slice(0, 40);
+    }
+  } catch {
+    // ignore JSON parse issues — already validated string size
+  }
+
+  try {
+    const batch = writeBatch(db);
+    const updatePayload: Record<string, unknown> = {
+      grievanceFormJson: cleanJson,
+      updatedAt: serverTimestamp(),
+    };
+    if (hospitalApprovalUpdatedAtIso) {
+      updatePayload.hospitalApprovalUpdatedAtIso = hospitalApprovalUpdatedAtIso;
+    }
+    batch.update(doc(db, 'claims', claimId), updatePayload);
+    const logRef = doc(collection(db, 'claims', claimId, 'auditLogs'));
+    batch.set(logRef, {
+      claimId,
+      action: 'bill_updated' as AuditAction,
+      actorUid: safeActor.uid,
+      actorUsername: safeActor.username,
+      actorName: safeActor.displayName,
+      summary: sanitizeStr(
+        'Updated Grievance Cell Committee Application Form',
+        VALIDATION_LIMITS.SUMMARY_MAX
+      ),
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `claims/${claimId}`);
+  }
+}
+
+export async function syncClaimsSettlementFromDcBill(params: {
+  entries: Array<{
+    claim: ReimbursementClaim;
+    amountSanctionedDate: string;
+    bankUtrNumber: string;
+    dcBillNumber?: string;
+  }>;
+  actor: StaffPublic;
+}): Promise<{ syncedCount: number; settledCount: number }> {
+  const safeActor = getSafeActor(params.actor);
+  const nowIso = new Date().toISOString().slice(0, 40);
+
+  const validEntries = Array.from(
+    new Map(params.entries.map((e) => [e.claim.id, e])).values()
+  ).filter(
+    (e) =>
+      e.claim.id &&
+      VALIDATION_LIMITS.ID_REGEX.test(e.claim.id) &&
+      e.claim.status !== 'rejected'
+  );
+
+  if (validEntries.length === 0) {
+    return { syncedCount: 0, settledCount: 0 };
+  }
+
+  const normalizeSettledIso = (sanctionedDate: string, existingIso?: string) => {
+    const trimmed = sanctionedDate.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return `${trimmed}T00:00:00.000Z`;
+    }
+    const dmy = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(trimmed);
+    if (dmy) {
+      return `${dmy[3]}-${dmy[2]}-${dmy[1]}T00:00:00.000Z`;
+    }
+    return existingIso || nowIso;
+  };
+
+  let settledCount = 0;
+  const CHUNK_SIZE = 200;
+  const settledForPublicSync: Array<{
+    claim: ReimbursementClaim;
+    dcBillNumber?: string;
+  }> = [];
+
+  try {
+    for (let i = 0; i < validEntries.length; i += CHUNK_SIZE) {
+      const chunk = validEntries.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const entry of chunk) {
+        const cleanDate = sanitizeStr(entry.amountSanctionedDate, 20);
+        const cleanUtr = sanitizeStr(entry.bankUtrNumber, 80).toUpperCase();
+        const shouldMarkSettled =
+          cleanUtr.length >= 4 || entry.claim.status === 'settled';
+        const settledAtIso = shouldMarkSettled
+          ? sanitizeStr(
+              normalizeSettledIso(cleanDate, entry.claim.settledAtIso),
+              40
+            )
+          : '';
+
+        const updatePayload: Record<string, unknown> = {
+          amountSanctionedDate: cleanDate,
+          bankUtrNumber: cleanUtr,
+          updatedAt: serverTimestamp(),
+        };
+        if (shouldMarkSettled) {
+          updatePayload.status = 'settled';
+          updatePayload.settledAtIso = settledAtIso;
+          if (entry.claim.status !== 'settled') settledCount += 1;
+        }
+        batch.update(doc(db, 'claims', entry.claim.id), updatePayload);
+
+        const logRef = doc(collection(db, 'claims', entry.claim.id, 'auditLogs'));
+        batch.set(logRef, {
+          claimId: entry.claim.id,
+          action: (shouldMarkSettled ? 'claim_settled' : 'bill_updated') as AuditAction,
+          actorUid: safeActor.uid,
+          actorUsername: safeActor.username,
+          actorName: safeActor.displayName,
+          summary: sanitizeStr(
+            shouldMarkSettled
+              ? `Settled via DC Bill${entry.dcBillNumber ? ` ${entry.dcBillNumber}` : ''} — UTR ${cleanUtr || '—'}${cleanDate ? `, Date ${cleanDate}` : ''}`
+              : `Updated settlement details${entry.dcBillNumber ? ` (DC ${entry.dcBillNumber})` : ''}${cleanDate ? ` · Date ${cleanDate}` : ''}`,
+            VALIDATION_LIMITS.SUMMARY_MAX
+          ),
+          createdAt: serverTimestamp(),
+        });
+
+        settledForPublicSync.push({
+          claim: {
+            ...entry.claim,
+            status: shouldMarkSettled ? 'settled' : entry.claim.status,
+            amountSanctionedDate: cleanDate,
+            bankUtrNumber: cleanUtr,
+            ...(settledAtIso ? { settledAtIso } : {}),
+          },
+          dcBillNumber: entry.dcBillNumber,
+        });
+      }
+      await batch.commit();
+    }
+
+    void Promise.allSettled(
+      settledForPublicSync.map(({ claim, dcBillNumber }) =>
+        syncPublicBillStatusForClaim(claim, safeActor.uid, {
+          dcBillNumber: dcBillNumber || undefined,
+        })
+      )
+    );
+
+    return { syncedCount: validEntries.length, settledCount };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.UPDATE,
+      `claims/${validEntries[0].claim.id}`
+    );
+  }
+}
+
+export async function updateClaimMsSanction(params: {
+  claim: ReimbursementClaim;
+  grievanceFormJson: string;
+  summary: string;
+  actor: StaffPublic;
+}): Promise<void> {
+  const claimId = params.claim.id;
+  const safeActor = getSafeActor(params.actor);
+  const cleanJson =
+    params.grievanceFormJson.length <= GRIEVANCE_FORM_JSON_MAX
+      ? params.grievanceFormJson
+      : '';
+  if (!cleanJson) {
+    throw new Error('MS Sanction tracking data exceeds allowed size limit.');
+  }
+
   try {
     const batch = writeBatch(db);
     batch.update(doc(db, 'claims', claimId), {
@@ -2159,7 +2361,7 @@ export async function updateClaimGrievanceForm(params: {
       actorUsername: safeActor.username,
       actorName: safeActor.displayName,
       summary: sanitizeStr(
-        'Updated Grievance Cell Committee Application Form',
+        params.summary || 'Updated MS, ESI Hospital Mysore Sanction status',
         VALIDATION_LIMITS.SUMMARY_MAX
       ),
       createdAt: serverTimestamp(),

@@ -246,7 +246,9 @@ service cloud.firestore {
           'isObjected', 'objectionReason', 'objectionRaisedAtIso', 'objectionRaisedByUid', 'objectionRaisedByUsername', 'objectionRaisedByName', 'objectionResolvedAtIso',
           'pharmacistUid', 'pharmacistUsername', 'pharmacistName',
           'pharmacistLicense', 'pharmacistStatement', 'formularyCompliance',
-          'recommendation', 'isCertified', 'certifiedAtIso', 'createdAt', 'updatedAt'
+          'recommendation', 'isCertified', 'certifiedAtIso',
+          'hospitalApprovalUpdatedAtIso', 'amountSanctionedDate', 'bankUtrNumber', 'settledAtIso', 'rejectedAtIso',
+          'createdAt', 'updatedAt'
         ]);
     }
 
@@ -290,7 +292,12 @@ service cloud.firestore {
         isOptId(data, 'objectionRaisedByUid') &&
         isOptStr(data, 'objectionRaisedByUsername', 40) &&
         isOptStr(data, 'objectionRaisedByName', 100) &&
-        isOptStr(data, 'objectionResolvedAtIso', 40);
+        isOptStr(data, 'objectionResolvedAtIso', 40) &&
+        isOptStr(data, 'hospitalApprovalUpdatedAtIso', 40) &&
+        isOptStr(data, 'amountSanctionedDate', 20) &&
+        isOptStr(data, 'bankUtrNumber', 80) &&
+        isOptStr(data, 'settledAtIso', 40) &&
+        isOptStr(data, 'rejectedAtIso', 40);
     }
 
     function isValidClaim(data) {
@@ -741,7 +748,7 @@ service cloud.firestore {
                   'branchName', 'ifscCode', 'micrCode', 'accountHolderName', 'claimedAmount', 'currency',
                   'lineItemCount', 'sentToCasework', 'assignedCaseworkUid',
                   'assignedCaseworkUsername', 'assignedCaseworkName', 'sentToCaseworkAtIso',
-                  'isObjected', 'objectionResolvedAtIso',
+                  'isObjected', 'objectionResolvedAtIso', 'hospitalApprovalUpdatedAtIso',
                   'updatedAt'
                 ])
               ) ||
@@ -776,7 +783,8 @@ service cloud.firestore {
                   'sentToDcBill', 'sentToDcBillAtIso', 'sentToDcBillByUid', 'sentToDcBillByUsername',
                   'sentToStatement', 'sentToStatementAtIso', 'sentToStatementByUid', 'sentToStatementByUsername',
                   'forwardedToPayment', 'forwardedToPaymentAtIso', 'forwardedToPaymentByUid', 'forwardedToPaymentByUsername',
-                  'isObjected', 'objectionResolvedAtIso',
+                  'isObjected', 'objectionResolvedAtIso', 'hospitalApprovalUpdatedAtIso',
+                  'amountSanctionedDate', 'bankUtrNumber', 'settledAtIso', 'rejectedAtIso',
                   'updatedAt'
                 ])
               ) ||
@@ -794,14 +802,32 @@ service cloud.firestore {
                   'sentToDcBill', 'sentToDcBillAtIso', 'sentToDcBillByUid', 'sentToDcBillByUsername',
                   'sentToStatement', 'sentToStatementAtIso', 'sentToStatementByUid', 'sentToStatementByUsername',
                   'forwardedToPayment', 'forwardedToPaymentAtIso', 'forwardedToPaymentByUid', 'forwardedToPaymentByUsername',
-                  'isObjected', 'objectionResolvedAtIso',
+                  'isObjected', 'objectionResolvedAtIso', 'hospitalApprovalUpdatedAtIso',
+                  'amountSanctionedDate', 'bankUtrNumber', 'settledAtIso', 'rejectedAtIso',
                   'accountNumber', 'bankName', 'branchName', 'ifscCode', 'micrCode', 'accountHolderName',
                   'pharmacistUid', 'pharmacistUsername', 'pharmacistName', 'pharmacistLicense',
                   'pharmacistStatement', 'formularyCompliance', 'recommendation',
                   'isCertified', 'certifiedAtIso', 'updatedAt'
                 ])
+              ) ||
+              // Action: Reviewer records bank UTR / sanction date settlement from Saved DC Bills
+              (
+                isReviewer() &&
+                incoming().status == 'settled' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'amountSanctionedDate', 'bankUtrNumber', 'settledAtIso', 'updatedAt'
+                ])
               )
             )
+          ) || (
+            // Allow reviewers to update sanction date / UTR metadata on an already-settled claim without changing amounts or status
+            isValidClaim(incoming()) &&
+            isReviewer() &&
+            existing().status == 'settled' &&
+            incoming().status == 'settled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'amountSanctionedDate', 'bankUtrNumber', 'settledAtIso', 'updatedAt'
+            ])
           )
         );
       allow delete: if isVerified() && isValidId(claimId) && (

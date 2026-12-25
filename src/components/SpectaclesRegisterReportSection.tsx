@@ -32,6 +32,8 @@ import type { PaperSizeOption } from '../services/reportExportService';
 
 interface SpectaclesRegisterReportSectionProps {
   claims: ReimbursementClaim[];
+  periodClaimIds?: Set<string>;
+  periodLabel?: string;
   extraLookup?: Map<string, ClaimExtraLookup>;
   onSelectClaim?: (claimId: string) => void;
 }
@@ -66,7 +68,8 @@ const STATUS_BADGE_MAP: Record<
 
 export const SpectaclesRegisterReportSection: React.FC<
   SpectaclesRegisterReportSectionProps
-> = ({ claims, extraLookup, onSelectClaim }) => {
+> = ({ claims, periodClaimIds, periodLabel, extraLookup, onSelectClaim }) => {
+  const [scopeMode, setScopeMode] = useState<'all' | 'period'>('all');
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [checkIp, setCheckIp] = useState('');
@@ -78,6 +81,7 @@ export const SpectaclesRegisterReportSection: React.FC<
   );
   const [exportingExcel, setExportingExcel] = useState(false);
 
+  // Always compute 5-year eligibility against ALL historical claims
   const register = useMemo(
     () => buildSpectaclesRegister(claims, undefined, extraLookup),
     [claims, extraLookup]
@@ -86,6 +90,13 @@ export const SpectaclesRegisterReportSection: React.FC<
   const filteredRows = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return register.rows.filter((row) => {
+      if (
+        scopeMode === 'period' &&
+        periodClaimIds &&
+        !periodClaimIds.has(row.claimId)
+      ) {
+        return false;
+      }
       if (filterMode !== 'all' && row.eligibilityStatus !== filterMode) {
         return false;
       }
@@ -99,7 +110,7 @@ export const SpectaclesRegisterReportSection: React.FC<
         row.utrNumber.toLowerCase().includes(q)
       );
     });
-  }, [register.rows, filterMode, searchTerm]);
+  }, [register.rows, scopeMode, periodClaimIds, filterMode, searchTerm]);
 
   const memberEligibilityCards = useMemo(() => {
     const cleanIp = checkIp.trim();
@@ -374,6 +385,33 @@ export const SpectaclesRegisterReportSection: React.FC<
         {/* Filters & Search */}
         <div className="no-print flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
+            {periodClaimIds && (
+              <div className="inline-flex items-center p-0.5 bg-slate-100 border border-slate-200 rounded-md mr-1">
+                <button
+                  type="button"
+                  onClick={() => setScopeMode('all')}
+                  className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${
+                    scopeMode === 'all'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  All Time
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScopeMode('period')}
+                  title={periodLabel || 'Current selected period'}
+                  className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${
+                    scopeMode === 'period'
+                      ? 'bg-sky-700 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Period
+                </button>
+              </div>
+            )}
             {(
               [
                 ['all', `All (${register.rows.length})`],
@@ -606,7 +644,7 @@ export const SpectaclesRegisterReportSection: React.FC<
                 </div>
               </div>
               <p className="text-[11px] text-slate-500">
-                Uses Chrome-safe 5 mm side margins and prints the currently filtered {filteredRows.length} Spectacles record(s).
+                Uses Chrome-safe 5 mm side margins and prints the currently filtered {filteredRows.length} Spectacles record(s). Chrome tip: Enable <strong>Background graphics</strong> · Margins: <strong>Default</strong>.
               </p>
             </div>
             <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">

@@ -50,6 +50,7 @@ import {
   PatientRelation,
   ReimbursementClaim,
   serializeGrievanceForm,
+  serializeGrievanceFormPreservingExtras,
   STAFF_ROLE_LABELS,
   STATUS_LABELS,
   StaffPublic,
@@ -446,7 +447,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       ipCardNo: intakeIpNo,
       relationship: rel,
       approxAmountClaimed: intakeAmount,
-      dateOfRegistration: toSlashDate(autoDate),
+      dateOfRegistration: '',
       dated: toSlashDate(autoDate),
     });
     if (!existing) {
@@ -468,8 +469,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       relationship: rel || existing.relationship,
       esicBranchOffice: existing.esicBranchOffice || base.esicBranchOffice,
       approxAmountClaimed: intakeAmount || existing.approxAmountClaimed,
-      dateOfRegistration:
-        existing.dateOfRegistration || base.dateOfRegistration,
+      dateOfRegistration: existing.dateOfRegistration || '',
       dated: existing.dated || base.dated,
     };
   };
@@ -514,7 +514,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       ipCardNo: c.insuredNumber,
       relationship: c.patientRelation || 'Self',
       approxAmountClaimed: String(c.claimedAmount || ''),
-      dateOfRegistration: toSlashDate(c.receivedDate, c.receivedDateIso),
+      dateOfRegistration: '',
       dated: toSlashDate(c.receivedDate, c.receivedDateIso),
     });
 
@@ -542,7 +542,10 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           existingParsed?.hospitalApprovalRemarks ??
           '',
       };
-      const serialized = serializeGrievanceForm(merged);
+      const serialized = serializeGrievanceFormPreservingExtras(
+        merged,
+        activeRowGrievanceClaim.grievanceFormJson
+      );
       await updateClaimGrievanceForm({
         claim: activeRowGrievanceClaim,
         grievanceFormJson: serialized,
@@ -568,7 +571,10 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     const claim = activeRowApprovalClaim;
     setSavingRowApproval(true);
     try {
-      const serialized = serializeGrievanceForm(updated);
+      const serialized = serializeGrievanceFormPreservingExtras(
+        updated,
+        claim.grievanceFormJson
+      );
       await updateClaimGrievanceForm({
         claim,
         grievanceFormJson: serialized,
@@ -2413,6 +2419,14 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                       </span>
                     </div>
 
+                    {(Number(c.claimedAmount) || 0) > 10000 && (
+                      <div className="pl-6">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-300">
+                          &gt; ₹10,000 · MS, ESI Hospital Mysore Sanction Req.
+                        </span>
+                      </div>
+                    )}
+
                     {c.billType === 'Grievance Cell Bill' && (() => {
                       const g = parseGrievanceFormJson(c.grievanceFormJson);
                       if (g?.hospitalApprovalStatus === 'approved') {
@@ -2649,6 +2663,11 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                       </td>
                       <td className="py-2.5 px-3 text-slate-800 whitespace-nowrap">
                         <div>{c.billType || 'Medicine'}</div>
+                        {(Number(c.claimedAmount) || 0) > 10000 && (
+                          <span className="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-semibold bg-amber-50 text-amber-900 border border-amber-300">
+                            &gt; ₹10k · MS Sanction Req.
+                          </span>
+                        )}
                         {c.billType === 'Grievance Cell Bill' && (() => {
                           const g = parseGrievanceFormJson(c.grievanceFormJson);
                           if (g?.hospitalApprovalStatus === 'approved') {
@@ -3160,10 +3179,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
               approxAmountClaimed: String(
                 activeRowGrievanceClaim.claimedAmount || ''
               ),
-              dateOfRegistration: toSlashDate(
-                activeRowGrievanceClaim.receivedDate,
-                activeRowGrievanceClaim.receivedDateIso
-              ),
+              dateOfRegistration: '',
               dated: toSlashDate(
                 activeRowGrievanceClaim.receivedDate,
                 activeRowGrievanceClaim.receivedDateIso

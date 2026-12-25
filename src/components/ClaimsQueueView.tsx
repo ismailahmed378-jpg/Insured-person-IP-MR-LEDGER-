@@ -46,6 +46,9 @@ import {
   PipelineStage,
   toPaise,
 } from '../utils/ledgerStore';
+import { buildMsSanctionRegister } from '../utils/msSanction';
+import { buildPendingBudgetSummary } from '../utils/pendingBudgetSummary';
+import { buildSpectaclesRegister } from '../utils/spectaclesEligibility';
 import {
   ACK_PUBLIC_URL_STORAGE_KEY,
   normalizeBaseUrl,
@@ -786,6 +789,105 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           </button>
         </div>
       )}
+
+      {/* Compact Action Required Strip */}
+      {(() => {
+        const msStats = buildMsSanctionRegister(claims);
+        const msActionCount = msStats.notSentCount + msStats.pendingCount;
+        const specStats = buildSpectaclesRegister(claims);
+        const pendingAll = buildPendingBudgetSummary({
+          claims,
+          ledger,
+          sentInDcBillIds,
+        });
+        const overdueCount = pendingAll.rows.filter((r) => r.ageDays > 30).length;
+        return (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
+            <button
+              type="button"
+              disabled={!canReports || !onNavigate}
+              onClick={() => canReports && handleGo('reports')}
+              className="text-left rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 px-3 py-2.5 transition-colors disabled:cursor-default"
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+                {bi('Pending & Budget Req.', 'ಬಾಕಿ ಮತ್ತು ಬೇಕಾದ ಬಜೆಟ್')}
+              </div>
+              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono text-emerald-950">
+                ₹{formatRs(pendingAll.totalBudgetRequired)}
+              </div>
+              <div className="text-[10.5px] text-emerald-800/80">
+                {pendingAll.totalPendingCount} open · ₹{formatRs(pendingAll.immediateUtrBudget)} UTR due
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={!onNavigate}
+              onClick={() => handleGo(canVerifier ? 'casework' : 'reports')}
+              className={`text-left rounded-xl border px-3 py-2.5 transition-colors disabled:cursor-default ${
+                msActionCount > 0
+                  ? 'border-amber-300 bg-amber-50 hover:bg-amber-100/70'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }`}
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-900">
+                {bi('MS Sanction (> ₹10k)', 'MS ಅನುಮೋದನೆ (> ₹10k)')}
+              </div>
+              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono text-slate-900">
+                {msActionCount}{' '}
+                <span className="text-[11px] font-sans font-medium text-amber-800">
+                  {msActionCount === 0 ? 'all clear' : 'action needed'}
+                </span>
+              </div>
+              <div className="text-[10.5px] text-slate-600">
+                {msStats.notSentCount} not sent · {msStats.pendingCount} pending · {msStats.approvedCount} ok
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={!canReports || !onNavigate}
+              onClick={() => canReports && handleGo('reports')}
+              className={`text-left rounded-xl border px-3 py-2.5 transition-colors disabled:cursor-default ${
+                specStats.repeatFlagCount > 0
+                  ? 'border-rose-300 bg-rose-50 hover:bg-rose-100/70'
+                  : 'border-sky-200 bg-sky-50/70 hover:bg-sky-50'
+              }`}
+            >
+              <div className={`text-[10px] font-semibold uppercase tracking-wide ${specStats.repeatFlagCount > 0 ? 'text-rose-900' : 'text-sky-900'}`}>
+                {bi('Spectacles 5-Yr Flags', 'ಕನ್ನಡಕ 5-ವರ್ಷದ ಎಚ್ಚರಿಕೆ')}
+              </div>
+              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono text-slate-900">
+                {specStats.repeatFlagCount}
+              </div>
+              <div className="text-[10.5px] text-slate-600">
+                {specStats.totalClaims} total spectacles claims
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={!canReports || !onNavigate}
+              onClick={() => canReports && handleGo('reports')}
+              className={`text-left rounded-xl border px-3 py-2.5 transition-colors disabled:cursor-default ${
+                overdueCount > 0
+                  ? 'border-orange-300 bg-orange-50 hover:bg-orange-100/70'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }`}
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-orange-900">
+                {bi('Overdue (> 30 Days)', 'ವಿಳಂಬ (> 30 ದಿನಗಳು)')}
+              </div>
+              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono text-slate-900">
+                {overdueCount}
+              </div>
+              <div className="text-[10.5px] text-slate-600">
+                Open bills older than 30 days
+              </div>
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Objection / Returned Bills Alert Banner */}
       {objectedClaims.length > 0 && (

@@ -11,6 +11,7 @@ import {
 } from '../data/grievanceOptions';
 import {
   createDefaultGrievanceFormData,
+  formatCompactDateToDash,
   formatCompactDateToSlash,
   getDcFinancialYearShort,
   GrievanceCellFormData,
@@ -620,9 +621,9 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
     }
     merged.dated = formatCompactDateToSlash(merged.dated);
     merged.meetingDate = formatCompactDateToSlash(merged.meetingDate);
-    merged.dateOfRegistration = formatCompactDateToSlash(
-      merged.dateOfRegistration
-    );
+    merged.dateOfRegistration = merged.dateOfRegistration
+      ? formatCompactDateToDash(merged.dateOfRegistration)
+      : '';
     merged.dateOfAdmission = formatCompactDateToSlash(merged.dateOfAdmission);
     merged.dateOfDischarge = formatCompactDateToSlash(merged.dateOfDischarge);
     if (!merged.esicBranchOffice) {
@@ -639,6 +640,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
   const [printDuplexEdge, setPrintDuplexEdge] =
     useState<DuplexEdgeOption>('none');
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [missingFields, setMissingFields] = useState<Set<string>>(new Set());
   const [savedNotice, setSavedNotice] = useState(false);
 
   const [customBranchMode, setCustomBranchMode] = useState(() => {
@@ -699,11 +701,21 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
     };
   }, []);
 
+  const clearFieldError = (key: string) => {
+    setMissingFields((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  };
+
   const handleFieldChange = <K extends keyof GrievanceCellFormData>(
     key: K,
     value: GrievanceCellFormData[K]
   ) => {
     setSavedNotice(false);
+    clearFieldError(String(key));
     setDraft((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -714,11 +726,46 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
       | 'dateOfRegistration'
       | 'dateOfAdmission'
       | 'dateOfDischarge',
-    rawValue: string
+    rawValue: string,
+    isBlur = false
   ) => {
     setSavedNotice(false);
-    const formatted = formatCompactDateToSlash(rawValue);
+    clearFieldError(key);
+    let formatted = rawValue;
+    if (key === 'dateOfRegistration') {
+      if (isBlur) {
+        formatted = formatCompactDateToDash(rawValue);
+      } else {
+        const trimmed = rawValue.trim();
+        // Auto-convert immediately for 8-digit or separated dates; wait for blur on 6-digit ddmmyy
+        if (
+          /^\d{8}$/.test(trimmed) ||
+          /^\d{2}[/.\-\s]+\d{2}[/.\-\s]+\d{4}$/.test(trimmed)
+        ) {
+          formatted = formatCompactDateToDash(rawValue);
+        }
+      }
+    } else {
+      formatted = formatCompactDateToSlash(rawValue);
+    }
     setDraft((prev) => ({ ...prev, [key]: formatted }));
+  };
+
+  const isValidDashDate = (val: string): boolean => {
+    const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(val.trim());
+    if (!m) return false;
+    const dd = Number(m[1]);
+    const mm = Number(m[2]);
+    const yyyy = Number(m[3]);
+    if (yyyy < 1900 || yyyy > 2100 || mm < 1 || mm > 12 || dd < 1 || dd > 31) {
+      return false;
+    }
+    const dt = new Date(yyyy, mm - 1, dd);
+    return (
+      dt.getFullYear() === yyyy &&
+      dt.getMonth() === mm - 1 &&
+      dt.getDate() === dd
+    );
   };
 
   const handlePrintA4 = async () => {
@@ -777,6 +824,67 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
   const handleSaveAndOpenForm = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setSaveError(null);
+
+    // Auto-normalize Date of Registration (e.g. ddmmyy -> dd-mm-yyyy) before validating
+    const normalizedRegDate = formatCompactDateToDash(draft.dateOfRegistration);
+    const nextDraft: GrievanceCellFormData = {
+      ...draft,
+      dateOfRegistration: normalizedRegDate,
+    };
+    if (normalizedRegDate !== draft.dateOfRegistration) {
+      setDraft(nextDraft);
+    }
+
+    // Validate all mandatory fields (ERC File No. & Token No. remain optional)
+    const missingKeys = new Set<string>();
+    const missingLabels: string[] = [];
+    const req = (key: keyof GrievanceCellFormData, label: string) => {
+      if (!String(nextDraft[key] || '').trim()) {
+        missingKeys.add(String(key));
+        missingLabels.push(label);
+      }
+    };
+
+    req('ipName', '1. I.P. Name');
+    req('ipCardNo', '2. I.P. Card No.');
+    req('patientName', '3. Patient Name');
+    req('relationship', '4. Relationship');
+    req('esiDispensary', '5. ESI Dispensary');
+    req('esicBranchOffice', '6. ESIC Branch Office');
+    if (!nextDraft.dateOfRegistration.trim()) {
+      missingKeys.add('dateOfRegistration');
+      missingLabels.push('7. Date of Registration');
+    } else if (!isValidDashDate(nextDraft.dateOfRegistration)) {
+      missingKeys.add('dateOfRegistration');
+      missingLabels.push('7. Date of Registration (valid ddmmyy / dd-mm-yyyy)');
+    }
+    if (nextDraft.mlc !== 'YES' && nextDraft.mlc !== 'NO') {
+      missingKeys.add('mlc');
+      missingLabels.push('8. MLC (YES / NO)');
+    }
+    req('roadAccidentInjury', '1. Road Accident / Employment Injury');
+    req('privateHospitalName', '2. Name of the Private Hospital');
+    req('dateOfAdmission', '3. Date of Admission');
+    req('dateOfDischarge', '4. Date of Discharge');
+    req('diagnosis', '5. Diagnosis');
+    const approxNum = Number(
+      String(nextDraft.approxAmountClaimed || '').replace(/,/g, '').trim()
+    );
+    if (!Number.isFinite(approxNum) || approxNum <= 0) {
+      missingKeys.add('approxAmountClaimed');
+      missingLabels.push('6. Approx. Amount Claimed (Rs.)');
+    }
+
+    if (missingLabels.length > 0) {
+      setMissingFields(missingKeys);
+      setSaveError(
+        `Please fill mandatory field(s) before saving: ${missingLabels.join(', ')}. (ERC File No. & Token No. are optional.)`
+      );
+      return;
+    }
+
+    setMissingFields(new Set());
+
     if (onSave) {
       const ok = await confirmAction({
         tone: 'save',
@@ -784,15 +892,15 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
         message:
           'Confirm saving these Grievance Cell application details and opening the printable form.',
         details: [
-          { label: 'Ref No.', value: draft.refNumber || '—' },
-          { label: 'IP Name', value: draft.ipName || '—' },
-          { label: 'Hospital', value: draft.privateHospitalName || '—' },
+          { label: 'Ref No.', value: nextDraft.refNumber || '—' },
+          { label: 'IP Name', value: nextDraft.ipName || '—' },
+          { label: 'Hospital', value: nextDraft.privateHospitalName || '—' },
         ],
         confirmLabel: 'Save & Preview',
       });
       if (!ok) return;
       try {
-        await onSave(draft);
+        await onSave(nextDraft);
         setSavedNotice(true);
       } catch (err) {
         setSaveError(
@@ -808,8 +916,13 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
   };
 
   const labelClass = 'block text-xs font-medium text-slate-700 mb-1';
+  const reqMark = <span className="text-red-600 font-bold ml-0.5">*</span>;
   const inputClass =
     'w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700';
+  const fieldErrClass = (key: string) =>
+    missingFields.has(key)
+      ? 'border-red-500 ring-1 ring-red-500/30 bg-red-50/20'
+      : '';
 
   return (
     <>
@@ -897,6 +1010,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
             {mode === 'edit' && !readOnly ? (
               <form
                 id="grievance-cell-fill-form"
+                noValidate
                 onSubmit={(e) => void handleSaveAndOpenForm(e)}
                 className="max-w-3xl mx-auto space-y-5"
               >
@@ -969,7 +1083,10 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                   <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className={labelClass}>
-                        ERC File No. (ERC/...)
+                        ERC File No. (ERC/...){' '}
+                        <span className="text-[10.5px] font-normal text-slate-400">
+                          (Optional)
+                        </span>
                       </label>
                       <input
                         type="text"
@@ -983,7 +1100,12 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>Token No.</label>
+                      <label className={labelClass}>
+                        Token No.{' '}
+                        <span className="text-[10.5px] font-normal text-slate-400">
+                          (Optional)
+                        </span>
+                      </label>
                       <input
                         type="text"
                         value={draft.tokenNo}
@@ -996,73 +1118,79 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>1. I.P. Name</label>
+                      <label className={labelClass}>1. I.P. Name{reqMark}</label>
                       <input
                         type="text"
+                        required
                         value={draft.ipName}
                         onChange={(e) =>
                           handleFieldChange('ipName', e.target.value)
                         }
                         placeholder="Full name of Insured Person"
                         maxLength={160}
-                        className={inputClass}
+                        className={`${inputClass} ${fieldErrClass('ipName')}`}
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>2. I.P. Card No.</label>
+                      <label className={labelClass}>2. I.P. Card No.{reqMark}</label>
                       <input
                         type="text"
+                        required
                         value={draft.ipCardNo}
                         onChange={(e) =>
                           handleFieldChange('ipCardNo', e.target.value)
                         }
                         placeholder="10-digit IP number"
                         maxLength={80}
-                        className={`${inputClass} font-mono`}
+                        className={`${inputClass} font-mono ${fieldErrClass('ipCardNo')}`}
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>3. Patient Name</label>
+                      <label className={labelClass}>3. Patient Name{reqMark}</label>
                       <input
                         type="text"
+                        required
                         value={draft.patientName}
                         onChange={(e) =>
                           handleFieldChange('patientName', e.target.value)
                         }
                         placeholder="Patient full name"
                         maxLength={160}
-                        className={inputClass}
+                        className={`${inputClass} ${fieldErrClass('patientName')}`}
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>4. Relationship</label>
+                      <label className={labelClass}>4. Relationship{reqMark}</label>
                       <input
                         type="text"
+                        required
                         value={draft.relationship}
                         onChange={(e) =>
                           handleFieldChange('relationship', e.target.value)
                         }
                         placeholder="Self / Spouse / Son / Daughter / ..."
                         maxLength={80}
-                        className={inputClass}
+                        className={`${inputClass} ${fieldErrClass('relationship')}`}
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>5. ESI Dispensary</label>
+                      <label className={labelClass}>5. ESI Dispensary{reqMark}</label>
                       <input
                         type="text"
+                        required
                         value={draft.esiDispensary}
                         onChange={(e) =>
                           handleFieldChange('esiDispensary', e.target.value)
                         }
                         placeholder="ESI Dispensary Belawadi, Mysuru"
                         maxLength={160}
-                        className={inputClass}
+                        className={`${inputClass} ${fieldErrClass('esiDispensary')}`}
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>6. ESIC Branch Office</label>
+                      <label className={labelClass}>6. ESIC Branch Office{reqMark}</label>
                       <select
+                        required
                         value={
                           customBranchMode
                             ? '__OTHER__'
@@ -1088,7 +1216,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                             handleFieldChange('esicBranchOffice', val);
                           }
                         }}
-                        className={inputClass}
+                        className={`${inputClass} ${fieldErrClass('esicBranchOffice')}`}
                       >
                         {ESIC_BRANCH_OFFICES.map((office) => (
                           <option key={office} value={office}>
@@ -1102,6 +1230,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                       {customBranchMode && (
                         <input
                           type="text"
+                          required
                           value={draft.esicBranchOffice}
                           onChange={(e) =>
                             handleFieldChange(
@@ -1111,16 +1240,18 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                           }
                           placeholder="Enter ESIC Branch Office"
                           maxLength={160}
-                          className={`${inputClass} mt-2`}
+                          className={`${inputClass} mt-2 ${fieldErrClass('esicBranchOffice')}`}
                         />
                       )}
                     </div>
                     <div>
                       <label className={labelClass}>
-                        7. Date of Registration
+                        7. Date of Registration{reqMark}
                       </label>
                       <input
                         type="text"
+                        required
+                        inputMode="numeric"
                         value={draft.dateOfRegistration}
                         onChange={(e) =>
                           handleDateFieldChange(
@@ -1131,17 +1262,24 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                         onBlur={(e) =>
                           handleDateFieldChange(
                             'dateOfRegistration',
-                            e.target.value
+                            e.target.value,
+                            true
                           )
                         }
-                        placeholder="dd/mm/yyyy (or 01012026)"
-                        maxLength={60}
-                        className={`${inputClass} font-mono`}
+                        placeholder="ddmmyy (auto dd-mm-yyyy)"
+                        maxLength={20}
+                        className={`${inputClass} font-mono ${fieldErrClass('dateOfRegistration')}`}
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>8. MLC</label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <label className={labelClass}>8. MLC{reqMark}</label>
+                      <div
+                        className={`grid grid-cols-3 gap-2 rounded-lg ${
+                          missingFields.has('mlc')
+                            ? 'p-1 ring-1 ring-red-500/50 bg-red-50/30'
+                            : ''
+                        }`}
+                      >
                         {(
                           [
                             { value: '', label: 'Unmarked' },
@@ -1180,9 +1318,10 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                   <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="sm:col-span-2">
                       <label className={labelClass}>
-                        1. Road Accident / Employment Injury
+                        1. Road Accident / Employment Injury{reqMark}
                       </label>
                       <select
+                        required
                         value={
                           customInjuryMode
                             ? '__OTHER__'
@@ -1204,7 +1343,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                             handleFieldChange('roadAccidentInjury', val);
                           }
                         }}
-                        className={inputClass}
+                        className={`${inputClass} ${fieldErrClass('roadAccidentInjury')}`}
                       >
                         <option value="">Select injury / accident type…</option>
                         {INJURY_TYPE_OPTIONS.map((opt) => (
@@ -1217,6 +1356,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                       {customInjuryMode && (
                         <input
                           type="text"
+                          required
                           value={draft.roadAccidentInjury}
                           onChange={(e) =>
                             handleFieldChange(
@@ -1226,7 +1366,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                           }
                           placeholder="Specify accident / employment injury details"
                           maxLength={240}
-                          className={`${inputClass} mt-2`}
+                          className={`${inputClass} mt-2 ${fieldErrClass('roadAccidentInjury')}`}
                         />
                       )}
                     </div>
@@ -1234,7 +1374,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                     <div className="sm:col-span-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                         <label className="block text-xs font-medium text-slate-700">
-                          2. Name of the Private Hospital
+                          2. Name of the Private Hospital{reqMark}
                         </label>
                         <span className="text-[11px] text-slate-500">
                           Mysuru, Mandya &amp; Chamarajanagar Districts
@@ -1267,6 +1407,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                       </div>
 
                       <select
+                        required
                         value={
                           customHospitalMode
                             ? '__OTHER__'
@@ -1288,7 +1429,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                             handleFieldChange('privateHospitalName', val);
                           }
                         }}
-                        className={inputClass}
+                        className={`${inputClass} ${fieldErrClass('privateHospitalName')}`}
                       >
                         <option value="">Select private hospital…</option>
                         {filteredHospitalGroups.map((group) => (
@@ -1308,6 +1449,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                       {customHospitalMode && (
                         <input
                           type="text"
+                          required
                           value={draft.privateHospitalName}
                           onChange={(e) =>
                             handleFieldChange(
@@ -1317,14 +1459,17 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                           }
                           placeholder="Enter private hospital name & place"
                           maxLength={240}
-                          className={`${inputClass} mt-2`}
+                          className={`${inputClass} mt-2 ${fieldErrClass('privateHospitalName')}`}
                         />
                       )}
                     </div>
                     <div>
-                      <label className={labelClass}>3. Date of Admission</label>
+                      <label className={labelClass}>
+                        3. Date of Admission{reqMark}
+                      </label>
                       <input
                         type="text"
+                        required
                         value={draft.dateOfAdmission}
                         onChange={(e) =>
                           handleDateFieldChange(
@@ -1335,18 +1480,22 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                         onBlur={(e) =>
                           handleDateFieldChange(
                             'dateOfAdmission',
-                            e.target.value
+                            e.target.value,
+                            true
                           )
                         }
                         placeholder="dd/mm/yyyy (or 01012026)"
                         maxLength={60}
-                        className={`${inputClass} font-mono`}
+                        className={`${inputClass} font-mono ${fieldErrClass('dateOfAdmission')}`}
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>4. Date of Discharge</label>
+                      <label className={labelClass}>
+                        4. Date of Discharge{reqMark}
+                      </label>
                       <input
                         type="text"
+                        required
                         value={draft.dateOfDischarge}
                         onChange={(e) =>
                           handleDateFieldChange(
@@ -1357,33 +1506,37 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                         onBlur={(e) =>
                           handleDateFieldChange(
                             'dateOfDischarge',
-                            e.target.value
+                            e.target.value,
+                            true
                           )
                         }
                         placeholder="dd/mm/yyyy (or 01012026)"
                         maxLength={60}
-                        className={`${inputClass} font-mono`}
+                        className={`${inputClass} font-mono ${fieldErrClass('dateOfDischarge')}`}
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className={labelClass}>5. Diagnosis</label>
+                      <label className={labelClass}>5. Diagnosis{reqMark}</label>
                       <textarea
                         rows={3}
+                        required
                         value={draft.diagnosis}
                         onChange={(e) =>
                           handleFieldChange('diagnosis', e.target.value)
                         }
                         placeholder="Clinical diagnosis / medical condition"
                         maxLength={600}
-                        className={`${inputClass} resize-y`}
+                        className={`${inputClass} resize-y ${fieldErrClass('diagnosis')}`}
                       />
                     </div>
                     <div>
                       <label className={labelClass}>
-                        6. Approx. Amount Claimed (Rs.)
+                        6. Approx. Amount Claimed (Rs.){reqMark}
                       </label>
                       <input
                         type="text"
+                        required
+                        inputMode="decimal"
                         value={draft.approxAmountClaimed}
                         onChange={(e) =>
                           handleFieldChange(
@@ -1393,7 +1546,7 @@ export const GrievanceCellFormModal: React.FC<GrievanceCellFormModalProps> = ({
                         }
                         placeholder="0.00"
                         maxLength={40}
-                        className={`${inputClass} font-mono font-semibold`}
+                        className={`${inputClass} font-mono font-semibold ${fieldErrClass('approxAmountClaimed')}`}
                       />
                     </div>
                   </div>

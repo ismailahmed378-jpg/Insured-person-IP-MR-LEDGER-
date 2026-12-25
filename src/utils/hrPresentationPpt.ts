@@ -95,7 +95,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Auto-generates S.No, Financial Year & Received Date; bank details link by IP.',
       'Name as per Bank Account is entered in English only (never auto-copied) & auto-fetches to Annexure.',
-      'Grievance Cell bills hold until ESI Hospital, Mysore Approved manual date is entered.',
+      'Grievance Cell Form: ERC File No. & Token No. optional; all other fields (incl. MLC & empty ddmmyy → dd-mm-yyyy Reg. Date) mandatory; holds until MS approval date.',
     ],
     exampleLabel: 'Sample Grievance Flow',
     exampleLines: [
@@ -133,6 +133,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Review prescriptions, bills & documents sent from Bill Receive.',
       'Raise Objection with reason — returns bill to Bill Receive automatically.',
+      'For > ₹10,000 bills, log MS, ESI Hospital, Mysore Sent, Return/Approved or Objection Date & Approved ₹ (Payment locked until approved).',
       'Prepare sanctioned DC Bills grouped by ₹10,000 slab.',
     ],
     exampleLabel: 'Sample Objection Flow',
@@ -141,7 +142,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       'Status: Returned → Objection Bills tab',
       'Public View: Shows exact reason to IP',
     ],
-    highlights: ['Clear audit trail', 'Slab-wise sanction totals'],
+    highlights: ['MS (>10k) Payment Gate', 'Slab-wise sanction totals'],
   },
   {
     id: 'payment',
@@ -152,7 +153,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Receive approved DC Bills from the Verifier stage.',
       'Generate Payment Section print sheets for accounts processing.',
-      'Mark bills settled with payment date and UTR reference.',
+      'Mark bills settled with payment date and UTR reference (auto-syncs Claim status & Public Tracker).',
     ],
     exampleLabel: 'Sample Settlement',
     exampleLines: [
@@ -171,7 +172,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Stores Name as per Bank Account (EN only), A/C No., Bank, Branch, IFSC & MICR once per IP.',
       'Flags Duplicate A/C, incomplete 11-char IFSC / 9-digit MICR, & bill mismatches.',
-      'Includes filter chips, Export CSV, Print Register (A4/Legal/A5/Letter, safe 5 mm margins), Sync Open Bills & mobile cards.',
+      'Includes filter chips, CSV & Excel (.xlsx) Export, Print Register (A4/Legal/A5/Letter, safe 5 mm margins), Sync Open Bills & mobile cards.',
     ],
     exampleLabel: 'Sample Masked Entry',
     exampleLines: [
@@ -179,7 +180,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       'A/C: ••••••••4321 · IFSC: SBIN0001234',
       'Auto-fetches to Payment Annexure (EN only)',
     ],
-    highlights: ['Duplicate A/C & IFSC checks', 'CSV Export + Sync Open Bills'],
+    highlights: ['Duplicate A/C & IFSC checks', 'CSV + Excel + Sync Open Bills'],
   },
   {
     id: 'reports',
@@ -188,17 +189,17 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Exact reconciliation, 4-stage split, 12-Month ₹ & multi-size Chrome print',
     captureHint: 'Capture the MIS Reports Year-wise view showing the Year-End Settlement Summary.',
     setupSteps: [
-      'Year-wise (FY / CY): Opening Pending + Received − Settled (UTR vs Missing UTR) − Rejected = Closing Pending.',
-      'Exact paise math splits Remaining ₹ into 4 stages + 12-Month Breakdown (Settled / Pending / Rejected ₹).',
-      'All registers in one hub: DC Bills, MR/IP Bill Book, Grievance History, Objections & Spectacles (5-Yr).',
+      'Live Pending & Budget tab + Dashboard Action Strip: Pending Bills, Budget Required (₹), Aging Buckets (0–15d / 16–30d / 31–60d / 60+d) & Overdue alerts.',
+      '1-click Slab Period Toggles: "≤ ₹10,000 · 3 Months" & "> ₹10,000 · 6 Months" + Year-wise Opening/Settled/Closing reconciliation.',
+      'All registers in one hub: MS Sanction (>10k), DC Bills, MR/IP Bill Book, Grievance History, Objections & Spectacles (5-Yr).',
     ],
     exampleLabel: 'Export & Audit Tools',
     exampleLines: [
       '• Print: A4 / Legal / A5 / Letter (5 mm safe)',
-      '• Excel: "Year-End Summary" & Register sheets',
-      '• Alert: Missing Bank UTR & Prior-Year Settled',
+      '• Excel: Budget Summary, Year-End & MS >10k',
+      '• Period Toggle: All Time vs Active Period',
     ],
-    highlights: ['Zero ₹0.01 rounding drift', 'Audit-ready Year-End reconciliation'],
+    highlights: ['3M (≤10k) / 6M (>10k) toggles', 'Audit-ready Year-End & Aging'],
   },
   {
     id: 'spectacles_5yr',
@@ -227,7 +228,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     captureHint: 'Capture the Usernames & Roles management tab.',
     setupSteps: [
       'Admin creates 7-digit staff logins with default password.',
-      'Assign one or multiple roles per staff member as needed.',
+      'Assign one or multiple roles per staff member + view the Role Permission Matrix (incl. MS Sanction >10k) & export Staff CSV.',
       'Activate, deactivate, or reset staff passwords instantly.',
     ],
     exampleLabel: 'Available Roles',
@@ -302,15 +303,15 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Responsive design built for phones, tablets & desktops',
     captureHint: 'Capture the app on a phone screen (or narrow browser window).',
     setupSteps: [
-      'Install directly on Android, iPhone, or Desktop as an app.',
-      'Bottom thumb navigation gives instant access on phones.',
-      'Tables auto-switch to readable cards on narrow screens.',
+      'Install directly on Android, iPhone, or Desktop Chrome as a PWA app.',
+      'Bottom thumb navigation with safe padding & wrapped MIS tabs on desktop laptops.',
+      'No-zoom 16px mobile inputs, card view in Verifier & sticky Save buttons (Esc to close).',
     ],
-    exampleLabel: 'Mobile Polish Included',
+    exampleLabel: 'Chrome & Mobile Polish',
     exampleLines: [
-      '• Card view for Dashboard, Intake, Bank',
-      '• 6-col large-tap Kannada virtual keypad',
-      '• Scroll-safe popups & keyboard handling',
+      '• Card view: Dashboard, Intake, Verifier, Bank',
+      '• Chrome print: Background graphics · Default margins',
+      '• Safe 90dvh popups + Esc close & no-zoom inputs',
     ],
     highlights: ['Works anywhere securely', 'Zero Play Store needed'],
   },

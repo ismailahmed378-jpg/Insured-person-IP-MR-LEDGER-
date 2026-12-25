@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Database,
+  Download,
   Eye,
   EyeOff,
   ExternalLink,
@@ -1404,6 +1405,41 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
             </span>
             <button
               type="button"
+              disabled={filteredStaffList.length === 0}
+              onClick={() => {
+                const headers = ['Username', 'Display Name', 'Roles', 'Department', 'Status'];
+                const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                const csv = [
+                  headers.map(esc).join(','),
+                  ...filteredStaffList.map((m) =>
+                    [
+                      m.username,
+                      m.displayName,
+                      formatStaffRoles(m),
+                      m.department || '',
+                      m.active ? 'Active' : 'Suspended',
+                    ]
+                      .map(esc)
+                      .join(',')
+                  ),
+                ].join('\r\n');
+                const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Office_Staff_Roles_${new Date().toISOString().slice(0, 10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+              }}
+              className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Export CSV</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('add_user')}
               className="px-2.5 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
             >
@@ -1820,6 +1856,63 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       </section>
       )}
 
+      {/* Read-only Role Permission Matrix */}
+      {isAdmin && effectiveTab === 'directory' && (
+        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-3.5 py-2.5 sm:px-6 sm:py-3 bg-slate-50/70 border-b border-slate-200">
+            <h3 className="text-xs sm:text-sm font-semibold text-slate-900">
+              Role Permission Matrix
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Quick overview of module access across all 4 office roles (including MS Sanction &gt; ₹10,000 gate).
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-white">
+                  <th className="py-2 px-4">Module / Action</th>
+                  <th className="py-2 px-3 text-center">Case Worker</th>
+                  <th className="py-2 px-3 text-center">Verifier</th>
+                  <th className="py-2 px-3 text-center">MIS Report</th>
+                  <th className="py-2 px-3 text-center">Admin</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {[
+                  ['Bill Receive & Ack Slip (QR)', '✓', 'View', 'View', '✓'],
+                  ['Spectacles 5-Yr Check & Auto-Objection', '✓', '✓', 'View', '✓'],
+                  ['Verify Queue & DC Bill (≤ / > ₹10k)', '—', '✓', 'View', '✓'],
+                  ['MS Sanction (> ₹10k) Approval Entry', '—', '✓', '✓', '✓'],
+                  ['Payment Section & UTR Settlement', '—', '✓', 'View', '✓'],
+                  ['IP Bank Details & Sync Open Bills', '✓', '✓', 'View', '✓'],
+                  ['MIS Reports (3M/6M, Year-End, Budget)', '—', '✓', '✓', '✓'],
+                  ['Usernames, Roles & Reset Login', '—', '—', '—', '✓'],
+                ].map(([label, cw, ver, mis, adm]) => (
+                  <tr key={label} className="hover:bg-slate-50/70">
+                    <td className="py-1.5 px-4 font-medium text-slate-800 whitespace-nowrap">{label}</td>
+                    {[cw, ver, mis, adm].map((cell, i) => (
+                      <td
+                        key={i}
+                        className={`py-1.5 px-3 text-center font-semibold ${
+                          cell === '✓'
+                            ? 'text-emerald-700'
+                            : cell === 'View'
+                              ? 'text-sky-700 text-[11px]'
+                              : 'text-slate-300'
+                        }`}
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {/* Admin Edit User Modal */}
       {isAdmin && editingMember && (
         <div
@@ -1828,7 +1921,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           aria-label={`Edit user ${editingMember.username}`}
           className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
         >
-          <div className="w-full max-w-lg max-h-[90vh] flex flex-col bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden my-auto">
+          <div className="w-full max-w-lg max-h-[90dvh] flex flex-col bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden my-auto">
             <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
@@ -2105,7 +2198,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
           aria-label={`Reset login for ${resettingMember.username}`}
           className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
         >
-          <div className="w-full max-w-md max-h-[90vh] flex flex-col bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden my-auto">
+          <div className="w-full max-w-md max-h-[90dvh] flex flex-col bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden my-auto">
             <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
               <div className="flex items-start gap-2.5 min-w-0">
                 <div className="p-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 shrink-0">

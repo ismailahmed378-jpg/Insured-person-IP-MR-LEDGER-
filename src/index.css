@@ -169,6 +169,23 @@
   }
 }
 
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  -webkit-text-fill-color: #0f172a;
+  caret-color: #0f172a;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
 @media print {
   @page {
     margin: 9mm 5mm 6mm 5mm;
@@ -518,8 +535,6 @@
   /* Compact & crisp enhancement across 2nd and subsequent sheets for all print portals */
   body.printing-a4-report #a4-report-print-portal th,
   body.printing-a4-report #a4-report-print-portal td,
-  body.printing-a4-dc-bill #a4-dc-bill-print-portal th,
-  body.printing-a4-dc-bill #a4-dc-bill-print-portal td,
   body.printing-a4-payment #a4-payment-print-portal th,
   body.printing-a4-payment #a4-payment-print-portal td,
   body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal th,
@@ -535,6 +550,15 @@
     padding-left: 2.5px !important;
     padding-right: 2.5px !important;
     line-height: 1.12 !important;
+  }
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal th,
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal td {
+    padding-top: 1.5px !important;
+    padding-bottom: 1.5px !important;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+    line-height: 1.12 !important;
+    white-space: normal !important;
   }
   body.printing-a4-report #a4-report-print-portal thead th,
   body.printing-a4-dc-bill #a4-dc-bill-print-portal thead th,
@@ -648,6 +672,54 @@
     display: table-header-group !important;
   }
   body.printing-spectacles-register #spectacles-register-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  /* Isolated Pending Bills & Budget Required print portal */
+  body.printing-pending-budget #root {
+    display: none !important;
+  }
+  body.printing-pending-budget #pending-budget-print-portal {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-pending-budget #pending-budget-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-pending-budget #pending-budget-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  /* Isolated MS Sanction (>10k) Register print portal */
+  body.printing-ms-sanction #root {
+    display: none !important;
+  }
+  body.printing-ms-sanction #ms-sanction-print-portal {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-ms-sanction #ms-sanction-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-ms-sanction #ms-sanction-print-portal tr {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }

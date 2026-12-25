@@ -9,6 +9,10 @@ import {
   parseGrievanceFormJson,
   ReimbursementClaim,
 } from '../types/claims';
+import {
+  buildMsSanctionRegister,
+  formatIsoDdMmYyyy,
+} from '../utils/msSanction';
 import { YearEndReconciliation } from '../utils/yearEndSummary';
 
 export type PaperSizeOption = 'a4' | 'legal' | 'a5' | 'letter';
@@ -407,6 +411,70 @@ export async function exportBillReportToExcel(
       { wch: 16 },
     ];
     XLSX.utils.book_append_sheet(wb, grWs, 'Grievance Case History');
+  }
+
+  // Automatically include MS Sanction (>10k) tracking sheet when > ₹10,000 bills exist
+  const msReg = buildMsSanctionRegister(claims);
+  if (msReg.rows.length > 0) {
+    const msSheetRows = [
+      [`MS Sanction Register (> Rs. 10,000) — ESI Hospital, Mysore (${meta.periodLabel})`],
+      [],
+      [
+        'S.No',
+        'Bill S.No',
+        'Received Date',
+        'IP Number',
+        'IP Name',
+        'Claimed (Rs.)',
+        'MS Status',
+        'Sent to MS Date',
+        'Dispatch / Letter Ref.',
+        'Return / Obj Date',
+        'Days at Hospital',
+        'MS Approved (Rs.)',
+        'Remarks / Objection Reason',
+      ],
+      ...msReg.rows.map((r, idx) => [
+        idx + 1,
+        r.claim.serialNumber,
+        r.claim.receivedDate,
+        r.claim.insuredNumber,
+        r.claim.insuredFullName,
+        Number((Number(r.claim.claimedAmount) || 0).toFixed(2)),
+        r.state === 'approved'
+          ? 'Approved'
+          : r.state === 'objection'
+            ? 'Objection'
+            : r.state === 'pending'
+              ? 'Pending with MS'
+              : 'Not Sent',
+        r.ms?.sentDateIso ? formatIsoDdMmYyyy(r.ms.sentDateIso) : '',
+        r.ms?.dispatchRef || '',
+        r.ms?.returnDateIso ? formatIsoDdMmYyyy(r.ms.returnDateIso) : '',
+        r.daysAtHospital ?? '',
+        r.ms?.status === 'approved' && r.ms.approvedAmount > 0
+          ? Number(r.ms.approvedAmount.toFixed(2))
+          : '',
+        r.ms?.remarks || '',
+      ]),
+    ];
+    const msWs = XLSX.utils.aoa_to_sheet(msSheetRows);
+    msWs['!cols'] = [
+      { wch: 6 },
+      { wch: 13 },
+      { wch: 13 },
+      { wch: 15 },
+      { wch: 24 },
+      { wch: 14 },
+      { wch: 15 },
+      { wch: 15 },
+      { wch: 18 },
+      { wch: 15 },
+      { wch: 12 },
+      { wch: 15 },
+      { wch: 30 },
+    ];
+    XLSX.utils.book_append_sheet(wb, msWs, 'MS Sanction >10k');
   }
 
   const safeSlug = meta.periodLabel

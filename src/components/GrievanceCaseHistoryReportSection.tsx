@@ -62,7 +62,7 @@ function extractBaseForm(claim: ReimbursementClaim): GrievanceCellFormData {
     relationship: claim.patientRelation || 'Self',
     approxAmountClaimed:
       claim.claimedAmount > 0 ? claim.claimedAmount.toFixed(2) : '',
-    dateOfRegistration: toSlashDate(claim.receivedDate, claim.receivedDateIso),
+    dateOfRegistration: '',
     dated: toSlashDate(claim.receivedDate, claim.receivedDateIso),
   });
 }

@@ -56,6 +56,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [statusLookup, setStatusLookup] = useState<{
     open: boolean;
@@ -177,11 +178,23 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         return;
       }
     } catch (err) {
-      setAuthError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to complete sign-in. Please allow popups and try again.\nಸೈನ್ ಇನ್ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
-      );
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthError(null);
+      } else if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Popup was blocked by Google Chrome. Click the popup-blocked icon in the Chrome address bar, allow popups for this site, and try again.\nಗೂಗಲ್ ಕ್ರೋಮ್ ಪಾಪ್‌ಅಪ್ ತಡೆದಿದೆ. ಅಡ್ರೆಸ್ ಬಾರ್‌ನಲ್ಲಿ ಪಾಪ್‌ಅಪ್ ಅನುಮತಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
+        );
+      } else {
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to complete sign-in. Please allow popups and try again.\nಸೈನ್ ಇನ್ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
+        );
+      }
     } finally {
       setSigningIn(false);
     }
@@ -359,7 +372,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </p>
 
                 {authError && (
-                  <div className="mt-4 w-full p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 text-left space-y-2">
+                  <div
+                    role="alert"
+                    aria-live="polite"
+                    className="mt-4 w-full p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 text-left space-y-2"
+                  >
                     <p className="whitespace-pre-line leading-relaxed">{authError}</p>
                     {authError.includes('not yet enabled in Firebase Console') && (
                       <a
@@ -391,9 +408,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       </span>
                       <input
                         id="staff-login-username"
+                        name="username"
                         type="text"
                         required
                         autoComplete="username"
+                        enterKeyHint="next"
                         autoCapitalize="none"
                         autoCorrect="off"
                         spellCheck={false}
@@ -418,11 +437,20 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     <div className="relative">
                       <input
                         id="staff-login-password"
+                        name="password"
                         type={showPassword ? 'text' : 'password'}
                         required
                         autoComplete="current-password"
+                        enterKeyHint="go"
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
+                        onKeyDown={(e) =>
+                          setCapsLockOn(e.getModifierState('CapsLock'))
+                        }
+                        onKeyUp={(e) =>
+                          setCapsLockOn(e.getModifierState('CapsLock'))
+                        }
+                        onBlur={() => setCapsLockOn(false)}
                         placeholder="Enter password / ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ"
                         disabled={signingInPassword || signingIn}
                         className="w-full h-10 pl-3 pr-11 text-base sm:text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:opacity-60"
@@ -444,6 +472,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                         )}
                       </button>
                     </div>
+                    {capsLockOn && (
+                      <p
+                        role="status"
+                        className="mt-1.5 px-2.5 py-1 text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg inline-block"
+                      >
+                        Caps Lock is ON · ಕ್ಯಾಪ್ಸ್ ಲಾಕ್ ಆನ್ ಆಗಿದೆ
+                      </p>
+                    )}
                     <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">
                       Forgot username or password? Contact the Office Admin to reset.
                       <br />
