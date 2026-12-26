@@ -8,6 +8,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -70,67 +71,127 @@ export function parsePaymentPrintRows(json?: string): PaymentPrintRow[] {
   }
 }
 
-const PAYMENT_PRINTS_CACHE_TTL_MS = 30_000;
-let paymentPrintsCache: { data: PaymentPrintRecord[]; fetchedAt: number } | null = null;
-let paymentPrintsInFlight: Promise<PaymentPrintRecord[]> | null = null;
+const PAYMENT_PRINTS_CACHE_TTL_MS = 60_000;
+const paymentPrintsFyCache = new Map<
+  string,
+  { data: PaymentPrintRecord[]; fetchedAt: number }
+>();
+const paymentPrintsFyInFlight = new Map<string, Promise<PaymentPrintRecord[]>>();
 let paymentPrintsCacheVersion = 0;
+
+function getDefaultPayFyShorts(date = new Date()): string[] {
+  const startY =
+    date.getMonth() >= 3 ? date.getFullYear() : date.getFullYear() - 1;
+  const curr = `${startY}-${String((startY + 1) % 100).padStart(2, '0')}`;
+  const prevY = startY - 1;
+  const prev = `${prevY}-${String((prevY + 1) % 100).padStart(2, '0')}`;
+  return [curr, prev];
+}
+
+function normalizePayFyShort(fy?: string): string | null {
+  const raw = (fy || '').trim();
+  if (/^\d{4}-\d{2}$/.test(raw)) return raw;
+  const longMatch = /^(\d{4})-(\d{4})$/.exec(raw);
+  if (longMatch) {
+    return `${longMatch[1]}-${longMatch[2].slice(-2)}`;
+  }
+  return null;
+}
+
+function sortPaymentPrintsDesc(rows: PaymentPrintRecord[]): PaymentPrintRecord[] {
+  rows.sort((a, b) => {
+    const ta =
+      a.updatedAt && typeof a.updatedAt.toMillis === 'function'
+        ? a.updatedAt.toMillis()
+        : 0;
+    const tb =
+      b.updatedAt && typeof b.updatedAt.toMillis === 'function'
+        ? b.updatedAt.toMillis()
+        : 0;
+    if (tb !== ta) return tb - ta;
+    return (b.printedAtIso || '').localeCompare(a.printedAtIso || '');
+  });
+  return rows;
+}
 
 export function invalidatePaymentPrintsCache(): void {
   paymentPrintsCacheVersion += 1;
-  paymentPrintsCache = null;
-  paymentPrintsInFlight = null;
+  paymentPrintsFyCache.clear();
+  paymentPrintsFyInFlight.clear();
 }
 
-export async function fetchPaymentPrints(options?: {
-  forceRefresh?: boolean;
-}): Promise<PaymentPrintRecord[]> {
-  const forceRefresh = options?.forceRefresh === true;
-  if (
-    !forceRefresh &&
-    paymentPrintsCache &&
-    Date.now() - paymentPrintsCache.fetchedAt < PAYMENT_PRINTS_CACHE_TTL_MS
-  ) {
-    return paymentPrintsCache.data;
-  }
-  if (!forceRefresh && paymentPrintsInFlight) {
-    return paymentPrintsInFlight;
+async function fetchPaymentPrintsForFy(
+  fyShort: string,
+  forceRefresh: boolean
+): Promise<PaymentPrintRecord[]> {
+  if (!forceRefresh) {
+    const hit = paymentPrintsFyCache.get(fyShort);
+    if (hit && Date.now() - hit.fetchedAt < PAYMENT_PRINTS_CACHE_TTL_MS) {
+      return hit.data;
+    }
+    const existing = paymentPrintsFyInFlight.get(fyShort);
+    if (existing) return existing;
   }
 
   const path = 'paymentPrints';
   const requestVersion = paymentPrintsCacheVersion;
-  const request = (async (): Promise<PaymentPrintRecord[]> => {
+  const req = (async (): Promise<PaymentPrintRecord[]> => {
     try {
-      const snap = await getDocs(query(collection(db, path), limit(600)));
-      const rows = snap.docs.map(
-        (d) => ({ id: d.id, ...d.data() }) as PaymentPrintRecord
+      const snap = await getDocs(
+        query(collection(db, path), where('fyShort', '==', fyShort), limit(1000))
       );
-      rows.sort((a, b) => {
-        const ta =
-          a.updatedAt && typeof a.updatedAt.toMillis === 'function'
-            ? a.updatedAt.toMillis()
-            : 0;
-        const tb =
-          b.updatedAt && typeof b.updatedAt.toMillis === 'function'
-            ? b.updatedAt.toMillis()
-            : 0;
-        if (tb !== ta) return tb - ta;
-        return (b.printedAtIso || '').localeCompare(a.printedAtIso || '');
-      });
+      const rows = sortPaymentPrintsDesc(
+        snap.docs.map((d) => ({ id: d.id, ...d.data() }) as PaymentPrintRecord)
+      );
       if (requestVersion === paymentPrintsCacheVersion) {
-        paymentPrintsCache = { data: rows, fetchedAt: Date.now() };
+        paymentPrintsFyCache.set(fyShort, { data: rows, fetchedAt: Date.now() });
       }
       return rows;
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
     } finally {
       if (requestVersion === paymentPrintsCacheVersion) {
-        paymentPrintsInFlight = null;
+        paymentPrintsFyInFlight.delete(fyShort);
       }
     }
   })();
 
-  paymentPrintsInFlight = request;
-  return request;
+  paymentPrintsFyInFlight.set(fyShort, req);
+  return req;
+}
+
+export async function fetchPaymentPrints(options?: {
+  forceRefresh?: boolean;
+  fyShort?: string;
+  fyShorts?: string[];
+}): Promise<PaymentPrintRecord[]> {
+  const forceRefresh = options?.forceRefresh === true;
+  const requested = new Set<string>();
+  if (options?.fyShort) {
+    const norm = normalizePayFyShort(options.fyShort);
+    if (norm) requested.add(norm);
+  }
+  if (Array.isArray(options?.fyShorts)) {
+    for (const fy of options.fyShorts) {
+      const norm = normalizePayFyShort(fy);
+      if (norm) requested.add(norm);
+    }
+  }
+  const targetFys =
+    requested.size > 0
+      ? Array.from(requested).slice(0, 12)
+      : getDefaultPayFyShorts();
+
+  const batches = await Promise.all(
+    targetFys.map((fy) => fetchPaymentPrintsForFy(fy, forceRefresh))
+  );
+  const byId = new Map<string, PaymentPrintRecord>();
+  for (const batch of batches) {
+    for (const rec of batch) {
+      byId.set(rec.id, rec);
+    }
+  }
+  return sortPaymentPrintsDesc(Array.from(byId.values()));
 }
 
 export interface SavePaymentPrintInput {

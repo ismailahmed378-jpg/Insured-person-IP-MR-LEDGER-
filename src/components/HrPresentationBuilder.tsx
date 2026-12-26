@@ -14,6 +14,7 @@ import {
   generateHrPresentationPptx,
   getImageDimensions,
   HR_PPT_SCREENSHOT_SLOTS,
+  HR_PPT_TOTAL_SLIDES,
   HrPptMeta,
   UploadedScreenshot,
 } from '../utils/hrPresentationPpt';
@@ -171,10 +172,10 @@ export const HrPresentationBuilder: React.FC = () => {
           <div className="min-w-0">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Presentation className="w-4 h-4 text-teal-700 shrink-0" />
-              <span>Cover Slide Details (18-Slide Widescreen Deck)</span>
+              <span>Cover Slide Details ({HR_PPT_TOTAL_SLIDES}-Slide Widescreen Deck)</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Includes cover, before/after summary, workflow diagram, 14 module slides with worked examples, and sign-off checklist.
+              Includes cover, before/after summary, workflow diagram, {HR_PPT_SCREENSHOT_SLOTS.length} module slides, Below ₹10k vs Above ₹10k (30 vouchers) flows, 7 double-entry checks, 10-year free-tier capacity, sign-off checklist &amp; built-in PowerPoint speaker notes.
             </p>
           </div>
           <span className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-teal-50 border border-teal-200 text-teal-800 whitespace-nowrap">
@@ -308,14 +309,14 @@ export const HrPresentationBuilder: React.FC = () => {
             <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-800 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>
-                Downloaded <strong>ESIS_IP_MR_Ledger_HR_Presentation.pptx</strong> (18 slides, {uploadedCount} embedded screenshot{uploadedCount === 1 ? '' : 's'}).
+                Downloaded <strong>ESIS_IP_MR_Ledger_HR_Presentation.pptx</strong> ({HR_PPT_TOTAL_SLIDES} slides with speaker notes, {uploadedCount} embedded screenshot{uploadedCount === 1 ? '' : 's'}).
               </span>
             </div>
           )}
         </div>
       </section>
 
-      {/* 14 Screenshot Upload Slots */}
+      {/* Module Screenshot Upload Slots */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {HR_PPT_SCREENSHOT_SLOTS.map((slot) => {
           const shot = screenshots[slot.id];

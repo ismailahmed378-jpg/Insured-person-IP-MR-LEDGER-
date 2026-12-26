@@ -60,7 +60,7 @@ export function getCurrentFyLong(date = new Date()): string {
   return `${y}-${y + 1}`;
 }
 
-export function buildRecentFyLongOptions(count = 5): string[] {
+export function buildRecentFyLongOptions(count = 10): string[] {
   const startY =
     new Date().getMonth() >= 3
       ? new Date().getFullYear()
@@ -69,6 +69,25 @@ export function buildRecentFyLongOptions(count = 5): string[] {
     const y = startY - idx;
     return `${y}-${y + 1}`;
   });
+}
+
+export function buildRecentFyShortOptions(count = 10): string[] {
+  const startY =
+    new Date().getMonth() >= 3
+      ? new Date().getFullYear()
+      : new Date().getFullYear() - 1;
+  return Array.from({ length: count }, (_, idx) => {
+    const y = startY - idx;
+    return `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
+  });
+}
+
+export function getDefaultActiveFyShorts(date = new Date()): string[] {
+  const startY = date.getMonth() >= 3 ? date.getFullYear() : date.getFullYear() - 1;
+  const curr = `${startY}-${String((startY + 1) % 100).padStart(2, '0')}`;
+  const prevY = startY - 1;
+  const prev = `${prevY}-${String((prevY + 1) % 100).padStart(2, '0')}`;
+  return [curr, prev];
 }
 
 export async function getCounterLastSeq(

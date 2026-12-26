@@ -343,6 +343,46 @@ const MIS_DEEP_DIVE_CARDS: Array<{
       },
     ],
   },
+  {
+    badge: '07 · DC BILL BATCHING & 30 VOUCHERS',
+    titleEn: 'Below ₹10,000 Batching (₹9,999 Cap) & Above ₹10,000 Split Vouchers',
+    titleKn: '₹10,000 ಒಳಗಿನ ಬ್ಯಾಚ್ (₹9,999 ಮಿತಿ) & ₹10,000 ಮೇಲ್ಪಟ್ಟ 30 ವೋಚರ್‌ಗಳು',
+    accent: 'border-l-teal-700 bg-teal-50/50',
+    points: [
+      {
+        en: 'Below ₹10,000 Batching: Receive bills individually (up to 20–25 in a single batch). In Below ₹10,000 DC Bill mode, group waiting bills together up to the ₹9,999 combined cap, then Verify → Save DC Bill → Payment Section → Record UTR.',
+        kn: '₹10,000 ಒಳಗಿನ ಬ್ಯಾಚ್: ಬಿಲ್‌ಗಳನ್ನು ಒಂದೊಂದಾಗಿ (ಅಥವಾ ಒಟ್ಟಿಗೆ 20–25) ಸ್ವೀಕರಿಸಿ. Below ₹10,000 DC Bill ನಲ್ಲಿ ಒಟ್ಟು ₹9,999 ಮಿತಿಯವರೆಗೆ ಬಿಲ್‌ಗಳನ್ನು ಸೇರಿಸಿ, ಪರಿಶೀಲಿಸಿ → DC ಬಿಲ್ → Payment Section → UTR ನಮೂದಿಸಿ.',
+      },
+      {
+        en: 'Above ₹10,000 Hospital Cases (Up to 30 Vouchers): Switch to Above ₹10,000 mode (1 bill per DC Bill). Add split sub-bills underneath (1 main + 29 extra = 30 vouchers total), each with its own Bill No., Date, Bill Type & Sanction Rs. All 30 vouchers stay inside 1 DC Bill No.',
+        kn: '₹10,000 ಮೇಲ್ಪಟ್ಟ ಆಸ್ಪತ್ರೆ ಬಿಲ್ (30 ವೋಚರ್‌ಗಳವರೆಗೆ): Above ₹10,000 ಮೋಡ್‌ನಲ್ಲಿ (1 DC ಬಿಲ್‌ಗೆ 1 ಕ್ಲೈಮ್) 1 ಮುಖ್ಯ + 29 ಉಪ-ಬಿಲ್ = 30 ವೋಚರ್‌ಗಳನ್ನು ಪ್ರತ್ಯೇಕ ಬಿಲ್ ಸಂಖ್ಯೆ, ದಿನಾಂಕ, ವಿಧ & ಮೊತ್ತದೊಂದಿಗೆ ಸೇರಿಸಬಹುದು. ಎಲ್ಲವೂ 1 DC ಬಿಲ್ ಸಂಖ್ಯೆಯಲ್ಲೇ ಉಳಿಯುತ್ತದೆ.',
+      },
+      {
+        en: 'Live Checks & Clean Multi-Page Printing: Watch the "X / 30 vouchers" count, amber highlights on any missing Bill No. / Date / ₹0 sanction, and "Diff: Rs. X" when Claimed exceeds Sanctioned. Bills with 9–30 vouchers automatically print clean continuation rows across pages with one Grand Total at the end.',
+        kn: 'ಲೈವ್ ಪರಿಶೀಲನೆ & ಸ್ವಚ್ಛ ಪ್ರಿಂಟ್: "X / 30 vouchers" ಸಂಖ್ಯೆ, ಬಿಲ್ ಸಂಖ್ಯೆ/ದಿನಾಂಕ/ಮೊತ್ತ ಬಿಟ್ಟ ಸಾಲುಗಳಿಗೆ ಹಳದಿ (Amber) ಗುರುತು, ಮತ್ತು Claim vs Sanction ವ್ಯತ್ಯಾಸ (Diff) ಕಾಣಿಸುತ್ತದೆ. 9–30 ವೋಚರ್‌ಗಳಿದ್ದರೆ ಪುಟ 2 ರಲ್ಲಿ ಸ್ವಚ್ಛ ಮುಂದುವರಿಕೆ ಸಾಲುಗಳೊಂದಿಗೆ ಪ್ರಿಂಟ್ ಆಗುತ್ತದೆ.',
+      },
+    ],
+  },
+  {
+    badge: '08 · SAFETY, 10-YR ARCHIVE & ADMIN',
+    titleEn: 'Double-Entry Checks, 10-Year Loading & Admin Tools',
+    titleKn: 'ಡಬಲ್ ಎಂಟ್ರಿ ತಡೆ, 10 ವರ್ಷದ ದಾಖಲೆ & ಅಡ್ಮಿನ್ ಟೂಲ್ಸ್',
+    accent: 'border-l-violet-700 bg-violet-50/50',
+    points: [
+      {
+        en: 'Database-Wide Duplicate Warnings: The app automatically warns across ALL staff and ALL years for duplicate IP + Amount, same IP + Bill Type today, duplicate hospital Bill No. + Date in DC Bills, duplicate Bank UTR numbers, and overwriting an existing Payment Letter number.',
+        kn: 'ಡಬಲ್ ಎಂಟ್ರಿ ಎಚ್ಚರಿಕೆಗಳು: ಎಲ್ಲಾ ಸಿಬ್ಬಂದಿ ಮತ್ತು ಎಲ್ಲಾ ವರ್ಷಗಳಾದ್ಯಂತ ಒಂದೇ IP + ಮೊತ್ತ, ಅದೇ IP + ಬಿಲ್ ವಿಧ (ಇಂದು), DC ಬಿಲ್‌ನಲ್ಲಿ ನಕಲಿ ಬಿಲ್ ಸಂಖ್ಯೆ + ದಿನಾಂಕ, ನಕಲಿ Bank UTR, ಮತ್ತು ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ Payment Letter ತಿದ್ದುಪಡಿ ಎಚ್ಚರಿಕೆ ತಾನಾಗಿಯೇ ಬರುತ್ತದೆ.',
+      },
+      {
+        en: '10-Year Financial Year Loading: Daily screens stay fast and free by loading recent records first. Use "Load Older" / "Load Full Year" (up to 10 years) for bills, and pick any Financial Year in Reports or the Year dropdown inside Payment Section → Saved to view older records anytime.',
+        kn: '10 ವರ್ಷದ ದಾಖಲೆ ವೀಕ್ಷಣೆ: ಆ್ಯಪ್ ವೇಗವಾಗಿಯೂ ಉಚಿತವಾಗಿಯೂ ಇರಲು ಇತ್ತೀಚಿನ ದಾಖಲೆಗಳು ಮೊದಲು ತೆರೆಯುತ್ತವೆ. ಹಳೆಯ ಬಿಲ್‌ಗಳಿಗಾಗಿ "Load Older" / "Load Full Year" (10 ವರ್ಷದವರೆಗೆ) ಮತ್ತು Payment Section → Saved / Reports ನಲ್ಲಿ Year ಆಯ್ಕೆಯನ್ನು ಬಳಸಿ.',
+      },
+      {
+        en: 'Admin Starting Bill Numbers & Language Editor: Under Usernames & Roles → Tools, Admins can set starting Bill S.No., DC Bill No., and Payment Letter No. to continue from the paper register. Use Language Editor (including the DC Bill Format section) to correct any Kannada or English spelling across the app.',
+        kn: 'ಆರಂಭಿಕ ಬಿಲ್ ಸಂಖ್ಯೆ & ಭಾಷಾ ಸಂಪಾದಕ (Admin): Usernames & Roles → Tools ನಲ್ಲಿ ಪೇಪರ್ ರಿಜಿಸ್ಟರ್ ಮುಂದುವರಿಸಲು ಆರಂಭಿಕ ಬಿಲ್/DC/ಪಾವತಿ ಸಂಖ್ಯೆಗಳನ್ನು ಸೆಟ್ ಮಾಡಿ. Language Editor (DC Bill Format ವಿಭಾಗ ಸಹಿತ) ಮೂಲಕ ಯಾವುದೇ ಕನ್ನಡ/ಇಂಗ್ಲಿಷ್ ಕಾಗುಣಿತ ತಿದ್ದುಪಡಿ ಮಾಡಿ.',
+      },
+    ],
+  },
 ];
 
 const QR_GUIDE_CARDS: Array<{
@@ -443,6 +483,10 @@ const DOS_LIST = [
     en: 'In Google Chrome printing, enable "Background graphics" with Margins: "Default" (5 mm safe margins). On phones, Verifier queues show tap-friendly cards, inputs prevent auto-zoom, and popups support Esc to close.',
     kn: 'Google Chrome ಪ್ರಿಂಟ್ ಮಾಡುವಾಗ "Background graphics" ಆನ್ ಮಾಡಿ ಮತ್ತು Margins: "Default" (5 mm ಸುರಕ್ಷಿತ ಅಂಚು) ಇಡಿ. ಮೊಬೈಲ್‌ನಲ್ಲಿ Verifier ಕಾರ್ಡ್ ವೀಕ್ಷಣೆ, ಆಟೋ-ಝೂಮ್ ರಹಿತ ಇನ್‌ಪುಟ್ ಮತ್ತು Esc ಮೂಲಕ ಪಾಪ್‌ಅಪ್ ಮುಚ್ಚುವ ಸೌಲಭ್ಯವಿದೆ.',
   },
+  {
+    en: 'Use "Load Full Year" (bills) and the "Year" dropdown (Payment Section → Saved / Reports) to find older records across 10 years, and clear amber incomplete-voucher highlights before printing a DC Bill.',
+    kn: '10 ವರ್ಷದ ಹಳೆಯ ದಾಖಲೆಗಳನ್ನು ನೋಡಲು "Load Full Year" ಮತ್ತು Payment Section → Saved / Reports ನಲ್ಲಿನ "Year" ಆಯ್ಕೆ ಬಳಸಿ; DC ಬಿಲ್ ಪ್ರಿಂಟ್ ಮಾಡುವ ಮೊದಲು ಹಳದಿ (Amber) ಅಪೂರ್ಣ ವೋಚರ್ ಗುರುತುಗಳನ್ನು ಸರಿಪಡಿಸಿ.',
+  },
 ];
 
 const DONTS_LIST = [
@@ -473,6 +517,10 @@ const DONTS_LIST = [
   {
     en: 'Do not type Kannada in bank fields or assume IP Name is always the bank account name — enter the exact English passbook name.',
     kn: 'ಬ್ಯಾಂಕ್ ವಿವರಗಳಲ್ಲಿ ಕನ್ನಡ ಟೈಪ್ ಮಾಡಬೇಡಿ — ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್‌ನಲ್ಲಿರುವ ನಿಖರ ಇಂಗ್ಲಿಷ್ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.',
+  },
+  {
+    en: 'Do not ignore duplicate Bill, Bill No. + Date, duplicate UTR, or Payment Letter overwrite warnings — always double-check before clicking Proceed.',
+    kn: 'ನಕಲಿ ಬಿಲ್, ಬಿಲ್ ಸಂಖ್ಯೆ + ದಿನಾಂಕ, ನಕಲಿ UTR, ಅಥವಾ Payment Letter ತಿದ್ದುಪಡಿ ಎಚ್ಚರಿಕೆಗಳನ್ನು ನಿರ್ಲಕ್ಷಿಸಬೇಡಿ — ಮುಂದುವರಿಯುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ.',
   },
 ];
 

@@ -114,7 +114,7 @@ function sanitizeExtraLines(raw: unknown): DcBillExtraLine[] | undefined {
           ? String(ln.sanctionAmount).replace(/[^0-9.]/g, '').slice(0, 20)
           : '',
     }))
-    .slice(0, 12);
+    .slice(0, 29);
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
@@ -207,67 +207,131 @@ export function parseIncludedClaimIds(json?: string): string[] | null {
   }
 }
 
-const DC_BILLS_CACHE_TTL_MS = 30_000;
-let dcBillsCache: { data: DcBillRecord[]; fetchedAt: number } | null = null;
-let dcBillsInFlight: Promise<DcBillRecord[]> | null = null;
+const DC_BILLS_CACHE_TTL_MS = 60_000;
+const dcBillsFyCache = new Map<
+  string,
+  { data: DcBillRecord[]; fetchedAt: number }
+>();
+const dcBillsFyInFlight = new Map<string, Promise<DcBillRecord[]>>();
 let dcBillsCacheVersion = 0;
+
+function getDefaultDcFyShorts(date = new Date()): string[] {
+  const startY =
+    date.getMonth() >= 3 ? date.getFullYear() : date.getFullYear() - 1;
+  const curr = `${startY}-${String((startY + 1) % 100).padStart(2, '0')}`;
+  const prevY = startY - 1;
+  const prev = `${prevY}-${String((prevY + 1) % 100).padStart(2, '0')}`;
+  return [curr, prev];
+}
+
+function normalizeFyShort(fy?: string): string | null {
+  const raw = (fy || '').trim();
+  if (/^\d{4}-\d{2}$/.test(raw)) return raw;
+  const longMatch = /^(\d{4})-(\d{4})$/.exec(raw);
+  if (longMatch) {
+    return `${longMatch[1]}-${longMatch[2].slice(-2)}`;
+  }
+  return null;
+}
+
+function sortDcBillsDesc(rows: DcBillRecord[]): DcBillRecord[] {
+  rows.sort((a, b) => {
+    const ta =
+      a.updatedAt && typeof a.updatedAt.toMillis === 'function'
+        ? a.updatedAt.toMillis()
+        : 0;
+    const tb =
+      b.updatedAt && typeof b.updatedAt.toMillis === 'function'
+        ? b.updatedAt.toMillis()
+        : 0;
+    if (tb !== ta) return tb - ta;
+    return (b.dcBillSeq || 0) - (a.dcBillSeq || 0);
+  });
+  return rows;
+}
 
 export function invalidateDcBillsCache(): void {
   dcBillsCacheVersion += 1;
-  dcBillsCache = null;
-  dcBillsInFlight = null;
+  dcBillsFyCache.clear();
+  dcBillsFyInFlight.clear();
 }
 
-export async function fetchDcBills(options?: {
-  forceRefresh?: boolean;
-}): Promise<DcBillRecord[]> {
-  const forceRefresh = options?.forceRefresh === true;
-  if (
-    !forceRefresh &&
-    dcBillsCache &&
-    Date.now() - dcBillsCache.fetchedAt < DC_BILLS_CACHE_TTL_MS
-  ) {
-    return dcBillsCache.data;
-  }
-  if (!forceRefresh && dcBillsInFlight) {
-    return dcBillsInFlight;
+async function fetchDcBillsForSingleFy(
+  fyShort: string,
+  forceRefresh: boolean
+): Promise<DcBillRecord[]> {
+  if (!forceRefresh) {
+    const hit = dcBillsFyCache.get(fyShort);
+    if (hit && Date.now() - hit.fetchedAt < DC_BILLS_CACHE_TTL_MS) {
+      return hit.data;
+    }
+    const existing = dcBillsFyInFlight.get(fyShort);
+    if (existing) return existing;
   }
 
   const path = 'dcBills';
   const requestVersion = dcBillsCacheVersion;
-  const request = (async (): Promise<DcBillRecord[]> => {
+  const req = (async (): Promise<DcBillRecord[]> => {
     try {
-      const snap = await getDocs(query(collection(db, path), limit(1000)));
-      const rows = snap.docs.map(
-        (d) => ({ id: d.id, ...d.data() }) as DcBillRecord
+      const snap = await getDocs(
+        query(
+          collection(db, path),
+          where('financialYearShort', '==', fyShort),
+          limit(1500)
+        )
       );
-      rows.sort((a, b) => {
-        const ta =
-          a.updatedAt && typeof a.updatedAt.toMillis === 'function'
-            ? a.updatedAt.toMillis()
-            : 0;
-        const tb =
-          b.updatedAt && typeof b.updatedAt.toMillis === 'function'
-            ? b.updatedAt.toMillis()
-            : 0;
-        if (tb !== ta) return tb - ta;
-        return (b.dcBillSeq || 0) - (a.dcBillSeq || 0);
-      });
+      const rows = sortDcBillsDesc(
+        snap.docs.map((d) => ({ id: d.id, ...d.data() }) as DcBillRecord)
+      );
       if (requestVersion === dcBillsCacheVersion) {
-        dcBillsCache = { data: rows, fetchedAt: Date.now() };
+        dcBillsFyCache.set(fyShort, { data: rows, fetchedAt: Date.now() });
       }
       return rows;
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
     } finally {
       if (requestVersion === dcBillsCacheVersion) {
-        dcBillsInFlight = null;
+        dcBillsFyInFlight.delete(fyShort);
       }
     }
   })();
 
-  dcBillsInFlight = request;
-  return request;
+  dcBillsFyInFlight.set(fyShort, req);
+  return req;
+}
+
+export async function fetchDcBills(options?: {
+  forceRefresh?: boolean;
+  fyShort?: string;
+  fyShorts?: string[];
+}): Promise<DcBillRecord[]> {
+  const forceRefresh = options?.forceRefresh === true;
+  const requested = new Set<string>();
+  if (options?.fyShort) {
+    const norm = normalizeFyShort(options.fyShort);
+    if (norm) requested.add(norm);
+  }
+  if (Array.isArray(options?.fyShorts)) {
+    for (const fy of options.fyShorts) {
+      const norm = normalizeFyShort(fy);
+      if (norm) requested.add(norm);
+    }
+  }
+  const targetFys =
+    requested.size > 0
+      ? Array.from(requested).slice(0, 12)
+      : getDefaultDcFyShorts();
+
+  const batches = await Promise.all(
+    targetFys.map((fy) => fetchDcBillsForSingleFy(fy, forceRefresh))
+  );
+  const byId = new Map<string, DcBillRecord>();
+  for (const batch of batches) {
+    for (const rec of batch) {
+      byId.set(rec.id, rec);
+    }
+  }
+  return sortDcBillsDesc(Array.from(byId.values()));
 }
 
 export interface SaveDcBillInput {

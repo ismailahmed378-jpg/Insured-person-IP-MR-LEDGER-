@@ -37,6 +37,7 @@ import {
   fetchPaymentPrints,
   savePaymentPrint,
 } from '../services/paymentPrintService';
+import { buildRecentFyShortOptions } from '../services/sequenceAndDuplicateService';
 import {
   DcBillRecord,
   DcBillRowState,
@@ -457,6 +458,8 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
   const [savedDcBills, setSavedDcBills] = useState<DcBillRecord[]>([]);
   const [dcBillsLoading, setDcBillsLoading] = useState(false);
   const [dcBillsError, setDcBillsError] = useState<string | null>(null);
+  const [selectedArchiveFy, setSelectedArchiveFy] = useState<string>('');
+  const archiveFyOptions = useMemo(() => buildRecentFyShortOptions(10), []);
   const pageStyleRef = useRef<HTMLStyleElement | null>(null);
 
   // Allow Escape key to close the Print Preview popup
@@ -511,7 +514,9 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     setDcBillsLoading(true);
     setDcBillsError(null);
     try {
-      const list = await fetchDcBills();
+      const list = await fetchDcBills(
+        selectedArchiveFy ? { fyShort: selectedArchiveFy } : undefined
+      );
       setSavedDcBills(list);
     } catch (err) {
       setSavedDcBills([]);
@@ -521,7 +526,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     } finally {
       setDcBillsLoading(false);
     }
-  }, [canViewDcBills]);
+  }, [canViewDcBills, selectedArchiveFy]);
 
   const loadSavedPrints = useCallback(async () => {
     if (!canViewDcBills) {
@@ -530,14 +535,16 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     }
     setSavedPrintsLoading(true);
     try {
-      const list = await fetchPaymentPrints();
+      const list = await fetchPaymentPrints(
+        selectedArchiveFy ? { fyShort: selectedArchiveFy } : undefined
+      );
       setSavedPrints(list);
     } catch {
       // Keep non-blocking; error shown only on manual save
     } finally {
       setSavedPrintsLoading(false);
     }
-  }, [canViewDcBills]);
+  }, [canViewDcBills, selectedArchiveFy]);
 
   useEffect(() => {
     void loadDcBills();
@@ -3506,14 +3513,32 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                 Every time you print a Payment Annexure, it saves automatically here so you can reopen or reprint it anytime.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowSavedPrints(false)}
-              aria-label="Close saved payment prints"
-              className="p-1 text-slate-500 hover:text-slate-800 rounded"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                <span>Year:</span>
+                <select
+                  value={selectedArchiveFy}
+                  onChange={(e) => setSelectedArchiveFy(e.target.value)}
+                  aria-label="Filter saved payment prints and DC bills by financial year"
+                  className="px-2 py-1 text-[11px] font-mono bg-white border border-slate-300 rounded text-slate-800 focus:outline-none focus:border-teal-600"
+                >
+                  <option value="">Recent 2 FYs</option>
+                  {archiveFyOptions.map((fy) => (
+                    <option key={fy} value={fy}>
+                      FY {fy}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowSavedPrints(false)}
+                aria-label="Close saved payment prints"
+                className="p-1 text-slate-500 hover:text-slate-800 rounded"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
           {savedPrintsLoading ? (
             <p className="text-xs text-slate-500 py-2">Loading saved prints...</p>

@@ -9,6 +9,7 @@ export type LanguageCategory =
   | 'office'
   | 'navigation'
   | 'intake'
+  | 'dcbill'
   | 'auth'
   | 'common';
 
@@ -40,6 +41,7 @@ export const LANGUAGE_CATEGORY_LABELS: Record<
   office: { en: 'Office Header', kn: 'ಕಚೇರಿ ಶೀರ್ಷಿಕೆ' },
   navigation: { en: 'Sidebar & Menu', kn: 'ಮೆನು ಮತ್ತು ನ್ಯಾವಿಗೇಶನ್' },
   intake: { en: 'Bill Receive Form', kn: 'ಬಿಲ್ ಸ್ವೀಕೃತಿ ಫಾರ್ಮ್' },
+  dcbill: { en: 'DC Bill Format', kn: 'ಡಿಸಿ ಬಿಲ್ ನಮೂನೆ' },
   auth: { en: 'Login Screen', kn: 'ಲಾಗಿನ್ ಪುಟ' },
   common: { en: 'Common Buttons', kn: 'ಸಾಮಾನ್ಯ ಬಟನ್‌ಗಳು' },
 };
@@ -81,6 +83,48 @@ export const LANGUAGE_CATALOG: LanguageCatalogEntry[] = [
     label: 'Acknowledgement Slip Title',
     defaultEn: 'Bill Acknowledgement Receipt',
     defaultKn: KANNADA_OFFICE_INFO.acknowledgementTitle,
+  },
+
+  // DC Bill Official Statement Footer & Total Labels
+  {
+    key: 'dcbill.grandTotal',
+    category: 'dcbill',
+    label: 'DC Bill Grand Total Label',
+    defaultEn: 'Total Amount (Rs.)',
+    defaultKn: 'ಒಟ್ಟು ಮೊತ್ತ (ರೂ.)',
+    hint: 'Printed at the bottom total row of the DC Bill statement',
+  },
+  {
+    key: 'dcbill.verified',
+    category: 'dcbill',
+    label: 'DC Bill Verified Text',
+    defaultEn: 'Verified.',
+    defaultKn: 'ಪರಿಶೀಲಿಸಿದೆ.',
+    hint: 'Printed above the amount in words in the DC Bill footer box',
+  },
+  {
+    key: 'dcbill.pharmacyOfficer',
+    category: 'dcbill',
+    label: 'Left Signature Designation',
+    defaultEn: 'Pharmacy Officer',
+    defaultKn: 'ಫಾರ್ಮಸಿ ಅಧಿಕಾರಿ',
+    hint: 'Printed on the left side of the DC Bill signature block',
+  },
+  {
+    key: 'dcbill.amoOfficer',
+    category: 'dcbill',
+    label: 'Right Signature Designation',
+    defaultEn: 'Administrative Insurance Medical Officer',
+    defaultKn: 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ',
+    hint: 'Printed on the right side of the DC Bill signature block',
+  },
+  {
+    key: 'dcbill.clinicLine',
+    category: 'dcbill',
+    label: 'Signature Clinic Line',
+    defaultEn: 'E.S.I.S. Dispensary, Belavadi, Mysuru.',
+    defaultKn: 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
+    hint: 'Printed under both signature designations on the DC Bill footer',
   },
 
   // Sidebar & Navigation

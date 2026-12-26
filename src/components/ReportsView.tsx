@@ -404,6 +404,58 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [openedDcBill, setOpenedDcBill] = useState<DcBillRecord | null>(null);
   const [showReceivedListPrint, setShowReceivedListPrint] = useState(false);
 
+  const requiredFyShorts = useMemo(() => {
+    const set = new Set<string>();
+    const addFyFromIso = (iso?: string) => {
+      if (!iso || !/^\d{4}-\d{2}/.test(iso)) return;
+      const y = parseInt(iso.slice(0, 4), 10);
+      const m = parseInt(iso.slice(5, 7), 10);
+      if (!Number.isFinite(y) || !Number.isFinite(m)) return;
+      const startY = m >= 4 ? y : y - 1;
+      set.add(`${startY}-${String((startY + 1) % 100).padStart(2, '0')}`);
+    };
+
+    const currShort = toShortFy(currentFy);
+    if (currShort) set.add(currShort);
+
+    if (reportMode === 'quarter_wise' || (reportMode === 'year_wise' && yearType === 'fy')) {
+      const sel = toShortFy(selectedFy);
+      if (sel) set.add(sel);
+    } else if (reportMode === 'month_wise' && selectedMonth) {
+      addFyFromIso(`${selectedMonth}-01`);
+    } else if (reportMode === 'year_wise' && yearType === 'calendar' && selectedCalendarYear) {
+      const y = parseInt(selectedCalendarYear, 10);
+      if (Number.isFinite(y)) {
+        set.add(`${y - 1}-${String(y % 100).padStart(2, '0')}`);
+        set.add(`${y}-${String((y + 1) % 100).padStart(2, '0')}`);
+      }
+    } else if (reportMode === 'date_wise') {
+      addFyFromIso(dateFrom);
+      addFyFromIso(dateTo);
+      if (dateFrom && dateTo && dateFrom <= dateTo) {
+        const y1 = parseInt(dateFrom.slice(0, 4), 10);
+        const y2 = parseInt(dateTo.slice(0, 4), 10);
+        if (Number.isFinite(y1) && Number.isFinite(y2) && y2 - y1 <= 10) {
+          for (let y = y1 - 1; y <= y2; y += 1) {
+            set.add(`${y}-${String((y + 1) % 100).padStart(2, '0')}`);
+          }
+        }
+      }
+    }
+    return Array.from(set).sort();
+  }, [
+    currentFy,
+    reportMode,
+    yearType,
+    selectedFy,
+    selectedMonth,
+    selectedCalendarYear,
+    dateFrom,
+    dateTo,
+  ]);
+
+  const requiredFyShortsKey = requiredFyShorts.join(',');
+
   useEffect(() => {
     if (!canViewDcBills) {
       setSavedDcBills([]);
@@ -413,7 +465,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     let cancelled = false;
     setDcBillsLoading(true);
     setDcBillsError(null);
-    fetchDcBills()
+    const fyShorts = requiredFyShortsKey ? requiredFyShortsKey.split(',') : undefined;
+    fetchDcBills({
+      fyShorts,
+      forceRefresh: dcLocalTick > 0 || refreshTick > 0,
+    })
       .then((list) => {
         if (!cancelled) setSavedDcBills(list);
       })
@@ -431,7 +487,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [canViewDcBills, refreshTick, dcLocalTick]);
+  }, [canViewDcBills, refreshTick, dcLocalTick, requiredFyShortsKey]);
 
   useEffect(() => {
     if (!canViewDcBills) {
@@ -440,7 +496,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
     let cancelled = false;
     setIpBillBookPrintsLoading(true);
-    fetchIpBillBookPrints({ forceRefresh: ipBillBookPrintTick > 0 })
+    const fyShorts = requiredFyShortsKey ? requiredFyShortsKey.split(',') : undefined;
+    fetchIpBillBookPrints({
+      fyShorts,
+      forceRefresh: ipBillBookPrintTick > 0,
+    })
       .then((list) => {
         if (!cancelled) setIpBillBookPrints(list);
       })
@@ -453,7 +513,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [canViewDcBills, refreshTick, dcLocalTick, ipBillBookPrintTick]);
+  }, [canViewDcBills, refreshTick, dcLocalTick, ipBillBookPrintTick, requiredFyShortsKey]);
 
   useEffect(() => {
     if (!openedDcBill) return;

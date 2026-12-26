@@ -11,6 +11,7 @@ export interface HrPptSlideSlot {
   exampleLabel: string;
   exampleLines: string[];
   highlights: string[];
+  speakerNotes?: string;
 }
 
 export interface HrPptMeta {
@@ -47,6 +48,8 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       'Public Lookup: Hidden when Status is OFF',
     ],
     highlights: ['Verified Admin Google lock', 'Zero self-registration'],
+    speakerNotes:
+      'Explain that only Admin-created 7-digit staff usernames can sign in. Admin uses verified Google Email ID. Insured Persons never need a login—they tap Check Bill Status directly.',
   },
   {
     id: 'first_login',
@@ -66,6 +69,8 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       'MPIN Change: Security menu (top bar)',
     ],
     highlights: ['Protects bank & claim data', 'Per-user MPIN hash'],
+    speakerNotes:
+      'Highlight privacy: new staff must replace their default password on first login. Idle counters auto-lock with a 4-digit MPIN after 5 to 30 minutes, protecting IP bank details from passers-by.',
   },
   {
     id: 'dashboard',
@@ -85,6 +90,8 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       'Slab 02 (≤ ₹10,000): 11 bills · ₹48,900',
     ],
     highlights: ['Zero manual tallying', 'Public Portal: Live / Paused'],
+    speakerNotes:
+      'Walk through the Dashboard KPIs: live counts split by > ₹10,000 and ≤ ₹10,000, separate ESI Hospital Mysore approval banner, and one-click Admin toggle to pause or resume the Public Status portal.',
   },
   {
     id: 'bill_receive',
@@ -93,17 +100,19 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: '10-digit IP lock, auto bank lookup & ESI Hospital, Mysore tracking',
     captureHint: 'Capture the Bill Receive form filled with a sample/test bill.',
     setupSteps: [
-      'Auto-generates S.No, Financial Year & Received Date; bank details link by IP.',
-      'Name as per Bank Account is entered in English only (never auto-copied) & auto-fetches to Annexure.',
-      'Grievance Cell Form: ERC File No. & Token No. optional; all other fields (incl. MLC & empty ddmmyy → dd-mm-yyyy Reg. Date) mandatory; holds until MS approval date.',
+      'Auto-generates locked S.No, Financial Year & Received Date (supports 20–25 bills per batch save).',
+      'Checks ALL staff & years for duplicate IP + Amount or same IP + Bill Type today before saving.',
+      'Bank name entered in English only (auto-fetches to Annexure); Grievance Cell holds until MS approval date.',
     ],
-    exampleLabel: 'Sample Grievance Flow',
+    exampleLabel: 'Intake Safeguards',
     exampleLines: [
-      'Sent to ESI Hospital, Mysore (Manual Date)',
-      'Status: Approved / Objection (Manual Date)',
-      'Official logo form · A4 / Legal / A5 print',
+      'Batch Save: Up to 25 bills, zero duplicate S.No',
+      'Duplicate Check: Across all staff & years',
+      'Grievance Form: Official logo · A4 / Legal / A5',
     ],
-    highlights: ['Hospital approval gate', 'Single-page form + logo'],
+    highlights: ['20–25 bill batch safe', 'Cross-staff duplicate check'],
+    speakerNotes:
+      'Show how counter staff receive bills individually or in batches of 20–25 at once. The locked automatic counter ensures two staff never get the same S.No., and duplicate checks run across all staff and all years.',
   },
   {
     id: 'ack_slip',
@@ -123,6 +132,8 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       'Output: Direct Print (no Row 1 header) or A4 PDF',
     ],
     highlights: ['Bilingual EN + KN + QR guide', 'Cuts paper waste by 8x'],
+    speakerNotes:
+      'Point out the paper savings: up to 8 straight-cut acknowledgement slips fit on one reusable A4 sheet. Staff pick starting Row 1–8, and each slip includes a bilingual QR guide.',
   },
   {
     id: 'verifier',
@@ -131,18 +142,19 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Scrutiny workflow, objection tracking & sanction statements',
     captureHint: 'Capture the Verifier / Pharmacist Case Work screen.',
     setupSteps: [
-      'Review prescriptions, bills & documents sent from Bill Receive.',
-      'Raise Objection with reason — returns bill to Bill Receive automatically.',
-      'For > ₹10,000 bills, log MS, ESI Hospital, Mysore Sent, Return/Approved or Objection Date & Approved ₹ (Payment locked until approved).',
-      'Prepare sanctioned DC Bills grouped by ₹10,000 slab.',
+      'Below ₹10,000: Group waiting bills up to the ₹9,999 combined cap into 1 DC Bill statement.',
+      'Above ₹10,000: 1 hospital bill per DC Bill with up to 30 vouchers (1 main + 29 sub-bills); MS approval required before Payment.',
+      'Live "X / 30 vouchers" count, amber incomplete-row highlights, Claim vs. Sanction Diff & duplicate Bill No. + Date check.',
     ],
-    exampleLabel: 'Sample Objection Flow',
+    exampleLabel: 'DC Bill & Print Safeguards',
     exampleLines: [
-      'Reason: Original hospital bill missing',
-      'Status: Returned → Objection Bills tab',
-      'Public View: Shows exact reason to IP',
+      'Batch: Below ₹10k capped at ₹9,999 / DC Bill',
+      'Split Vouchers: Up to 30 inside 1 DC Bill No.',
+      'Print: Clean multi-page continuation rows',
     ],
-    highlights: ['MS (>10k) Payment Gate', 'Slab-wise sanction totals'],
+    highlights: ['₹9,999 batch & 30 vouchers', 'Clean multi-page print'],
+    speakerNotes:
+      'Explain both DC Bill flows carefully: Below ₹10,000 bills wait until approaching ₹9,999 and group into one DC Bill. Above ₹10,000 hospital cases allow 1 main line plus 29 extra sub-bills (30 vouchers total) inside 1 DC Bill No., with amber alerts for missing data and clean multi-page printing.',
   },
   {
     id: 'payment',
@@ -151,17 +163,19 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'End-to-end payment forwarding and release tracking',
     captureHint: 'Capture the Payment Section table or print preview.',
     setupSteps: [
-      'Receive approved DC Bills from the Verifier stage.',
-      'Generate Payment Section print sheets for accounts processing.',
-      'Mark bills settled with payment date and UTR reference (auto-syncs Claim status & Public Tracker).',
+      'Process Payment Letters weekly once (up to 500 rows in a single letter/annexure).',
+      'Overwrite warning protects existing saved Payment Letter numbers from accidental replacement.',
+      'Database-wide Duplicate UTR check warns before settling — saving UTR auto-updates Public Tracker.',
     ],
-    exampleLabel: 'Sample Settlement',
+    exampleLabel: 'Payment & UTR Safety',
     exampleLines: [
-      'Approved Amount: ₹11,800.00',
-      'Payment Status: Sent → Paid / Settled',
-      'Public Display: Masked A/C ••••4321 only',
+      'Weekly Batch: Up to 500 rows / letter',
+      'Archive: Year dropdown covers 10+ FYs',
+      'Checks: Duplicate UTR + Letter overwrite',
     ],
-    highlights: ['No full bank digits publicly', 'Complete settlement record'],
+    highlights: ['Weekly batch + 10-yr archive', 'Duplicate UTR warning'],
+    speakerNotes:
+      'Explain the weekly accounts workflow: Payment Letters can bundle up to 500 rows cleanly, warn before overwriting an existing letter number, and check across all saved claims so the same UTR is never entered twice. Old years open via the Year dropdown.',
   },
   {
     id: 'bank_directory',
@@ -181,6 +195,8 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       'Auto-fetches to Payment Annexure (EN only)',
     ],
     highlights: ['Duplicate A/C & IFSC checks', 'CSV + Excel + Sync Open Bills'],
+    speakerNotes:
+      'Show that bank details are saved once per IP (up to 5,000 records ready for 10 years) in English only, with duplicate account, 11-character IFSC, and 9-digit MICR validation.',
   },
   {
     id: 'reports',
@@ -189,17 +205,19 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Exact reconciliation, 4-stage split, 12-Month ₹ & multi-size Chrome print',
     captureHint: 'Capture the MIS Reports Year-wise view showing the Year-End Settlement Summary.',
     setupSteps: [
-      'Live Pending & Budget tab + Dashboard Action Strip: Pending Bills, Budget Required (₹), Aging Buckets (0–15d / 16–30d / 31–60d / 60+d) & Overdue alerts.',
-      '1-click Slab Period Toggles: "≤ ₹10,000 · 3 Months" & "> ₹10,000 · 6 Months" + Year-wise Opening/Settled/Closing reconciliation.',
-      'All registers in one hub: MS Sanction (>10k), DC Bills, MR/IP Bill Book, Grievance History, Objections & Spectacles (5-Yr).',
+      'Loads by Financial Year (up to 1,500 bills & 1,500 DC Bills / FY) for 10+ years of fast, free access.',
+      'Live Pending & Budget tab, Aging Buckets (0–15d / 16–30d / 31–60d / 60+d) & 3M/6M slab toggles.',
+      'All registers in one hub: MS Sanction (>10k), DC Bills, MR/IP Bill Book, Grievance, Objections & Spectacles (5-Yr).',
     ],
-    exampleLabel: 'Export & Audit Tools',
+    exampleLabel: 'Export & 10-Yr Archive',
     exampleLines: [
+      '• Load Older / Load Full Year (10 FYs)',
       '• Print: A4 / Legal / A5 / Letter (5 mm safe)',
-      '• Excel: Budget Summary, Year-End & MS >10k',
-      '• Period Toggle: All Time vs Active Period',
+      '• Excel: Budget, Year-End & MS >10k sheets',
     ],
-    highlights: ['3M (≤10k) / 6M (>10k) toggles', 'Audit-ready Year-End & Aging'],
+    highlights: ['10-year FY archive ready', 'Audit-ready Year-End & Aging'],
+    speakerNotes:
+      'Reassure HR that 10+ years of records are permanently stored and searchable by Financial Year. Year-end reconciliation matches Opening Pending, Settled (with/missing UTR), Remaining ₹ by stage, and Closing Pending to the exact paisa.',
   },
   {
     id: 'spectacles_5yr',
@@ -219,6 +237,8 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       '• Next Eligible Date (+5 yrs) & Days Left',
     ],
     highlights: ['Zero manual DC Bill lookup', 'Audit-ready Objection column'],
+    speakerNotes:
+      'Walk through the 5-year Spectacles rule across Self, Spouse, Son, Daughter, Father, and Mother. When a repeat bill arrives within 5 years, the app automatically pulls the prior DC Bill No., Date, Amount, UTR, and next eligible date.',
   },
   {
     id: 'team_roles',
@@ -227,17 +247,19 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Admin-managed staff accounts with granular permissions',
     captureHint: 'Capture the Usernames & Roles management tab.',
     setupSteps: [
-      'Admin creates 7-digit staff logins with default password.',
-      'Assign one or multiple roles per staff member + view the Role Permission Matrix (incl. MS Sanction >10k) & export Staff CSV.',
-      'Activate, deactivate, or reset staff passwords instantly.',
+      'Admin creates 7-digit staff logins, assigns multi-role access & views the Role Permission Matrix.',
+      'Under Tools → Starting Bill Numbers, Admin sets next Bill S.No., DC Bill No. & Payment Letter No.',
+      'Seamless mid-year switch from the manual paper register with locked automatic counters.',
     ],
-    exampleLabel: 'Available Roles',
+    exampleLabel: 'Roles & Admin Controls',
     exampleLines: [
-      '• Bill Receive (Intake & Ack Slips)',
-      '• Verifier / Pharmacist (DC Bills & Pay)',
-      '• MIS Report · Admin (Full Control)',
+      '• Bill Receive · Verifier · MIS · Admin',
+      '• Starting Bill / DC / Payment Letter No.',
+      '• Instant deactivate & password reset',
     ],
-    highlights: ['Least-privilege security', 'Instant deactivation'],
+    highlights: ['Mid-year register continuity', 'Least-privilege security'],
+    speakerNotes:
+      'Explain how Admin controls every staff account and can set Starting Bill Numbers under Usernames & Roles → Tools so numbering continues seamlessly from the existing paper register without resetting to 1.',
   },
   {
     id: 'public_status',
@@ -257,6 +279,8 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       'Shows: Stage, Claim/Sanction, Objection',
     ],
     highlights: ['Bilingual EN + KN timeline', 'No staff login required'],
+    speakerNotes:
+      'Emphasize citizen privacy and low database usage: IPs scan their slip QR and enter the last 4 digits of their mobile number. Each status check reads only 1 record—completely free even with hundreds of daily checks.',
   },
   {
     id: 'standalone_site',
@@ -276,6 +300,8 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       'No staff data or bank info in public code',
     ],
     highlights: ['Strongest public separation', 'Free zero-build hosting'],
+    speakerNotes:
+      'Explain that the public status checker can be hosted separately for free with zero staff login or internal database code exposed. Updating the QR Link once syncs every dispensary computer automatically.',
   },
   {
     id: 'bilingual_training',
@@ -284,17 +310,19 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Unified Public Sans fonts, Kannada typing & printable guides',
     captureHint: 'Capture the Training Guide (Staff Training or IP Notice-Board Poster).',
     setupSteps: [
-      'Toggle EN, ಕನ್ನಡ, or Both — clean two-line stacked labels on desktop & mobile.',
-      'Type Kannada with built-in Nudi 6 (Phonetic / KaGaPa) or virtual keypad.',
-      'Print A4 Staff Training Pack (incl. MIS Deep-Dive & Spectacles 5-Yr) & IP Notice-Board Poster.',
+      'Toggle EN, ಕನ್ನಡ, or Both; type Kannada using built-in Nudi 6 (Phonetic / KaGaPa) or virtual keypad.',
+      'Admin Language Editor lets staff fix any Kannada/English spelling—including DC Bill Format signatures.',
+      'Updated Training Guide (Cards 01–08) covers 30-voucher DC Bills, duplicate checks & 10-yr archive.',
     ],
-    exampleLabel: 'Included Guides',
+    exampleLabel: 'Included Tools & Guides',
     exampleLines: [
-      '• Staff Workflow Poster (A4 PDF)',
-      '• MIS Deep-Dive + Spectacles 5-Yr Guide',
+      '• Language Editor (incl. DC Bill footer)',
+      '• Staff Workflow & 30-Voucher Guide (A4)',
       '• Separate IP Notice-Board Poster (A4)',
     ],
-    highlights: ['Unified Public Sans fonts', 'Synced Both-language mode'],
+    highlights: ['Editable Kannada & English', 'Updated bilingual training'],
+    speakerNotes:
+      'Show the Language Editor: if any Kannada spelling needs correction—even on the DC Bill footer signatures—Admin edits it once without touching code. Also highlight Cards 07 and 08 added to the printable Staff Training Guide.',
   },
   {
     id: 'mobile_pwa',
@@ -314,8 +342,12 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       '• Safe 90dvh popups + Esc close & no-zoom inputs',
     ],
     highlights: ['Works anywhere securely', 'Zero Play Store needed'],
+    speakerNotes:
+      'Remind HR that this is an installable web app (PWA): works in Chrome on desktop and mobile phones, installs to the home screen with its own icon, and receives updates automatically with no Play Store downloads.',
   },
 ];
+
+export const HR_PPT_TOTAL_SLIDES = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 4;
 
 const NAVY = '0F3D5E';
 const TEAL = '0F766E';
@@ -529,7 +561,7 @@ export async function generateHrPresentationPptx(
   pptx.subject = 'Insured Person (IP) Medical Reimbursement Digital Ledger';
   pptx.title = 'INSURED PERSON (IP) MR LEDGER — HR Project Presentation';
 
-  const TOTAL_SLIDES = 18;
+  const TOTAL_SLIDES = HR_PPT_TOTAL_SLIDES;
   const logo = await loadImageAsDataUrl(OFFICE_INFO.logoPath);
 
   // ---------------------------------------------------------------------------
@@ -537,6 +569,9 @@ export async function generateHrPresentationPptx(
   // ---------------------------------------------------------------------------
   onProgress?.(`Building slide 1 of ${TOTAL_SLIDES}...`);
   const s1 = pptx.addSlide();
+  s1.addNotes(
+    'Welcome HR / reviewing officers. This 22-slide deck explains the Insured Person (IP) Medical Reimbursement Digital Ledger end-to-end: how every bill moves from Bill Receive to UTR settlement, how double-entry errors are prevented, and how 10+ years of records run free on Google Cloud / Firebase.'
+  );
   s1.background = { color: NAVY };
 
   // Decorative teal right panel
@@ -704,6 +739,9 @@ export async function generateHrPresentationPptx(
   // ---------------------------------------------------------------------------
   onProgress?.(`Building slide 2 of ${TOTAL_SLIDES}...`);
   const s2 = pptx.addSlide();
+  s2.addNotes(
+    'Summarize the key shift from paper registers to a cloud ledger: zero lost slips, automatic ₹10,000 slab separation, locked serial numbers, cross-staff duplicate warnings, and instant MIS / Year-End reconciliation.'
+  );
   addSlideChrome(
     s2,
     2,
@@ -861,6 +899,9 @@ export async function generateHrPresentationPptx(
   // ---------------------------------------------------------------------------
   onProgress?.(`Building slide 3 of ${TOTAL_SLIDES}...`);
   const s3 = pptx.addSlide();
+  s3.addNotes(
+    'Walk briefly across the end-to-end journey: Bill Receive → Acknowledgement Slip / QR → Verifier Scrutiny → DC Bill Statement → Weekly Payment Section → UTR Settlement → Live Public IP Status.'
+  );
   addSlideChrome(
     s3,
     3,
@@ -1013,6 +1054,9 @@ export async function generateHrPresentationPptx(
   for (const slot of HR_PPT_SCREENSHOT_SLOTS) {
     onProgress?.(`Building slide ${slot.slideNumber} of ${TOTAL_SLIDES}...`);
     const slide = pptx.addSlide();
+    if (slot.speakerNotes) {
+      slide.addNotes(slot.speakerNotes);
+    }
     const shot = screenshots[slot.id];
 
     addSlideChrome(
@@ -1224,35 +1268,418 @@ export async function generateHrPresentationPptx(
   }
 
   // ---------------------------------------------------------------------------
-  // SLIDE 18: SUMMARY, SECURITY & HR SIGN-OFF
+  // SLIDE 19: WORKED REAL-WORLD FLOWS (BELOW ₹10k vs ABOVE ₹10k)
+  // ---------------------------------------------------------------------------
+  onProgress?.(`Building slide 19 of ${TOTAL_SLIDES}...`);
+  const s19 = pptx.addSlide();
+  s19.addNotes(
+    'Walk HR through our two exact real-world cases side by side. Left: Below ₹10,000 bills like a ₹1,200 Spectacles bill arrive individually, wait until the batch nears ₹9,999, then go as 1 DC Bill to Payment and UTR. Right: Above ₹10,000 hospital cases take 1 claim per DC Bill and split into up to 30 vouchers (1 main + 29 sub-bills), still stored as 1 DC Bill No.'
+  );
+  addSlideChrome(
+    s19,
+    19,
+    TOTAL_SLIDES,
+    'End-to-End Real Examples  ·  Office Workflow',
+    'Two Real-World Bill Flows: Below ₹10,000 vs. Above ₹10,000',
+    'Exact dispensary process from Bill Receive through DC Bill, Weekly Payment & UTR'
+  );
+
+  const flowCards = [
+    {
+      badge: 'FLOW A  ·  BELOW ₹10,000 BATCH (₹9,999 CAP)',
+      title: 'Individual Bills → Wait to ~₹9,999 → 1 DC Bill',
+      color: TEAL,
+      bg: 'F0FDFA',
+      steps: [
+        '1. Receive individually (e.g., 1 Spectacles bill of ₹1,200).',
+        '   App saves safely & checks duplicates + 5-Yr Spectacles.',
+        '2. Hold waiting bills until the combined total nears ₹9,999.',
+        '   Batch-receive busy days cleanly (up to 20–25 bills at once).',
+        '3. Verify the batch → create 1 DC Bill statement (Below ₹10k).',
+        '   Auto-enforces the ₹9,999 combined cap inside the DC Bill.',
+        '4. Send weekly to Payment Section (up to 500 rows / letter).',
+        '5. Record Bank UTR → auto-marks Settled & updates IP Status.',
+      ],
+      foot: 'Typical volume: ~400 DC Bill statements / year  ·  ~1–10 bills per DC Bill',
+    },
+    {
+      badge: 'FLOW B  ·  ABOVE ₹10,000 SINGLE HOSPITAL CASE',
+      title: '1 Claim → MS Approval → Up to 30 Split Vouchers',
+      color: NAVY,
+      bg: 'EFF6FF',
+      steps: [
+        '1. Receive single hospital claim (> ₹10,000) with IP & bank info.',
+        '   Auto-checks duplicates across all staff & years.',
+        '2. Log MS, ESI Hospital, Mysore Sent, Return/Approved & Amount.',
+        '   Forwarding to Payment stays locked until MS Approved is saved.',
+        '3. Open DC Bill (Above ₹10k) — 1 claim per DC Bill No.',
+        '   Add up to 30 vouchers (1 main + 29 sub-bills: Bill No/Date/₹).',
+        '4. Live "X / 30 vouchers", amber missing-field flags & clean Page 2.',
+        '5. Send weekly to Payment → record Bank UTR (duplicate blocked).',
+      ],
+      foot: 'Typical volume: ~300 DC Bill statements / year  ·  All 30 vouchers = 1 DC Bill record',
+    },
+  ];
+
+  flowCards.forEach((fc, idx) => {
+    const x = 0.5 + idx * 6.28;
+    s19.addShape('roundRect', {
+      x,
+      y: 1.48,
+      w: 6.05,
+      h: 5.2,
+      fill: { color: WHITE },
+      line: { color: SLATE_200, width: 1 },
+      rectRadius: 0.14,
+    });
+    s19.addShape('rect', {
+      x,
+      y: 1.48,
+      w: 6.05,
+      h: 0.72,
+      fill: { color: fc.color },
+      line: { type: 'none' },
+    });
+    s19.addText(fc.badge, {
+      x: x + 0.24,
+      y: 1.57,
+      w: 5.55,
+      h: 0.2,
+      fontFace: FONT,
+      fontSize: 8.5,
+      bold: true,
+      color: 'CCFBF1',
+      charSpacing: 0.7,
+    });
+    s19.addText(fc.title, {
+      x: x + 0.24,
+      y: 1.79,
+      w: 5.55,
+      h: 0.34,
+      fontFace: FONT,
+      fontSize: 13,
+      bold: true,
+      color: WHITE,
+    });
+    s19.addText(
+      fc.steps.map((ln) => ({ text: ln, options: { breakLine: true } })),
+      {
+        x: x + 0.28,
+        y: 2.38,
+        w: 5.5,
+        h: 3.55,
+        fontFace: FONT,
+        fontSize: 10.6,
+        color: SLATE_700,
+        lineSpacingMultiple: 1.4,
+        paraSpaceAfter: 3,
+      }
+    );
+    s19.addShape('roundRect', {
+      x: x + 0.22,
+      y: 6.02,
+      w: 5.61,
+      h: 0.46,
+      fill: { color: fc.bg },
+      line: { color: fc.color, width: 0.6 },
+      rectRadius: 0.08,
+    });
+    s19.addText(fc.foot, {
+      x: x + 0.34,
+      y: 6.07,
+      w: 5.38,
+      h: 0.36,
+      fontFace: FONT,
+      fontSize: 9.2,
+      bold: true,
+      color: fc.color,
+      align: 'center',
+      valign: 'middle',
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // SLIDE 20: DOUBLE-ENTRY & ERROR PREVENTION MATRIX
+  // ---------------------------------------------------------------------------
+  onProgress?.(`Building slide 20 of ${TOTAL_SLIDES}...`);
+  const s20 = pptx.addSlide();
+  s20.addNotes(
+    'This single slide answers audit questions about human error and double payment. Every check runs automatically across ALL staff and ALL years—while protecting bank account numbers from intake-only staff.'
+  );
+  addSlideChrome(
+    s20,
+    20,
+    TOTAL_SLIDES,
+    'Audit Controls  ·  Error Prevention',
+    'Double-Entry & Fraud Protection Matrix (7 Automatic Checks)',
+    'Database-wide checks running across all staff accounts and all financial years'
+  );
+
+  const matrixRows: Array<[string, string, string, string]> = [
+    ['01', 'IP + Amount Duplicate', 'Bill Receive (all staff & years)', 'Warns before saving if same IP & amount exist'],
+    ['02', 'IP + Bill Type Today', 'Bill Receive (all staff & years)', 'Flags same-day repeat bill entry immediately'],
+    ['03', 'Locked Auto Counters', 'Bill S.No / DC No. / Letter No.', 'Two staff saving together never share a number'],
+    ['04', 'Bill No. + Date Check', 'DC Bill (main + 29 sub-bills)', 'Catches duplicate hospital/pharmacy voucher slips'],
+    ['05', 'Duplicate Bank UTR', 'Saved DC Bills (all years)', 'Stops same UTR being used on two different claims'],
+    ['06', 'Payment Letter Overwrite', 'Payment Section (save print)', 'Warns before replacing an existing letter number'],
+    ['07', '5-Yr Spectacles Tracker', 'Bill Receive & Verifier', 'Blocks repeat claim & auto-fills prior DC details'],
+  ];
+
+  // Table header
+  const mCols = [0.65, 2.85, 3.15, 5.68];
+  const mX = [0.5, 1.15, 4.0, 7.15];
+  s20.addShape('rect', {
+    x: 0.5,
+    y: 1.52,
+    w: 12.33,
+    h: 0.46,
+    fill: { color: NAVY },
+    line: { type: 'none' },
+  });
+  ['#', 'Automatic Protection', 'Where It Runs', 'What It Prevents'].forEach((h, i) => {
+    s20.addText(h, {
+      x: mX[i] + 0.14,
+      y: 1.59,
+      w: mCols[i] - 0.2,
+      h: 0.32,
+      fontFace: FONT,
+      fontSize: 10.5,
+      bold: true,
+      color: WHITE,
+    });
+  });
+
+  matrixRows.forEach((row, rIdx) => {
+    const y = 1.98 + rIdx * 0.6;
+    s20.addShape('rect', {
+      x: 0.5,
+      y,
+      w: 12.33,
+      h: 0.6,
+      fill: { color: rIdx % 2 === 0 ? WHITE : CANVAS },
+      line: { color: SLATE_200, width: 0.6 },
+    });
+    row.forEach((cell, cIdx) => {
+      s20.addText(cell, {
+        x: mX[cIdx] + 0.14,
+        y: y + 0.1,
+        w: mCols[cIdx] - 0.24,
+        h: 0.4,
+        fontFace: FONT,
+        fontSize: cIdx === 1 ? 10.8 : 10.2,
+        bold: cIdx <= 1,
+        color: cIdx === 0 ? TEAL : cIdx === 1 ? NAVY : SLATE_700,
+        valign: 'middle',
+      });
+    });
+  });
+
+  s20.addShape('roundRect', {
+    x: 0.5,
+    y: 6.32,
+    w: 12.33,
+    h: 0.46,
+    fill: { color: 'ECFDF5' },
+    line: { color: '10B981', width: 0.8 },
+    rectRadius: 0.08,
+  });
+  s20.addText(
+    'Privacy Safe: Cross-staff duplicate checks use a lightweight non-bank index, so Intake-only users never see other staff bank account numbers.',
+    {
+      x: 0.72,
+      y: 6.36,
+      w: 11.9,
+      h: 0.38,
+      fontFace: FONT,
+      fontSize: 10.2,
+      bold: true,
+      color: '065F46',
+      align: 'center',
+      valign: 'middle',
+    }
+  );
+
+  // ---------------------------------------------------------------------------
+  // SLIDE 21: 10-YEAR CAPACITY & FREE TIER (GOOGLE CLOUD / FIREBASE)
+  // ---------------------------------------------------------------------------
+  onProgress?.(`Building slide 21 of ${TOTAL_SLIDES}...`);
+  const s21 = pptx.addSlide();
+  s21.addNotes(
+    'Use this slide if HR asks about ongoing cost or storage. Everything runs on Google Cloud / Firebase free tier. At 1,200 bills and 700 DC Bills per year, 10 years uses roughly 50–80 MB—less than 10% of the 1 GB free storage. Every public IP status check costs only 1 read.'
+  );
+  addSlideChrome(
+    s21,
+    21,
+    TOTAL_SLIDES,
+    'Hosting, Scale & Cost  ·  Google Cloud / Firebase',
+    '10-Year Storage Capacity & Zero Monthly Cost',
+    'Engineered for 1,200+ bills & 700+ DC Bills per year inside Firebase free tier'
+  );
+
+  const statCards = [
+    { label: 'ANNUAL BILLS', big: '1,200 / yr', sub: 'Fits 1,500 / FY loader', color: NAVY },
+    { label: 'ANNUAL DC BILLS', big: '700 / yr', sub: '400 (≤10k) + 300 (>10k)', color: TEAL },
+    { label: '10-YEAR STORAGE', big: '~50–80 MB', sub: 'Under 10% of 1 GB free', color: '047857' },
+    { label: 'IP STATUS CHECK', big: '1 read', sub: 'Exact single-record lookup', color: 'B45309' },
+  ];
+
+  statCards.forEach((sc, idx) => {
+    const x = 0.5 + idx * 3.12;
+    s21.addShape('roundRect', {
+      x,
+      y: 1.52,
+      w: 2.95,
+      h: 1.55,
+      fill: { color: WHITE },
+      line: { color: SLATE_200, width: 1 },
+      rectRadius: 0.12,
+    });
+    s21.addShape('rect', {
+      x,
+      y: 1.52,
+      w: 2.95,
+      h: 0.1,
+      fill: { color: sc.color },
+      line: { type: 'none' },
+    });
+    s21.addText(sc.label, {
+      x: x + 0.18,
+      y: 1.74,
+      w: 2.59,
+      h: 0.24,
+      fontFace: FONT,
+      fontSize: 8.8,
+      bold: true,
+      color: SLATE_500,
+      charSpacing: 0.8,
+    });
+    s21.addText(sc.big, {
+      x: x + 0.18,
+      y: 2.02,
+      w: 2.59,
+      h: 0.54,
+      fontFace: FONT,
+      fontSize: 22,
+      bold: true,
+      color: sc.color,
+    });
+    s21.addText(sc.sub, {
+      x: x + 0.18,
+      y: 2.62,
+      w: 2.59,
+      h: 0.28,
+      fontFace: FONT,
+      fontSize: 9.8,
+      color: SLATE_700,
+    });
+  });
+
+  // Two detail boxes below
+  const capBoxes = [
+    {
+      title: 'Firebase Free Daily Limits (Reset Daily)',
+      color: NAVY,
+      lines: [
+        '• 50,000 reads / day  (opening & searching records)',
+        '• 40,000 writes / day  (saving, editing & deleting)',
+        '• 50,000 live updates / day  (auto screen sync)',
+        '• 1 GB permanent database storage (never expires)',
+        '• Typical daily office use: ~4–5 bills & ~2–3 DC Bills/day',
+        '• Weekly Payment Letters: 1 write per saved copy (≤500 rows)',
+      ],
+    },
+    {
+      title: 'How the App Stays Fast for 10+ Years',
+      color: TEAL,
+      lines: [
+        '• Hosted on Google Cloud Run + Firebase Firestore & Auth',
+        '• Default view loads recent 2 FYs with smart caching',
+        '• Load Older / Load Full Year pulls any FY (10 years)',
+        '• 30 vouchers inside 1 DC Bill = still 1 single record (~4 KB)',
+        '• Printing open bills uses 0 database reads (browser print)',
+        '• Installable PWA in Chrome — zero Play Store or APK cost',
+      ],
+    },
+  ];
+
+  capBoxes.forEach((cb, idx) => {
+    const x = 0.5 + idx * 6.28;
+    s21.addShape('roundRect', {
+      x,
+      y: 3.35,
+      w: 6.05,
+      h: 3.15,
+      fill: { color: WHITE },
+      line: { color: SLATE_200, width: 1 },
+      rectRadius: 0.12,
+    });
+    s21.addShape('rect', {
+      x,
+      y: 3.35,
+      w: 6.05,
+      h: 0.48,
+      fill: { color: cb.color },
+      line: { type: 'none' },
+    });
+    s21.addText(cb.title, {
+      x: x + 0.22,
+      y: 3.43,
+      w: 5.6,
+      h: 0.32,
+      fontFace: FONT,
+      fontSize: 12.2,
+      bold: true,
+      color: WHITE,
+    });
+    s21.addText(
+      cb.lines.map((l) => ({ text: l, options: { breakLine: true } })),
+      {
+        x: x + 0.26,
+        y: 4.02,
+        w: 5.55,
+        h: 2.3,
+        fontFace: FONT,
+        fontSize: 11,
+        color: SLATE_700,
+        lineSpacingMultiple: 1.48,
+        paraSpaceAfter: 4,
+      }
+    );
+  });
+
+  // ---------------------------------------------------------------------------
+  // SLIDE 22: SUMMARY, SECURITY & HR SIGN-OFF
   // ---------------------------------------------------------------------------
   onProgress?.(`Building slide ${TOTAL_SLIDES} of ${TOTAL_SLIDES}...`);
   const s18 = pptx.addSlide();
+  s18.addNotes(
+    'Close with the rollout checklist: confirm Published URL in QR Link, set Starting Bill Numbers under Usernames & Roles → Tools to continue from the paper register, sync IP status, print the IP Notice-Board Poster, and create staff logins.'
+  );
   addSlideChrome(
     s18,
     TOTAL_SLIDES,
     TOTAL_SLIDES,
     'Summary & Submission Checklist',
     'Operational Impact, Privacy Controls & Next Steps',
-    'Ready for daily dispensary counter operations and HR review'
+    'Ready for daily dispensary counter operations and 10+ year HR review'
   );
 
   const pillars = [
     {
-      title: 'Efficiency & Accuracy',
+      title: 'Efficiency & 10-Yr Scale',
       color: NAVY,
       items: [
-        'Auto S.No, Financial Year & received date',
-        '10-digit IP lock + auto bank detail lookup',
+        'Locked S.No, DC No. & Payment Letter No.',
+        '₹9,999 batch & 30-voucher (>₹10k) DC Bills',
         '8 straight-cut Ack Slips per A4 sheet',
-        'Instant ₹10,000 slab totals & MIS PDFs',
+        '10-year FY loading on Firebase free tier',
       ],
     },
     {
-      title: 'Privacy & Security',
+      title: 'Privacy & Double-Entry Safety',
       color: TEAL,
       items: [
-        'Verified Admin email + 7-digit staff logins',
+        '7 automatic checks across staff & years',
         '4-digit MPIN idle lock & tab privacy shield',
         '3-factor SHA-256 public QR verification',
         'Zero mobile / full bank digits in public view',
@@ -1262,10 +1689,10 @@ export async function generateHrPresentationPptx(
       title: 'Rollout Checklist',
       color: '047857',
       items: [
+        'Set Starting Bill Numbers in Admin → Tools',
         'Confirm Published URL & save in QR Link',
-        'Click Sync IP Status to publish active bills',
-        'Print IP Notice-Board Poster for counter',
-        'Create staff logins & run 5-min demo',
+        'Review Kannada labels in Language Editor',
+        'Print IP Poster & create 7-digit staff logins',
       ],
     },
   ];

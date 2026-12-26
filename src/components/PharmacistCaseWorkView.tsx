@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useNudi } from '../contexts/NudiContext';
+import { getCatalogOverride } from '../utils/languageCatalog';
 import { useLiveCalendar } from '../hooks/useLiveCalendar';
 import { formatFriendlyError } from '../lib/firebase';
 import {
@@ -729,7 +730,49 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     setNudiMode,
     showKeypad,
     setShowKeypad,
+    langOverrides,
+    wordRules,
   } = useNudi();
+  const dcLabels = useMemo(
+    () => ({
+      grandTotal: getCatalogOverride(
+        langOverrides,
+        'dcbill.grandTotal',
+        'kn',
+        'ಒಟ್ಟು ಮೊತ್ತ (ರೂ.)',
+        wordRules
+      ),
+      verified: getCatalogOverride(
+        langOverrides,
+        'dcbill.verified',
+        'kn',
+        'ಪರಿಶೀಲಿಸಿದೆ.',
+        wordRules
+      ),
+      pharmacyOfficer: getCatalogOverride(
+        langOverrides,
+        'dcbill.pharmacyOfficer',
+        'kn',
+        'ಫಾರ್ಮಸಿ ಅಧಿಕಾರಿ',
+        wordRules
+      ),
+      amoOfficer: getCatalogOverride(
+        langOverrides,
+        'dcbill.amoOfficer',
+        'kn',
+        'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ',
+        wordRules
+      ),
+      clinicLine: getCatalogOverride(
+        langOverrides,
+        'dcbill.clinicLine',
+        'kn',
+        'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
+        wordRules
+      ),
+    }),
+    [langOverrides, wordRules]
+  );
   const canSaveToCloud = isReviewerRole(actor.role);
 
   const [entryLayout, setEntryLayout] = useState<'cards' | 'table' | 'format'>('cards');
@@ -1533,7 +1576,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     setRows((prev) => {
       const current = prev[claimId];
       const existing = current?.extraLines || [];
-      if (existing.length >= 12) return prev;
+      if (existing.length >= 29) return prev;
       const newLine: DcBillExtraLine = {
         id: `ln_${Date.now()}_${existing.length + 1}`,
         billNumber: '',
@@ -1717,6 +1760,34 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     const allComplete = total > 0 && completedCount === total;
     const percent = total > 0 ? Math.round((completedCount / total) * 100) : 0;
 
+    let totalVoucherCount = 0;
+    let incompleteVoucherCount = 0;
+    for (const c of activeClaims) {
+      totalVoucherCount += 1;
+      const bNo =
+        rows[c.id]?.billNumber !== undefined
+          ? (rows[c.id]?.billNumber || '').trim()
+          : (c.billNumber || '').trim();
+      const bDt = (rows[c.id]?.billDate || '').trim();
+      const sNum = parseNumeric(getSanctionValue(c));
+      if (!bNo || bDt.length < 6 || sNum === null || sNum <= 0) {
+        incompleteVoucherCount += 1;
+      }
+      const extras = rows[c.id]?.extraLines || [];
+      for (const ln of extras) {
+        totalVoucherCount += 1;
+        const lnSanc = parseNumeric(ln.sanctionAmount);
+        if (
+          !(ln.billNumber || '').trim() ||
+          (ln.billDate || '').trim().length < 6 ||
+          lnSanc === null ||
+          lnSanc <= 0
+        ) {
+          incompleteVoucherCount += 1;
+        }
+      }
+    }
+
     return {
       byId,
       completedCount,
@@ -1724,6 +1795,8 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
       allComplete,
       percent,
       emptySanctionCount,
+      totalVoucherCount,
+      incompleteVoucherCount,
     };
   }, [activeClaims, rows, getSanctionValue]);
 
@@ -2890,6 +2963,18 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                         : `Entry Progress: ${entryCompletion.completedCount} / ${entryCompletion.total} Ready`}
                     </span>
                   </span>
+                  {entryCompletion.totalVoucherCount > entryCompletion.total && (
+                    <span className="px-2 py-0.5 text-[10.5px] font-mono font-semibold rounded-full bg-teal-50 border border-teal-200 text-teal-800 whitespace-nowrap">
+                      {entryCompletion.totalVoucherCount} vouchers
+                    </span>
+                  )}
+                  {entryCompletion.incompleteVoucherCount > 0 && (
+                    <span className="px-2 py-0.5 text-[10.5px] font-semibold rounded-full bg-amber-50 border border-amber-300 text-amber-900 whitespace-nowrap inline-flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3 shrink-0" />
+                      {entryCompletion.incompleteVoucherCount} incomplete voucher
+                      {entryCompletion.incompleteVoucherCount === 1 ? '' : 's'}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -3291,15 +3376,36 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                       {/* Additional Sub-Bills Below */}
                       {extraLines.length > 0 && (
                         <div className="space-y-2 pt-1.5 border-t border-dashed border-slate-300">
-                          {extraLines.map((ln, lnIdx) => (
+                          {extraLines.map((ln, lnIdx) => {
+                            const lnNoMissing = !(ln.billNumber || '').trim();
+                            const lnDateMissing = (ln.billDate || '').trim().length < 6;
+                            const lnSancVal = parseNumeric(ln.sanctionAmount);
+                            const lnSancMissing = lnSancVal === null || lnSancVal <= 0;
+                            const lnMissingParts: string[] = [];
+                            if (lnNoMissing) lnMissingParts.push('Bill No.');
+                            if (lnDateMissing) lnMissingParts.push('Date');
+                            if (lnSancMissing) lnMissingParts.push('Sanction');
+                            const lnIncomplete = lnMissingParts.length > 0;
+                            return (
                             <div
                               key={`card-extra-${c.id}-${ln.id}`}
-                              className="p-2.5 bg-slate-50/90 border border-slate-200 rounded-lg space-y-1.5"
+                              className={`p-2.5 rounded-lg space-y-1.5 border ${
+                                lnIncomplete
+                                  ? 'bg-amber-50/40 border-amber-300'
+                                  : 'bg-slate-50/90 border-slate-200'
+                              }`}
                             >
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-[10.5px] font-semibold text-slate-600">
-                                  Sub-Bill #{lnIdx + 2}
-                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[10.5px] font-semibold text-slate-700">
+                                    Sub-Bill #{lnIdx + 2}
+                                  </span>
+                                  {lnIncomplete && (
+                                    <span className="text-[10px] font-semibold text-amber-800">
+                                      · Missing: {lnMissingParts.join(', ')}
+                                    </span>
+                                  )}
+                                </div>
                                 <button
                                   type="button"
                                   onClick={() => removeExtraLine(c.id, ln.id)}
@@ -3327,7 +3433,9 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                                     }
                                     placeholder="Bill No."
                                     maxLength={60}
-                                    className="w-full px-2 py-1.5 text-xs sm:text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                                    className={`w-full px-2 py-1.5 text-xs sm:text-sm font-mono bg-white border rounded-lg focus:outline-none focus:border-teal-700 ${
+                                      lnNoMissing ? 'border-amber-400' : 'border-slate-300'
+                                    }`}
                                   />
                                 </label>
                                 <label className="block lg:col-span-3 min-w-0">
@@ -3349,7 +3457,9 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                                     }
                                     placeholder="dd/mm/yyyy"
                                     maxLength={20}
-                                    className="w-full px-2 py-1.5 text-xs sm:text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                                    className={`w-full px-2 py-1.5 text-xs sm:text-sm font-mono bg-white border rounded-lg focus:outline-none focus:border-teal-700 ${
+                                      lnDateMissing ? 'border-amber-400' : 'border-slate-300'
+                                    }`}
                                   />
                                 </label>
                                 <label className="block lg:col-span-3 min-w-0">
@@ -3396,12 +3506,15 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                                       enforceCombinedCap(c.id);
                                     }}
                                     placeholder="0.00"
-                                    className="w-full px-2 py-1.5 text-right text-xs sm:text-sm font-mono tabular-nums font-bold text-teal-950 bg-white border border-teal-300 rounded-lg focus:outline-none focus:border-teal-700"
+                                    className={`w-full px-2 py-1.5 text-right text-xs sm:text-sm font-mono tabular-nums font-bold text-teal-950 bg-white border rounded-lg focus:outline-none focus:border-teal-700 ${
+                                      lnSancMissing ? 'border-amber-400' : 'border-teal-300'
+                                    }`}
                                   />
                                 </label>
                               </div>
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
 
@@ -3411,12 +3524,17 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                           <button
                             type="button"
                             onClick={() => addExtraLineBelow(c.id)}
-                            disabled={extraLines.length >= 12}
+                            disabled={extraLines.length >= 29}
                             className="text-[11px] font-semibold text-teal-700 hover:text-teal-900 inline-flex items-center gap-1 disabled:opacity-40"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Add Sub-Bill</span>
                           </button>
+                          {(extraLines.length > 0 || isAboveSlabMode) && (
+                            <span className="text-[10.5px] font-mono font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5">
+                              {1 + extraLines.length} / 30 vouchers
+                            </span>
+                          )}
                           {extraLines.length > 0 && (
                             <span className="text-[11px] font-mono font-bold text-teal-900 bg-teal-50 border border-teal-200 rounded px-2 py-0.5">
                               Total: ₹{formatRs(groupSanctionSum)}
@@ -3455,14 +3573,27 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             <span className="text-xs font-bold text-slate-900">
               Grand Total · {activeClaims.length} bill
               {activeClaims.length === 1 ? '' : 's'}
+              {entryCompletion.totalVoucherCount > activeClaims.length
+                ? ` (${entryCompletion.totalVoucherCount} vouchers)`
+                : ''}
             </span>
-            <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
               <span className="text-slate-600">
                 Claim:{' '}
                 <strong className="text-slate-900">
                   Rs. {formatRs(totals.claimTotal)}
                 </strong>
               </span>
+              {totals.claimTotal > totals.sanctionTotal &&
+                totals.sanctionTotal > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-300 text-amber-900 font-semibold">
+                    Diff: Rs.{' '}
+                    {formatRs(
+                      Math.round((totals.claimTotal - totals.sanctionTotal) * 100) /
+                        100
+                    )}
+                  </span>
+                )}
               <span className="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-bold">
                 Sanction: Rs. {formatRs(totals.sanctionTotal)}
               </span>
@@ -3741,6 +3872,8 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                 const billDateVal = rows[c.id]?.billDate || '';
                 const extraLines = rows[c.id]?.extraLines || [];
                 const rowSpan = 1 + extraLines.length;
+                const splitLongPrint = isPrintView && extraLines.length >= 8;
+                const effectiveRowSpan = splitLongPrint ? 1 : rowSpan;
                 const groupSanctionSum =
                   (sancNum !== null && sancNum >= 0 ? sancNum : 0) +
                   extraLines.reduce((acc, ln) => {
@@ -3760,7 +3893,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     >
                       {/* 1. Sl. No. */}
                       <td
-                        rowSpan={rowSpan}
+                        rowSpan={effectiveRowSpan}
                         className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
                           isPrintView
                             ? `border-black ${density.cellPad} text-center align-middle font-mono tabular-nums font-semibold`
@@ -3772,7 +3905,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
 
                       {/* 2. Bill Receiving Sl. No. & Date */}
                       <td
-                        rowSpan={rowSpan}
+                        rowSpan={effectiveRowSpan}
                         className={`border whitespace-nowrap ${
                           isPrintView
                             ? `border-black ${density.cellPad} text-center align-middle font-mono tabular-nums`
@@ -3800,7 +3933,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
 
                       {/* 3. IP Number & IP Name (Both Languages) */}
                       <td
-                        rowSpan={rowSpan}
+                        rowSpan={effectiveRowSpan}
                         className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
                           isPrintView
                             ? `border-black ${density.cellPad} text-left align-middle`
@@ -3843,7 +3976,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
 
                       {/* 4. Patient's Name and Relationship */}
                       <td
-                        rowSpan={rowSpan}
+                        rowSpan={effectiveRowSpan}
                         className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
                           isPrintView
                             ? `border-black ${density.cellPad} text-center align-middle`
@@ -3965,7 +4098,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
 
                       {/* 6. Claim Amount */}
                       <td
-                        rowSpan={rowSpan}
+                        rowSpan={effectiveRowSpan}
                         className={`border ${
                           isPrintView
                             ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums font-medium break-words [overflow-wrap:anywhere] overflow-hidden`
@@ -4076,7 +4209,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
 
                       {/* 9. Net Amount (Synced total from Sanction Amt. for this bill) */}
                       <td
-                        rowSpan={rowSpan}
+                        rowSpan={effectiveRowSpan}
                         className={`border ${
                           isPrintView
                             ? `border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums font-bold break-words [overflow-wrap:anywhere] overflow-hidden`
@@ -4096,7 +4229,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                             <button
                               type="button"
                               onClick={() => addExtraLineBelow(c.id)}
-                              disabled={extraLines.length >= 12}
+                              disabled={extraLines.length >= 29}
                               title="Add row below (Bill Type & Sanction Amount)"
                               aria-label={`Add row below ${c.serialNumber}`}
                               className="p-1 text-teal-700 hover:text-teal-900 hover:bg-teal-50 rounded disabled:opacity-40"
@@ -4125,14 +4258,38 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                         ? BILL_TYPE_KN_MAP[lnBtEn] || ''
                         : '';
                       const lnAmtNum = parseNumeric(ln.sanctionAmount);
+                      const tblNoMissing = !isPrintView && !(ln.billNumber || '').trim();
+                      const tblDateMissing = !isPrintView && (ln.billDate || '').trim().length < 6;
+                      const tblSancMissing =
+                        !isPrintView && (lnAmtNum === null || lnAmtNum <= 0);
 
                       return (
                         <tr
                           key={`${c.id}-${ln.id}`}
                           className={`print-break-avoid ${
-                            isPrintView ? '' : 'bg-slate-50/40 hover:bg-slate-50'
+                            isPrintView
+                              ? ''
+                              : tblNoMissing || tblDateMissing || tblSancMissing
+                                ? 'bg-amber-50/40 hover:bg-amber-50/70'
+                                : 'bg-slate-50/40 hover:bg-slate-50'
                           }`}
                         >
+                          {splitLongPrint && (
+                            <>
+                              <td className={`border border-black ${density.cellPad} text-center align-middle font-mono tabular-nums ${density.subText}`}>
+                                {idx + 1}.{lnIdx + 2}
+                              </td>
+                              <td className={`border border-black ${density.cellPad} text-center align-middle font-mono tabular-nums ${density.subText}`}>
+                                {c.serialNumber}
+                              </td>
+                              <td className={`border border-black ${density.cellPad} text-left align-middle ${density.subText}`}>
+                                {c.insuredNumber}
+                              </td>
+                              <td className={`border border-black ${density.cellPad} text-center align-middle ${density.subText}`}>
+                                &quot;
+                              </td>
+                            </>
+                          )}
                           {/* 5. Extra Bill Number & Date below */}
                           <td
                             className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
@@ -4169,7 +4326,9 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                                   }
                                   placeholder="Bill No."
                                   maxLength={60}
-                                  className="w-full min-w-0 px-1.5 py-0.5 text-[11px] font-mono bg-white border border-slate-300 rounded focus:outline-none focus:border-teal-700"
+                                  className={`w-full min-w-0 px-1.5 py-0.5 text-[11px] font-mono bg-white border rounded focus:outline-none focus:border-teal-700 ${
+                                    tblNoMissing ? 'border-amber-400' : 'border-slate-300'
+                                  }`}
                                 />
                                 <input
                                   type="text"
@@ -4184,9 +4343,11 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                                   onBlur={() => finalizeExtraLineDate(c.id, ln.id)}
                                   placeholder="dd/mm/yyyy"
                                   maxLength={20}
-                                  className="w-full min-w-0 px-1.5 py-0.5 text-[11px] font-mono bg-white border border-slate-300 rounded focus:outline-none focus:border-teal-700"
+                                  className={`w-full min-w-0 px-1.5 py-0.5 text-[11px] font-mono bg-white border rounded focus:outline-none focus:border-teal-700 ${
+                                    tblDateMissing ? 'border-amber-400' : 'border-slate-300'
+                                  }`}
                                 />
-                                {isLastLine && extraLines.length < 12 && (
+                                {isLastLine && extraLines.length < 29 && (
                                   <button
                                     type="button"
                                     onClick={() => addExtraLineBelow(c.id)}
@@ -4201,6 +4362,11 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                             )}
                           </td>
 
+                          {splitLongPrint && (
+                            <td className={`border border-black ${density.cellPad} text-center align-middle ${density.subText}`}>
+                              &quot;
+                            </td>
+                          )}
                           {/* 6. Extra Bill Type below */}
                           <td
                             className={`border whitespace-normal break-words [overflow-wrap:anywhere] ${
@@ -4255,7 +4421,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                                       ? `${lnBtKn} · ${lnBtEn}`
                                       : 'Choose any bill type'}
                                   </span>
-                                  {isLastLine && extraLines.length < 12 && (
+                                  {isLastLine && extraLines.length < 29 && (
                                     <button
                                       type="button"
                                       onClick={() => addExtraLineBelow(c.id)}
@@ -4303,14 +4469,16 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                                     enforceCombinedCap(c.id);
                                   }}
                                   placeholder="0.00"
-                                  className="w-full min-w-0 px-1.5 py-1 text-right text-xs font-mono tabular-nums font-semibold bg-white border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                                  className={`w-full min-w-0 px-1.5 py-1 text-right text-xs font-mono tabular-nums font-semibold bg-white border rounded focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700 ${
+                                    tblSancMissing ? 'border-amber-400' : 'border-slate-300'
+                                  }`}
                                 />
                                 {isLastLine && (
                                   <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
                                     <span className="text-[10px] text-slate-600 font-semibold">
                                       Σ {formatRs(groupSanctionSum)}
                                     </span>
-                                    {extraLines.length < 12 && (
+                                    {extraLines.length < 29 && (
                                       <button
                                         type="button"
                                         onClick={() => addExtraLineBelow(c.id)}
@@ -4326,6 +4494,14 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                               </div>
                             )}
                           </td>
+
+                          {splitLongPrint && (
+                            <td className={`border border-black ${density.cellPad} ${density.amtText} text-right align-middle font-mono tabular-nums ${density.subText}`}>
+                              {isLastLine && hasAnySanction
+                                ? `Σ ${formatRs(groupSanctionSum)}`
+                                : '"'}
+                            </td>
+                          )}
 
                           {!isPrintView && (
                             <td className="border border-slate-300 px-1 py-1.5 text-center align-middle">
@@ -4368,7 +4544,10 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                         isPortraitPrint ? 'text-[8.5px]' : 'text-[9.5px]'
                       } font-bold tracking-wide`}
                     >
-                      ಒಟ್ಟು ಮೊತ್ತ (ರೂ.)
+                      {dcLabels.grandTotal}
+                      {entryCompletion.totalVoucherCount > activeClaims.length
+                        ? ` (${entryCompletion.totalVoucherCount} Vouchers)`
+                        : ''}
                     </span>
                   </td>
                   <td
@@ -4400,7 +4579,12 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     colSpan={5}
                     className="border border-slate-300 px-3 py-2.5 text-right align-middle"
                   >
-                    <span className="text-xs font-bold">ಒಟ್ಟು ಮೊತ್ತ (ರೂ.)</span>
+                    <span className="text-xs font-bold">
+                      {dcLabels.grandTotal}
+                      {entryCompletion.totalVoucherCount > activeClaims.length
+                        ? ` (${entryCompletion.totalVoucherCount} vouchers)`
+                        : ''}
+                    </span>
                   </td>
                   <td className="border border-slate-300 px-2 py-2.5 text-right align-middle font-mono tabular-nums text-xs text-slate-600">
                     {formatRs(totals.claimTotal)}
@@ -4440,7 +4624,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               : 'text-xs leading-relaxed'
           }
         >
-          <p className="font-semibold pl-12 sm:pl-20">ಪರಿಶೀಲಿಸಿದೆ.</p>
+          <p className="font-semibold pl-12 sm:pl-20">{dcLabels.verified}</p>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
             <div className="flex items-baseline gap-1 min-w-[160px] flex-[0.38]">
               <span className="font-semibold whitespace-nowrap">ರೂ:</span>
@@ -4498,7 +4682,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                   : 'text-xs leading-snug'
               } font-bold pl-6 sm:pl-10`}
             >
-              ಫಾರ್ಮಸಿ ಅಧಿಕಾರಿ
+              {dcLabels.pharmacyOfficer}
             </p>
             <p
               className={`${
@@ -4509,7 +4693,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                   : 'text-xs leading-snug'
               } font-semibold mt-0.5`}
             >
-              ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು
+              {dcLabels.clinicLine}
             </p>
           </div>
 
@@ -4534,7 +4718,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     : 'text-xs leading-snug'
                 } font-bold`}
               >
-                ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ
+                {dcLabels.amoOfficer}
               </p>
               <p
                 className={`${
@@ -4545,7 +4729,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     : 'text-xs leading-snug'
                 } font-semibold mt-0.5`}
               >
-                ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.
+                {dcLabels.clinicLine}
               </p>
             </div>
           </div>

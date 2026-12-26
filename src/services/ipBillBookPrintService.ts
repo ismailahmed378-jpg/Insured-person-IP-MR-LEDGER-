@@ -8,6 +8,7 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  where,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -78,15 +79,55 @@ export interface IpBillBookPrintRecord {
   updatedAt?: Timestamp;
 }
 
-const CACHE_TTL_MS = 30_000;
-let cacheEntry: { data: IpBillBookPrintRecord[]; fetchedAt: number } | null = null;
-let inFlight: Promise<IpBillBookPrintRecord[]> | null = null;
+const CACHE_TTL_MS = 60_000;
+const fyCache = new Map<
+  string,
+  { data: IpBillBookPrintRecord[]; fetchedAt: number }
+>();
+const fyInFlight = new Map<string, Promise<IpBillBookPrintRecord[]>>();
 let cacheVersion = 0;
+
+function getDefaultBookFyShorts(date = new Date()): string[] {
+  const startY =
+    date.getMonth() >= 3 ? date.getFullYear() : date.getFullYear() - 1;
+  const curr = `${startY}-${String((startY + 1) % 100).padStart(2, '0')}`;
+  const prevY = startY - 1;
+  const prev = `${prevY}-${String((prevY + 1) % 100).padStart(2, '0')}`;
+  return [curr, prev];
+}
+
+function normalizeBookFyShort(fy?: string): string | null {
+  const raw = (fy || '').trim();
+  if (/^\d{4}-\d{2}$/.test(raw)) return raw;
+  const longMatch = /^(\d{4})-(\d{4})$/.exec(raw);
+  if (longMatch) {
+    return `${longMatch[1]}-${longMatch[2].slice(-2)}`;
+  }
+  return null;
+}
+
+function sortBookPrintsDesc(
+  rows: IpBillBookPrintRecord[]
+): IpBillBookPrintRecord[] {
+  rows.sort((a, b) => {
+    const ta =
+      a.updatedAt && typeof a.updatedAt.toMillis === 'function'
+        ? a.updatedAt.toMillis()
+        : 0;
+    const tb =
+      b.updatedAt && typeof b.updatedAt.toMillis === 'function'
+        ? b.updatedAt.toMillis()
+        : 0;
+    if (tb !== ta) return tb - ta;
+    return (b.printedAtIso || '').localeCompare(a.printedAtIso || '');
+  });
+  return rows;
+}
 
 export function invalidateIpBillBookPrintsCache(): void {
   cacheVersion += 1;
-  cacheEntry = null;
-  inFlight = null;
+  fyCache.clear();
+  fyInFlight.clear();
 }
 
 function sanitizeStr(val: string, max: number): string {
@@ -127,56 +168,80 @@ export function parseIpBillBookGroups(json?: string): IpBillBookSnapshotGroup[] 
   }
 }
 
-export async function fetchIpBillBookPrints(options?: {
-  forceRefresh?: boolean;
-}): Promise<IpBillBookPrintRecord[]> {
-  const forceRefresh = options?.forceRefresh === true;
-  if (
-    !forceRefresh &&
-    cacheEntry &&
-    Date.now() - cacheEntry.fetchedAt < CACHE_TTL_MS
-  ) {
-    return cacheEntry.data;
-  }
-  if (!forceRefresh && inFlight) {
-    return inFlight;
+async function fetchIpBillBookPrintsForFy(
+  fyShort: string,
+  forceRefresh: boolean
+): Promise<IpBillBookPrintRecord[]> {
+  if (!forceRefresh) {
+    const hit = fyCache.get(fyShort);
+    if (hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
+      return hit.data;
+    }
+    const existing = fyInFlight.get(fyShort);
+    if (existing) return existing;
   }
 
   const path = 'ipBillBookPrints';
   const reqVersion = cacheVersion;
   const req = (async (): Promise<IpBillBookPrintRecord[]> => {
     try {
-      const snap = await getDocs(query(collection(db, path), limit(600)));
-      const rows = snap.docs.map(
-        (d) => ({ id: d.id, ...d.data() }) as IpBillBookPrintRecord
+      const snap = await getDocs(
+        query(collection(db, path), where('fyShort', '==', fyShort), limit(1000))
       );
-      rows.sort((a, b) => {
-        const ta =
-          a.updatedAt && typeof a.updatedAt.toMillis === 'function'
-            ? a.updatedAt.toMillis()
-            : 0;
-        const tb =
-          b.updatedAt && typeof b.updatedAt.toMillis === 'function'
-            ? b.updatedAt.toMillis()
-            : 0;
-        if (tb !== ta) return tb - ta;
-        return (b.printedAtIso || '').localeCompare(a.printedAtIso || '');
-      });
+      const rows = sortBookPrintsDesc(
+        snap.docs.map(
+          (d) => ({ id: d.id, ...d.data() }) as IpBillBookPrintRecord
+        )
+      );
       if (reqVersion === cacheVersion) {
-        cacheEntry = { data: rows, fetchedAt: Date.now() };
+        fyCache.set(fyShort, { data: rows, fetchedAt: Date.now() });
       }
       return rows;
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
     } finally {
       if (reqVersion === cacheVersion) {
-        inFlight = null;
+        fyInFlight.delete(fyShort);
       }
     }
   })();
 
-  inFlight = req;
+  fyInFlight.set(fyShort, req);
   return req;
+}
+
+export async function fetchIpBillBookPrints(options?: {
+  forceRefresh?: boolean;
+  fyShort?: string;
+  fyShorts?: string[];
+}): Promise<IpBillBookPrintRecord[]> {
+  const forceRefresh = options?.forceRefresh === true;
+  const requested = new Set<string>();
+  if (options?.fyShort) {
+    const norm = normalizeBookFyShort(options.fyShort);
+    if (norm) requested.add(norm);
+  }
+  if (Array.isArray(options?.fyShorts)) {
+    for (const fy of options.fyShorts) {
+      const norm = normalizeBookFyShort(fy);
+      if (norm) requested.add(norm);
+    }
+  }
+  const targetFys =
+    requested.size > 0
+      ? Array.from(requested).slice(0, 12)
+      : getDefaultBookFyShorts();
+
+  const batches = await Promise.all(
+    targetFys.map((fy) => fetchIpBillBookPrintsForFy(fy, forceRefresh))
+  );
+  const byId = new Map<string, IpBillBookPrintRecord>();
+  for (const batch of batches) {
+    for (const rec of batch) {
+      byId.set(rec.id, rec);
+    }
+  }
+  return sortBookPrintsDesc(Array.from(byId.values()));
 }
 
 export async function saveIpBillBookPrint(

@@ -620,7 +620,7 @@ function WorkspaceApp() {
     return merged;
   }, [liveClaims, extraClaims]);
 
-  const fyOptions = useMemo(() => buildRecentFyLongOptions(5), []);
+  const fyOptions = useMemo(() => buildRecentFyLongOptions(10), []);
 
   const handleLoadOlderClaims = React.useCallback(async () => {
     if (!uid || !canReadAllClaims || loadingOlderClaims || !lastClaimCursorRef.current) {
@@ -727,7 +727,7 @@ function WorkspaceApp() {
 
     setBankLoading(true);
     const bankPath = 'ipBankAccounts';
-    const q = query(collection(db, bankPath), limit(3000));
+    const q = query(collection(db, bankPath), limit(5000));
 
     const unsubscribe = onSnapshot(
       q,
