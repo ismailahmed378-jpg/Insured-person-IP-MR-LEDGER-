@@ -23,6 +23,12 @@ const SENSITIVE_LOCAL_DRAFT_KEYS = [
   'esi_dc_bill_draft_v1',
   'esi_payment_draft_v1',
   'esi_ip_bill_book_draft_v1',
+  'esi_payment_annexure_meta_v1',
+  'esi_payment_annexure_edits_v1',
+  'esi_payment_annexure_manual_v1',
+];
+const SENSITIVE_LOCAL_DRAFT_PREFIXES = [
+  'esi_dc_bill_draft_v1_',
 ];
 
 interface StoredMpinRecord {
@@ -34,6 +40,12 @@ export function clearSensitiveLocalData(): void {
   try {
     for (const key of SENSITIVE_LOCAL_DRAFT_KEYS) {
       localStorage.removeItem(key);
+    }
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i);
+      if (k && SENSITIVE_LOCAL_DRAFT_PREFIXES.some((prefix) => k.startsWith(prefix))) {
+        localStorage.removeItem(k);
+      }
     }
     sessionStorage.clear();
   } catch {

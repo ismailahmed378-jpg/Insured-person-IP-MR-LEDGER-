@@ -1381,6 +1381,36 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function existsParentOfficeBill(billId) {
+      return exists(/databases/$(database)/documents/officeBills/$(billId));
+    }
+
+    function isValidOfficeBillAuditLog(data, billId) {
+      return data.keys().hasAll([
+          'billId', 'action', 'actorUid', 'actorUsername',
+          'actorName', 'summary', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'billId', 'action', 'actorUid', 'actorUsername',
+          'actorName', 'summary', 'createdAt'
+        ]) &&
+        isValidId(data.billId) &&
+        data.billId == billId &&
+        data.action in [
+          'office_bill_created',
+          'office_bill_updated',
+          'office_status_updated',
+          'office_sent',
+          'office_paid',
+          'office_utr_updated'
+        ] &&
+        isValidId(data.actorUid) &&
+        data.actorUsername is string && data.actorUsername.size() >= 2 && data.actorUsername.size() <= 40 &&
+        data.actorName is string && data.actorName.size() >= 2 && data.actorName.size() <= 100 &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
     match /officeBills/{billId} {
       allow get: if isVerified() && isValidId(billId) && (isAdmin() || isReviewer() || isMisReport());
       allow list: if isVerified() && (isAdmin() || isReviewer() || isMisReport());
@@ -1396,11 +1426,36 @@ service cloud.firestore {
         incoming().createdByUid == existing().createdByUid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedByUid == request.auth.uid &&
-        incoming().updatedAt == request.time &&
-        (isAdmin() || isReviewer());
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isReviewer() && (
+              existing().status != 'paid' || (
+                incoming().status == 'paid' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'sentDate', 'paymentDate', 'bankUtrNumber', 'challanNumber',
+                  'updatedByUid', 'updatedByUsername', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
       allow delete: if isVerified() && isValidId(billId) && (
-        isAdmin() || (isReviewer() && existing().createdByUid == request.auth.uid)
+        isAdmin() || (isReviewer() && existing().createdByUid == request.auth.uid && existing().status != 'paid')
       );
+
+      // 13a. Append-Only Audit Trail for Office Bills (Master Gate)
+      match /auditLogs/{logId} {
+        allow get, list: if isVerified() && isValidId(billId) &&
+          existsParentOfficeBill(billId) &&
+          (isAdmin() || isReviewer() || isMisReport());
+        allow create: if isVerified() && isValidId(billId) && isValidId(logId) &&
+          isValidOfficeBillAuditLog(incoming(), billId) &&
+          incoming().actorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          existsParentOfficeBill(billId) &&
+          (isAdmin() || isReviewer());
+        allow update, delete: if false;
+      }
     }
   }
 }

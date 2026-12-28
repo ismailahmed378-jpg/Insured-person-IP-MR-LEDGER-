@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Banknote,
   BarChart3,
+  Building2,
   CheckCircle2,
   ClipboardCheck,
   FilePlus2,
@@ -17,12 +18,14 @@ import {
 import { useNudi } from '../contexts/NudiContext';
 import { useLiveCalendar } from '../hooks/useLiveCalendar';
 import { fetchDcBills } from '../services/dcBillService';
+import { fetchOfficeBills } from '../services/officeBillsService';
 import { fetchPaymentPrints } from '../services/paymentPrintService';
 import {
   fetchPublicStatusSettings,
   setPublicStatusEnabled,
   syncAllClaimsToPublicStatus,
 } from '../services/publicBillStatusService';
+import { OfficeBillRecord } from '../types/officeBills';
 import {
   DcBillRecord,
   formatRs,
@@ -60,6 +63,7 @@ export type DashboardNavTarget =
   | 'intake'
   | 'casework'
   | 'payment'
+  | 'office'
   | 'reports'
   | 'bank';
 
@@ -122,10 +126,13 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   const canReports =
     hasMisReportAccess(actor) || hasVerifierAccess(actor) || hasAdminAccess(actor);
   const canBank = hasIntakeAccess(actor) || hasVerifierAccess(actor) || hasAdminAccess(actor);
+  const canOffice =
+    hasVerifierAccess(actor) || hasMisReportAccess(actor) || hasAdminAccess(actor);
 
   const [dateRange, setDateRange] = useState<DateRangeMode>('all');
   const [dcBills, setDcBills] = useState<DcBillRecord[]>([]);
   const [paymentPrints, setPaymentPrints] = useState<PaymentPrintRecord[]>([]);
+  const [officeBills, setOfficeBills] = useState<OfficeBillRecord[]>([]);
   const [syncingStatus, setSyncingStatus] = useState(false);
   const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
   const [syncStatusTone, setSyncStatusTone] = useState<'ok' | 'warn'>('ok');
@@ -133,6 +140,8 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   const [publicStatusEnabled, setPublicStatusEnabledState] = useState<boolean>(true);
   const [togglingPublicStatus, setTogglingPublicStatus] = useState(false);
   const isAdmin = hasAdminAccess(actor);
+
+  // Office Bills summary is fetched inside the deferred dashboard hydration effect below
 
   useEffect(() => {
     if (!canVerifier && !isAdmin) return;
@@ -247,28 +256,31 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   };
 
   useEffect(() => {
-    if (!canViewDcBills) {
+    if (!canViewDcBills && !canOffice) {
       setDcBills([]);
       setPaymentPrints([]);
+      setOfficeBills([]);
       return;
     }
     let cancelled = false;
-    // Defer reconciliation metadata hydration so the Home dashboard paints immediately from live/cached claims
+    // Defer secondary reconciliation & Office Bills metadata hydration so the Home dashboard paints immediately
     const timer = window.setTimeout(() => {
       Promise.all([
-        fetchDcBills().catch(() => [] as DcBillRecord[]),
-        fetchPaymentPrints().catch(() => [] as PaymentPrintRecord[]),
-      ]).then(([bills, prints]) => {
+        canViewDcBills ? fetchDcBills().catch(() => [] as DcBillRecord[]) : Promise.resolve([] as DcBillRecord[]),
+        canViewDcBills ? fetchPaymentPrints().catch(() => [] as PaymentPrintRecord[]) : Promise.resolve([] as PaymentPrintRecord[]),
+        canOffice ? fetchOfficeBills({ forceRefresh: false }).catch(() => [] as OfficeBillRecord[]) : Promise.resolve([] as OfficeBillRecord[]),
+      ]).then(([bills, prints, oBills]) => {
         if (cancelled) return;
         setDcBills(bills);
         setPaymentPrints(prints);
+        setOfficeBills(oBills);
       });
-    }, refreshTick > 0 ? 0 : 120);
+    }, refreshTick > 0 ? 0 : 250);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [canViewDcBills, refreshTick]);
+  }, [canViewDcBills, canOffice, refreshTick]);
 
   // Filter claims by selected date window
   const scopedClaims = useMemo(() => {
@@ -597,8 +609,25 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
       icon: Landmark,
       visible: canBank,
     },
+    {
+      key: 'office',
+      label: biStack('Office Bills', 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು', 'text-[10px] opacity-80 font-medium leading-tight'),
+      icon: Building2,
+      visible: canOffice,
+    },
   ];
   const quickActions = quickActionItems.filter((a) => a.visible);
+  const officeSummary = useMemo(() => {
+    let draft = 0;
+    let sent = 0;
+    let paid = 0;
+    for (const b of officeBills) {
+      if (b.status === 'draft') draft += 1;
+      else if (b.status === 'sent') sent += 1;
+      else if (b.status === 'paid') paid += 1;
+    }
+    return { draft, sent, paid, total: officeBills.length };
+  }, [officeBills]);
 
   const dateFilterOptions: Array<{ id: DateRangeMode; label: React.ReactNode }> = [
     { id: 'today', label: biStack('Today', 'ಇಂದು', 'text-[10px] opacity-85 leading-tight') },
@@ -670,6 +699,39 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Compact Office Bills Reminder Strip */}
+      {canOffice && (
+        <button
+          type="button"
+          onClick={() => handleGo('office')}
+          className="w-full text-left bg-white border border-slate-200 hover:border-teal-300 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Building2 className="w-4 h-4 text-teal-700 shrink-0" />
+            <span className="text-xs font-semibold text-slate-900">
+              {bi('Office Bills Status', 'ಕಚೇರಿ ಬಿಲ್‌ಗಳ ಸ್ಥಿತಿ')}
+            </span>
+            {officeSummary.total === 0 && (
+              <span className="text-[11px] text-slate-500">
+                · {bi('No bills yet', 'ಇನ್ನೂ ಬಿಲ್ ಇಲ್ಲ')}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums">
+            <span className="text-amber-700 font-semibold">
+              {bi('Draft', 'ಡ್ರಾಫ್ಟ್')}: {officeSummary.draft}
+            </span>
+            <span className="text-sky-700 font-semibold">
+              {bi('Sent', 'ಕಳುಹಿಸಿದ')}: {officeSummary.sent}
+            </span>
+            <span className="text-emerald-700 font-semibold">
+              {bi('Paid', 'ಪಾವತಿಯಾದ')}: {officeSummary.paid}
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+          </div>
+        </button>
+      )}
 
       {/* Role-based Quick Actions Bar (scrollable strip on phones, clean wrapped grid on tablet/desktop) */}
       {quickActions.length > 0 && (

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -9,6 +9,7 @@ import {
   EyeOff,
   ExternalLink,
   HardDriveDownload,
+  History,
   KeyRound,
   Palette,
   Pencil,
@@ -17,6 +18,7 @@ import {
   Search,
   ShieldAlert,
   Trash2,
+  Upload,
   UserCircle,
   UserPlus,
   Users,
@@ -39,6 +41,8 @@ import {
   DataCollectionCounts,
   exportFullAdminBackupJson,
   fetchAdminDataCounts,
+  parseAdminBackupPreview,
+  restoreAdminBackupJson,
 } from '../services/adminDataService';
 import {
   checkAppConnection,
@@ -87,23 +91,26 @@ import {
   VALIDATION_LIMITS,
 } from '../types/claims';
 import { StartingNumbersCard } from './StartingNumbersCard';
+import { AdminAuditLogPanel } from './AdminAuditLogPanel';
 
 interface TeamRolesViewProps {
   currentUser: StaffPublic;
   userEmail: string;
   onProfileUpdated: (updated: StaffPublic) => void;
   onDataCleared?: () => void;
+  onOpenClaim?: (claimId: string) => void;
 }
 
 const ROLE_LABELS = STAFF_ROLE_LABELS;
 
-type TeamRolesTab = 'directory' | 'add_user' | 'profile' | 'tools';
+type TeamRolesTab = 'directory' | 'add_user' | 'audit' | 'profile' | 'tools';
 
 export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   currentUser,
   userEmail,
   onProfileUpdated,
   onDataCleared,
+  onOpenClaim,
 }) => {
   const confirmAction = useConfirm();
   const { bi } = useNudi();
@@ -199,6 +206,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   const [clearError, setClearError] = useState<string | null>(null);
   const [clearAllConfirmText, setClearAllConfirmText] = useState('');
   const [downloadingBackup, setDownloadingBackup] = useState(false);
+  const [restoringBackup, setRestoringBackup] = useState(false);
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadDirectory = useCallback(async () => {
     setLoading(true);
@@ -266,7 +275,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       title: target === 'all' ? 'Clear ALL Application Data?' : `Clear ${label}?`,
       message:
         target === 'all'
-          ? 'This will permanently delete all reimbursement claims, line items, saved DC Bills, Payment Annexures, IP Bank Directory entries, saved Office Bills, Office Bill Payees, and local drafts. Staff accounts, roles, themes, and append-only audit history are preserved. This cannot be undone.'
+          ? 'This will permanently delete all reimbursement claims, line items, saved DC Bills, Payment Annexures, printed MR IP Bill Book copies, IP Bank Directory entries, saved Office Bills, Office Bill Payees, and local drafts. Staff accounts, roles, themes, and append-only audit history are preserved. This cannot be undone.'
           : `This will permanently delete ${label}. This action cannot be undone.`,
       details: [
         { label: 'Target', value: label },
@@ -290,6 +299,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       if (res.deletedLineItems > 0) summaryParts.push(`${res.deletedLineItems} line item(s)`);
       if (res.deletedDcBills > 0) summaryParts.push(`${res.deletedDcBills} DC Bill(s)`);
       if (res.deletedPaymentPrints > 0) summaryParts.push(`${res.deletedPaymentPrints} Payment Annexure(s)`);
+      if (res.deletedIpBillBookPrints > 0) summaryParts.push(`${res.deletedIpBillBookPrints} IP Bill Book print(s)`);
       if (res.deletedIpBankAccounts > 0) summaryParts.push(`${res.deletedIpBankAccounts} IP Bank record(s)`);
       if (res.deletedOfficeBills > 0) summaryParts.push(`${res.deletedOfficeBills} Office Bill(s)`);
       if (res.deletedOfficePayees > 0) summaryParts.push(`${res.deletedOfficePayees} Office Payee(s)`);
@@ -313,7 +323,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   };
 
   const handleDownloadFullBackup = async () => {
-    if (!isStrictAdmin || downloadingBackup || clearingTarget) return;
+    if (!isStrictAdmin || downloadingBackup || restoringBackup || clearingTarget) return;
     setDownloadingBackup(true);
     setClearError(null);
     setClearSuccess(null);
@@ -323,7 +333,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
         setClearProgress(msg);
       });
       setClearSuccess(
-        `Backup downloaded (${res.fileName}): ${res.counts.claims} claim(s), ${res.counts.lineItems} line item(s), ${res.counts.dcBills} DC Bill(s), ${res.counts.paymentPrints} Payment Annexure(s), ${res.counts.ipBankAccounts} IP Bank record(s), ${res.counts.officeBills} Office Bill(s), ${res.counts.officePayees} Office Payee(s).`
+        `Backup downloaded (${res.fileName}): ${res.counts.claims} claim(s), ${res.counts.lineItems} line item(s), ${res.counts.dcBills} DC Bill(s), ${res.counts.paymentPrints} Payment Annexure(s), ${res.counts.ipBillBookPrints} Bill Book print(s), ${res.counts.ipBankAccounts} IP Bank record(s), ${res.counts.officeBills} Office Bill(s), ${res.counts.officePayees} Office Payee(s).`
       );
     } catch (err) {
       setClearError(
@@ -331,6 +341,72 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       );
     } finally {
       setDownloadingBackup(false);
+      setClearProgress(null);
+    }
+  };
+
+  const handleRestoreFileSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !isStrictAdmin || restoringBackup || downloadingBackup || clearingTarget) {
+      return;
+    }
+    setClearError(null);
+    setClearSuccess(null);
+    try {
+      const preview = await parseAdminBackupPreview(file);
+      const totalInFile =
+        preview.counts.claims +
+        preview.counts.lineItems +
+        preview.counts.dcBills +
+        preview.counts.paymentPrints +
+        preview.counts.ipBillBookPrints +
+        preview.counts.ipBankAccounts +
+        preview.counts.officeBills +
+        preview.counts.officePayees;
+      const ok = await confirmAction({
+        tone: 'save',
+        title: 'Restore Missing Records from Backup?',
+        message:
+          'Safe restore adds only records that are missing from the database. Existing records will NOT be overwritten.',
+        details: [
+          { label: 'Backup File', value: file.name },
+          {
+            label: 'Exported',
+            value: preview.exportedAt
+              ? new Date(preview.exportedAt).toLocaleString('en-IN')
+              : 'Unknown',
+          },
+          { label: 'Claims / Line Items', value: `${preview.counts.claims} / ${preview.counts.lineItems}` },
+          { label: 'DC / Payment / Bill Book', value: `${preview.counts.dcBills} / ${preview.counts.paymentPrints} / ${preview.counts.ipBillBookPrints}` },
+          { label: 'Bank / Office Bills / Payees', value: `${preview.counts.ipBankAccounts} / ${preview.counts.officeBills} / ${preview.counts.officePayees}` },
+          { label: 'Total Records in File', value: String(totalInFile) },
+        ],
+        confirmLabel: 'Restore Missing Records',
+      });
+      if (!ok) return;
+
+      setRestoringBackup(true);
+      setClearProgress('Starting safe backup restore...');
+      const res = await restoreAdminBackupJson(
+        currentUser,
+        file,
+        { overwriteExisting: false },
+        (msg) => setClearProgress(msg)
+      );
+      setClearSuccess(
+        `Restore finished: ${res.restored} restored, ${res.skipped} already existed (skipped)${
+          res.failed > 0 ? `, ${res.failed} could not be restored` : ''
+        }.`
+      );
+      await loadDataCounts();
+      onDataCleared?.();
+    } catch (err) {
+      setClearError(formatFriendlyError(err, 'Unable to restore backup file.'));
+    } finally {
+      setRestoringBackup(false);
       setClearProgress(null);
     }
   };
@@ -878,6 +954,12 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       label: 'Add User',
       shortLabel: 'Add User',
       icon: UserPlus,
+    },
+    {
+      id: 'audit',
+      label: 'Audit Log',
+      shortLabel: 'Audit',
+      icon: History,
     },
     {
       id: 'profile',
@@ -2605,10 +2687,17 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={restoreInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={(e) => void handleRestoreFileSelected(e)}
+                className="hidden"
+              />
               <button
                 type="button"
                 onClick={() => void handleDownloadFullBackup()}
-                disabled={downloadingBackup || Boolean(clearingTarget)}
+                disabled={downloadingBackup || restoringBackup || Boolean(clearingTarget)}
                 className="px-2.5 py-1.5 text-xs font-semibold text-teal-900 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -2620,8 +2709,24 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => restoreInputRef.current?.click()}
+                disabled={restoringBackup || downloadingBackup || Boolean(clearingTarget)}
+                className="px-2.5 py-1.5 text-xs font-semibold text-sky-900 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>
+                  {restoringBackup ? 'Restoring...' : 'Restore Backup (.json)'}
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => void loadDataCounts()}
-                disabled={loadingCounts || Boolean(clearingTarget) || downloadingBackup}
+                disabled={
+                  loadingCounts ||
+                  Boolean(clearingTarget) ||
+                  downloadingBackup ||
+                  restoringBackup
+                }
                 className="px-2.5 py-1.5 text-xs font-medium text-red-900 bg-white border border-red-200 rounded-lg hover:bg-red-50 inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <RefreshCw
@@ -2669,6 +2774,12 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                     label: 'Payment Annexures',
                     desc: 'All saved PAYMENT SECTION print records',
                     count: dataCounts?.paymentPrints ?? null,
+                  },
+                  {
+                    target: 'ipBillBookPrints' as const,
+                    label: 'MR IP Bill Book Prints',
+                    desc: 'Archived printed copies of MR IP Bill Book',
+                    count: dataCounts?.ipBillBookPrints ?? null,
                   },
                   {
                     target: 'ipBankAccounts' as const,
@@ -2766,6 +2877,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                       ? dataCounts.claims +
                           dataCounts.dcBills +
                           dataCounts.paymentPrints +
+                          dataCounts.ipBillBookPrints +
                           dataCounts.ipBankAccounts +
                           dataCounts.officeBills +
                           dataCounts.officePayees +
@@ -2783,6 +2895,10 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
             </div>
           </div>
         </section>
+      )}
+
+      {isAdmin && effectiveTab === 'audit' && (
+        <AdminAuditLogPanel onOpenClaim={onOpenClaim} />
       )}
     </div>
   );

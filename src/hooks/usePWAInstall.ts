@@ -28,7 +28,10 @@ export function usePWAInstall() {
     setIsInstalled(isStandalone);
 
     const userAgent = (window.navigator?.userAgent || '').toLowerCase();
-    setIsIOS(/iphone|ipad|ipod/.test(userAgent));
+    const isIPadOS =
+      (window.navigator?.platform || '').toLowerCase() === 'macintel' &&
+      (window.navigator?.maxTouchPoints || 0) > 1;
+    setIsIOS(/iphone|ipad|ipod/.test(userAgent) || isIPadOS);
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();

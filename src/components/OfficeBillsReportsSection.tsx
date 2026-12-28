@@ -175,20 +175,20 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
   const renderStatusBadge = (st: OfficeBillStatus) => {
     if (st === 'paid') {
       return (
-        <span className="px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded">
+        <span className="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded">
           {isKn ? 'ಪಾವತಿ' : 'Paid'}
         </span>
       );
     }
     if (st === 'sent') {
       return (
-        <span className="px-2 py-0.5 text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded">
+        <span className="px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded">
           {isKn ? 'ಕಳುಹಿಸಿದೆ' : 'Sent'}
         </span>
       );
     }
     return (
-      <span className="px-2 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded">
+      <span className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded">
         {isKn ? 'ಕರಡು' : 'Draft'}
       </span>
     );
@@ -196,11 +196,11 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
 
   const renderTable = (forPrint = false) => {
     const cellCls = forPrint
-      ? 'border border-slate-800 px-1 py-1 text-[9px] leading-snug'
+      ? 'border border-slate-800 px-1 py-1 text-[10px] leading-snug'
       : 'px-2.5 py-2 border-b border-slate-200 text-xs';
     const headCls = forPrint
-      ? 'border border-slate-800 px-1 py-1 text-[9px] leading-snug font-bold bg-slate-100'
-      : 'px-2.5 py-2.5 border-b border-slate-200 text-[11px] font-semibold text-slate-600 bg-slate-50';
+      ? 'border border-slate-800 px-1 py-1 text-[10px] leading-snug font-bold bg-slate-100'
+      : 'px-2.5 py-2.5 border-b border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50';
 
     if (reportTab === 'summary') {
       return (
@@ -280,7 +280,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                   <td className={`${cellCls} font-medium`}>{r.doctorName}</td>
                   <td className={`${cellCls} text-center`}>{isKn ? getMonthLabelKn(r.monthKey) : getMonthLabelEn(r.monthKey)}</td>
                   <td className={`${cellCls} text-center font-mono`}>{r.paidDays}/{r.daysInMonth}</td>
-                  <td className={`${cellCls} text-center font-mono text-[10px]`}>
+                  <td className={`${cellCls} text-center font-mono text-[11px]`}>
                     {r.absentCount} / {r.mlCount} / {r.clCount} / {r.permCount}
                   </td>
                   <td className={`${cellCls} text-right font-mono`}>{formatRsOffice(r.gross)}</td>
@@ -288,7 +288,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                   <td className={`${cellCls} text-right font-mono font-semibold`}>{formatRsOffice(r.net)}</td>
                   <td className={`${cellCls} text-center font-mono`}>
                     <div>{r.paymentDate || '—'}</div>
-                    {r.utr && <div className="text-[10px] text-slate-500">{r.utr}</div>}
+                    {r.utr && <div className="text-[11px] text-slate-500">{r.utr}</div>}
                   </td>
                   <td className={`${cellCls} text-center`}>{forPrint ? r.status.toUpperCase() : renderStatusBadge(r.status)}</td>
                 </tr>
@@ -344,7 +344,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                   <td className={`${cellCls} text-center font-mono`}>{b.sentDate || '—'}</td>
                   <td className={`${cellCls} text-center font-mono`}>
                     <div>{b.paymentDate || '—'}</div>
-                    {b.bankUtrNumber && <div className="text-[10px] text-slate-500">{b.bankUtrNumber}</div>}
+                    {b.bankUtrNumber && <div className="text-[11px] text-slate-500">{b.bankUtrNumber}</div>}
                   </td>
                   <td className={`${cellCls} text-center font-mono`}>{b.challanNumber || '—'}</td>
                   <td className={`${cellCls} text-center`}>{forPrint ? b.status.toUpperCase() : renderStatusBadge(b.status)}</td>
@@ -396,7 +396,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                   <td className={cellCls}>
                     <div>{isKn ? b.periodLabelKn || b.periodLabelEn : b.periodLabelEn || b.quarterFormRef || '—'}</div>
                     {(b.invoiceNumber || b.rrNumber) && (
-                      <div className="text-[10px] text-slate-500 font-mono">
+                      <div className="text-[11px] text-slate-500 font-mono">
                         {b.rrNumber ? `RR: ${b.rrNumber} ` : ''}
                         {b.invoiceNumber ? `Bill: ${b.invoiceNumber}` : ''}
                       </div>
@@ -413,8 +413,8 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                   )}
                   <td className={`${cellCls} text-center font-mono`}>
                     <div>{b.paymentDate || '—'}</div>
-                    {b.bankUtrNumber && <div className="text-[10px] text-slate-500">{b.bankUtrNumber}</div>}
-                    {b.challanNumber && <div className="text-[10px] text-slate-500">Ch: {b.challanNumber}</div>}
+                    {b.bankUtrNumber && <div className="text-[11px] text-slate-500">{b.bankUtrNumber}</div>}
+                    {b.challanNumber && <div className="text-[11px] text-slate-500">Ch: {b.challanNumber}</div>}
                   </td>
                   <td className={`${cellCls} text-center`}>{forPrint ? b.status.toUpperCase() : renderStatusBadge(b.status)}</td>
                 </tr>
@@ -452,7 +452,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
         <h2 className="text-center text-sm font-bold mb-1">
           {`${reportTitles[reportTab].en} — ${reportTitles[reportTab].kn}`}
         </h2>
-        <p className="text-center text-[10px] text-slate-600 mb-3">
+        <p className="text-center text-[11px] text-slate-600 mb-3">
           FY: {selectedFyFilter || 'Recent 2 FYs'} · {monthFilter ? `Month: ${monthFilter} · ` : ''}
           Bills: {totals.count} · Gross: ₹{formatRsOffice(totals.gross)} · PT: ₹{formatRsOffice(totals.pt)} · Net: ₹{formatRsOffice(totals.net)}
         </p>
@@ -486,7 +486,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
       <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-2.5">
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
               {bi('Financial Year (10 Yrs)', 'ಆರ್ಥಿಕ ವರ್ಷ (10 ವರ್ಷ)')}
             </label>
             <select
@@ -503,7 +503,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
               {bi('Month', 'ತಿಂಗಳು')}
             </label>
             <input
@@ -516,7 +516,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
           {(reportTab === 'register' || reportTab === 'summary') && (
             <>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
                   {bi('Category', 'ವರ್ಗ')}
                 </label>
                 <select
@@ -533,7 +533,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
                   {bi('Status', 'ಸ್ಥಿತಿ')}
                 </label>
                 <select
@@ -594,7 +594,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
           { label: bi('Pending Payment', 'ಬಾಕಿ ಪಾವತಿ'), value: `₹${formatRsOffice(totals.pending)}`, cls: 'text-amber-700' },
         ].map((k) => (
           <div key={k.label} className="bg-white border border-slate-200 rounded-xl p-3">
-            <p className="text-[11px] text-slate-500 truncate">{k.label}</p>
+            <p className="text-xs text-slate-600 truncate">{k.label}</p>
             <p className={`mt-1 text-sm font-bold font-mono tabular-nums ${k.cls}`}>{k.value}</p>
           </div>
         ))}

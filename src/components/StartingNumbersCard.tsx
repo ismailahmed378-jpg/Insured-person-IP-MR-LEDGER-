@@ -52,26 +52,17 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
       labelKn: `ಪಾವತಿ ಪತ್ರ ಸಂಖ್ಯೆ (${fyShort})`,
       hint: `Optional starting sequence for bank payment letters`,
     },
-    {
-      kind: 'office',
-      fy: fyShort,
-      labelEn: `Office Memo No. (FY ${fyShort})`,
-      labelKn: `ಕಛೇರಿ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ (${fyShort})`,
-      hint: `For Salary, KEB, Rent, Stationery & TDS memos`,
-    },
   ];
 
-  const [values, setValues] = useState<Record<CounterKind, string>>({
+  const [values, setValues] = useState<Partial<Record<CounterKind, string>>>({
     claims: '',
     dc: '',
     payment: '',
-    office: '',
   });
-  const [currentLast, setCurrentLast] = useState<Record<CounterKind, number | null>>({
+  const [currentLast, setCurrentLast] = useState<Partial<Record<CounterKind, number | null>>>({
     claims: null,
     dc: null,
     payment: null,
-    office: null,
   });
   const [loading, setLoading] = useState(true);
   const [savingKind, setSavingKind] = useState<CounterKind | null>(null);
@@ -81,18 +72,16 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
     setLoading(true);
     setNotice(null);
     try {
-      const [c, d, p, o] = await Promise.all([
+      const [c, d, p] = await Promise.all([
         getCounterLastSeq('claims', fyLong),
         getCounterLastSeq('dc', fyShort),
         getCounterLastSeq('payment', fyShort),
-        getCounterLastSeq('office', fyShort),
       ]);
-      setCurrentLast({ claims: c, dc: d, payment: p, office: o });
+      setCurrentLast({ claims: c, dc: d, payment: p });
       setValues({
         claims: c !== null ? String(c + 1) : '',
         dc: d !== null ? String(d + 1) : '',
         payment: p !== null ? String(p + 1) : '',
-        office: o !== null ? String(o + 1) : '',
       });
     } catch {
       setNotice({
@@ -122,13 +111,15 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
     const ok = await confirmAction({
       tone: 'save',
       title: `Set Next ${row.labelEn}?`,
-      message: `The next new ${row.kind === 'claims' ? 'Bill Receive receipt' : row.kind === 'dc' ? 'DC Bill' : row.kind === 'office' ? 'Office Bill Memo' : 'Payment Letter'} will start at number ${parsed}. Use this only to continue after your manual paper register.`,
+      message: `The next new ${row.kind === 'claims' ? 'Bill Receive receipt' : row.kind === 'dc' ? 'DC Bill' : 'Payment Letter'} will start at number ${parsed}. Use this only to continue after your manual paper register.`,
       details: [
         { label: 'Register', value: row.labelEn },
         {
           label: 'Previous Last Used',
           value:
-            currentLast[row.kind] !== null ? String(currentLast[row.kind]) : 'Not set yet',
+            currentLast[row.kind] !== null && currentLast[row.kind] !== undefined
+              ? String(currentLast[row.kind])
+              : 'Not set yet',
         },
         { label: 'New Next Number', value: String(parsed) },
       ],
@@ -209,7 +200,7 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {rows.map((row) => (
             <div
               key={row.kind}
@@ -220,7 +211,7 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
                   {bi(row.labelEn, row.labelKn)}
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  {currentLast[row.kind] !== null
+                  {currentLast[row.kind] !== null && currentLast[row.kind] !== undefined
                     ? `Last used: ${currentLast[row.kind]}`
                     : 'Not locked yet (auto-seeds on next save)'}
                 </p>
@@ -232,7 +223,7 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
                   min={1}
                   max={99999}
                   step={1}
-                  value={values[row.kind]}
+                  value={values[row.kind] ?? ''}
                   onChange={(e) =>
                     setValues((prev) => ({
                       ...prev,
@@ -247,7 +238,7 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleSave(row)}
-                  disabled={loading || savingKind === row.kind || !values[row.kind].trim()}
+                  disabled={loading || savingKind === row.kind || !(values[row.kind] ?? '').trim()}
                   className="h-9 px-3 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-1 shrink-0 disabled:opacity-60"
                 >
                   <Save className="w-3.5 h-3.5" />
@@ -257,6 +248,12 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
             </div>
           ))}
         </div>
+        <p className="text-[11px] text-slate-500">
+          {bi(
+            'Note: Office Bill Memo Numbers are entered manually on every bill inside Office Bills and do not use an automatic counter.',
+            'ಸೂಚನೆ: ಕಛೇರಿ ಬಿಲ್ ಜ್ಞಾಪನ ಸಂಖ್ಯೆಗಳನ್ನು ಪ್ರತಿ ಬಿಲ್‌ಗೆ ಕೈಯಿಂದ ನಮೂದಿಸಬೇಕು; ಅವುಗಳಿಗೆ ಸ್ವಯಂ ಸಂಖ್ಯೆ ಇಲ್ಲ.'
+          )}
+        </p>
       </div>
     </section>
   );

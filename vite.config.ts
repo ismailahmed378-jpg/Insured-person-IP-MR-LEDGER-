@@ -20,7 +20,7 @@ export default defineConfig(() => {
           short_name: 'IP MR LEDGER',
           description:
             'Secure office portal for receiving insured person medical reimbursement bills, preparing DC bills, and generating official reports on web and mobile app.',
-          theme_color: '#0f766e',
+          theme_color: '#0f3d5e',
           background_color: '#f8fafc',
           display: 'standalone',
           start_url: '/',
@@ -66,6 +66,13 @@ export default defineConfig(() => {
             '**/assets/purify.es-*.js',
             '**/assets/index.es-*.js',
             '**/assets/pptxgen*.js',
+            '**/assets/esis_training_chart*.jpg',
+            '**/assets/ReportsView-*.js',
+            '**/assets/TrainingGuideView-*.js',
+            '**/assets/OfficeBillsView-*.js',
+            '**/assets/TeamRolesView-*.js',
+            '**/assets/PharmacistCaseWorkView-*.js',
+            '**/assets/PaymentSectionView-*.js',
           ],
           runtimeCaching: [
             // Runtime-cache heavy PDF/Excel/PPT export libraries only after the user clicks export
@@ -76,6 +83,21 @@ export default defineConfig(() => {
                 cacheName: 'export-libs-cache',
                 expiration: {
                   maxEntries: 12,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            // Runtime-cache secondary views & training poster only when opened (still fast & offline after 1st visit)
+            {
+              urlPattern: /\/assets\/(ReportsView|TrainingGuideView|OfficeBillsView|TeamRolesView|PharmacistCaseWorkView|PaymentSectionView|esis_training_chart).*\.(js|jpg)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'secondary-views-cache',
+                expiration: {
+                  maxEntries: 20,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {

@@ -10,6 +10,7 @@ export type LanguageCategory =
   | 'navigation'
   | 'intake'
   | 'dcbill'
+  | 'officeBills'
   | 'auth'
   | 'common';
 
@@ -42,6 +43,7 @@ export const LANGUAGE_CATEGORY_LABELS: Record<
   navigation: { en: 'Sidebar & Menu', kn: 'ಮೆನು ಮತ್ತು ನ್ಯಾವಿಗೇಶನ್' },
   intake: { en: 'Bill Receive Form', kn: 'ಬಿಲ್ ಸ್ವೀಕೃತಿ ಫಾರ್ಮ್' },
   dcbill: { en: 'DC Bill Format', kn: 'ಡಿಸಿ ಬಿಲ್ ನಮೂನೆ' },
+  officeBills: { en: 'Office Bills Format', kn: 'ಕಚೇರಿ ಬಿಲ್ ನಮೂನೆ' },
   auth: { en: 'Login Screen', kn: 'ಲಾಗಿನ್ ಪುಟ' },
   common: { en: 'Common Buttons', kn: 'ಸಾಮಾನ್ಯ ಬಟನ್‌ಗಳು' },
 };
@@ -125,6 +127,70 @@ export const LANGUAGE_CATALOG: LanguageCatalogEntry[] = [
     defaultEn: 'E.S.I.S. Dispensary, Belavadi, Mysuru.',
     defaultKn: 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
     hint: 'Printed under both signature designations on the DC Bill footer',
+  },
+
+  // Office Bills Headings & Signature Block Labels
+  {
+    key: 'officeBills.pageTitle',
+    category: 'officeBills',
+    label: 'Office Bills Page Heading',
+    defaultEn: 'Office Bills',
+    defaultKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು',
+    hint: 'Heading shown at the top of the Office Bills workspace',
+  },
+  {
+    key: 'officeBills.amoOfficer',
+    category: 'officeBills',
+    label: 'Office Memo Signature Designation',
+    defaultEn: 'Administrative Insurance Medical Officer,',
+    defaultKn: 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ,',
+    hint: 'Printed on the right side of every Office Bill Memorandum',
+  },
+  {
+    key: 'officeBills.clinicLine',
+    category: 'officeBills',
+    label: 'Office Memo Clinic Line',
+    defaultEn: 'ESI Dispensary, Belawadi, Mysuru.',
+    defaultKn: 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
+    hint: 'Printed below the signature designation on Office Memorandums',
+  },
+  {
+    key: 'officeBills.copyToTitle',
+    category: 'officeBills',
+    label: 'Copy To Heading',
+    defaultEn: 'Copy to:-',
+    defaultKn: 'ಪ್ರತಿಯನ್ನು:-',
+  },
+  {
+    key: 'officeBills.officeCopyLine',
+    category: 'officeBills',
+    label: 'Office Copy Line',
+    defaultEn: '1. Office Copy.',
+    defaultKn: '1. ಕಛೇರಿ ಪ್ರತಿ.',
+  },
+  {
+    key: 'officeBills.verifiedText',
+    category: 'officeBills',
+    label: 'Annexure Bank Verification Note',
+    defaultEn:
+      '* Certified that the above Beneficiary Name, Bank Name, Account Number, and IFSC Code are verified and correct.',
+    defaultKn:
+      '* ಮೇಲೆ ನಮೂದಿಸಿರುವ ಫಲಾನುಭವಿಯ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಖಾತೆ ನಂಬರ್, IFSC CODE ಸರಿ ಇದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.',
+    hint: 'Printed at the bottom of Annexure-1 across all 5 Office Bill categories',
+  },
+  {
+    key: 'officeBills.clerkSign',
+    category: 'officeBills',
+    label: 'Annexure Left Signature',
+    defaultEn: 'Clerical Staff Signature',
+    defaultKn: 'ಲಿಪಿಕ ನೌಕರರ ಸಹಿ',
+  },
+  {
+    key: 'officeBills.imoSign',
+    category: 'officeBills',
+    label: 'Annexure Right Signature',
+    defaultEn: 'Insurance Medical Officer',
+    defaultKn: 'ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ ಸಹಿ',
   },
 
   // Sidebar & Navigation

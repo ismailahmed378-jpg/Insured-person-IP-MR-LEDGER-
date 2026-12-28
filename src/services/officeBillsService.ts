@@ -5,6 +5,7 @@ import {
   doc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -295,10 +296,10 @@ export async function saveOfficeBill(
   actor: StaffPublic,
   existingBillsInFy: OfficeBillRecord[] = []
 ): Promise<{ id: string; memoNumber: string; memoSeq: number }> {
-  let memoSeq = input.memoSeq && input.memoSeq >= 1 ? Math.floor(input.memoSeq) : 0;
+  let memoSeq = input.memoSeq && input.memoSeq >= 1 ? Math.min(99999, Math.floor(input.memoSeq)) : 0;
   let memoNumber = cleanStr(input.memoNumber, 40);
 
-  if (!input.id && !memoSeq) {
+  if (!input.id && !memoNumber && !memoSeq) {
     const maxExistingSeq = existingBillsInFy
       .filter((b) => b.fyShort === input.fyShort)
       .reduce((acc, b) => Math.max(acc, b.memoSeq || 0), 0);
@@ -312,7 +313,11 @@ export async function saveOfficeBill(
     memoSeq = alloc.firstSeq;
     memoNumber = formatOfficeMemoDisplay(memoSeq, input.fyShort);
   }
-  if (!memoSeq) memoSeq = 1;
+  if (!memoSeq) {
+    const match = memoNumber.match(/\d+/);
+    const parsed = match ? Number.parseInt(match[0], 10) : 1;
+    memoSeq = Number.isFinite(parsed) && parsed >= 1 ? Math.min(99999, parsed) : 1;
+  }
   if (!memoNumber) memoNumber = formatOfficeMemoDisplay(memoSeq, input.fyShort);
 
   const payload = {
@@ -371,8 +376,86 @@ export async function saveOfficeBill(
     id = docRef.id;
   }
 
+  await appendOfficeBillAuditLog({
+    billId: id,
+    action: input.id ? 'office_bill_updated' : 'office_bill_created',
+    actor,
+    summary: input.id
+      ? `Updated Memo ${memoNumber} (${getCategoryMeta(input.category).shortEn}, ₹${formatRsOffice(input.netAmount)})`
+      : `Created Memo ${memoNumber} (${getCategoryMeta(input.category).shortEn}, ₹${formatRsOffice(input.netAmount)})`,
+  });
+
   invalidateOfficeBillsCache(input.fyShort);
   return { id, memoNumber, memoSeq };
+}
+
+export type OfficeBillAuditAction =
+  | 'office_bill_created'
+  | 'office_bill_updated'
+  | 'office_status_updated'
+  | 'office_sent'
+  | 'office_paid'
+  | 'office_utr_updated';
+
+export interface OfficeBillAuditLogEntry {
+  id: string;
+  billId: string;
+  action: OfficeBillAuditAction;
+  actorUid: string;
+  actorUsername: string;
+  actorName: string;
+  summary: string;
+  createdAtIso: string;
+}
+
+async function appendOfficeBillAuditLog(params: {
+  billId: string;
+  action: OfficeBillAuditAction;
+  actor: StaffPublic;
+  summary: string;
+}): Promise<void> {
+  try {
+    const actorUsername = cleanStr(params.actor.username || 'staff', 40);
+    const actorName = cleanStr(params.actor.displayName || actorUsername, 100);
+    await addDoc(collection(db, 'officeBills', params.billId, 'auditLogs'), {
+      billId: params.billId,
+      action: params.action,
+      actorUid: params.actor.uid,
+      actorUsername: actorUsername.length >= 2 ? actorUsername : 'staff',
+      actorName: actorName.length >= 2 ? actorName : 'Staff',
+      summary: cleanStr(params.summary, 300),
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    console.warn('Could not write office bill audit log:', err);
+  }
+}
+
+export async function fetchOfficeBillAuditLogs(
+  billId: string
+): Promise<OfficeBillAuditLogEntry[]> {
+  const q = query(
+    collection(db, 'officeBills', billId, 'auditLogs'),
+    orderBy('createdAt', 'desc'),
+    limit(50)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => {
+    const data = d.data() as Record<string, unknown>;
+    const rawTs = data.createdAt as { toDate?: () => Date } | undefined;
+    const createdAtIso =
+      rawTs && typeof rawTs.toDate === 'function' ? rawTs.toDate().toISOString() : '';
+    return {
+      id: d.id,
+      billId: String(data.billId || billId),
+      action: String(data.action || 'office_bill_updated') as OfficeBillAuditAction,
+      actorUid: String(data.actorUid || ''),
+      actorUsername: String(data.actorUsername || ''),
+      actorName: String(data.actorName || ''),
+      summary: String(data.summary || ''),
+      createdAtIso,
+    };
+  });
 }
 
 export async function updateOfficeBillTracking(params: {
@@ -384,16 +467,43 @@ export async function updateOfficeBillTracking(params: {
   challanNumber: string;
   actor: StaffPublic;
 }): Promise<void> {
+  const cleanSent = cleanStr(params.sentDate, 20);
+  const cleanPay = cleanStr(params.paymentDate, 20);
+  const cleanUtr = cleanStr(params.bankUtrNumber, 80).toUpperCase();
+  const cleanChallan = cleanStr(params.challanNumber, 80).toUpperCase();
+
   await updateDoc(doc(db, 'officeBills', params.bill.id), {
     status: params.status,
-    sentDate: cleanStr(params.sentDate, 20),
-    paymentDate: cleanStr(params.paymentDate, 20),
-    bankUtrNumber: cleanStr(params.bankUtrNumber, 80).toUpperCase(),
-    challanNumber: cleanStr(params.challanNumber, 80).toUpperCase(),
+    sentDate: cleanSent,
+    paymentDate: cleanPay,
+    bankUtrNumber: cleanUtr,
+    challanNumber: cleanChallan,
     updatedByUid: params.actor.uid,
     updatedByUsername: (params.actor.username || 'staff').slice(0, 40),
     updatedAt: serverTimestamp(),
   });
+
+  const action: OfficeBillAuditAction =
+    params.bill.status === 'paid' && params.status === 'paid'
+      ? 'office_utr_updated'
+      : params.status === 'paid'
+        ? 'office_paid'
+        : params.status === 'sent'
+          ? 'office_sent'
+          : 'office_status_updated';
+  const parts: string[] = [`Memo ${params.bill.memoNumber}: ${params.status.toUpperCase()}`];
+  if (cleanSent) parts.push(`Sent ${cleanSent}`);
+  if (cleanPay) parts.push(`Paid ${cleanPay}`);
+  if (cleanUtr) parts.push(`UTR ${cleanUtr}`);
+  if (cleanChallan) parts.push(`Ch ${cleanChallan}`);
+
+  await appendOfficeBillAuditLog({
+    billId: params.bill.id,
+    action,
+    actor: params.actor,
+    summary: parts.join(' · '),
+  });
+
   invalidateOfficeBillsCache(params.bill.fyShort);
 }
 

@@ -1,9 +1,13 @@
 import {
   collection,
+  doc,
   getCountFromServer,
   getDocs,
   limit,
   query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import {
@@ -27,6 +31,7 @@ export type ClearDataTarget =
   | 'claims'
   | 'dcBills'
   | 'paymentPrints'
+  | 'ipBillBookPrints'
   | 'ipBankAccounts'
   | 'officeBills'
   | 'officePayees'
@@ -37,6 +42,7 @@ export interface DataCollectionCounts {
   claims: number;
   dcBills: number;
   paymentPrints: number;
+  ipBillBookPrints: number;
   ipBankAccounts: number;
   officeBills: number;
   officePayees: number;
@@ -49,23 +55,35 @@ export interface ClearDataResult {
   deletedLineItems: number;
   deletedDcBills: number;
   deletedPaymentPrints: number;
+  deletedIpBillBookPrints: number;
   deletedIpBankAccounts: number;
   deletedOfficeBills: number;
   deletedOfficePayees: number;
   clearedLocalKeys: number;
 }
 
+export interface AdminBackupCounts {
+  claims: number;
+  lineItems: number;
+  dcBills: number;
+  paymentPrints: number;
+  ipBillBookPrints: number;
+  ipBankAccounts: number;
+  officeBills: number;
+  officePayees: number;
+}
+
 export interface AdminBackupResult {
   fileName: string;
-  counts: {
-    claims: number;
-    lineItems: number;
-    dcBills: number;
-    paymentPrints: number;
-    ipBankAccounts: number;
-    officeBills: number;
-    officePayees: number;
-  };
+  counts: AdminBackupCounts;
+}
+
+export interface AdminRestoreResult {
+  restored: number;
+  updated: number;
+  skipped: number;
+  failed: number;
+  byCollection: Record<string, number>;
 }
 
 const BATCH_LIMIT = 400;
@@ -135,6 +153,7 @@ export async function fetchAdminDataCounts(
     claims,
     dcBills,
     paymentPrints,
+    ipBillBookPrints,
     ipBankAccounts,
     officeBills,
     officePayees,
@@ -142,6 +161,7 @@ export async function fetchAdminDataCounts(
     countCollectionSafe('claims'),
     countCollectionSafe('dcBills'),
     countCollectionSafe('paymentPrints'),
+    countCollectionSafe('ipBillBookPrints'),
     countCollectionSafe('ipBankAccounts'),
     countCollectionSafe('officeBills'),
     countCollectionSafe('officePayees'),
@@ -150,6 +170,7 @@ export async function fetchAdminDataCounts(
     claims,
     dcBills,
     paymentPrints,
+    ipBillBookPrints,
     ipBankAccounts,
     officeBills,
     officePayees,
@@ -242,6 +263,7 @@ export async function clearAdminData(
     deletedLineItems: 0,
     deletedDcBills: 0,
     deletedPaymentPrints: 0,
+    deletedIpBillBookPrints: 0,
     deletedIpBankAccounts: 0,
     deletedOfficeBills: 0,
     deletedOfficePayees: 0,
@@ -273,9 +295,12 @@ export async function clearAdminData(
     invalidatePaymentPrintsCache();
   }
 
-  if (target === 'all') {
+  if (target === 'ipBillBookPrints' || target === 'all') {
     onStatus?.('Clearing printed MR IP Bill Book copies...');
-    await deleteCollectionInBatches('ipBillBookPrints');
+    result.deletedIpBillBookPrints = await deleteCollectionInBatches(
+      'ipBillBookPrints',
+      (n) => onStatus?.(`Deleted ${n} IP Bill Book print(s)...`)
+    );
     invalidateIpBillBookPrintsCache();
   }
 
@@ -354,11 +379,12 @@ export async function exportFullAdminBackupJson(
 ): Promise<AdminBackupResult> {
   assertAdmin(actor);
 
-  onStatus?.('Reading claims, DC Bills, Payment letters, Bank records & Office Bills...');
+  onStatus?.('Reading claims, DC Bills, Payment letters, Bill Book prints, Bank records & Office Bills...');
   const [
     claims,
     dcBills,
     paymentPrints,
+    ipBillBookPrints,
     ipBankAccounts,
     officeBills,
     officePayees,
@@ -366,6 +392,7 @@ export async function exportFullAdminBackupJson(
     fetchCollectionDocsForBackup('claims'),
     fetchCollectionDocsForBackup('dcBills'),
     fetchCollectionDocsForBackup('paymentPrints'),
+    fetchCollectionDocsForBackup('ipBillBookPrints'),
     fetchCollectionDocsForBackup('ipBankAccounts'),
     fetchCollectionDocsForBackup('officeBills'),
     fetchCollectionDocsForBackup('officePayees'),
@@ -407,7 +434,7 @@ export async function exportFullAdminBackupJson(
   const fileName = `ESI_IP_MR_Ledger_Full_Backup_${dateStamp}.json`;
 
   const payload = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: now.toISOString(),
     exportedBy: actor.displayName || actor.username,
     counts: {
@@ -415,6 +442,7 @@ export async function exportFullAdminBackupJson(
       lineItems: totalLineItems,
       dcBills: dcBills.length,
       paymentPrints: paymentPrints.length,
+      ipBillBookPrints: ipBillBookPrints.length,
       ipBankAccounts: ipBankAccounts.length,
       officeBills: officeBills.length,
       officePayees: officePayees.length,
@@ -424,6 +452,7 @@ export async function exportFullAdminBackupJson(
       lineItemsByClaimId,
       dcBills,
       paymentPrints,
+      ipBillBookPrints,
       ipBankAccounts,
       officeBills,
       officePayees,
@@ -448,4 +477,262 @@ export async function exportFullAdminBackupJson(
     fileName,
     counts: payload.counts,
   };
+}
+
+interface RawBackupDoc {
+  id: string;
+  data: Record<string, unknown>;
+}
+
+function asBackupDocList(raw: unknown): RawBackupDoc[] {
+  if (!Array.isArray(raw)) return [];
+  const out: RawBackupDoc[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as { id?: unknown; data?: unknown };
+    if (
+      typeof obj.id === 'string' &&
+      /^[a-zA-Z0-9_-]{1,128}$/.test(obj.id) &&
+      obj.data &&
+      typeof obj.data === 'object' &&
+      !Array.isArray(obj.data)
+    ) {
+      out.push({ id: obj.id, data: obj.data as Record<string, unknown> });
+    }
+  }
+  return out;
+}
+
+export async function parseAdminBackupPreview(
+  file: File
+): Promise<{ exportedAt: string; exportedBy: string; counts: AdminBackupCounts }> {
+  const text = await file.text();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('Selected file is not a valid JSON backup.');
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid backup structure.');
+  }
+  const obj = parsed as {
+    exportedAt?: unknown;
+    exportedBy?: unknown;
+    collections?: Record<string, unknown>;
+  };
+  if (!obj.collections || typeof obj.collections !== 'object') {
+    throw new Error('This file does not contain ESI IP MR Ledger backup collections.');
+  }
+  const col = obj.collections;
+  const lineItemsMap =
+    col.lineItemsByClaimId && typeof col.lineItemsByClaimId === 'object'
+      ? (col.lineItemsByClaimId as Record<string, unknown>)
+      : {};
+  let lineItems = 0;
+  for (const arr of Object.values(lineItemsMap)) {
+    lineItems += asBackupDocList(arr).length;
+  }
+  return {
+    exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : '',
+    exportedBy: typeof obj.exportedBy === 'string' ? obj.exportedBy : '',
+    counts: {
+      claims: asBackupDocList(col.claims).length,
+      lineItems,
+      dcBills: asBackupDocList(col.dcBills).length,
+      paymentPrints: asBackupDocList(col.paymentPrints).length,
+      ipBillBookPrints: asBackupDocList(col.ipBillBookPrints).length,
+      ipBankAccounts: asBackupDocList(col.ipBankAccounts).length,
+      officeBills: asBackupDocList(col.officeBills).length,
+      officePayees: asBackupDocList(col.officePayees).length,
+    },
+  };
+}
+
+export async function restoreAdminBackupJson(
+  actor: StaffPublic,
+  file: File,
+  options: { overwriteExisting?: boolean } = {},
+  onStatus?: (message: string) => void
+): Promise<AdminRestoreResult> {
+  assertAdmin(actor);
+  const overwriteExisting = Boolean(options.overwriteExisting);
+  const uid = auth.currentUser?.uid || actor.uid;
+  const username = actor.username || 'admin';
+
+  const text = await file.text();
+  let parsed: { collections?: Record<string, unknown> };
+  try {
+    parsed = JSON.parse(text) as { collections?: Record<string, unknown> };
+  } catch {
+    throw new Error('Selected file is not a valid JSON backup.');
+  }
+  if (!parsed?.collections || typeof parsed.collections !== 'object') {
+    throw new Error('This file does not contain valid backup collections.');
+  }
+
+  const result: AdminRestoreResult = {
+    restored: 0,
+    updated: 0,
+    skipped: 0,
+    failed: 0,
+    byCollection: {},
+  };
+
+  const restoreSimpleCollection = async (
+    name: string,
+    docs: RawBackupDoc[],
+    mode: 'owner_created' | 'claim'
+  ) => {
+    if (docs.length === 0) return;
+    onStatus?.(`Checking existing ${name} (${docs.length} in backup)...`);
+    const existingSnap = await getDocs(collection(db, name));
+    const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+    let countOk = 0;
+
+    for (let i = 0; i < docs.length; i += 1) {
+      const entry = docs[i];
+      const isExisting = existingIds.has(entry.id);
+      if (isExisting && !overwriteExisting) {
+        result.skipped += 1;
+        continue;
+      }
+      if ((i + 1) % 10 === 0 || i === docs.length - 1) {
+        onStatus?.(`Restoring ${name} (${i + 1} / ${docs.length})...`);
+      }
+      try {
+        const ref = doc(db, name, entry.id);
+        const clean = { ...entry.data };
+        if (isExisting) {
+          delete clean.createdAt;
+          delete clean.createdByUid;
+          delete clean.createdByUsername;
+          if (mode === 'claim') {
+            delete clean.receivedByUid;
+            delete clean.serialNumber;
+            delete clean.serialSeq;
+            delete clean.financialYear;
+          }
+          if (name === 'ipBankAccounts') {
+            delete clean.ipKey;
+            delete clean.insuredNumber;
+          }
+          if (name === 'officePayees') {
+            delete clean.payeeId;
+          }
+          await updateDoc(ref, {
+            ...clean,
+            ...(mode === 'owner_created'
+              ? { updatedByUid: uid, updatedByUsername: username }
+              : {}),
+            updatedAt: serverTimestamp(),
+          });
+          result.updated += 1;
+        } else {
+          const payload: Record<string, unknown> = {
+            ...clean,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (mode === 'claim') {
+            payload.receivedByUid = uid;
+          } else {
+            payload.createdByUid = uid;
+            payload.updatedByUid = uid;
+            if ('createdByUsername' in payload || name !== 'ipBankAccounts') {
+              payload.createdByUsername = username;
+              payload.updatedByUsername = username;
+            }
+            if (name === 'ipBankAccounts') {
+              payload.createdByUsername = username;
+              payload.updatedByUsername = username;
+              payload.ipKey = entry.id;
+            }
+            if (name === 'officePayees') {
+              payload.payeeId = entry.id;
+            }
+          }
+          await setDoc(ref, payload);
+          result.restored += 1;
+        }
+        countOk += 1;
+      } catch {
+        result.failed += 1;
+      }
+    }
+    if (countOk > 0) {
+      result.byCollection[name] = countOk;
+    }
+  };
+
+  const col = parsed.collections;
+  await restoreSimpleCollection('ipBankAccounts', asBackupDocList(col.ipBankAccounts), 'owner_created');
+  await restoreSimpleCollection('officePayees', asBackupDocList(col.officePayees), 'owner_created');
+  await restoreSimpleCollection('claims', asBackupDocList(col.claims), 'claim');
+
+  // Restore claim lineItems after parent claims exist
+  const lineItemsMap =
+    col.lineItemsByClaimId && typeof col.lineItemsByClaimId === 'object'
+      ? (col.lineItemsByClaimId as Record<string, unknown>)
+      : {};
+  const claimIds = Object.keys(lineItemsMap).filter((id) =>
+    /^[a-zA-Z0-9_-]{1,128}$/.test(id)
+  );
+  if (claimIds.length > 0) {
+    let restoredItems = 0;
+    for (let i = 0; i < claimIds.length; i += 1) {
+      const claimId = claimIds[i];
+      const items = asBackupDocList(lineItemsMap[claimId]);
+      if (items.length === 0) continue;
+      if ((i + 1) % 10 === 0 || i === claimIds.length - 1) {
+        onStatus?.(`Restoring bill line items (${i + 1} / ${claimIds.length} claims)...`);
+      }
+      const existingSnap = await getDocs(collection(db, `claims/${claimId}/lineItems`));
+      const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+      for (const item of items) {
+        const exists = existingIds.has(item.id);
+        if (exists && !overwriteExisting) {
+          result.skipped += 1;
+          continue;
+        }
+        try {
+          const ref = doc(db, `claims/${claimId}/lineItems`, item.id);
+          const clean: Record<string, unknown> = { ...item.data, claimId };
+          if (exists) {
+            delete clean.createdAt;
+            delete clean.createdByUid;
+            await updateDoc(ref, { ...clean, updatedAt: serverTimestamp() });
+            result.updated += 1;
+          } else {
+            await setDoc(ref, {
+              ...clean,
+              createdByUid: uid,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+            result.restored += 1;
+          }
+          restoredItems += 1;
+        } catch {
+          result.failed += 1;
+        }
+      }
+    }
+    if (restoredItems > 0) {
+      result.byCollection.lineItems = restoredItems;
+    }
+  }
+
+  await restoreSimpleCollection('dcBills', asBackupDocList(col.dcBills), 'owner_created');
+  await restoreSimpleCollection('paymentPrints', asBackupDocList(col.paymentPrints), 'owner_created');
+  await restoreSimpleCollection('ipBillBookPrints', asBackupDocList(col.ipBillBookPrints), 'owner_created');
+  await restoreSimpleCollection('officeBills', asBackupDocList(col.officeBills), 'owner_created');
+
+  invalidateDcBillsCache();
+  invalidatePaymentPrintsCache();
+  invalidateIpBillBookPrintsCache();
+  invalidateOfficeBillsCache();
+  invalidateOfficePayeesCache();
+
+  return result;
 }

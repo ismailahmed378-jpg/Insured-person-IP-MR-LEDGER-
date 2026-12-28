@@ -153,8 +153,12 @@ const ROLE_CARDS = [
     color: 'border-l-slate-700',
     items: [
       {
-        en: 'Manage staff logins, roles, and password resets in USERNAMES & ROLES.',
-        kn: 'ಬಳಕೆದಾರರ ಲಾಗಿನ್, ಪಾತ್ರಗಳು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವಿಕೆ ನಿರ್ವಹಿಸಿ.',
+        en: 'Manage staff logins, roles, and password resets in USERNAMES & ROLES; review history in Audit Log (search, filter, load older, CSV export, clickable S.No.).',
+        kn: 'ಬಳಕೆದಾರರ ಲಾಗಿನ್, ಪಾತ್ರಗಳು, ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವಿಕೆ ಮತ್ತು Audit Log (ಹುಡುಕಾಟ, ಫಿಲ್ಟರ್, CSV ರಫ್ತು) ನಿರ್ವಹಿಸಿ.',
+      },
+      {
+        en: 'Download Full JSON Backup (incl. Bill Book prints, Office Bills & Payees) or run Safe Restore (missing records only). Customize Language Editor (incl. DC Bill & Office Bills).',
+        kn: 'ಸಂಪೂರ್ಣ JSON ಬ್ಯಾಕಪ್ (Bill Book, Office Bills & Payees ಸಹಿತ) ಮತ್ತು Safe Restore ಬಳಸಿ; Language Editor (DC Bill & Office Bills) ನಲ್ಲಿ ಪದಗಳನ್ನು ತಿದ್ದುಪಡಿ ಮಾಡಿ.',
       },
       {
         en: 'Set live web address once via QR Link, Sync IP Status, and toggle Public Portal: Live / Paused (maintenance notice, no data deleted).',
@@ -379,28 +383,36 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         kn: '10 ವರ್ಷದ ದಾಖಲೆ ವೀಕ್ಷಣೆ: ಆ್ಯಪ್ ವೇಗವಾಗಿಯೂ ಉಚಿತವಾಗಿಯೂ ಇರಲು ಇತ್ತೀಚಿನ ದಾಖಲೆಗಳು ಮೊದಲು ತೆರೆಯುತ್ತವೆ. ಹಳೆಯ ಬಿಲ್‌ಗಳಿಗಾಗಿ "Load Older" / "Load Full Year" (10 ವರ್ಷದವರೆಗೆ) ಮತ್ತು Payment Section → Saved / Reports ನಲ್ಲಿ Year ಆಯ್ಕೆಯನ್ನು ಬಳಸಿ.',
       },
       {
-        en: 'Admin Starting Bill Numbers & Language Editor: Under Usernames & Roles → Tools, Admins can set starting Bill S.No., DC Bill No., and Payment Letter No. to continue from the paper register. Use Language Editor (including the DC Bill Format section) to correct any Kannada or English spelling across the app.',
-        kn: 'ಆರಂಭಿಕ ಬಿಲ್ ಸಂಖ್ಯೆ & ಭಾಷಾ ಸಂಪಾದಕ (Admin): Usernames & Roles → Tools ನಲ್ಲಿ ಪೇಪರ್ ರಿಜಿಸ್ಟರ್ ಮುಂದುವರಿಸಲು ಆರಂಭಿಕ ಬಿಲ್/DC/ಪಾವತಿ ಸಂಖ್ಯೆಗಳನ್ನು ಸೆಟ್ ಮಾಡಿ. Language Editor (DC Bill Format ವಿಭಾಗ ಸಹಿತ) ಮೂಲಕ ಯಾವುದೇ ಕನ್ನಡ/ಇಂಗ್ಲಿಷ್ ಕಾಗುಣಿತ ತಿದ್ದುಪಡಿ ಮಾಡಿ.',
+        en: 'Admin Tools, Audit Log & Backup/Restore: Under Usernames & Roles → Tools, Admins set starting Bill S.No., DC Bill No., and Payment Letter No. (Office Bill Memo No. is manual). Use Audit Log to review all claim changes (with CSV export), Download Full Backup (.json) / Restore missing records safely, and edit EN/KN text in Language Editor (incl. DC Bill Format & Office Bills).',
+        kn: 'ಅಡ್ಮಿನ್ ಟೂಲ್ಸ್, Audit Log & ಬ್ಯಾಕಪ್/ರಿಸ್ಟೋರ್: Tools ನಲ್ಲಿ ಆರಂಭಿಕ ಬಿಲ್/DC/ಪಾವತಿ ಸಂಖ್ಯೆ ಸೆಟ್ ಮಾಡಿ (Office Bill Memo ಸಂಖ್ಯೆ ಕೈಯಿಂದ ನಮೂದಿಸಬೇಕು). Audit Log (CSV ಸಹಿತ), ಪೂರ್ಣ JSON ಬ್ಯಾಕಪ್ / Safe Restore, ಮತ್ತು Language Editor (DC Bill & Office Bills ಸಹಿತ) ಬಳಸಿ.',
+      },
+      {
+        en: 'Dashboard Status Strip, Global Search & 5-Tab Mobile Bar: Dashboard shows clickable Office Bills counts (Draft / Sent / Paid) & Quick Action; Global Search finds both IP Claims and Office Bills (Memo, Payee, Invoice, UTR); phones show a 5-tab bottom bar (incl. OFFICE / ಕಚೇರಿ) with iPhone safe-area & iPadOS install support.',
+        kn: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಪಟ್ಟಿ, ಗ್ಲೋಬಲ್ ಹುಡುಕಾಟ & 5-ಟ್ಯಾಬ್ ಮೊಬೈಲ್ ಬಾರ್: ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ Office Bills (Draft / Sent / Paid) ಸ್ಥಿತಿ, ಗ್ಲೋಬಲ್ ಹುಡುಕಾಟದಲ್ಲಿ Office Bills ಹುಡುಕಾಟ, ಮತ್ತು ಮೊಬೈಲ್‌ನಲ್ಲಿ OFFICE / ಕಚೇರಿ ಸಹಿತ 5-ಟ್ಯಾಬ್ ಬಾಟಮ್ ಬಾರ್ ಇದೆ.',
       },
     ],
   },
   {
     badge: '09 · OFFICE BILLS & RECURRING PAYMENTS',
-    titleEn: 'Office Bills (5 Categories), Attendance, Bilingual Print & Monthly Copy',
-    titleKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು (5 ವಿಭಾಗಗಳು), ಹಾಜರಾತಿ, ದ್ವಿಭಾಷಾ ಪ್ರಿಂಟ್ & ಮಾಸಿಕ ನಕಲು',
+    titleEn: 'Office Bills (5 Categories), Manual Memo No., UTR Tracking & A4 Print',
+    titleKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು (5 ವಿಭಾಗಗಳು), ಕೈಯಿಂದ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ, UTR ಟ್ರ್ಯಾಕಿಂಗ್ & A4 ಪ್ರಿಂಟ್',
     accent: 'border-l-amber-600 bg-amber-50/50',
     points: [
       {
-        en: '5 Approved Categories: Contract Doctor Salary, KEB (HHCL901), Building Rent (₹49,000/mo), Stationery, and TDS e-Filing. Every bill shares the common Bill Receiving letterhead on screen and supports English, ಕನ್ನಡ, or Both languages.',
-        kn: '5 ಅನುಮೋದಿತ ವಿಭಾಗಗಳು: ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ, KEB (HHCL901), ಕಟ್ಟಡ ಬಾಡಿಗೆ (₹49,000/ತಿಂ), ಸ್ಟೇಷನರಿ, ಮತ್ತು TDS ಇ-ಫೈಲಿಂಗ್. ಎಲ್ಲಾ ಬಿಲ್‌ಗಳಿಗೂ ಒಂದೇ ಸಾಮಾನ್ಯ ಲೆಟರ್‌ಹೆಡ್ ಹಾಗೂ ಇಂಗ್ಲಿಷ್, ಕನ್ನಡ ಅಥವಾ ಎರಡೂ ಭಾಷೆಗಳ ಪ್ರಿಂಟ್ ಸೌಲಭ್ಯವಿದೆ.',
+        en: '5 Approved Categories & Required Manual Memo No.: Contract Doctor Salary, KEB (HHCL901), Building Rent (₹49,000/mo), Stationery, and TDS e-Filing. Every new or edited bill requires a manual Memo Number — blanks and duplicate Memo Numbers in the same FY are blocked, with live EN/KN header preview.',
+        kn: '5 ಅನುಮೋದಿತ ವಿಭಾಗಗಳು & ಕಡ್ಡಾಯ ಕೈಯಿಂದ Memo No.: ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ, KEB (HHCL901), ಕಟ್ಟಡ ಬಾಡಿಗೆ (₹49,000/ತಿಂ), ಸ್ಟೇಷನರಿ, TDS ಇ-ಫೈಲಿಂಗ್. ಪ್ರತಿ ಬಿಲ್‌ಗೂ ಜ್ಞಾಪನ ಸಂಖ್ಯೆಯನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸುವುದು ಕಡ್ಡಾಯ (ಖಾಲಿ ಅಥವಾ ಅದೇ FY ನಕಲಿ ಸಂಖ್ಯೆಗೆ ನಿರ್ಬಂಧ) ಹಾಗೂ ಲೈವ್ EN/KN ಶೀರ್ಷಿಕೆ ಪೂರ್ವವೀಕ್ಷಣೆ ಇದೆ.',
       },
       {
         en: 'Doctor Attendance & Salary Rules: Supports ಹಾ (Present), ಗೈ.ಹಾ. (Absent — only code that deducts), ಸಾ.ರ. (CL), ಅನು (Permission), and ML (Menstrual Leave). Auto-adjusts 28/29/30/31 days, applies PT ₹200 strictly when Gross > ₹15,000, and rounds to whole rupees (.49 down / .50 up).',
         kn: 'ವೈದ್ಯರ ಹಾಜರಾತಿ & ವೇತನ ನಿಯಮಗಳು: ಹಾ, ಗೈ.ಹಾ. (ವೇತನ ಕಡಿತಕ್ಕೆ ಮಾತ್ರ), ಸಾ.ರ., ಅನು, ಮತ್ತು ML (ಋತುಚಕ್ರ ರಜೆ) ಬೆಂಬಲಿಸುತ್ತದೆ. 28/29/30/31 ದಿನಗಳನ್ನು ತಾನೇ ಗಣಿಸುತ್ತದೆ; Gross > ₹15,000 ಇದ್ದಾಗ ಮಾತ್ರ PT ₹200 ಕಡಿತ ಹಾಗೂ .49/.50 ಪೂರ್ಣಾಂಕ ಸುತ್ತುಗಟ್ಟುವಿಕೆ.',
       },
       {
-        en: 'Print Packet & Copy for Next Month: Print 3 Full Sets + 2 Extra Office Memorandums (with Letterhead or Pre-Printed Paper toggle). Use "Copy" beside any saved bill to prepare next month\'s draft in one click — invoice, dates, and UTR reset cleanly.',
-        kn: 'ಪ್ರಿಂಟ್ ಪ್ಯಾಕೆಟ್ & ಮುಂದಿನ ತಿಂಗಳಿಗೆ ನಕಲು: 3 ಪೂರ್ಣ ಸೆಟ್ + 2 ಹೆಚ್ಚುವರಿ ಮೆಮೊರಾಂಡಮ್‌ಗಳನ್ನು (ಲೆಟರ್‌ಹೆಡ್ ಸಹಿತ / ಪ್ರಿ-ಪ್ರಿಂಟೆಡ್ ಪೇಪರ್ ಆಯ್ಕೆ) ಪ್ರಿಂಟ್ ಮಾಡಿ. ಉಳಿಸಿದ ಬಿಲ್‌ನ "Copy" ಒತ್ತಿ ಒಂದೇ ಕ್ಲಿಕ್‌ನಲ್ಲಿ ಮುಂದಿನ ತಿಂಗಳ ಡ್ರಾಫ್ಟ್ ಸಿದ್ಧಪಡಿಸಿ.',
+        en: 'Send to MS / Add Bank UTR Tracking: After preparing bills for Medical Superintendent, ESI Hospital, Mysore, use "Send / UTR" / "Add UTR" on Saved Bills to update status manually (Draft → Sent → Paid), Sent Date, Payment Date, Bank UTR & Challan No. Duplicate UTRs are blocked automatically.',
+        kn: 'MS ಗೆ ಕಳುಹಿಸಿ / ಬ್ಯಾಂಕ್ UTR ಟ್ರ್ಯಾಕಿಂಗ್: ಬಿಲ್ ಸಿದ್ಧಪಡಿಸಿ ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರಿಗೆ ಕಳುಹಿಸಿದ ನಂತರ Saved Bills ನಲ್ಲಿ "Send / UTR" / "Add UTR" ಬಳಸಿ ಸ್ಥಿತಿ (Draft → Sent → Paid), ದಿನಾಂಕಗಳು, Bank UTR & Challan ನಮೂದಿಸಿ (ನಕಲಿ UTR ನಿರ್ಬಂಧಿತ).',
+      },
+      {
+        en: 'A4 Print Packet, Language Editor & Copy for Next Month: Prints on A4 (Portrait memos/packets: 3 Full Sets + 2 Extra Memos; Landscape reports) with common letterhead or Pre-Printed Paper toggle and editable EN/KN text in Language Editor. "Copy" creates next month\'s draft and clears Memo No., invoice, dates & UTR fresh.',
+        kn: 'A4 ಪ್ರಿಂಟ್ ಪ್ಯಾಕೆಟ್, ಭಾಷಾ ಸಂಪಾದಕ & ಮುಂದಿನ ತಿಂಗಳಿಗೆ ನಕಲು: A4 ಗಾತ್ರದಲ್ಲಿ (3 ಪೂರ್ಣ ಸೆಟ್ + 2 ಹೆಚ್ಚುವರಿ ಮೆಮೊ — Portrait; ವರದಿಗಳು — Landscape), ಪ್ರಿ-ಪ್ರಿಂಟೆಡ್ ಪೇಪರ್ ಆಯ್ಕೆ ಮತ್ತು Language Editor ಬೆಂಬಲ. "Copy" ಒತ್ತಿದಾಗ ಮುಂದಿನ ತಿಂಗಳ ಡ್ರಾಫ್ಟ್ ಸಿದ್ಧವಾಗಿ Memo ಸಂಖ್ಯೆ, ಇನ್‌ವಾಯ್ಸ್ & UTR ಖಾಲಿಯಾಗುತ್ತವೆ.',
       },
     ],
   },
@@ -508,6 +520,14 @@ const DOS_LIST = [
     en: 'Use "Load Full Year" (bills) and the "Year" dropdown (Payment Section → Saved / Reports) to find older records across 10 years, and clear amber incomplete-voucher highlights before printing a DC Bill.',
     kn: '10 ವರ್ಷದ ಹಳೆಯ ದಾಖಲೆಗಳನ್ನು ನೋಡಲು "Load Full Year" ಮತ್ತು Payment Section → Saved / Reports ನಲ್ಲಿನ "Year" ಆಯ್ಕೆ ಬಳಸಿ; DC ಬಿಲ್ ಪ್ರಿಂಟ್ ಮಾಡುವ ಮೊದಲು ಹಳದಿ (Amber) ಅಪೂರ್ಣ ವೋಚರ್ ಗುರುತುಗಳನ್ನು ಸರಿಪಡಿಸಿ.',
   },
+  {
+    en: 'In Office Bills, enter a unique manual Memo Number on every bill (incl. Copy for Next Month), print on A4 (Portrait packets / Landscape reports), and record Sent Date, Payment Date & Bank UTR via "Send / UTR" / "Add UTR".',
+    kn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ ಪ್ರತಿ ಬಿಲ್‌ಗೆ ಪ್ರತ್ಯೇಕ ಜ್ಞಾಪನ ಸಂಖ್ಯೆಯನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಿ, A4 ಗಾತ್ರದಲ್ಲಿ ಮುದ್ರಿಸಿ (Portrait ಪ್ಯಾಕೆಟ್ / Landscape ವರದಿ), ಮತ್ತು "Send / UTR" / "Add UTR" ಮೂಲಕ ದಿನಾಂಕ & UTR ದಾಖಲಿಸಿ.',
+  },
+  {
+    en: 'Admins: take a periodic Full JSON Backup (includes Bill Book prints, Office Bills & Payees) from Usernames & Roles → Tools and review changes in the Audit Log tab.',
+    kn: 'ಆಡಳಿತಾಧಿಕಾರಿಗಳು Usernames & Roles → Tools ನಲ್ಲಿ ನಿಯಮಿತವಾಗಿ Full JSON Backup ತೆಗೆದುಕೊಳ್ಳಿ ಮತ್ತು Audit Log ನಲ್ಲಿ ಬದಲಾವಣೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
+  },
 ];
 
 const DONTS_LIST = [
@@ -605,6 +625,18 @@ const QUIZ_ITEMS = [
     qKn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸುವಾಗ "Name as per Bank Account" ಅನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಪ್ರತ್ಯೇಕವಾಗಿ ಏಕೆ ನಮೂದಿಸಬೇಕು?',
     aEn: 'Bank accounts may differ in spelling or holder name (Kannada is not supported in bank fields). The entered English name auto-fetches directly into the Payment Annexure.',
     aKn: 'ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರು ಅಥವಾ ಅಕ್ಷರಗಳು ವಿಭಿನ್ನವಾಗಿರಬಹುದು (ಬ್ಯಾಂಕ್ ವಿವರದಲ್ಲಿ ಕನ್ನಡ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ). ಈ ಇಂಗ್ಲಿಷ್ ಹೆಸರು ನೇರವಾಗಿ ಪಾವತಿ ಅನುಬಂಧಕ್ಕೆ ಸ್ವಯಂ ಸೇರುತ್ತದೆ.',
+  },
+  {
+    qEn: 'How are Memo Numbers and salary deductions handled in Office Bills?',
+    qKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ (Memo Number) ಮತ್ತು ವೇತನ ಕಡಿತವನ್ನು ಹೇಗೆ ನಿರ್ವಹಿಸಲಾಗುತ್ತದೆ?',
+    aEn: 'Memo Number must be entered manually on every bill (duplicates in the same FY are blocked, and Copy clears it). Only ಗೈ.ಹಾ. (Absent) deducts salary, and PT ₹200 applies strictly when Gross > ₹15,000.',
+    aKn: 'ಪ್ರತಿ ಬಿಲ್‌ಗೂ ಜ್ಞಾಪನ ಸಂಖ್ಯೆಯನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಬೇಕು (ಅದೇ FY ನಕಲಿ ಸಂಖ್ಯೆಗೆ ನಿರ್ಬಂಧವಿದೆ; Copy ಮಾಡಿದಾಗ ಖಾಲಿಯಾಗುತ್ತದೆ). ಗೈ.ಹಾ. ದಿನಕ್ಕೆ ಮಾತ್ರ ವೇತನ ಕಡಿತ ಮತ್ತು Gross > ₹15,000 ಇದ್ದಾಗ ಮಾತ್ರ PT ₹200 ಕಡಿತ.',
+  },
+  {
+    qEn: 'Where can Admins check office-wide bill edits and restore missing records from a backup?',
+    qKn: 'ಆಡಳಿತಾಧಿಕಾರಿಗಳು ಎಲ್ಲಾ ಬಿಲ್ ಬದಲಾವಣೆಗಳನ್ನು ಎಲ್ಲಿ ನೋಡಬಹುದು ಮತ್ತು ಬ್ಯಾಕಪ್‌ನಿಂದ ಕಳೆದ ದಾಖಲೆಗಳನ್ನು ಹೇಗೆ ಮರುಸ್ಥಾಪಿಸಬಹುದು?',
+    aEn: 'Open Usernames & Roles → Audit Log (with search, filter & CSV export) to view edits, and use Tools → Restore Backup (.json) to restore missing records safely without overwriting existing ones.',
+    aKn: 'Usernames & Roles → Audit Log ನಲ್ಲಿ (ಹುಡುಕಾಟ, ಫಿಲ್ಟರ್ & CSV ರಫ್ತು ಸಹಿತ) ಬದಲಾವಣೆಗಳನ್ನು ನೋಡಿ ಮತ್ತು Tools → Restore Backup (.json) ಮೂಲಕ ಇರುವ ದಾಖಲೆಗಳಿಗೆ ಧಕ್ಕೆಯಾಗದಂತೆ ಕಳೆದ ದಾಖಲೆಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸಿ.',
   },
 ];
 

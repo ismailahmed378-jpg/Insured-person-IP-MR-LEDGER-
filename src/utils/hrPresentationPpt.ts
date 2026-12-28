@@ -79,19 +79,19 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Live summary, ESI Hospital approval banner & ₹10,000 slab tracking',
     captureHint: 'Capture the Dashboard showing KPI cards, pipeline bar & Quick Actions.',
     setupSteps: [
-      'Switch between Today, This Month, or All Records (shows Rejected stage when present).',
-      'Grievance Cell bills awaiting ESI Hospital, Mysore approval appear in a separate banner.',
+      'Switch between Today, This Month, or All Records; use Global Search for both IP Claims & Office Bills.',
+      'Grievance Cell banner + clickable Office Bills status strip (Draft / Sent / Paid) & Quick Action.',
       'Admin sets QR Link once and toggles Public Portal: Live / Paused.',
     ],
     exampleLabel: 'Sample KPI Snapshot',
     exampleLines: [
       'Date Filter: All Records (Current FY)',
       'Slab 01 (> ₹10,000): 4 bills · ₹62,400',
-      'Slab 02 (≤ ₹10,000): 11 bills · ₹48,900',
+      'Office Bills: Draft 1 · Sent 2 · Paid 8',
     ],
-    highlights: ['Zero manual tallying', 'Public Portal: Live / Paused'],
+    highlights: ['Zero manual tallying', 'Office Bills + Portal Controls'],
     speakerNotes:
-      'Walk through the Dashboard KPIs: live counts split by > ₹10,000 and ≤ ₹10,000, separate ESI Hospital Mysore approval banner, and one-click Admin toggle to pause or resume the Public Status portal.',
+      'Walk through the Dashboard KPIs: live counts split by > ₹10,000 and ≤ ₹10,000, separate ESI Hospital Mysore approval banner, clickable Office Bills status strip (Draft / Sent / Paid), Global Search across IP Claims and Office Bills, and one-click Admin toggle to pause or resume the Public Status portal.',
   },
   {
     id: 'bill_receive',
@@ -247,19 +247,19 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Admin-managed staff accounts with granular permissions',
     captureHint: 'Capture the Usernames & Roles management tab.',
     setupSteps: [
-      'Admin creates 7-digit staff logins, assigns multi-role access & views the Role Permission Matrix.',
-      'Under Tools → Starting Bill Numbers, Admin sets next Bill S.No., DC Bill No. & Payment Letter No.',
-      'Seamless mid-year switch from the manual paper register with locked automatic counters.',
+      'Admin creates 7-digit staff logins, assigns roles & reviews edits in the Audit Log tab (search, CSV export, clickable S.No.).',
+      'Under Tools → Starting Bill Numbers, Admin sets next Bill S.No., DC Bill No. & Payment Letter No. (Office Memo No. is manual).',
+      'Full JSON Backup (incl. Bill Book prints, Office Bills & Payees) + Safe Restore (missing records only).',
     ],
     exampleLabel: 'Roles & Admin Controls',
     exampleLines: [
-      '• Bill Receive · Verifier · MIS · Admin',
+      '• Audit Log (search, filter, CSV export)',
+      '• Full JSON Backup & Safe Restore',
       '• Starting Bill / DC / Payment Letter No.',
-      '• Instant deactivate & password reset',
     ],
-    highlights: ['Mid-year register continuity', 'Least-privilege security'],
+    highlights: ['Audit trail & safe restore', 'Least-privilege security'],
     speakerNotes:
-      'Explain how Admin controls every staff account and can set Starting Bill Numbers under Usernames & Roles → Tools so numbering continues seamlessly from the existing paper register without resetting to 1.',
+      'Explain how Admin controls every staff account, audits all claim history via the Audit Log tab (with CSV export), runs Full JSON Backup & Safe Restore without overwriting existing records, and sets Starting Bill Numbers under Tools so Bill S.No., DC Bill No., and Payment Letter No. continue seamlessly from the paper register.',
   },
   {
     id: 'public_status',
@@ -311,60 +311,60 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     captureHint: 'Capture the Training Guide (Staff Training or IP Notice-Board Poster).',
     setupSteps: [
       'Toggle EN, ಕನ್ನಡ, or Both; type Kannada using built-in Nudi 6 (Phonetic / KaGaPa) or virtual keypad.',
-      'Admin Language Editor lets staff fix any Kannada/English spelling—including DC Bill Format signatures.',
-      'Updated Training Guide (Cards 01–09) covers 30-voucher DC Bills, Office Bills & 10-yr archive.',
+      'Admin Language Editor customizes EN/KN wording — incl. DC Bill Format & Office Bills labels.',
+      'Training Guide (Cards 01–09 + Quiz) covers 30-voucher DC Bills, Office Bills, Audit Log & Backup/Restore.',
     ],
     exampleLabel: 'Included Tools & Guides',
     exampleLines: [
-      '• Language Editor (incl. DC Bill footer)',
-      '• Staff Workflow & Office Bills Guide (A4)',
+      '• Language Editor (DC Bill + Office Bills)',
+      '• Staff Guide (A4) + Office Bills + Quiz',
       '• Separate IP Notice-Board Poster (A4)',
     ],
     highlights: ['Editable Kannada & English', 'Updated bilingual training'],
     speakerNotes:
-      'Show the Language Editor: if any Kannada spelling needs correction—even on the DC Bill footer signatures—Admin edits it once without touching code. Also highlight Cards 07, 08, and 09 (Office Bills) added to the printable Staff Training Guide.',
+      'Show the Language Editor: if any Kannada or English label needs adjustment—on DC Bill footers or Office Bills—Admin edits it once without touching code. Highlight Cards 07–09 and the updated Quiz inside the printable Staff Training Guide.',
   },
   {
     id: 'office_bills',
     slideNumber: 18,
     title: 'Office Bills & Recurring Expenses',
-    subtitle: '5 approved categories, attendance deductions, bilingual 3+2 print packets',
+    subtitle: '5 categories, manual Memo No., UTR tracking & A4 bilingual packets',
     captureHint: 'Capture the Office Bills Entry or Saved Bills screen with common letterhead.',
     setupSteps: [
-      'Covers strictly 5 approved bills: Contract Doctor Salary, KEB, Building Rent, Stationery & TDS e-Filing.',
-      'Doctor Attendance supports ML (Menstrual Leave) and deducts only ಗೈ.ಹಾ.; auto-computes 28/29/30/31 days, PT ₹200 (> ₹15,000), and .49/.50 rounding.',
-      '1-click Copy for Next Month, common Bill Receiving letterhead, bilingual EN/KN formats & 3 Full Sets + 2 Extra Memos.',
+      '5 categories: Doctor Salary, KEB, Building Rent, Stationery & TDS e-Filing — Memo Number is required manually (duplicates blocked).',
+      'Doctor Attendance supports ML and deducts only ಗೈ.ಹಾ.; PT ₹200 strictly when Gross > ₹15,000; .49/.50 whole-rupee rounding.',
+      'Manual "Send / UTR" / "Add UTR" tracking (Draft → Sent → Paid), Copy for Next Month (clears Memo No.) & A4 3+2 print packets.',
     ],
-    exampleLabel: '5 Approved Categories',
+    exampleLabel: 'Controls & Print Standard',
     exampleLines: [
-      '• Doctor Salary · KEB (HHCL901)',
-      '• Building Rent (₹49,000/mo)',
-      '• Stationery · TDS e-Filing',
+      '• Manual Memo No. (live EN/KN preview)',
+      '• Send Date, Pay Date & duplicate UTR check',
+      '• A4 Portrait (3+2) & Landscape reports',
     ],
-    highlights: ['Bilingual 3+2 stapling packet', 'Copy for Next Month'],
+    highlights: ['Required manual Memo No.', 'Send to MS & UTR tracking'],
     speakerNotes:
-      'Walk through the Office Bills module covering all 5 recurring office categories with strict math rules (only absent days deduct, PT ₹200 strictly above ₹15,000 gross, whole-rupee .49/.50 rounding), full English + Kannada print packets with optional pre-printed paper mode, and one-click Copy for Next Month.',
+      'Walk through the Office Bills module: strictly 5 recurring categories, required manual Memo Number (blank and same-FY duplicates blocked, cleared automatically on Copy for Next Month), attendance math (only ಗೈ.ಹಾ. deducts, PT ₹200 strictly above ₹15,000, .49/.50 rounding), Send to MS / Add Bank UTR tracking, and A4 bilingual print packets (3 full sets + 2 extra memos).',
   },
   {
     id: 'mobile_pwa',
     slideNumber: 19,
     title: 'Mobile, Tablet & Installable PWA View',
-    subtitle: 'Responsive design built for phones, tablets & desktops',
+    subtitle: 'Responsive design built for Android, iOS, iPadOS & Windows Chrome',
     captureHint: 'Capture the app on a phone screen (or narrow browser window).',
     setupSteps: [
-      'Install directly on Android, iPhone, or Desktop Chrome as a PWA app.',
-      'Bottom thumb navigation with safe padding & wrapped MIS tabs on desktop laptops.',
+      'Install directly on Android, iPhone, iPad (iPadOS), or Windows Desktop Chrome as a PWA app.',
+      '5-tab bottom navigation (incl. OFFICE / ಕಚೇರಿ) with iPhone safe-area padding & wrapped MIS tabs.',
       'No-zoom 16px mobile inputs, card view in Verifier & sticky Save buttons (Esc to close).',
     ],
     exampleLabel: 'Chrome & Mobile Polish',
     exampleLines: [
-      '• Card view: Dashboard, Intake, Verifier, Bank',
-      '• Chrome print: Background graphics · Default margins',
-      '• Safe 90dvh popups + Esc close & no-zoom inputs',
+      '• 5-tab mobile bar (incl. OFFICE / ಕಚೇರಿ)',
+      '• Chrome print: Background graphics · A4',
+      '• Safe 90dvh popups + iPhone notch padding',
     ],
-    highlights: ['Works anywhere securely', 'Zero Play Store needed'],
+    highlights: ['Android, iOS & Desktop', 'Zero Play Store needed'],
     speakerNotes:
-      'Remind HR that this is an installable web app (PWA): works in Chrome on desktop and mobile phones, installs to the home screen with its own icon, and receives updates automatically with no Play Store downloads.',
+      'Remind HR that this is an installable web app (PWA): works in Chrome on Windows desktop, Android phones, iPhones (with notch safe-area support), and iPadOS, installs to the home screen with its own icon, and receives updates automatically.',
   },
 ];
 
@@ -1434,8 +1434,8 @@ export async function generateHrPresentationPptx(
     matrixSlideNum,
     TOTAL_SLIDES,
     'Audit Controls  ·  Error Prevention',
-    'Double-Entry & Fraud Protection Matrix (7 Automatic Checks)',
-    'Database-wide checks running across all staff accounts and all financial years'
+    'Double-Entry & Fraud Protection Matrix (8 Automatic Checks)',
+    'Database-wide checks running across all staff accounts, Office Bills & financial years'
   );
 
   const matrixRows: Array<[string, string, string, string]> = [
@@ -1446,6 +1446,7 @@ export async function generateHrPresentationPptx(
     ['05', 'Duplicate Bank UTR', 'Saved DC Bills (all years)', 'Stops same UTR being used on two different claims'],
     ['06', 'Payment Letter Overwrite', 'Payment Section (save print)', 'Warns before replacing an existing letter number'],
     ['07', '5-Yr Spectacles Tracker', 'Bill Receive & Verifier', 'Blocks repeat claim & auto-fills prior DC details'],
+    ['08', 'Office Memo & UTR Check', 'Office Bills (same FY / all bills)', 'Blocks blank/duplicate Memo No. & duplicate Office UTR'],
   ];
 
   // Table header
@@ -1473,23 +1474,23 @@ export async function generateHrPresentationPptx(
   });
 
   matrixRows.forEach((row, rIdx) => {
-    const y = 1.98 + rIdx * 0.6;
+    const y = 1.98 + rIdx * 0.53;
     s20.addShape('rect', {
       x: 0.5,
       y,
       w: 12.33,
-      h: 0.6,
+      h: 0.53,
       fill: { color: rIdx % 2 === 0 ? WHITE : CANVAS },
       line: { color: SLATE_200, width: 0.6 },
     });
     row.forEach((cell, cIdx) => {
       s20.addText(cell, {
         x: mX[cIdx] + 0.14,
-        y: y + 0.1,
+        y: y + 0.08,
         w: mCols[cIdx] - 0.24,
-        h: 0.4,
+        h: 0.37,
         fontFace: FONT,
-        fontSize: cIdx === 1 ? 10.8 : 10.2,
+        fontSize: cIdx === 1 ? 10.5 : 10.0,
         bold: cIdx <= 1,
         color: cIdx === 0 ? TEAL : cIdx === 1 ? NAVY : SLATE_700,
         valign: 'middle',

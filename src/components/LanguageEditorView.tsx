@@ -300,6 +300,20 @@ export const LanguageEditorView: React.FC<LanguageEditorViewProps> = ({
       ),
     },
     {
+      id: 'dcbill',
+      label: bi(
+        LANGUAGE_CATEGORY_LABELS.dcbill.en,
+        LANGUAGE_CATEGORY_LABELS.dcbill.kn
+      ),
+    },
+    {
+      id: 'officeBills',
+      label: bi(
+        LANGUAGE_CATEGORY_LABELS.officeBills.en,
+        LANGUAGE_CATEGORY_LABELS.officeBills.kn
+      ),
+    },
+    {
       id: 'auth',
       label: bi(
         LANGUAGE_CATEGORY_LABELS.auth.en,

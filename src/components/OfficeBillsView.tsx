@@ -7,6 +7,8 @@ import {
   Copy,
   Eye,
   FileText,
+  History,
+  Lock,
   Pencil,
   Plus,
   Printer,
@@ -18,14 +20,17 @@ import {
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useNudi } from '../contexts/NudiContext';
+import { getCatalogOverride } from '../utils/languageCatalog';
 import { formatFriendlyError } from '../lib/firebase';
 import {
   deleteOfficeBill,
   deleteOfficePayee,
+  fetchOfficeBillAuditLogs,
   fetchOfficeBills,
   fetchOfficePayees,
   findDuplicateOfficeBill,
   findDuplicateOfficeUtr,
+  OfficeBillAuditLogEntry,
   saveOfficeBill,
   saveOfficePayee,
   seedDefaultOfficePayees,
@@ -51,6 +56,7 @@ import {
   createDefaultAttendanceMap,
   daysUntilLeaseExpiry,
   DEFAULT_OFFICE_PAYEES,
+  deriveManualMemoSeq,
   DoctorSalaryMonthRow,
   formatFullMemoRefEn,
   formatFullMemoRefKn,
@@ -86,8 +92,22 @@ function currentMonthKey(): string {
 }
 
 export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
-  const { uiLang, bi } = useNudi();
+  const { uiLang, bi, langOverrides, wordRules } = useNudi();
   const isKn = uiLang === 'kn';
+  const officePageTitleEn = getCatalogOverride(
+    langOverrides,
+    'officeBills.pageTitle',
+    'en',
+    'Office Bills',
+    wordRules
+  );
+  const officePageTitleKn = getCatalogOverride(
+    langOverrides,
+    'officeBills.pageTitle',
+    'kn',
+    'ಕಚೇರಿ ಬಿಲ್‌ಗಳು',
+    wordRules
+  );
   const confirmAction = useConfirm();
   const canEdit = hasAdminAccess(actor) || hasVerifierAccess(actor);
   const isAdmin = hasAdminAccess(actor);
@@ -153,6 +173,27 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
   const [trackPayDate, setTrackPayDate] = useState<string>('');
   const [trackUtr, setTrackUtr] = useState<string>('');
   const [trackChallan, setTrackChallan] = useState<string>('');
+
+  // Append-only audit history modal state
+  const [auditBill, setAuditBill] = useState<OfficeBillRecord | null>(null);
+  const [auditLogs, setAuditLogs] = useState<OfficeBillAuditLogEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState<boolean>(false);
+  const [auditError, setAuditError] = useState<string>('');
+
+  const handleOpenAuditHistory = async (b: OfficeBillRecord) => {
+    setAuditBill(b);
+    setAuditLogs([]);
+    setAuditError('');
+    setAuditLoading(true);
+    try {
+      const entries = await fetchOfficeBillAuditLogs(b.id);
+      setAuditLogs(entries);
+    } catch (err) {
+      setAuditError(formatFriendlyError(err, 'Unable to load history for this office bill.'));
+    } finally {
+      setAuditLoading(false);
+    }
+  };
 
   // Payee form modal state
   const [editingPayee, setEditingPayee] = useState<OfficePayee | null>(null);
@@ -283,6 +324,19 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
     });
   }, [activePayee, category, salaryMonths, singleMonthKey, bills, editingBillId, invoiceNumber, quarterFormRef]);
 
+  const duplicateMemoWarning = useMemo(() => {
+    const clean = editingMemoNumber.trim().toLowerCase();
+    if (!clean) return null;
+    return (
+      bills.find(
+        (b) =>
+          b.id !== editingBillId &&
+          b.fyShort === fyShort &&
+          (b.memoNumber || '').trim().toLowerCase() === clean
+      ) || null
+    );
+  }, [bills, editingBillId, editingMemoNumber, fyShort]);
+
   const resetForm = (nextCat?: OfficeBillCategory) => {
     const targetCat = nextCat || category;
     setEditingBillId('');
@@ -379,7 +433,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
     );
   };
 
-  const buildCurrentBillDraftObject = (memoNumber = editingMemoNumber || 'DRAFT', memoSeq = editingMemoSeq || 1): OfficeBillRecord | null => {
+  const buildCurrentBillDraftObject = (memoNumber = editingMemoNumber.trim() || 'PENDING', memoSeq = editingMemoSeq || 1): OfficeBillRecord | null => {
     if (!activePayee) return null;
     const monthKeys =
       category === 'doctor_salary'
@@ -440,6 +494,25 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
   const handleSaveBill = async (andPrint = false) => {
     if (!canEdit) return;
     setNotice(null);
+    const cleanMemo = editingMemoNumber.trim();
+    if (!cleanMemo) {
+      setNotice({
+        type: 'err',
+        text: isKn
+          ? 'ಉಳಿಸುವ ಮೊದಲು ಜ್ಞಾಪನ ಸಂಖ್ಯೆ (Memo Number) ಕೈಯಿಂದ ನಮೂದಿಸಿ.'
+          : 'Enter Memo Number manually before saving.',
+      });
+      return;
+    }
+    if (duplicateMemoWarning) {
+      setNotice({
+        type: 'err',
+        text: isKn
+          ? `ಜ್ಞಾಪನ ಸಂಖ್ಯೆ "${cleanMemo}" ಈಗಾಗಲೇ ${fyShort} ರಲ್ಲಿ ಬಳಕೆಯಲ್ಲಿದೆ (${duplicateMemoWarning.payeeNameEn}). ದಯವಿಟ್ಟು ಬೇರೆ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.`
+          : `Memo Number "${cleanMemo}" already exists in ${fyShort} (${duplicateMemoWarning.payeeNameEn}, ₹${formatRsOffice(duplicateMemoWarning.netAmount)}). Enter a unique Memo Number.`,
+      });
+      return;
+    }
     if (!activePayee) {
       setNotice({ type: 'err', text: 'Load or add a Payee for this category first.' });
       return;
@@ -475,7 +548,8 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
       if (!ok) return;
     }
 
-    const draft = buildCurrentBillDraftObject();
+    const derivedMemoSeq = deriveManualMemoSeq(cleanMemo, editingMemoSeq || 1);
+    const draft = buildCurrentBillDraftObject(cleanMemo, derivedMemoSeq);
     if (!draft) return;
 
     setSaving(true);
@@ -484,8 +558,8 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
         {
           id: editingBillId || undefined,
           category: draft.category,
-          memoNumber: editingBillId ? editingMemoNumber : undefined,
-          memoSeq: editingBillId ? editingMemoSeq : undefined,
+          memoNumber: cleanMemo,
+          memoSeq: derivedMemoSeq,
           fyShort: draft.fyShort,
           billDate: draft.billDate,
           payeeId: draft.payeeId,
@@ -628,7 +702,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
       ]);
       setNotice({
         type: 'ok',
-        text: `Copied ${b.payeeNameEn} for ${getMonthLabelEn(nextMk)} (fresh all-present attendance). Review & save to assign a new Memo No.`,
+        text: `Copied ${b.payeeNameEn} for ${getMonthLabelEn(nextMk)} (fresh all-present attendance). Enter the new Memo Number & save.`,
       });
     } else if (b.category === 'keb' || b.category === 'rent') {
       const nextMk = mKeys[0] ? getNextMonthKey(mKeys[0]) : currentMonthKey();
@@ -636,13 +710,13 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
       setBillAmountStr(b.category === 'rent' ? String(b.netAmount || '') : '');
       setNotice({
         type: 'ok',
-        text: `Copied ${getCategoryMeta(b.category).shortEn} (${b.payeeNameEn}) for ${getMonthLabelEn(nextMk)}. Enter the new bill details & save.`,
+        text: `Copied ${getCategoryMeta(b.category).shortEn} (${b.payeeNameEn}) for ${getMonthLabelEn(nextMk)}. Enter the new Memo Number, bill details & save.`,
       });
     } else {
       setBillAmountStr(String(b.netAmount || ''));
       setNotice({
         type: 'ok',
-        text: `Copied ${getCategoryMeta(b.category).shortEn} (${b.payeeNameEn}) as a new draft. Update bill/quarter ref & save.`,
+        text: `Copied ${getCategoryMeta(b.category).shortEn} (${b.payeeNameEn}) as a new draft. Enter the new Memo Number, update bill/quarter ref & save.`,
       });
     }
     setMainTab('entry');
@@ -792,6 +866,41 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
     });
   }, [bills, savedCatFilter, savedStatusFilter]);
 
+  const officeOverview = useMemo(() => {
+    let draft = 0;
+    let sent = 0;
+    let paid = 0;
+    let paidAmount = 0;
+    let pendingAmount = 0;
+    for (const b of bills) {
+      const amt = Number(b.netAmount) || 0;
+      if (b.status === 'paid') {
+        paid += 1;
+        paidAmount += amt;
+      } else if (b.status === 'sent') {
+        sent += 1;
+        pendingAmount += amt;
+      } else {
+        draft += 1;
+        pendingAmount += amt;
+      }
+    }
+    return {
+      total: bills.length,
+      draft,
+      sent,
+      paid,
+      paidAmount,
+      pendingAmount,
+    };
+  }, [bills]);
+
+  const openSavedFiltered = (nextStatus: 'all' | OfficeBillStatus) => {
+    setSavedCatFilter('all');
+    setSavedStatusFilter(nextStatus);
+    setMainTab('saved');
+  };
+
   const draftPreview = buildCurrentBillDraftObject();
 
   return (
@@ -801,9 +910,9 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
       {/* Header Banner */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+          <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-snug flex items-center gap-2">
             <Building2 className="w-5 h-5 text-teal-700" />
-            <span>{bi('Office Bills (MS, ESI Hospital, Mysore)', 'ಕಛೇರಿ ಬಿಲ್‌ಗಳು (ಕಾರಾವಿ ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು)')}</span>
+            <span>{bi(`${officePageTitleEn} (MS, ESI Hospital, Mysore)`, `${officePageTitleKn} (ಕಾರಾವಿ ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು)`)}</span>
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
             {bi(
@@ -847,6 +956,82 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
             <span>{bi('Refresh', 'ರಿಫ್ರೆಶ್')}</span>
           </button>
         </div>
+      </div>
+
+      {/* Compact Office Bills Summary KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <button
+          type="button"
+          onClick={() => openSavedFiltered('all')}
+          className="text-left bg-white border border-slate-200 hover:border-teal-300 rounded-xl px-3 py-2.5 transition-colors"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {bi('Total Bills', 'ಒಟ್ಟು ಬಿಲ್‌ಗಳು')}
+          </p>
+          <p className="mt-0.5 text-lg font-bold font-mono tabular-nums text-slate-900">
+            {officeOverview.total}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => openSavedFiltered('draft')}
+          className="text-left bg-white border border-slate-200 hover:border-amber-300 rounded-xl px-3 py-2.5 transition-colors"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
+            {bi('Draft', 'ಡ್ರಾಫ್ಟ್')}
+          </p>
+          <p className="mt-0.5 text-lg font-bold font-mono tabular-nums text-amber-800">
+            {officeOverview.draft}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => openSavedFiltered('sent')}
+          className="text-left bg-white border border-slate-200 hover:border-sky-300 rounded-xl px-3 py-2.5 transition-colors"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-700">
+            {bi('Sent to MS', 'MS ಗೆ ಕಳುಹಿಸಿದೆ')}
+          </p>
+          <p className="mt-0.5 text-lg font-bold font-mono tabular-nums text-sky-800">
+            {officeOverview.sent}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => openSavedFiltered('paid')}
+          className="text-left bg-white border border-slate-200 hover:border-emerald-300 rounded-xl px-3 py-2.5 transition-colors"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+            {bi('Paid', 'ಪಾವತಿಯಾದ')}
+          </p>
+          <p className="mt-0.5 text-lg font-bold font-mono tabular-nums text-emerald-800">
+            {officeOverview.paid}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => openSavedFiltered('paid')}
+          className="text-left bg-emerald-50/70 border border-emerald-200 hover:border-emerald-400 rounded-xl px-3 py-2.5 transition-colors"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">
+            {bi('Paid Total', 'ಪಾವತಿ ಮೊತ್ತ')}
+          </p>
+          <p className="mt-0.5 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-900 truncate">
+            ₹{formatRsOffice(officeOverview.paidAmount)}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => openSavedFiltered('sent')}
+          className="text-left bg-amber-50/70 border border-amber-200 hover:border-amber-400 rounded-xl px-3 py-2.5 transition-colors"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">
+            {bi('Pending Total', 'ಬಾಕಿ ಮೊತ್ತ')}
+          </p>
+          <p className="mt-0.5 text-base sm:text-lg font-bold font-mono tabular-nums text-amber-900 truncate">
+            ₹{formatRsOffice(officeOverview.pendingAmount)}
+          </p>
+        </button>
       </div>
 
       {/* Main Navigation Sub-tabs */}
@@ -901,7 +1086,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 '5 ಅಧಿಕೃತ ಪಾವತಿದಾರರ ವಿವರಗಳನ್ನು ಲೋಡ್ ಮಾಡಿ (ಒಂದೇ ಕ್ಲಿಕ್)'
               )}
             </p>
-            <p className="mt-0.5 text-[11px] text-amber-800">
+            <p className="mt-0.5 text-xs text-amber-800">
               Dr. Sowmya B.P · AEE CESC Hootagalli · Puttamma (Rent) · Janata Bazar (Stationery) · Sanmitha Associates (TDS)
             </p>
           </div>
@@ -958,6 +1143,15 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
           </div>
 
           {/* Alerts */}
+          {duplicateMemoWarning && (
+            <div className="px-3.5 py-2.5 bg-red-50 border border-red-300 rounded-xl text-xs text-red-900 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+              <span>
+                <strong>{bi('Duplicate Memo Number:', 'ನಕಲಿ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ:')}</strong>{' '}
+                <strong>{editingMemoNumber.trim()}</strong> already exists in {fyShort} ({duplicateMemoWarning.payeeNameEn}, ₹{formatRsOffice(duplicateMemoWarning.netAmount)}). Please enter a unique Memo Number.
+              </span>
+            </div>
+          )}
           {duplicateWarning && (
             <div className="px-3.5 py-2.5 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-900 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
@@ -982,7 +1176,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
           {/* Meta & Payee Details */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 {bi('Payee / Doctor / Agency', 'ಪಾವತಿದಾರರು / ವೈದ್ಯರು / ಸಂಸ್ಥೆ')}
               </label>
               <select
@@ -1017,7 +1211,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 {bi('Financial Year', 'ಆರ್ಥಿಕ ವರ್ಷ')}
               </label>
               <select
@@ -1034,7 +1228,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 {bi('Memo Date (dd-mm-yyyy)', 'ಜ್ಞಾಪನ ದಿನಾಂಕ')}
               </label>
               <input
@@ -1047,18 +1241,36 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                {bi('Memo Ref No.', 'ಜ್ಞಾಪನ ಸಂಖ್ಯೆ')}
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {bi('Memo Number', 'ಜ್ಞಾಪನ ಸಂಖ್ಯೆ')} <span className="text-red-600">*</span>
               </label>
-              <div className="h-9 px-2.5 flex items-center text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg text-slate-700 truncate">
-                {editingMemoNumber
-                  ? isKn ? formatFullMemoRefKn(editingMemoNumber) : formatFullMemoRefEn(editingMemoNumber)
-                  : bi('Auto-assigned on Save', 'ಉಳಿಸಿದಾಗ ಸ್ವಯಂ ಸಂಖ್ಯೆ')}
-              </div>
+              <input
+                type="text"
+                required
+                maxLength={40}
+                value={editingMemoNumber}
+                onChange={(e) => setEditingMemoNumber(e.target.value)}
+                placeholder={`e.g. 145/${fyShort}`}
+                disabled={!canEdit}
+                className={`w-full h-10 sm:h-9 px-2.5 text-base sm:text-xs font-mono bg-white border rounded-lg disabled:bg-slate-50 ${
+                  duplicateMemoWarning
+                    ? 'border-red-500 text-red-900 focus:outline-none focus:ring-2 focus:ring-red-200'
+                    : !editingMemoNumber.trim()
+                      ? 'border-amber-400 focus:outline-none focus:ring-2 focus:ring-teal-200'
+                      : 'border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-200'
+                }`}
+              />
+              <p className="mt-1 text-xs font-mono text-slate-500 truncate" title={editingMemoNumber.trim() ? (isKn ? formatFullMemoRefKn(editingMemoNumber) : formatFullMemoRefEn(editingMemoNumber)) : ''}>
+                {editingMemoNumber.trim()
+                  ? isKn
+                    ? formatFullMemoRefKn(editingMemoNumber)
+                    : formatFullMemoRefEn(editingMemoNumber)
+                  : bi('Required — enter manually before saving', 'ಕಡ್ಡಾಯ — ಉಳಿಸುವ ಮೊದಲು ನಮೂದಿಸಿ')}
+              </p>
             </div>
 
             {activePayee && (
-              <div className="sm:col-span-2 lg:col-span-4 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-700 flex flex-wrap gap-x-5 gap-y-1">
+              <div className="sm:col-span-2 lg:col-span-4 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 flex flex-wrap gap-x-5 gap-y-1">
                 <span><strong>Bank Payee:</strong> {activePayee.bankPayeeName}</span>
                 <span><strong>Bank:</strong> {activePayee.bankName}</span>
                 <span><strong>A/C:</strong> <span className="font-mono">{activePayee.accountNumber}</span></span>
@@ -1075,7 +1287,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                   <h2 className="text-sm font-bold text-slate-900">
                     {bi('2. Attendance & Salary Calculation', '2. ಹಾಜರಾತಿ ಮತ್ತು ವೇತನ ಲೆಕ್ಕಾಚಾರ')}
                   </h2>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     {bi(
                       `Auto 28/29/30/31 days · Whole-rupee round (.49 down, .50 up) · PT ₹${activePayee?.ptAmount ?? 200} above ₹${activePayee?.ptThreshold ?? 15000} · Only ಗೈ.ಹಾ. deducts pay`,
                       `ಸ್ವಯಂ 28/29/30/31 ದಿನಗಳು · ಪೂರ್ಣ ರೂ. ರೌಂಡ್ (.49 ಕೆಳಗೆ, .50 ಮೇಲೆ) · ₹${activePayee?.ptThreshold ?? 15000} ಮೇಲ್ಪಟ್ಟರೆ PT ₹${activePayee?.ptAmount ?? 200} · ಗೈ.ಹಾ. ಮಾತ್ರ ಕಡಿತ`
@@ -1102,7 +1314,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
 
               {/* Paint brush legend selector */}
               <div className="flex flex-wrap items-center gap-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
-                <span className="text-[11px] font-semibold text-slate-600 mr-1">
+                <span className="text-xs font-semibold text-slate-600 mr-1">
                   {bi('Tap day to mark as:', 'ದಿನದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ:')}
                 </span>
                 {ATTENDANCE_CODES.map((c) => (
@@ -1178,8 +1390,8 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                               className={`min-h-[44px] sm:min-h-[40px] p-1 rounded border flex flex-col items-center justify-center text-center transition-colors ${meta.badgeClass}`}
                               title={`${key}: ${meta.labelEn}`}
                             >
-                              <div className="text-[9px] font-mono opacity-75">{key}</div>
-                              <div className="text-[9px] sm:text-[10px] font-bold leading-tight whitespace-nowrap">
+                              <div className="text-[11px] font-mono opacity-75">{key}</div>
+                              <div className="text-[11px] font-bold leading-tight whitespace-nowrap">
                                 {isKn ? meta.shortKn : meta.code === 'ML' ? 'ML' : meta.shortKn}
                               </div>
                             </button>
@@ -1217,7 +1429,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {(category === 'keb' || category === 'rent') && (
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
                       {bi('Billing Month', 'ತಿಂಗಳು')}
                     </label>
                     <input
@@ -1230,7 +1442,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 )}
                 {category === 'keb' && (
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
                       RR No.
                     </label>
                     <input
@@ -1244,7 +1456,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 )}
                 {category === 'tds' && (
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
                       {bi('Quarter & Form Ref (e.g. 2026-27 - Q2 (138Q1))', 'ತ್ರೈಮಾಸಿಕ / ಫಾರ್ಮ್ ವಿವರ')}
                     </label>
                     <NudiInput
@@ -1256,7 +1468,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                   </div>
                 )}
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
                     {category === 'tds'
                       ? bi('Agency Bill No. (Optional)', 'ಬಿಲ್ ಸಂ. (ಐಚ್ಛಿಕ)')
                       : bi('Bill / Invoice No.', 'ಬಿಲ್ / ಇನ್‌ವಾಯ್ಸ್ ಸಂ.')}
@@ -1270,7 +1482,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
                     {bi('Bill / Invoice Date', 'ಬಿಲ್ ದಿನಾಂಕ')}
                   </label>
                   <input
@@ -1283,7 +1495,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
                     {bi('Bill Amount (Rs.)', 'ಬಿಲ್ ಮೊತ್ತ (ರೂ.)')}
                   </label>
                   <input
@@ -1298,7 +1510,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 </div>
                 {category === 'stationery' && (
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
                       {bi('Item / Remarks (Optional)', 'ವಿವರ / ಟಿಪ್ಪಣಿ (ಐಚ್ಛಿಕ)')}
                     </label>
                     <NudiInput
@@ -1343,21 +1555,21 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-5 font-mono text-sm">
                 <div>
-                  <span className="text-[11px] font-sans text-slate-600 block">{bi('Gross Amount', 'ಒಟ್ಟು (Gross)')}</span>
+                  <span className="text-xs font-sans text-slate-600 block">{bi('Gross Amount', 'ಒಟ್ಟು (Gross)')}</span>
                   <strong className="text-slate-900">₹{formatRsOffice(liveTotals.gross)}</strong>
                 </div>
                 {category === 'doctor_salary' && (
                   <div>
-                    <span className="text-[11px] font-sans text-slate-600 block">{bi('PT Deducted', 'ವೃತ್ತಿ ತೆರಿಗೆ (PT)')}</span>
+                    <span className="text-xs font-sans text-slate-600 block">{bi('PT Deducted', 'ವೃತ್ತಿ ತೆರಿಗೆ (PT)')}</span>
                     <strong className="text-indigo-700">₹{formatRsOffice(liveTotals.pt)}</strong>
                   </div>
                 )}
                 <div>
-                  <span className="text-[11px] font-sans text-slate-600 block">{bi('Net Payable', 'ನಿವ್ವಳ ಪಾವತಿ (Net)')}</span>
+                  <span className="text-xs font-sans text-slate-600 block">{bi('Net Payable', 'ನಿವ್ವಳ ಪಾವತಿ (Net)')}</span>
                   <strong className="text-teal-800 text-base">₹{formatRsOffice(liveTotals.net)}</strong>
                 </div>
               </div>
-              <div className="text-[11px] text-slate-700 max-w-md">
+              <div className="text-xs text-slate-700 max-w-md">
                 <p><strong>EN:</strong> {amountToWordsEn(liveTotals.net)}</p>
                 <p><strong>KN:</strong> {amountToWordsKn(liveTotals.net)}</p>
               </div>
@@ -1484,7 +1696,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                         <tr key={b.id} className="hover:bg-slate-50/70">
                           <td className="px-3 py-2.5 font-mono font-semibold text-slate-900 whitespace-nowrap">
                             <div>{b.memoNumber}</div>
-                            <div className="text-[10px] font-normal text-slate-500">{b.billDate}</div>
+                            <div className="text-[11px] font-normal text-slate-500">{b.billDate}</div>
                           </td>
                           <td className="px-3 py-2.5 font-medium text-slate-800 whitespace-nowrap">
                             {isKn ? cat.shortKn : cat.shortEn}
@@ -1501,14 +1713,14 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                           <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">
                             <div className="font-bold text-teal-800">₹{formatRsOffice(b.netAmount)}</div>
                             {b.ptDeduction > 0 && (
-                              <div className="text-[10px] text-slate-500">
+                              <div className="text-[11px] text-slate-500">
                                 Gross ₹{formatRsOffice(b.grossAmount)} · PT ₹{formatRsOffice(b.ptDeduction)}
                               </div>
                             )}
                           </td>
                           <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             <span
-                              className={`inline-block px-2 py-0.5 text-[10px] font-semibold rounded border ${
+                              className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded border ${
                                 b.status === 'paid'
                                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                   : b.status === 'sent'
@@ -1519,10 +1731,10 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                               {b.status === 'paid' ? bi('Paid', 'ಪಾವತಿ') : b.status === 'sent' ? bi('Sent', 'ಕಳುಹಿಸಿದೆ') : bi('Draft', 'ಕರಡು')}
                             </span>
                             {b.bankUtrNumber && (
-                              <div className="mt-0.5 text-[10px] font-mono text-slate-600">{b.bankUtrNumber}</div>
+                              <div className="mt-0.5 text-[11px] font-mono text-slate-600">{b.bankUtrNumber}</div>
                             )}
                             {b.challanNumber && (
-                              <div className="text-[10px] font-mono text-slate-500">Ch: {b.challanNumber}</div>
+                              <div className="text-[11px] font-mono text-slate-500">Ch: {b.challanNumber}</div>
                             )}
                           </td>
                           <td className="px-3 py-2.5 text-right whitespace-nowrap">
@@ -1544,6 +1756,14 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleOpenAuditHistory(b)}
+                                className="p-1.5 text-slate-600 hover:bg-slate-100 rounded border border-slate-200"
+                                title="View Audit History"
+                              >
+                                <History className="w-3.5 h-3.5" />
+                              </button>
                               {canEdit && (
                                 <>
                                   <button
@@ -1556,19 +1776,35 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                                       setTrackUtr(b.bankUtrNumber || '');
                                       setTrackChallan(b.challanNumber || '');
                                     }}
-                                    className="px-2 py-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded hover:bg-emerald-100"
-                                    title="Update Sent Date / UTR / Challan"
+                                    className="px-2 py-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded hover:bg-emerald-100 inline-flex items-center gap-1 whitespace-nowrap"
+                                    title="Update Sent Date / Payment Date / Bank UTR"
                                   >
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                    <span>
+                                      {b.status === 'paid'
+                                        ? bi('UTR', 'UTR')
+                                        : b.status === 'sent'
+                                          ? bi('Add UTR', 'UTR')
+                                          : bi('Send / UTR', 'ಕಳುಹಿಸಿ')}
+                                    </span>
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleEditExistingBill(b)}
-                                    className="p-1.5 text-slate-600 hover:bg-slate-100 rounded border border-slate-200"
-                                    title="Edit"
-                                  >
-                                    <Pencil className="w-3.5 h-3.5" />
-                                  </button>
+                                  {b.status === 'paid' && !isAdmin ? (
+                                    <span
+                                      className="p-1.5 text-slate-400 rounded border border-slate-200 bg-slate-50 inline-flex items-center"
+                                      title="Paid bills are locked — only Admin can edit amounts or memo number"
+                                    >
+                                      <Lock className="w-3.5 h-3.5" />
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEditExistingBill(b)}
+                                      className="p-1.5 text-slate-600 hover:bg-slate-100 rounded border border-slate-200"
+                                      title="Edit"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => handleCopyForNextMonth(b)}
@@ -1579,7 +1815,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                                   </button>
                                 </>
                               )}
-                              {(isAdmin || b.createdByUid === actor.uid) && (
+                              {(isAdmin || (b.createdByUid === actor.uid && b.status !== 'paid')) && (
                                 <button
                                   type="button"
                                   onClick={() => void handleDeleteBill(b)}
@@ -1631,7 +1867,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 <div key={p.payeeId} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="inline-block px-2 py-0.5 text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 rounded">
+                      <span className="inline-block px-2 py-0.5 text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 rounded">
                         {isKn ? cat.shortKn : cat.shortEn}
                       </span>
                       <h3 className="mt-1 text-sm font-bold text-slate-900">{p.nameEn}</h3>
@@ -1670,7 +1906,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                       </div>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-700 space-y-0.5 border-t border-slate-100 pt-2">
+                  <div className="text-xs text-slate-700 space-y-0.5 border-t border-slate-100 pt-2">
                     <p><strong>Bank Payee:</strong> {p.bankPayeeName}</p>
                     <p><strong>Bank:</strong> {p.bankName}</p>
                     <p className="font-mono break-words flex flex-wrap gap-x-2">
@@ -1757,7 +1993,13 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 <input
                   type="text"
                   value={trackUtr}
-                  onChange={(e) => setTrackUtr(e.target.value)}
+                  onChange={(e) => {
+                    const nextUtr = e.target.value;
+                    setTrackUtr(nextUtr);
+                    if (nextUtr.trim().length >= 4 && trackStatus !== 'paid') {
+                      setTrackStatus('paid');
+                    }
+                  }}
                   placeholder="Enter Bank UTR"
                   className="w-full h-9 px-2.5 font-mono border border-slate-300 rounded-lg uppercase"
                 />
@@ -1954,7 +2196,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                   <button
                     type="button"
                     onClick={() => setPrintJob({ bill: previewBill, mode: 'single_attendance' })}
-                    className="h-8 px-2.5 text-[11px] font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
+                    className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
                   >
                     Print Attendance
                   </button>
@@ -1962,21 +2204,21 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 <button
                   type="button"
                   onClick={() => setPrintJob({ bill: previewBill, mode: 'single_memo' })}
-                  className="h-8 px-2.5 text-[11px] font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
+                  className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
                 >
                   Print Memo
                 </button>
                 <button
                   type="button"
                   onClick={() => setPrintJob({ bill: previewBill, mode: 'single_annexure' })}
-                  className="h-8 px-2.5 text-[11px] font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
+                  className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
                 >
                   {previewBill.category === 'doctor_salary' ? 'Print Receipt+Ann' : 'Print Annexure-1'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setPrintJob({ bill: previewBill, mode: 'full_packet' })}
-                  className="h-8 px-3 text-[11px] font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-1"
+                  className="h-8 px-3 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-1"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print 3 Sets + 2 Memos</span>
@@ -2011,6 +2253,81 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                   />
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Append-Only Audit History Modal */}
+      {auditBill && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg max-h-[85dvh] flex flex-col overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
+                  <History className="w-4 h-4 text-teal-700" />
+                  <span>{bi('Office Bill Audit History', 'ಕಛೇರಿ ಬಿಲ್ ಇತಿಹಾಸ')}</span>
+                </h3>
+                <p className="text-xs text-slate-500 font-mono">
+                  Memo {auditBill.memoNumber} · {auditBill.payeeNameEn}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAuditBill(null)}
+                className="p-1 text-slate-500 hover:text-slate-900"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto flex-1 space-y-2.5">
+              {auditLoading ? (
+                <p className="text-xs text-slate-500 text-center py-6">Loading history...</p>
+              ) : auditError ? (
+                <div className="px-3 py-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg">
+                  {auditError}
+                </div>
+              ) : auditLogs.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-6">
+                  {bi(
+                    'No history entries recorded yet for this bill.',
+                    'ಈ ಬಿಲ್‌ಗೆ ಇನ್ನೂ ಯಾವುದೇ ಇತಿಹಾಸ ದಾಖಲಾಗಿಲ್ಲ.'
+                  )}
+                </p>
+              ) : (
+                auditLogs.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-slate-900">
+                        {entry.actorName || entry.actorUsername}
+                        <span className="ml-1.5 font-mono text-[11px] font-normal text-slate-500">
+                          ({entry.actorUsername})
+                        </span>
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-500">
+                        {entry.createdAtIso
+                          ? new Date(entry.createdAtIso).toLocaleString('en-IN')
+                          : ''}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-700">{entry.summary}</p>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="px-4 py-2.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
+              <span>{bi('Append-only — entries cannot be edited or deleted', 'ತಿದ್ದುಪಡಿ ಅಥವಾ ಅಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ')}</span>
+              <button
+                type="button"
+                onClick={() => setAuditBill(null)}
+                className="h-8 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

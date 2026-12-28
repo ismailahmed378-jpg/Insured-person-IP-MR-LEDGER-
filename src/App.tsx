@@ -36,7 +36,6 @@ import { GlobalClaimSearch } from './components/GlobalClaimSearch';
 import { NudiKeypadFloating } from './components/NudiInput';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PipelineCounts, PipelineStrip } from './components/PipelineStrip';
-import { PublicBillStatusView } from './components/PublicBillStatusView';
 import { SecurityShieldOverlay } from './components/SecurityShieldOverlay';
 import { WorkspaceOptionsMenu } from './components/WorkspaceOptionsMenu';
 import { ConfirmProvider } from './contexts/ConfirmContext';
@@ -148,6 +147,16 @@ const LanguageEditorView = lazyWithRetry(() =>
 const OfficeBillsView = lazyWithRetry(() =>
   import('./components/OfficeBillsView').then((m) => ({
     default: m.OfficeBillsView,
+  }))
+);
+const PublicBillStatusView = lazyWithRetry(() =>
+  import('./components/PublicBillStatusView').then((m) => ({
+    default: m.PublicBillStatusView,
+  }))
+);
+const FirstLoginSetupScreen = lazyWithRetry(() =>
+  import('./components/FirstLoginSetupScreen').then((m) => ({
+    default: m.FirstLoginSetupScreen,
   }))
 );
 
@@ -266,7 +275,6 @@ import {
   isBootstrappedAdmin,
 } from './services/claimsService';
 import { isStaffAliasEmail } from './services/staffAuthService';
-import { FirstLoginSetupScreen } from './components/FirstLoginSetupScreen';
 
 function isAllowedAuthAccount(candidate: User | null): boolean {
   return Boolean(
@@ -811,30 +819,32 @@ function WorkspaceApp() {
 
   if (statusLookup.open) {
     return (
-      <PublicBillStatusView
-        initialIp={statusLookup.ip}
-        initialSerial={statusLookup.serial}
-        backLabel={
-          user && isAuthorizedAccount && profile && profile.active
-            ? 'Back to Workspace'
-            : 'Staff Login'
-        }
-        onBackToLogin={() => {
-          setStatusLookup({ open: false, ip: '', serial: '' });
-          try {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('status');
-            url.searchParams.delete('ip');
-            url.searchParams.delete('sn');
-            url.searchParams.delete('s');
-            url.searchParams.delete('i');
-            url.searchParams.delete('n');
-            window.history.replaceState({}, '', url.pathname + url.search + url.hash);
-          } catch {
-            // Ignore history errors
+      <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-600">Loading Bill Status...</div>}>
+        <PublicBillStatusView
+          initialIp={statusLookup.ip}
+          initialSerial={statusLookup.serial}
+          backLabel={
+            user && isAuthorizedAccount && profile && profile.active
+              ? 'Back to Workspace'
+              : 'Staff Login'
           }
-        }}
-      />
+          onBackToLogin={() => {
+            setStatusLookup({ open: false, ip: '', serial: '' });
+            try {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('status');
+              url.searchParams.delete('ip');
+              url.searchParams.delete('sn');
+              url.searchParams.delete('s');
+              url.searchParams.delete('i');
+              url.searchParams.delete('n');
+              window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+            } catch {
+              // Ignore history errors
+            }
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -866,15 +876,17 @@ function WorkspaceApp() {
 
   if (profile.mustChangeCredentials && isStaffAliasEmail(user.email)) {
     return (
-      <FirstLoginSetupScreen
-        user={user}
-        profile={profile}
-        onComplete={(updated) => {
-          writeCachedProfile(updated);
-          setProfile(updated);
-        }}
-        onLogout={() => void secureSignOut()}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-600">Loading Setup...</div>}>
+        <FirstLoginSetupScreen
+          user={user}
+          profile={profile}
+          onComplete={(updated) => {
+            writeCachedProfile(updated);
+            setProfile(updated);
+          }}
+          onLogout={() => void secureSignOut()}
+        />
+      </Suspense>
     );
   }
 
@@ -1021,6 +1033,7 @@ function WorkspaceApp() {
     { id: 'intake', label: uiLang === 'kn' ? 'ಸ್ವೀಕಾರ' : 'BILL RECEIVE', icon: <FilePlus2 className="w-[18px] h-[18px]" /> },
     { id: 'casework', label: uiLang === 'kn' ? 'ಪರಿಶೀಲನೆ' : 'VERIFIER', icon: <ClipboardCheck className="w-[18px] h-[18px]" /> },
     { id: 'payment', label: uiLang === 'kn' ? 'ಪಾವತಿ' : 'PAYMENT', icon: <Banknote className="w-[18px] h-[18px]" /> },
+    { id: 'office', label: uiLang === 'kn' ? 'ಕಚೇರಿ' : 'OFFICE', icon: <Building2 className="w-[18px] h-[18px]" /> },
     { id: 'reports', label: uiLang === 'kn' ? 'ವರದಿ' : 'MIS REPORT', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
     { id: 'bank', label: uiLang === 'kn' ? 'ಬ್ಯಾಂಕ್' : 'BANK', icon: <Landmark className="w-[18px] h-[18px]" /> },
     { id: 'team', label: uiLang === 'kn' ? (isAdminProfile ? 'ಪಾತ್ರಗಳು' : 'ಪ್ರೊಫೈಲ್') : (isAdminProfile ? 'ROLES' : 'PROFILE'), icon: <Users className="w-[18px] h-[18px]" /> },
@@ -1028,7 +1041,7 @@ function WorkspaceApp() {
   ];
   const mobileNavItems = mobileCandidates
     .filter((item) => allowedTabs.includes(item.id))
-    .slice(0, 4);
+    .slice(0, 5);
 
   return (
     <>
@@ -1208,7 +1221,7 @@ function WorkspaceApp() {
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
         {/* Clean single-row header on every viewport (mobile, tablet, Chrome desktop) */}
-        <header className="no-print sticky top-0 z-20 lg:sticky bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 h-14 lg:h-16 lg:px-6 flex items-center gap-2 lg:gap-4">
+        <header className="no-print sticky top-0 z-20 lg:sticky bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 min-h-14 lg:min-h-16 lg:px-6 flex items-center gap-2 lg:gap-4">
           {/* Left: Menu trigger (mobile) + Page Title */}
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
@@ -1453,6 +1466,7 @@ function WorkspaceApp() {
                   setRefreshTick((t) => t + 1);
                   setListenerRetryTick((t) => t + 1);
                 }}
+                onOpenClaim={openClaim}
               />
             )}
           </Suspense>
@@ -1465,7 +1479,7 @@ function WorkspaceApp() {
         aria-label="Mobile navigation"
         className="no-print lg:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur-sm border-t border-slate-200 px-1.5 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))]"
       >
-        <div className="grid grid-cols-4 gap-1 max-w-lg mx-auto">
+        <div className={`grid gap-1 max-w-lg mx-auto ${mobileNavItems.length >= 5 ? 'grid-cols-5' : mobileNavItems.length === 3 ? 'grid-cols-3' : mobileNavItems.length === 2 ? 'grid-cols-2' : 'grid-cols-4'}`}>
           {mobileNavItems.map((item) => {
             const active = !selectedClaimId && effectiveTab === item.id;
             const badge = badgeForTab(item.id);

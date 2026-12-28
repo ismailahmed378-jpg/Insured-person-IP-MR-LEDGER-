@@ -463,12 +463,20 @@ export function formatOfficeMemoDisplay(seq: number, fyShort: string): string {
   return `${String(Math.max(1, Math.floor(seq || 1))).padStart(2, '0')}/${fyShort}`;
 }
 
+export function deriveManualMemoSeq(memoNumber: string, fallback = 1): number {
+  const match = (memoNumber || '').match(/\d+/);
+  if (!match) return Math.min(99999, Math.max(1, Math.floor(fallback || 1)));
+  const parsed = Number.parseInt(match[0], 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.min(99999, parsed);
+}
+
 export function formatFullMemoRefKn(memoNumber: string): string {
   const clean = (memoNumber || '').trim();
   if (!clean) return 'ಸಂ: ಕಾರಾವಿಚಿ:ಬೆಳವಾಡಿ: :2026-27';
-  const [seqPart, fyPart] = clean.split('/');
-  if (seqPart && fyPart) {
-    return `ಸಂ: ಕಾರಾವಿಚಿ:ಬೆಳವಾಡಿ: ${seqPart} :${fyPart}`;
+  const parts = clean.split('/');
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    return `ಸಂ: ಕಾರಾವಿಚಿ:ಬೆಳವಾಡಿ: ${parts[0]} :${parts[1]}`;
   }
   return `ಸಂ: ಕಾರಾವಿಚಿ:ಬೆಳವಾಡಿ: ${clean}`;
 }
@@ -476,9 +484,9 @@ export function formatFullMemoRefKn(memoNumber: string): string {
 export function formatFullMemoRefEn(memoNumber: string): string {
   const clean = (memoNumber || '').trim();
   if (!clean) return 'No.: ESID:Belawadi: :2026-27';
-  const [seqPart, fyPart] = clean.split('/');
-  if (seqPart && fyPart) {
-    return `No.: ESID:Belawadi: ${seqPart} :${fyPart}`;
+  const parts = clean.split('/');
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    return `No.: ESID:Belawadi: ${parts[0]} :${parts[1]}`;
   }
   return `No.: ESID:Belawadi: ${clean}`;
 }

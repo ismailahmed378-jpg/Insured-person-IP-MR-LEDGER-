@@ -13,6 +13,8 @@ import {
   OfficeBillRecord,
   parseSalaryRowsJson,
 } from '../types/officeBills';
+import { useNudi } from '../contexts/NudiContext';
+import { getCatalogOverride } from '../utils/languageCatalog';
 import { UiLanguage } from '../utils/nudiKannada';
 import { OfficeLetterhead } from './OfficeLetterhead';
 
@@ -58,11 +60,11 @@ const MemoRefAndDate: React.FC<{ bill: OfficeBillRecord; lang: UiLanguage }> = (
   const isKn = lang === 'kn';
   const isBoth = lang === 'both';
   return (
-    <div className="flex items-start justify-between gap-4 text-[11px] font-semibold text-slate-900 mb-3">
+    <div className="flex items-start justify-between gap-4 text-xs font-semibold text-slate-900 mb-3">
       <div>
         <div>{isKn ? formatFullMemoRefKn(bill.memoNumber) : formatFullMemoRefEn(bill.memoNumber)}</div>
         {isBoth && (
-          <div className="text-[10px] text-slate-600 font-normal">
+          <div className="text-[11px] text-slate-600 font-normal">
             {formatFullMemoRefKn(bill.memoNumber)}
           </div>
         )}
@@ -80,7 +82,7 @@ const AddresseeBlock: React.FC<{ lang: UiLanguage }> = ({ lang }) => {
   const isKn = lang === 'kn';
   const isBoth = lang === 'both';
   return (
-    <div className="text-[11px] leading-snug text-slate-900 mb-3">
+    <div className="text-xs leading-snug text-slate-900 mb-3">
       <p className="font-semibold">{isKn ? 'ಗೆ,' : isBoth ? 'To / ಗೆ,' : 'To,'}</p>
       <div className="pl-5 mt-0.5 space-y-0.5">
         <p className="font-semibold">
@@ -98,29 +100,84 @@ const OfficerSignatureBlock: React.FC<{ lang: UiLanguage; showCopyTo?: boolean }
   lang,
   showCopyTo = true,
 }) => {
+  const { langOverrides, wordRules } = useNudi();
   const isKn = lang === 'kn';
   const isBoth = lang === 'both';
+  const amoEn = getCatalogOverride(
+    langOverrides,
+    'officeBills.amoOfficer',
+    'en',
+    'Administrative Insurance Medical Officer,',
+    wordRules
+  );
+  const amoKn = getCatalogOverride(
+    langOverrides,
+    'officeBills.amoOfficer',
+    'kn',
+    'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ,',
+    wordRules
+  );
+  const clinicEn = getCatalogOverride(
+    langOverrides,
+    'officeBills.clinicLine',
+    'en',
+    'ESI Dispensary, Belawadi, Mysuru.',
+    wordRules
+  );
+  const clinicKn = getCatalogOverride(
+    langOverrides,
+    'officeBills.clinicLine',
+    'kn',
+    'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
+    wordRules
+  );
+  const copyEn = getCatalogOverride(
+    langOverrides,
+    'officeBills.copyToTitle',
+    'en',
+    'Copy to:-',
+    wordRules
+  );
+  const copyKn = getCatalogOverride(
+    langOverrides,
+    'officeBills.copyToTitle',
+    'kn',
+    'ಪ್ರತಿಯನ್ನು:-',
+    wordRules
+  );
+  const officeCopyEn = getCatalogOverride(
+    langOverrides,
+    'officeBills.officeCopyLine',
+    'en',
+    '1. Office Copy.',
+    wordRules
+  );
+  const officeCopyKn = getCatalogOverride(
+    langOverrides,
+    'officeBills.officeCopyLine',
+    'kn',
+    '1. ಕಛೇರಿ ಪ್ರತಿ.',
+    wordRules
+  );
   return (
     <div className="mt-8 office-keep-together">
       <div className="flex justify-end">
-        <div className="text-center text-[11px] leading-snug text-slate-900 min-w-[210px]">
+        <div className="text-center text-xs leading-snug text-slate-900 min-w-[210px]">
           <div className="h-9" />
-          <p className="font-semibold">
-            {isKn ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ,' : 'Administrative Insurance Medical Officer,'}
-          </p>
-          {isBoth && (
-            <p className="text-[10px] font-semibold">ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ,</p>
-          )}
-          <p>{isKn ? 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
-          {isBoth && <p className="text-[10px]">ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.</p>}
+          <p className="font-semibold">{isKn ? amoKn : amoEn}</p>
+          {isBoth && <p className="text-[11px] font-semibold">{amoKn}</p>}
+          <p>{isKn ? clinicKn : clinicEn}</p>
+          {isBoth && <p className="text-[11px]">{clinicKn}</p>}
         </div>
       </div>
       {showCopyTo && (
-        <div className="mt-4 text-[10.5px] text-slate-800">
+        <div className="mt-4 text-xs text-slate-800">
           <p className="font-semibold underline">
-            {isKn ? 'ಪ್ರತಿಯನ್ನು:-' : isBoth ? 'Copy to / ಪ್ರತಿಯನ್ನು:-' : 'Copy to:-'}
+            {isKn ? copyKn : isBoth ? `${copyEn.replace(/:-$/, '')} / ${copyKn}` : copyEn}
           </p>
-          <p className="pl-4 mt-0.5">{isKn ? '1. ಕಛೇರಿ ಪ್ರತಿ.' : isBoth ? '1. Office Copy / ಕಛೇರಿ ಪ್ರತಿ.' : '1. Office Copy.'}</p>
+          <p className="pl-4 mt-0.5">
+            {isKn ? officeCopyKn : isBoth ? `${officeCopyEn.replace(/\.$/, '')} / ${officeCopyKn}` : officeCopyEn}
+          </p>
         </div>
       )}
     </div>
@@ -128,25 +185,64 @@ const OfficerSignatureBlock: React.FC<{ lang: UiLanguage; showCopyTo?: boolean }
 };
 
 const AnnexureVerifiedSignatures: React.FC<{ lang: UiLanguage }> = ({ lang }) => {
+  const { langOverrides, wordRules } = useNudi();
   const isKn = lang === 'kn';
   const isBoth = lang === 'both';
+  const verifiedEn = getCatalogOverride(
+    langOverrides,
+    'officeBills.verifiedText',
+    'en',
+    '* Certified that the above Beneficiary Name, Bank Name, Account Number, and IFSC Code are verified and correct.',
+    wordRules
+  );
+  const verifiedKn = getCatalogOverride(
+    langOverrides,
+    'officeBills.verifiedText',
+    'kn',
+    '* ಮೇಲೆ ನಮೂದಿಸಿರುವ ಫಲಾನುಭವಿಯ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಖಾತೆ ನಂಬರ್, IFSC CODE ಸರಿ ಇದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.',
+    wordRules
+  );
+  const clerkEn = getCatalogOverride(
+    langOverrides,
+    'officeBills.clerkSign',
+    'en',
+    'Clerical Staff Signature',
+    wordRules
+  );
+  const clerkKn = getCatalogOverride(
+    langOverrides,
+    'officeBills.clerkSign',
+    'kn',
+    'ಲಿಪಿಕ ನೌಕರರ ಸಹಿ',
+    wordRules
+  );
+  const imoEn = getCatalogOverride(
+    langOverrides,
+    'officeBills.imoSign',
+    'en',
+    'Insurance Medical Officer',
+    wordRules
+  );
+  const imoKn = getCatalogOverride(
+    langOverrides,
+    'officeBills.imoSign',
+    'kn',
+    'ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ ಸಹಿ',
+    wordRules
+  );
   return (
     <div className="office-keep-together mt-2.5">
-      <p className="text-[10.5px] font-medium text-slate-900 leading-snug">
-        {isKn
-          ? '* ಮೇಲೆ ನಮೂದಿಸಿರುವ ಫಲಾನುಭವಿಯ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಖಾತೆ ನಂಬರ್, IFSC CODE ಸರಿ ಇದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.'
-          : isBoth
-            ? '* Certified that the above Beneficiary Name, Bank Name, Account Number, and IFSC Code are verified and correct. / ಮೇಲೆ ನಮೂದಿಸಿರುವ ಫಲಾನುಭವಿಯ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಖಾತೆ ನಂಬರ್, IFSC CODE ಸರಿ ಇದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.'
-            : '* Certified that the above Beneficiary Name, Bank Name, Account Number, and IFSC Code are verified and correct.'}
+      <p className="text-xs font-medium text-slate-900 leading-snug">
+        {isKn ? verifiedKn : isBoth ? `${verifiedEn} / ${verifiedKn}` : verifiedEn}
       </p>
-      <div className="mt-8 flex items-end justify-between text-[11px] font-semibold text-slate-900 px-2">
+      <div className="mt-8 flex items-end justify-between text-xs font-semibold text-slate-900 px-2">
         <div className="text-center">
           <div className="h-8" />
-          <p>{isKn ? 'ಲಿಪಿಕ ನೌಕರರ ಸಹಿ' : isBoth ? 'Clerical Staff / ಲಿಪಿಕ ನೌಕರರ ಸಹಿ' : 'Clerical Staff Signature'}</p>
+          <p>{isKn ? clerkKn : isBoth ? `${clerkEn} / ${clerkKn}` : clerkEn}</p>
         </div>
         <div className="text-center">
           <div className="h-8" />
-          <p>{isKn ? 'ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ ಸಹಿ' : isBoth ? 'IMO / ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ ಸಹಿ' : 'Insurance Medical Officer'}</p>
+          <p>{isKn ? imoKn : isBoth ? `${imoEn} / ${imoKn}` : imoEn}</p>
         </div>
       </div>
     </div>
@@ -178,7 +274,7 @@ const AttendanceSheetPage: React.FC<{
   return (
     <div className="office-print-page office-print-landscape p-3 sm:p-5 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
       <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
-      <p className="text-center text-[11px] font-bold mb-2 leading-snug">
+      <p className="text-center text-xs font-bold mb-2 leading-snug">
         {isKn
           ? `ಗುತ್ತಿಗೆ ಆಧಾರಿತ ಸೇವೆಯಲ್ಲಿ ನೇಮಕಾತಿ ಹೊಂದಿರುವ ವೈದ್ಯಾಧಿಕಾರಿಗಳು ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು. ಇಲ್ಲಿ ${monthLabel} ತಿಂಗಳಿನಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ವಿವರಣಾ ಪಟ್ಟಿ`
           : isBoth
@@ -187,7 +283,7 @@ const AttendanceSheetPage: React.FC<{
       </p>
 
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="w-full min-w-[780px] print:min-w-0 border-collapse border border-slate-900 text-[9px]">
+        <table className="w-full min-w-[780px] print:min-w-0 border-collapse border border-slate-900 text-[9.5px]">
           <thead>
             <tr className="bg-slate-100">
               <th rowSpan={2} className="border border-slate-900 px-1 py-1 text-center w-[30px]">
@@ -208,7 +304,7 @@ const AttendanceSheetPage: React.FC<{
             </tr>
             <tr className="bg-slate-50">
               {dayNumbers.map((d) => (
-                <th key={d} className="border border-slate-900 px-0.5 py-0.5 text-center font-mono text-[8.5px] office-day-cell">
+                <th key={d} className="border border-slate-900 px-0.5 py-0.5 text-center font-mono text-[9px] office-day-cell">
                   {String(d).padStart(2, '0')}
                 </th>
               ))}
@@ -221,7 +317,7 @@ const AttendanceSheetPage: React.FC<{
                 {isKn ? bill.payeeNameKn || bill.payeeNameEn : isBoth ? (
                   <>
                     <div>{bill.payeeNameEn}</div>
-                    {bill.payeeNameKn && <div className="text-[8.5px] font-medium text-slate-700">{bill.payeeNameKn}</div>}
+                    {bill.payeeNameKn && <div className="text-[9.5px] font-medium text-slate-700">{bill.payeeNameKn}</div>}
                   </>
                 ) : bill.payeeNameEn}
               </td>
@@ -229,7 +325,7 @@ const AttendanceSheetPage: React.FC<{
                 {isKn ? getMonthLabelKn(row.monthKey) : isBoth ? (
                   <>
                     <div>{getMonthLabelEn(row.monthKey)}</div>
-                    <div className="text-[8.5px] text-slate-700">{getMonthLabelKn(row.monthKey)}</div>
+                    <div className="text-[9.5px] text-slate-700">{getMonthLabelKn(row.monthKey)}</div>
                   </>
                 ) : getMonthLabelEn(row.monthKey)}
               </td>
@@ -239,7 +335,7 @@ const AttendanceSheetPage: React.FC<{
                 return (
                   <td
                     key={d}
-                    className={`border border-slate-900 px-0.5 py-2 text-center font-semibold text-[8px] leading-none whitespace-nowrap office-day-cell ${
+                    className={`border border-slate-900 px-0.5 py-2 text-center font-semibold text-[8.5px] leading-none whitespace-nowrap office-day-cell ${
                       code === 'A'
                         ? 'bg-rose-100 text-rose-900'
                         : code === 'ML'
@@ -251,7 +347,7 @@ const AttendanceSheetPage: React.FC<{
                   </td>
                 );
               })}
-              <td className="border border-slate-900 px-1 py-2 text-center font-bold font-mono text-[10px] whitespace-nowrap">
+              <td className="border border-slate-900 px-1 py-2 text-center font-bold font-mono text-[11px] whitespace-nowrap">
                 {row.paidDays} / {row.daysInMonth}
               </td>
             </tr>
@@ -259,7 +355,7 @@ const AttendanceSheetPage: React.FC<{
         </table>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-4 text-[10px]">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-4 text-[11px]">
         <div className="space-y-0.5">
           {ATTENDANCE_CODES.map((c) => (
             <p key={c.code}>
@@ -267,7 +363,7 @@ const AttendanceSheetPage: React.FC<{
               {isKn ? c.labelKn : isBoth ? `${c.labelEn} / ${c.labelKn}` : c.labelEn}
             </p>
           ))}
-          <p className="mt-1 text-[9.5px] text-slate-700">
+          <p className="mt-1 text-[11px] text-slate-700">
             {isKn
               ? `ಸಾರಾಂಶ: ಹಾಜರಿ=${row.presentCount}, ಗೈ.ಹಾ.=${row.absentCount} (ಕಡಿತ), ಸಾ.ರ.=${row.clCount}, ಅನು=${row.permCount}, ML=${row.mlCount} → ಪಾವತಿ ದಿನಗಳು=${row.paidDays}`
               : isBoth
@@ -278,9 +374,9 @@ const AttendanceSheetPage: React.FC<{
         <div className="text-center font-semibold min-w-[210px]">
           <div className="h-9" />
           <p>{isKn ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು,' : 'Administrative Insurance Medical Officer,'}</p>
-          {isBoth && <p className="text-[9px]">ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು,</p>}
+          {isBoth && <p className="text-[10px]">ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು,</p>}
           <p>{isKn ? 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
-          {isBoth && <p className="text-[9px]">ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.</p>}
+          {isBoth && <p className="text-[10px]">ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.</p>}
         </div>
       </div>
     </div>
@@ -308,7 +404,7 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
       </h2>
 
       {(isKn || isBoth) && (
-        <p className="text-[11px] leading-relaxed text-justify indent-8 mb-2">
+        <p className="text-xs leading-relaxed text-justify indent-8 mb-2">
           {bill.payeeNameKn || bill.payeeNameEn} ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿದ್ದು, ಇವರಿಗೆ{' '}
           <span className="font-bold underline">{bill.referenceOrderKn}</span> ರಂತೆ ತಿಂಗಳಿಗೆ ರೂ.{' '}
           <span className="font-bold font-mono">{formatRsOffice(fixedMonthly)}</span>/- ಗಳ ಸಂಚಿತ ಮೊತ್ತದಂತೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗೆ ಅನ್ವಯಿಸುವ ವೇತನ. ಅದರಂತೆ ಇವರಿಗೆ{' '}
@@ -319,7 +415,7 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
         </p>
       )}
       {(!isKn || isBoth) && (
-        <p className={`text-[10.5px] leading-relaxed text-justify indent-8 mb-2 ${isBoth ? 'text-slate-700' : ''}`}>
+        <p className={`text-xs leading-relaxed text-justify indent-8 mb-2 ${isBoth ? 'text-slate-700' : ''}`}>
           {bill.payeeNameEn}, Contract Medical Officer working on contract basis at ESI Dispensary, Belawadi, Mysuru, is eligible for consolidated remuneration of Rs.{' '}
           <span className="font-bold font-mono">{formatRsOffice(fixedMonthly)}</span>/- per month as per{' '}
           <span className="font-bold underline">{bill.referenceOrderEn || bill.referenceOrderKn}</span>. Accordingly, for duty performed during{' '}
@@ -331,7 +427,7 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
       )}
 
       <div className="flex justify-end mt-2 mb-1.5">
-        <div className="text-center text-[10px] leading-snug min-w-[210px]">
+        <div className="text-center text-[11px] leading-snug min-w-[210px]">
           <div className="h-5" />
           <p className="font-semibold">
             {isKn
@@ -347,10 +443,10 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
 
       {/* Certifications block */}
       <div className="office-keep-together border-t border-slate-300 pt-1.5 mb-2">
-        <h3 className="text-[10.5px] font-bold underline mb-1">
+        <h3 className="text-xs font-bold underline mb-1">
           {isKn ? 'ದೃಢೀಕರಣ' : isBoth ? 'CERTIFICATION / ದೃಢೀಕರಣ' : 'CERTIFICATION'}
         </h3>
-        <ol className="list-decimal pl-5 space-y-0.5 text-[9.5px] leading-snug">
+        <ol className="list-decimal pl-5 space-y-0.5 text-[11px] leading-snug">
           <li>
             {isKn
               ? 'ಈ ಬಿಲ್ಲಿನ ಹಣವನ್ನು ಹಿಂದಿನ ಯಾವ ಬಿಲ್ಲಿನಲ್ಲೂ ಡ್ರಾ ಮಾಡಿರುವುದಿಲ್ಲ ಎಂದು ದೃಢೀಕರಿಸಿದೆ.'
@@ -367,7 +463,7 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
           </li>
         </ol>
         <div className="flex justify-end mt-1.5">
-          <div className="text-center text-[10px] leading-snug min-w-[210px]">
+          <div className="text-center text-[11px] leading-snug min-w-[210px]">
             <div className="h-5" />
             <p className="font-semibold">
               {isKn ? 'ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು' : isBoth ? 'Insurance Medical Officer / ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು' : 'Insurance Medical Officer'}
@@ -379,11 +475,11 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
 
       {/* Annexure-1 (kept completely together!) */}
       <div className="office-keep-together border-t border-slate-300 pt-1.5">
-        <h3 className="text-center text-[10.5px] font-bold mb-1">
+        <h3 className="text-center text-xs font-bold mb-1">
           {isKn ? 'ಅನುಬಂಧ-1' : isBoth ? 'ANNEXURE-1 / ಅನುಬಂಧ-1' : 'ANNEXURE-1'}
         </h3>
         <div className="overflow-x-auto print:overflow-visible">
-          <table className="w-full min-w-[560px] print:min-w-0 border-collapse border border-slate-900 text-[9.5px]">
+          <table className="w-full min-w-[560px] print:min-w-0 border-collapse border border-slate-900 text-[11px]">
             <thead>
               <tr className="bg-slate-100">
                 <th className="border border-slate-900 px-1 py-1 text-center w-[34px]">
@@ -449,7 +545,7 @@ const StandardAnnexurePage: React.FC<{
     <div className="office-print-page office-print-portrait p-4 sm:p-6 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
       <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
       <div className="office-keep-together mt-4">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-slate-600 mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-600 mb-2">
           <span>
             {isKn
               ? formatFullMemoRefKn(bill.memoNumber)
@@ -465,7 +561,7 @@ const StandardAnnexurePage: React.FC<{
           {isKn ? 'ಅನುಬಂಧ-1' : isBoth ? 'ANNEXURE-1 / ಅನುಬಂಧ-1' : 'ANNEXURE-1'}
         </h2>
         <div className="overflow-x-auto print:overflow-visible">
-          <table className="w-full min-w-[520px] print:min-w-0 border-collapse border border-slate-900 text-[10px]">
+          <table className="w-full min-w-[520px] print:min-w-0 border-collapse border border-slate-900 text-[11px]">
             <thead>
               <tr className="bg-slate-100">
                 <th className="border border-slate-900 px-2 py-2 text-center w-[46px]">
@@ -502,7 +598,7 @@ const StandardAnnexurePage: React.FC<{
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[10px] text-slate-700">
+        <p className="mt-2 text-[11px] text-slate-700">
           {isKn
             ? `ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amountToWordsKn(bill.netAmount)}`
             : isBoth
@@ -510,7 +606,7 @@ const StandardAnnexurePage: React.FC<{
               : `Amount in words: ${amountToWordsEn(bill.netAmount)}`}
         </p>
         {bill.invoiceCertified && (
-          <p className="mt-3 px-2.5 py-2 border border-slate-400 bg-slate-50 text-[10px] leading-snug">
+          <p className="mt-3 px-2.5 py-2 border border-slate-400 bg-slate-50 text-[11px] leading-snug">
             {isKn
               ? `ದೃಢೀಕರಣ: ಈ ಬಿಲ್/ಇನ್‌ವಾಯ್ಸ್ ಸಂಖ್ಯೆ ${bill.invoiceNumber || bill.rrNumber || bill.quarterFormRef || '—'} ಮೊತ್ತ ರೂ. ${formatRsOffice(bill.netAmount)}/- ಪರಿಶೀಲಿಸಿ ಸರಿ ಇದೆ ಹಾಗೂ ಹಿಂದಿನ ಯಾವ ಬಿಲ್ಲಿನಲ್ಲೂ ಡ್ರಾ ಮಾಡಿರುವುದಿಲ್ಲ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.`
               : isBoth
@@ -549,7 +645,7 @@ const OfficeMemoPage: React.FC<{
       {/* Category-specific Office Memorandum body matching uploaded PDFs */}
       {bill.category === 'doctor_salary' && (
         <>
-          <div className="text-[10.5px] mb-2 space-y-1">
+          <div className="text-xs mb-2 space-y-1">
             <p className="font-bold text-center">
               {isKn
                 ? 'ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕಾರ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಗುತ್ತಿಗೆ ಆಧಾರಿತ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ ವೇತನವನ್ನು ಮಂಜೂರು ಮಾಡುವ ಬಗ್ಗೆ.'
@@ -558,7 +654,7 @@ const OfficeMemoPage: React.FC<{
                   : 'Subject: Sanction of salary to Contract Medical Officer working at this dispensary.'}
             </p>
             {isBoth && (
-              <p className="font-bold text-center text-[10px] text-slate-800">
+              <p className="font-bold text-center text-[11px] text-slate-800">
                 ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕಾರ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಗುತ್ತಿಗೆ ಆಧಾರಿತ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ ವೇತನವನ್ನು ಮಂಜೂರು ಮಾಡುವ ಬಗ್ಗೆ.
               </p>
             )}
@@ -569,17 +665,17 @@ const OfficeMemoPage: React.FC<{
             <p className="text-center tracking-widest text-slate-600">* * *</p>
           </div>
           {(!isKn || isBoth) && (
-            <p className="text-[10px] leading-snug text-justify indent-8 mb-1.5">
+            <p className="text-[11px] leading-snug text-justify indent-8 mb-1.5">
               With reference to the subject and Government notification cited above, it is requested to sanction the salary payable for duty performed during {periodEn} to the Contract Medical Officer working at this dispensary as detailed below.
             </p>
           )}
           {(isKn || isBoth) && (
-            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[10px] text-slate-800' : 'text-[11px]'}`}>
+            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[11px] text-slate-800' : 'text-xs'}`}>
               ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಉಲ್ಲೇಖಿತ ಪತ್ರದ ಅಧಿಸೂಚನೆಯನ್ವಯ, ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಈ ಕೆಳಕಂಡ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ {periodKn} ತಿಂಗಳಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗನುಗುಣವಾಗಿ ಅನ್ವಯಿಸುವ ವೇತನವನ್ನು ಈ ಕೆಳಕಂಡಂತೆ ಮಂಜೂರು ಮಾಡಿಕೊಡಬೇಕಾಗಿ ಕೋರಿದೆ.
             </p>
           )}
           <div className="overflow-x-auto print:overflow-visible">
-            <table className="w-full min-w-[520px] print:min-w-0 border-collapse border border-slate-900 text-[9.5px]">
+            <table className="w-full min-w-[520px] print:min-w-0 border-collapse border border-slate-900 text-[11px]">
             <thead>
               <tr className="bg-slate-100">
                 <th className="border border-slate-900 px-1 py-1.5 text-center w-[34px]">
@@ -627,7 +723,7 @@ const OfficeMemoPage: React.FC<{
                         {isKn ? bill.payeeNameKn || bill.payeeNameEn : isBoth ? (
                           <>
                             <div>{bill.payeeNameEn}</div>
-                            {bill.payeeNameKn && <div className="text-[9px] text-slate-700">{bill.payeeNameKn}</div>}
+                            {bill.payeeNameKn && <div className="text-[10px] text-slate-700">{bill.payeeNameKn}</div>}
                           </>
                         ) : bill.payeeNameEn}
                       </td>
@@ -637,7 +733,7 @@ const OfficeMemoPage: React.FC<{
                     {isKn ? getMonthLabelKn(r.monthKey) : isBoth ? (
                       <>
                         <div>{getMonthLabelEn(r.monthKey)}</div>
-                        <div className="text-[8.5px] text-slate-700">{getMonthLabelKn(r.monthKey)}</div>
+                        <div className="text-[9.5px] text-slate-700">{getMonthLabelKn(r.monthKey)}</div>
                       </>
                     ) : getMonthLabelEn(r.monthKey)}
                   </td>
@@ -672,7 +768,7 @@ const OfficeMemoPage: React.FC<{
             </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[9.5px] text-slate-700">
+          <p className="mt-2 text-[11px] text-slate-700">
             {isKn
               ? `ನಿವ್ವಳ ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amtWordsKn}`
               : isBoth
@@ -684,14 +780,14 @@ const OfficeMemoPage: React.FC<{
 
       {bill.category === 'keb' && (
         <>
-          <div className="text-[10.5px] mb-2 space-y-1">
+          <div className="text-xs mb-2 space-y-1">
             <p className="font-bold text-center">
               {isKn
                 ? 'ವಿಷಯ:- ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು ಭರಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.'
                 : 'Subject: Sanction for payment of Electricity (KEB/CESC) Bill.'}
             </p>
             {isBoth && (
-              <p className="font-bold text-center text-[10px] text-slate-800">
+              <p className="font-bold text-center text-[11px] text-slate-800">
                 ವಿಷಯ:- ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು ಭರಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.
               </p>
             )}
@@ -703,17 +799,17 @@ const OfficeMemoPage: React.FC<{
             <p className="text-center tracking-widest text-slate-600">* * *</p>
           </div>
           {(!isKn || isBoth) && (
-            <p className="text-[10px] leading-snug text-justify indent-8 mb-1.5">
+            <p className="text-[11px] leading-snug text-justify indent-8 mb-1.5">
               With reference to the subject and bill cited above, it is requested to sanction payment of the Electricity Bill for {periodEn} payable to {bill.bankPayeeName} for Rs. {formatRsOffice(bill.netAmount)}/- ({amtWordsEn}).
             </p>
           )}
           {(isKn || isBoth) && (
-            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[10px] text-slate-800' : 'text-[11px]'}`}>
+            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[11px] text-slate-800' : 'text-xs'}`}>
               ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಮತ್ತು ಉಲ್ಲೇಖಿತ ಪತ್ರದಂತೆ ಈ ಚಿಕಿತ್ಸಾಲಯದ {periodKn} ತಿಂಗಳ ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು {bill.bankPayeeName} ಇವರಿಗೆ ಪಾವತಿಸುವ ಸಲುವಾಗಿ ಬಿಲ್ಲಿನ ಒಟ್ಟು ಮೊತ್ತ ರೂ. {formatRsOffice(bill.netAmount)}/- ({amtWordsKn}) ಗಳನ್ನು ಪಾವತಿಸಬೇಕಾಗಿದೆ ಎಂದು ಕೋರಿದೆ.
             </p>
           )}
           <div className="overflow-x-auto print:overflow-visible">
-            <table className="w-full min-w-[440px] print:min-w-0 border-collapse border border-slate-900 text-[10px]">
+            <table className="w-full min-w-[440px] print:min-w-0 border-collapse border border-slate-900 text-[11px]">
             <thead>
               <tr className="bg-slate-100">
                 <th className="border border-slate-900 px-2 py-2 text-center w-[52px]">
@@ -735,7 +831,7 @@ const OfficeMemoPage: React.FC<{
                 <td className="border border-slate-900 px-2 py-2.5 text-center font-semibold">01</td>
                 <td className="border border-slate-900 px-2 py-2.5">
                   <div className="font-mono font-semibold">{bill.rrNumber}, {bill.invoiceNumber}</div>
-                  <div className="text-[9.5px] text-slate-600">{bill.invoiceDate || bill.billDate}</div>
+                  <div className="text-[11px] text-slate-600">{bill.invoiceDate || bill.billDate}</div>
                 </td>
                 <td className="border border-slate-900 px-2 py-2.5 text-center">
                   {isKn ? periodKn : isBoth ? `${periodEn} / ${periodKn}` : periodEn}
@@ -755,7 +851,7 @@ const OfficeMemoPage: React.FC<{
             </tbody>
             </table>
           </div>
-          <p className="mt-2.5 text-[10.5px] font-medium">
+          <p className="mt-2.5 text-xs font-medium">
             {isKn
               ? 'ಈ ಮೂಲಕ ಮಂಜೂರಾತಿ ನೀಡಲಾಗಿದೆ.'
               : isBoth
@@ -767,18 +863,18 @@ const OfficeMemoPage: React.FC<{
 
       {bill.category === 'rent' && (
         <>
-          <div className="text-[10.5px] mb-2 space-y-1">
+          <div className="text-xs mb-2 space-y-1">
             <p className="font-bold text-center">
               {isKn
                 ? 'ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದ ಕಟ್ಟಡದ ಬಾಡಿಗೆ ಬಿಲ್ಲನ್ನು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.'
                 : 'Subject: Sanction for payment of Dispensary Building Rent Bill.'}
             </p>
             {isBoth && (
-              <p className="font-bold text-center text-[10px] text-slate-800">
+              <p className="font-bold text-center text-[11px] text-slate-800">
                 ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದ ಕಟ್ಟಡದ ಬಾಡಿಗೆ ಬಿಲ್ಲನ್ನು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.
               </p>
             )}
-            <div className="pl-6 space-y-0.5 text-[10px]">
+            <div className="pl-6 space-y-0.5 text-[11px]">
               <p>
                 <span className="font-semibold">{isKn ? 'ಉಲ್ಲೇಖ: 1) ' : isBoth ? 'Ref / ಉಲ್ಲೇಖ: 1) ' : 'Ref: 1) '}</span>
                 {isKn ? bill.referenceOrderKn : isBoth ? `${bill.referenceOrderEn || bill.referenceOrderKn} / ${bill.referenceOrderKn}` : bill.referenceOrderEn || bill.referenceOrderKn}
@@ -791,17 +887,17 @@ const OfficeMemoPage: React.FC<{
             <p className="text-center tracking-widest text-slate-600">* * * * *</p>
           </div>
           {(!isKn || isBoth) && (
-            <p className="text-[10px] leading-snug text-justify indent-8 mb-1.5">
+            <p className="text-[11px] leading-snug text-justify indent-8 mb-1.5">
               With reference to the subject and order cited at (1) above, sanction is hereby accorded for payment of Dispensary Building Rent for {periodEn} payable to {bill.bankPayeeName} for Rs. {formatRsOffice(bill.netAmount)}/- ({amtWordsEn}).
             </p>
           )}
           {(isKn || isBoth) && (
-            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[10px] text-slate-800' : 'text-[11px]'}`}>
+            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[11px] text-slate-800' : 'text-xs'}`}>
               ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಈ ಚಿಕಿತ್ಸಾಲಯದ {periodKn} ತಿಂಗಳ ಕಟ್ಟಡದ ಬಾಡಿಗೆ ಬಿಲ್ಲನ್ನು ಪಾವತಿಸುವ ಸಲುವಾಗಿ ಈ ಕೆಳಕಂಡಂತೆ ಅರ್ಹ ತಿಂಗಳ ಬಿಲ್‌ನ ಮೊತ್ತ ಉಲ್ಲೇಖ (1) ರಂತೆ ರೂ. {formatRsOffice(bill.netAmount)}/- ({amtWordsKn}) ಗಳನ್ನು ಈ ಮೂಲಕ ಮಂಜೂರಾತಿ ನೀಡಲಾಗಿದೆ.
             </p>
           )}
           <div className="overflow-x-auto print:overflow-visible">
-            <table className="w-full min-w-[460px] print:min-w-0 border-collapse border border-slate-900 text-[10px]">
+            <table className="w-full min-w-[460px] print:min-w-0 border-collapse border border-slate-900 text-[11px]">
             <thead>
               <tr className="bg-slate-100">
                 <th className="border border-slate-900 px-2 py-2 text-center w-[52px]">
@@ -849,7 +945,7 @@ const OfficeMemoPage: React.FC<{
             </table>
           </div>
           {(bill.leaseStartDate || bill.leaseEndDate) && (
-            <div className="mt-2.5 text-[9.5px] leading-snug text-slate-800 space-y-0.5">
+            <div className="mt-2.5 text-[11px] leading-snug text-slate-800 space-y-0.5">
               {(!isKn || isBoth) && (
                 <p>
                   <span className="font-semibold">Note: </span>
@@ -869,31 +965,31 @@ const OfficeMemoPage: React.FC<{
 
       {bill.category === 'stationery' && (
         <>
-          <div className="text-[10.5px] mb-2 space-y-1">
+          <div className="text-xs mb-2 space-y-1">
             <p className="font-bold text-center">
               {isKn
                 ? 'ವಿಷಯ:- ಕಛೇರಿ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಾಗ್ರಿ ಮತ್ತು ಸರಕುಗಳನ್ನು ಖರೀದಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.'
                 : 'Subject: Sanction for purchase of Stationery and office supplies.'}
             </p>
             {isBoth && (
-              <p className="font-bold text-center text-[10px] text-slate-800">
+              <p className="font-bold text-center text-[11px] text-slate-800">
                 ವಿಷಯ:- ಕಛೇರಿ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಾಗ್ರಿ ಮತ್ತು ಸರಕುಗಳನ್ನು ಖರೀದಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.
               </p>
             )}
             <p className="text-center tracking-widest text-slate-600">* * *</p>
           </div>
           {(!isKn || isBoth) && (
-            <p className="text-[10px] leading-snug text-justify indent-8 mb-1.5">
+            <p className="text-[11px] leading-snug text-justify indent-8 mb-1.5">
               With reference to the subject cited above, sanction is hereby accorded for purchase of stationery and office supplies for this dispensary from {bill.vendorAddressEn || bill.payeeNameEn} as detailed below.
             </p>
           )}
           {(isKn || isBoth) && (
-            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[10px] text-slate-800' : 'text-[11px]'}`}>
+            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[11px] text-slate-800' : 'text-xs'}`}>
               ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಈ ಚಿಕಿತ್ಸಾಲಯದ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಾಗ್ರಿ ಮತ್ತು ಪರಿಕರಗಳನ್ನು {bill.vendorAddressKn || bill.payeeNameKn} ಇವರಿಂದ ಖರೀದಿಸಿರುವ ಸಲುವಾಗಿ ಈ ಕೆಳಕಂಡಂತೆ ಮಂಜೂರಾತಿ ನೀಡಲಾಗಿದೆ.
             </p>
           )}
           <div className="overflow-x-auto print:overflow-visible">
-            <table className="w-full min-w-[380px] print:min-w-0 border-collapse border border-slate-900 text-[10px]">
+            <table className="w-full min-w-[380px] print:min-w-0 border-collapse border border-slate-900 text-[11px]">
             <thead>
               <tr className="bg-slate-100">
                 <th className="border border-slate-900 px-2 py-2 text-center w-[52px]">
@@ -933,14 +1029,14 @@ const OfficeMemoPage: React.FC<{
             </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[9.5px] text-slate-700">
+          <p className="mt-2 text-[11px] text-slate-700">
             {isKn
               ? `ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amtWordsKn}`
               : isBoth
                 ? `Amount in words / ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amtWordsEn} / ${amtWordsKn}`
                 : `Amount in words: ${amtWordsEn}`}
           </p>
-          <p className="mt-2 text-[10.5px] font-medium">
+          <p className="mt-2 text-xs font-medium">
             {isKn
               ? 'ಪಾವತಿಸಬೇಕಾಗಿ ಕೋರಿದೆ.'
               : isBoth
@@ -952,31 +1048,31 @@ const OfficeMemoPage: React.FC<{
 
       {bill.category === 'tds' && (
         <>
-          <div className="text-[10.5px] mb-2 space-y-1">
+          <div className="text-xs mb-2 space-y-1">
             <p className="font-bold text-center">
               {isKn
                 ? `ವಿಷಯ: ಆದಾಯ ತೆರಿಗೆಯ ಇ-ಟಿಡಿಎಸ್ ಫೈಲಿಂಗ್ ಶುಲ್ಕವನ್ನು ${bill.payeeNameKn || bill.payeeNameEn} ಸಂಸ್ಥೆಗೆ ಪಾವತಿಸುವ ಬಗ್ಗೆ.`
                 : `Subject: Payment of Income Tax e-TDS Filing Charges to ${bill.payeeNameEn}.`}
             </p>
             {isBoth && (
-              <p className="font-bold text-center text-[10px] text-slate-800">
+              <p className="font-bold text-center text-[11px] text-slate-800">
                 ವಿಷಯ: ಆದಾಯ ತೆರಿಗೆಯ ಇ-ಟಿಡಿಎಸ್ ಫೈಲಿಂಗ್ ಶುಲ್ಕವನ್ನು {bill.payeeNameKn || bill.payeeNameEn} ಸಂಸ್ಥೆಗೆ ಪಾವತಿಸುವ ಬಗ್ಗೆ.
               </p>
             )}
             <p className="text-center tracking-widest text-slate-600">* * * * * * * *</p>
           </div>
           {(!isKn || isBoth) && (
-            <p className="text-[10px] leading-snug text-justify indent-8 mb-1.5">
+            <p className="text-[11px] leading-snug text-justify indent-8 mb-1.5">
               Income tax deducted from the salaries of staff working at this dispensary has to be filed online with the Income Tax Department through {bill.vendorAddressEn || bill.payeeNameEn}. The e-TDS filing charges are detailed below for payment sanction.
             </p>
           )}
           {(isKn || isBoth) && (
-            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[10px] text-slate-800' : 'text-[11px]'}`}>
+            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[11px] text-slate-800' : 'text-xs'}`}>
               ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಸಿಬ್ಬಂದಿವರ್ಗದವರ ವೇತನದಲ್ಲಿ ಆದಾಯ ತೆರಿಗೆಯನ್ನು ಕಟಾಯಿಸಿ, ಕಡಿತಗೊಳಿಸಲಾದ ಆದಾಯ ತೆರಿಗೆಯ ಮಾಹಿತಿಯನ್ನು ಅಂತರ್ ಜಾಲದ ಮೂಲಕ ಆದಾಯ ತೆರಿಗೆ ಇಲಾಖೆಗೆ ಸಲ್ಲಿಸಬೇಕಾಗಿದ್ದು, {bill.vendorAddressKn || bill.payeeNameKn}, ಇವರ ಮೂಲಕ ಸಲ್ಲಿಸಲು ಅನುಮತಿ ನೀಡಲಾಗಿದೆ. ಇ-ಟಿಡಿಎಸ್ ಫೈಲಿಂಗ್ ವೆಚ್ಚದ ವಿವರ ಕೆಳಕಂಡಂತಿರುತ್ತದೆ.
             </p>
           )}
           <div className="overflow-x-auto print:overflow-visible">
-            <table className="w-full min-w-[380px] print:min-w-0 border-collapse border border-slate-900 text-[10px]">
+            <table className="w-full min-w-[380px] print:min-w-0 border-collapse border border-slate-900 text-[11px]">
             <thead>
               <tr className="bg-slate-100">
                 <th className="border border-slate-900 px-2 py-2 text-center w-[52px]">
@@ -1012,7 +1108,7 @@ const OfficeMemoPage: React.FC<{
             </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[9.5px] text-slate-700">
+          <p className="mt-2 text-[11px] text-slate-700">
             {isKn
               ? `ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amtWordsKn}`
               : isBoth
