@@ -5,6 +5,7 @@ import { useNudi } from '../contexts/NudiContext';
 import { exportOfficeBillsToExcel } from '../services/officeBillsService';
 import { buildRecentFyShortOptions } from '../services/sequenceAndDuplicateService';
 import {
+  buildMonthFilterOptions,
   daysBetweenDdMmYyyyAndToday,
   formatRsOffice,
   getCategoryMeta,
@@ -41,6 +42,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
   const [statusFilter, setStatusFilter] = useState<'all' | OfficeBillStatus>('all');
   const [monthFilter, setMonthFilter] = useState<string>('');
   const [printing, setPrinting] = useState(false);
+  const monthOptions = useMemo(() => buildMonthFilterOptions(bills), [bills]);
 
   const filteredBills = useMemo(() => {
     return bills.filter((b) => {
@@ -106,6 +108,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
     }> = [];
     for (const b of filteredBills.filter((x) => x.category === 'doctor_salary')) {
       for (const r of parseSalaryRowsJson(b.salaryRowsJson)) {
+        if (monthFilter && r.monthKey !== monthFilter) continue;
         rows.push({
           key: `${b.id}_${r.monthKey}`,
           memoNumber: b.memoNumber,
@@ -127,7 +130,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
       }
     }
     return rows.sort((a, b) => b.monthKey.localeCompare(a.monthKey));
-  }, [filteredBills, isKn]);
+  }, [filteredBills, isKn, monthFilter]);
 
   const reportTitles: Record<ReportSubTab, { en: string; kn: string }> = {
     register: { en: 'Main Office Bills Register', kn: 'ಮುಖ್ಯ ಕಚೇರಿ ಬಿಲ್‌ಗಳ ರಿಜಿಸ್ಟರ್' },
@@ -505,12 +508,18 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
             <label className="block text-xs font-medium text-slate-700 mb-1">
               {bi('Month', 'ತಿಂಗಳು')}
             </label>
-            <input
-              type="month"
+            <select
               value={monthFilter}
               onChange={(e) => setMonthFilter(e.target.value)}
               className="h-10 sm:h-9 px-2.5 text-xs bg-white border border-slate-300 rounded-lg"
-            />
+            >
+              <option value="">{bi('All Months', 'ಎಲ್ಲಾ ತಿಂಗಳುಗಳು')}</option>
+              {monthOptions.map((mk) => (
+                <option key={mk} value={mk}>
+                  {isKn ? getMonthLabelKn(mk) : getMonthLabelEn(mk)}
+                </option>
+              ))}
+            </select>
           </div>
           {(reportTab === 'register' || reportTab === 'summary') && (
             <>

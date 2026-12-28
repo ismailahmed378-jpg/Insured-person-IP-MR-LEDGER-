@@ -860,7 +860,12 @@ input:-webkit-autofill:focus {
   }
   body.printing-manual-application #manual-application-print-portal .manual-checklist-table th,
   body.printing-manual-application #manual-application-print-portal .manual-checklist-table td {
-    line-height: 1.22 !important;
+    line-height: 1.2 !important;
+    padding: 3px 4px !important;
+  }
+  body.printing-manual-application #manual-application-print-portal .manual-checklist-table.checklist-compact th,
+  body.printing-manual-application #manual-application-print-portal .manual-checklist-table.checklist-compact td {
+    line-height: 1.18 !important;
     padding: 2px 3px !important;
   }
 }

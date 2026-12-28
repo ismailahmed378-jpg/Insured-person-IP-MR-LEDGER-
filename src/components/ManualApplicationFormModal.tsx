@@ -557,341 +557,399 @@ const Above1000PrintPages: React.FC<{
   const page1Checklist = ABOVE_1000_CHECKLIST.slice(0, 12);
   const page2Checklist = ABOVE_1000_CHECKLIST.slice(12);
 
-  const renderChecklistRows = (items: ChecklistDef[]) => (
-    <tbody>
-      {items.map((item) => {
-        const entry = data.checklist[item.no] || { orig: '', copy: '', enclosed: '' };
-        const enclosedLabel =
-          entry.enclosed === 'yes'
-            ? isKn
-              ? 'ಲಗತ್ತಿಸಿದೆ'
-              : isBoth
-                ? 'ಲಗತ್ತಿಸಿದೆ / Yes'
-                : 'Yes'
-            : entry.enclosed === 'no'
+  const renderChecklistRows = (items: ChecklistDef[], compact = false) => {
+    const cellPad = compact ? 'px-1 py-[2px]' : 'px-1.5 py-1';
+    return (
+      <tbody>
+        {items.map((item) => {
+          const entry = data.checklist[item.no] || { orig: '', copy: '', enclosed: '' };
+          const enclosedLabel =
+            entry.enclosed === 'yes'
               ? isKn
-                ? 'ಲಗತ್ತಿಸಿಲ್ಲ'
+                ? 'ಲಗತ್ತಿಸಿದೆ'
                 : isBoth
-                  ? 'ಲಗತ್ತಿಸಿಲ್ಲ / No'
-                  : 'No'
-              : '';
-        return (
-          <tr key={item.no}>
-            <td className="border border-slate-900 px-1 py-0.5 text-center font-semibold align-top">
-              {item.no}
-            </td>
-            <td className="border border-slate-900 px-1.5 py-0.5 align-top leading-tight">
-              {(isKn || isBoth) && <div className="font-medium text-slate-900">{item.kn}</div>}
-              {(!isKn || isBoth) && (
-                <div className={isBoth ? 'text-[9.5px] text-slate-700' : 'font-medium text-slate-900'}>
-                  {item.en}
-                </div>
-              )}
-              {item.subKn && item.subEn && (
-                <div className="pl-2.5 mt-0.5 text-[9.5px] leading-tight space-y-0.5">
-                  {item.subKn.map((sk, idx) => (
-                    <div key={sk}>
-                      {isKn ? sk : isBoth ? `${sk} / ${item.subEn![idx]}` : item.subEn![idx]}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </td>
-            <td className="border border-slate-900 px-1 py-0.5 text-center font-mono align-middle">
-              {entry.orig || '\u00A0'}
-            </td>
-            <td className="border border-slate-900 px-1 py-0.5 text-center font-mono align-middle">
-              {entry.copy || '\u00A0'}
-            </td>
-            <td className="border border-slate-900 px-1 py-0.5 text-center font-semibold align-middle">
-              {enclosedLabel || '\u00A0'}
-            </td>
-          </tr>
-        );
-      })}
-    </tbody>
-  );
+                  ? 'ಲಗತ್ತಿಸಿದೆ / Yes'
+                  : 'Yes'
+              : entry.enclosed === 'no'
+                ? isKn
+                  ? 'ಲಗತ್ತಿಸಿಲ್ಲ'
+                  : isBoth
+                    ? 'ಲಗತ್ತಿಸಿಲ್ಲ / No'
+                    : 'No'
+                : '';
+          return (
+            <tr key={item.no}>
+              <td className={`border border-slate-900 ${cellPad} text-center font-semibold align-top`}>
+                {item.no}
+              </td>
+              <td className={`border border-slate-900 ${cellPad} align-top leading-tight`}>
+                {(isKn || isBoth) && (
+                  <div className={compact ? 'text-[9.5px] font-medium text-slate-900 leading-[1.2]' : 'font-medium text-slate-900'}>
+                    {item.kn}
+                  </div>
+                )}
+                {(!isKn || isBoth) && (
+                  <div
+                    className={
+                      isBoth
+                        ? 'text-[9px] text-slate-700 leading-[1.15]'
+                        : 'font-medium text-slate-900'
+                    }
+                  >
+                    {item.en}
+                  </div>
+                )}
+                {item.subKn && item.subEn && (
+                  <div
+                    className={
+                      compact
+                        ? 'pl-1.5 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[8.5px] leading-[1.15] text-slate-800'
+                        : 'pl-2.5 mt-0.5 text-[9.5px] leading-tight space-y-0.5'
+                    }
+                  >
+                    {item.subKn.map((sk, idx) => (
+                      <span key={sk} className={compact ? 'whitespace-nowrap' : 'block'}>
+                        {isKn ? sk : isBoth ? `${sk} / ${item.subEn![idx]}` : item.subEn![idx]}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </td>
+              <td className={`border border-slate-900 ${cellPad} text-center font-mono align-middle`}>
+                {entry.orig || '\u00A0'}
+              </td>
+              <td className={`border border-slate-900 ${cellPad} text-center font-mono align-middle`}>
+                {entry.copy || '\u00A0'}
+              </td>
+              <td className={`border border-slate-900 ${cellPad} text-center font-semibold align-middle ${compact ? 'text-[9px]' : ''}`}>
+                {enclosedLabel || '\u00A0'}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    );
+  };
 
-  const renderChecklistHead = () => (
+  const renderChecklistHead = (compact = false) => (
     <thead>
-      <tr className="bg-slate-100">
-        <th className="border border-slate-900 px-1 py-1 text-center w-[32px]">
-          {isKn ? 'ಕ್ರ.ಸಂ.' : isBoth ? 'Sl. / ಕ್ರ.ಸಂ.' : 'Sl. No.'}
+      <tr className={`bg-slate-100 ${compact ? 'text-[9px]' : ''}`}>
+        <th className={`border border-slate-900 px-1 py-0.5 text-center ${compact ? 'w-[24px]' : 'w-[32px]'}`}>
+          {isKn ? 'ಕ್ರ.ಸಂ.' : isBoth ? 'Sl.' : 'Sl. No.'}
         </th>
-        <th className="border border-slate-900 px-1.5 py-1 text-left">
+        <th className="border border-slate-900 px-1.5 py-0.5 text-left">
           {isKn ? 'ದಾಖಲಾತಿಗಳ ವಿವರ' : isBoth ? 'Document Details / ದಾಖಲಾತಿಗಳ ವಿವರ' : 'Document Details'}
         </th>
-        <th className="border border-slate-900 px-1 py-1 text-center w-[48px]">
-          {isKn ? 'ಮೂಲಪ್ರತಿ' : isBoth ? 'Orig. / ಮೂಲ' : 'Original'}
+        <th className={`border border-slate-900 px-1 py-0.5 text-center ${compact ? 'w-[46px]' : 'w-[52px]'}`}>
+          {isKn ? 'ಮೂಲಪ್ರತಿ' : isBoth ? 'Orig./ಮೂಲ' : 'Original'}
         </th>
-        <th className="border border-slate-900 px-1 py-1 text-center w-[48px]">
-          {isKn ? 'ನಕಲು ಪ್ರತಿ' : isBoth ? 'Copy / ನಕಲು' : 'Copy'}
+        <th className={`border border-slate-900 px-1 py-0.5 text-center ${compact ? 'w-[46px]' : 'w-[52px]'}`}>
+          {isKn ? 'ನಕಲು ಪ್ರತಿ' : isBoth ? 'Copy/ನಕಲು' : 'Copy'}
         </th>
-        <th className="border border-slate-900 px-1 py-1 text-center w-[80px]">
-          {isKn ? 'ಲಗತ್ತಿಸಿದೆ / ಲಗತ್ತಿಸಿಲ್ಲ' : isBoth ? 'Enclosed / ಲಗತ್ತಿಸಿದೆ' : 'Enclosed'}
+        <th className={`border border-slate-900 px-1 py-0.5 text-center ${compact ? 'w-[76px]' : 'w-[88px]'}`}>
+          {isKn ? 'ಲಗತ್ತಿಸಿದೆ / ಲಗತ್ತಿಸಿಲ್ಲ' : isBoth ? 'Status / ಸ್ಥಿತಿ' : 'Enclosed'}
         </th>
       </tr>
     </thead>
   );
 
+  const renderRefStrip = (pageNo: number, compact = false) => (
+    <div className={`flex items-center justify-between gap-4 pb-1 ${compact ? 'mb-1.5' : 'mb-2.5'} border-b border-slate-300 text-[9.5px] text-slate-700`}>
+      <span className="truncate">
+        <span className="font-semibold">{renderBiLabel(lang, 'IP No.:', 'ವಿಮಾ ಸಂಖ್ಯೆ:')}</span>{' '}
+        <span className="inline-block min-w-[90px] border-b border-dotted border-slate-500 px-1.5 font-mono text-slate-900">
+          {data.insuredNumber || '\u00A0'}
+        </span>
+      </span>
+      <span className="text-[11px] font-bold text-slate-900 shrink-0">{pageNo}</span>
+      <span className="truncate text-right">
+        <span className="font-semibold">{renderBiLabel(lang, 'Name:', 'ಹೆಸರು:')}</span>{' '}
+        <span className="inline-block min-w-[130px] border-b border-dotted border-slate-500 px-1.5 text-slate-900">
+          {data.insuredFullName || '\u00A0'}
+        </span>
+      </span>
+    </div>
+  );
+
+  const renderHeaderBlock = (compact = false) => (
+    <div className={`text-center ${compact ? 'leading-tight mb-1.5' : 'leading-snug mb-2'}`}>
+      <p className={compact ? 'text-[10px] font-bold' : 'text-[11px] font-bold'}>
+        {isKn ? 'ನಮೂನೆ' : isBoth ? 'PROFORMA / ನಮೂನೆ' : 'PROFORMA'}
+      </p>
+      {(isKn || isBoth) && (
+        <p className={compact ? 'text-[9.5px] font-semibold leading-tight mt-0.5' : 'text-[11px] font-semibold leading-snug mt-0.5'}>
+          ವಿಮಾದಾರರ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ರೂ. 1,000/- ಕ್ಕೂ ಮೇಲ್ಪಟ್ಟು / ರೂ. 5,000/- ಕ್ಕೂ ಒಳಪಟ್ಟು / ರೂ. 5,000/- ಕ್ಕೂ ಮೇಲ್ಪಟ್ಟು ಹಾಗೂ ಉತ್ಕೃಷ್ಟ ತಜ್ಞ ಚಿಕಿತ್ಸೆ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಮಂಜೂರಾತಿಗಾಗಿ ಸಲ್ಲಿಸಬೇಕಾದ ದಾಖಲಾತಿಗಳ ವಿವರಗಳು
+        </p>
+      )}
+      {(!isKn || isBoth) && (
+        <p className={isBoth ? 'text-[9px] text-slate-700 leading-tight mt-0.5' : 'text-[11px] font-semibold leading-snug mt-0.5'}>
+          Details of documents required for sanction of Medical Reimbursement above Rs. 1,000/-, up to Rs. 5,000/-, above Rs. 5,000/- &amp; Super Specialty Treatment
+        </p>
+      )}
+      <div className={`${compact ? 'mt-1 text-[10px]' : 'mt-1.5 text-[11px]'} flex flex-wrap items-center justify-center gap-x-8 gap-y-0.5 font-bold`}>
+        <span className="inline-flex items-baseline gap-1">
+          <span className="shrink-0">{renderBiLabel(lang, 'D.C. Bill No.:', 'ಡಿ.ಸಿ. ಬಿಲ್ ಸಂಖ್ಯೆ:')}</span>
+          <span className="inline-block min-w-[105px] border-b border-dotted border-slate-700 px-1 font-mono">
+            {data.dcBillNumber || '\u00A0'}
+          </span>
+        </span>
+        <span className="inline-flex items-baseline gap-1">
+          <span className="shrink-0">{renderBiLabel(lang, 'Date:', 'ದಿನಾಂಕ:')}</span>
+          <span className="inline-block min-w-[95px] border-b border-dotted border-slate-700 px-1 font-mono">
+            {data.dcBillDate || data.date || '\u00A0'}
+          </span>
+        </span>
+      </div>
+      <h2 className={`${compact ? 'mt-1 text-[12px]' : 'mt-1.5 text-[14px]'} font-bold underline underline-offset-4 leading-snug`}>
+        {isKn
+          ? 'ವಿಮಾದಾರರ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಅರ್ಜಿ'
+          : isBoth
+            ? 'ವಿಮಾದಾರರ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಅರ್ಜಿ / Medical Reimbursement Application'
+            : "Insured Person's Medical Reimbursement Application"}
+      </h2>
+    </div>
+  );
+
+  const renderApplicationTable = (compact = false) => (
+    <table className={`w-full table-fixed border-collapse border border-slate-900 ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
+      <tbody>
+        {appRows.map((r) => (
+          <tr key={r.no}>
+            <td className={`border border-slate-900 px-1 ${compact ? 'py-[3px] w-[26px]' : 'py-1.5 w-[32px]'} text-center font-semibold align-top`}>
+              {r.no}
+            </td>
+            <td className={`border border-slate-900 ${compact ? 'px-1.5 py-[3px] w-[46%] leading-tight' : 'px-2 py-1.5 w-[47%] leading-snug'} align-top`}>
+              {(isKn || isBoth) && <span className="font-semibold text-slate-900">{r.kn}</span>}
+              {isBoth && <span className="block text-[9px] text-slate-700 leading-[1.15]">{r.en}</span>}
+              {!isKn && !isBoth && <span className="font-semibold text-slate-900">{r.en}</span>}
+            </td>
+            <td
+              className={`border border-slate-900 ${compact ? 'px-2 py-[3px] leading-tight' : 'px-2.5 py-1.5 leading-snug'} align-top font-medium ${
+                r.no === 2 || r.no === 9 ? 'font-mono tracking-wide' : ''
+              } ${r.no === 8 ? (compact ? 'min-h-[30px]' : 'min-h-[44px] h-11') : ''}`}
+            >
+              {r.isAmount ? (
+                <span>
+                  {isKn ? 'ರೂ. ' : 'Rs. '}
+                  <span className="font-mono font-semibold">{r.value || ''}</span>
+                </span>
+              ) : (
+                r.value || '\u00A0'
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+
+  const renderApplicantSignature = (compact = false) => (
+    <div className={`${compact ? 'mt-2.5 text-[10px]' : 'mt-4 text-[11px]'} flex items-end justify-between gap-6`}>
+      <div className={`${compact ? 'space-y-1' : 'space-y-1.5'} min-w-0`}>
+        <p className="flex items-baseline gap-1.5 flex-wrap">
+          <span className="font-semibold shrink-0">{renderBiLabel(lang, 'Place:', 'ಸ್ಥಳ:')}</span>
+          <span className="inline-block min-w-[130px] border-b border-dotted border-slate-700 px-1.5">
+            {data.place || '\u00A0'}
+          </span>
+        </p>
+        <p className="flex items-baseline gap-1.5 flex-wrap">
+          <span className="font-semibold shrink-0">{renderBiLabel(lang, 'Date:', 'ದಿನಾಂಕ:')}</span>
+          <span className="inline-block min-w-[130px] border-b border-dotted border-slate-700 px-1.5 font-mono">
+            {data.date || '\u00A0'}
+          </span>
+        </p>
+      </div>
+      <div className="text-center min-w-[200px] shrink-0">
+        <div className={`${compact ? 'h-6 mb-0.5' : 'h-8 mb-1'} border-b border-dotted border-slate-500`} />
+        <p className={`${compact ? 'text-[10.5px]' : 'text-[11.5px]'} font-bold leading-snug`}>
+          {renderBiLabel(lang, 'Signature of the Insured Person', 'ವಿಮಾದಾರರ ಸಹಿ')}
+        </p>
+      </div>
+    </div>
+  );
+
+  const renderVerificationBlock = (compact = false) => (
+    <div className={`${compact ? 'mt-2 text-[10px] leading-tight' : 'mt-3 text-[11px] leading-snug'}`}>
+      {(isKn || isBoth) && (
+        <p className="text-center font-semibold underline underline-offset-2">
+          ಮೇಲ್ಕಂಡ ಎಲ್ಲಾ ದಾಖಲಾತಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಎಲ್ಲ ಸರಿಯಾಗಿರುವುದಾಗಿ ಈ ಮೂಲಕ ದೃಢೀಕರಿಸಲಾಗಿದೆ.
+        </p>
+      )}
+      {(!isKn || isBoth) && (
+        <p className={`text-center ${isBoth ? 'text-[9px] text-slate-700 mt-0.5' : 'font-semibold underline underline-offset-2'}`}>
+          Certified that all the above documents have been verified and found to be correct.
+        </p>
+      )}
+      <div className={`${compact ? 'mt-7' : 'mt-8'} flex justify-end`}>
+        <div className={`text-center ${compact ? 'text-[10.5px]' : 'text-[11.5px]'} font-bold min-w-[220px] shrink-0`}>
+          {isKn
+            ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ'
+            : isBoth
+              ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ / Admin. Insurance Medical Officer'
+              : 'Administrative Insurance Medical Officer'}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderRecommendationBlock = (compact = false) => (
+    <div className={`${compact ? 'mt-2.5 pt-2 text-[9.5px] leading-[1.3]' : 'mt-5 pt-3 text-[11px] leading-snug'} border-t border-slate-300`}>
+      <h4 className={`text-center font-bold ${compact ? 'text-[10.5px] mb-1' : 'text-[11.5px] mb-1.5'}`}>
+        {isKn
+          ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಂದ ವಿಮಾದಾರರ ವೈದ್ಯಕೀಯ ವೆಚ್ಚದ ಬಗ್ಗೆ ಶಿಫಾರಸು'
+          : isBoth
+            ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಂದ ಶಿಫಾರಸು / Recommendation of Admin. IMO'
+            : 'Recommendation of the Administrative Insurance Medical Officer'}
+      </h4>
+      {(isKn || isBoth) && (
+        <p className="text-justify">
+          ವಿಮಾದಾರರು ಸಲ್ಲಿಸಿರುವ ಮೇಲ್ಕಂಡ ಎಲ್ಲಾ ದಾಖಲಾತಿಗಳನ್ನು ನಾನು ಪರಿಶೀಲಿಸಿದ್ದು ಕೋರಿರುವ ವೈದ್ಯಕೀಯ ವೆಚ್ಚವು ಪ್ರಾಮಾಣಿಕತೆಯಿಂದ ಕೂಡಿದ್ದು, ಸದರಿ ಮೊತ್ತಕ್ಕೆ ಡಿ.ಸಿ. ಬಿಲ್ ಸಂಖ್ಯೆ:{' '}
+          <span className="inline-block min-w-[95px] border-b border-dotted border-slate-700 px-1 text-center font-mono">
+            {data.dcBillNumber || '\u00A0'}
+          </span>{' '}
+          ದಿನಾಂಕ:{' '}
+          <span className="inline-block min-w-[85px] border-b border-dotted border-slate-700 px-1 text-center font-mono">
+            {data.dcBillDate || '\u00A0'}
+          </span>{' '}
+          ರಲ್ಲಿ ತಯಾರಿಸಿ ಎಲ್ಲಾ ದಾಖಲೆಗಳನ್ನು ಈ ಪತ್ರದೊಂದಿಗೆ ಲಗತ್ತಿಸಿ ಮುಂದಿನ ಕ್ರಮಕ್ಕಾಗಿ ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ ಇವರಿಗೆ ಸಲ್ಲಿಸಲಾಗಿದೆ.
+        </p>
+      )}
+      {(!isKn || isBoth) && (
+        <p className={`text-justify ${compact ? 'mt-1' : 'mt-1.5'} ${isBoth ? 'text-[9px] text-slate-700 leading-[1.22]' : ''}`}>
+          Having verified all the above documents submitted by the Insured Person, the claim is found genuine. Prepared D.C. Bill No.{' '}
+          <span className="inline-block min-w-[85px] border-b border-dotted border-slate-700 px-1 text-center font-mono">
+            {data.dcBillNumber || '\u00A0'}
+          </span>{' '}
+          dated{' '}
+          <span className="inline-block min-w-[75px] border-b border-dotted border-slate-700 px-1 text-center font-mono">
+            {data.dcBillDate || '\u00A0'}
+          </span>{' '}
+          and forwarded along with all enclosures to the Medical Superintendent, ESI Hospital for further action.
+        </p>
+      )}
+      <div className={`${compact ? 'mt-7' : 'mt-9'} flex justify-end`}>
+        <div className={`text-center ${compact ? 'text-[10.5px]' : 'text-[11.5px]'} font-bold min-w-[230px] shrink-0`}>
+          {isKn
+            ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ'
+            : isBoth
+              ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ / Admin. Insurance Medical Officer'
+              : 'Administrative Insurance Medical Officer'}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderNotesBlock = (compact = false) => (
+    <div className={`${compact ? 'mt-2.5 pt-2 text-[9px] leading-[1.25] space-y-0.5' : 'mt-4 pt-3 text-[10.5px] leading-snug space-y-1'} border-t border-slate-300`}>
+      <p className={`font-bold ${compact ? 'text-[9.5px]' : 'text-[11px]'}`}>{renderBiLabel(lang, 'Note:', 'ಸೂಚನೆ:')}</p>
+      <ol className={`list-decimal pl-4 ${compact ? 'space-y-1' : 'space-y-1.5'}`}>
+        <li>
+          {(isKn || isBoth) && (
+            <span>
+              ರೂ. 5,000/- ಕ್ಕೂ ಮೇಲ್ಪಟ್ಟ ವೈದ್ಯಕೀಯ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ ಇವರ ಮಂಜೂರಾತಿಗಾಗಿ ಸಲ್ಲಿಸುವಾಗ ನಮೂನೆಯ ಪ್ರಕಾರ ದಾಖಲಾತಿಗಳನ್ನು ಸಲ್ಲಿಸಿರುವರೇ ಎಂದು ಪರಿಶೀಲಿಸಿ ಸ್ಪಷ್ಟ ಶಿಫಾರಸಿನೊಂದಿಗೆ ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ ಇವರಿಗೆ ಸಲ್ಲಿಸುವುದು.
+            </span>
+          )}
+          {(!isKn || isBoth) && (
+            <span className={isBoth ? 'block text-[8.5px] text-slate-700 leading-[1.2] mt-0.5' : ''}>
+              Claims above Rs. 5,000/- shall be scrutinized as per the proforma and forwarded with clear recommendation to the Medical Superintendent, ESI Hospital for sanction.
+            </span>
+          )}
+        </li>
+        <li>
+          {(isKn || isBoth) && (
+            <span>
+              ಉತ್ಕೃಷ್ಟ ತಜ್ಞ ಚಿಕಿತ್ಸೆಗೆ ಸಂಬಂಧಿಸಿದ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಬಗ್ಗೆ ನಮೂನೆಯಲ್ಲಿರುವ ಎಲ್ಲಾ ವಿವರಗಳೊಂದಿಗೆ ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ ಇವರಿಗೆ ಕಳುಹಿಸುವುದು ಮತ್ತು ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ ಇವರು ಪರಿಶೀಲಿಸಿ ಮಂಜೂರಾತಿಗಾಗಿ ನಿರ್ದೇಶನಾಲಯಕ್ಕೆ ಸಲ್ಲಿಸುವುದು.
+            </span>
+          )}
+          {(!isKn || isBoth) && (
+            <span className={isBoth ? 'block text-[8.5px] text-slate-700 leading-[1.2] mt-0.5' : ''}>
+              Super Specialty reimbursement claims shall be sent with complete proforma details to MS, ESI Hospital for scrutiny and onward submission to the Directorate for sanction.
+            </span>
+          )}
+        </li>
+      </ol>
+    </div>
+  );
+
+  const renderUndertakingBlock = (compact = false) => (
+    <div className={`${compact ? 'mt-2.5 pt-2 text-[9.5px] leading-[1.3]' : 'mt-5 pt-3 text-[11px] leading-snug'} border-t border-slate-400`}>
+      <h4 className={`text-center font-bold underline underline-offset-4 ${compact ? 'text-[10.5px] mb-1' : 'text-[12px] mb-1.5'}`}>
+        {renderBiLabel(lang, 'UNDERTAKING', 'ಮುಚ್ಚಳಿಕೆ')}
+      </h4>
+      {(isKn || isBoth) && (
+        <p className="text-justify">
+          ವಿಮಾದಾರರಾದ ನಾನು{' '}
+          <span className="inline-block min-w-[140px] border-b border-dotted border-slate-700 px-1 text-center font-medium">
+            {data.insuredFullName || '\u00A0'}
+          </span>{' '}
+          ವಿಮಾ ಸಂಖ್ಯೆ{' '}
+          <span className="inline-block min-w-[100px] border-b border-dotted border-slate-700 px-1 text-center font-mono">
+            {data.insuredNumber || '\u00A0'}
+          </span>{' '}
+          ಆಗಿದ್ದು, ತಮ್ಮಲ್ಲಿ ಈ ಮೂಲಕ ಕೋರುವುದೇನೆಂದರೆ, ನನ್ನ ಹಾಗೂ ನನ್ನ ಕುಟುಂಬವರ್ಗದವರು ತುರ್ತು ಸಂದರ್ಭದಲ್ಲಿ ಖಾಸಗಿ ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ವೈದ್ಯಕೀಯ ಸೌಲಭ್ಯವನ್ನು ಪಡೆದಿದ್ದು ಇದಕ್ಕೆ ತಗಲುವ ವೆಚ್ಚವನ್ನು ಸರ್ಕಾರದ ನಿಯಮಾನುಸಾರ ಮರುಪಾವತಿ ಮಾಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ. ಇದರ ಬಗ್ಗೆ ಯಾವುದೇ ಆಕ್ಷೇಪಣೆಗಳನ್ನು ನಾನು ಮಾಡುವುದಿಲ್ಲವೆಂದು ಈ ಮೂಲಕ ದೃಢೀಕರಿಸುತ್ತೇನೆ.
+        </p>
+      )}
+      {(!isKn || isBoth) && (
+        <p className={`text-justify ${compact ? 'mt-1' : 'mt-1.5'} ${isBoth ? 'text-[9px] text-slate-700 leading-[1.22]' : ''}`}>
+          I,{' '}
+          <span className="inline-block min-w-[130px] border-b border-dotted border-slate-700 px-1 text-center font-medium">
+            {data.insuredFullName || '\u00A0'}
+          </span>
+          , IP No.{' '}
+          <span className="inline-block min-w-[95px] border-b border-dotted border-slate-700 px-1 text-center font-mono">
+            {data.insuredNumber || '\u00A0'}
+          </span>
+          , state that I/my family member obtained emergency treatment at a private hospital and agree to reimbursement as per Government rules without raising any objection.
+        </p>
+      )}
+      <div className={`${compact ? 'mt-8' : 'mt-10'} flex justify-end`}>
+        <div className={`text-center ${compact ? 'text-[10.5px]' : 'text-[11.5px]'} font-bold min-w-[200px] shrink-0`}>
+          {renderBiLabel(lang, 'Signature of the Insured Person', 'ವಿಮಾದಾರರ ಸಹಿ')}
+        </div>
+      </div>
+    </div>
+  );
+
+  // Always strictly 2 A4 portrait pages (matching uploaded PDF: Page 1 items 1–12, Page 2 items 13–23 + declarations).
+  // Bilingual ("Both") mode uses tighter vertical rhythm & wider description column so both pages fit comfortably.
   return (
     <>
       {/* PAGE 1 */}
       <div className="manual-app-page p-4 sm:p-5 bg-white text-slate-900 border border-slate-300 rounded-xl print:border-0 print:rounded-none print:p-0">
         {includeLetterhead ? (
-          <div className="mb-1.5 pb-1 border-b-2 border-slate-900">
+          <div className={`${isBoth ? 'mb-1.5 pb-1' : 'mb-2 pb-1.5'} border-b-2 border-slate-900`}>
             <OfficeLetterhead compact lang={lang} />
           </div>
         ) : (
-          <div style={{ height: '12mm' }} />
+          <div style={{ height: isBoth ? '12mm' : '14mm' }} />
         )}
-
-        <div className="text-center leading-snug mb-1.5">
-          <p className="text-[11px] font-bold">
-            {isKn ? 'ನಮೂನೆ' : isBoth ? 'PROFORMA / ನಮೂನೆ' : 'PROFORMA'}
-          </p>
-          {(isKn || isBoth) && (
-            <p className="text-[10.5px] font-semibold leading-snug">
-              ವಿಮಾದಾರರ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ರೂ. 1,000/- ಕ್ಕೂ ಮೇಲ್ಪಟ್ಟು / ರೂ. 5,000/- ಕ್ಕೂ ಒಳಪಟ್ಟು / ರೂ. 5,000/- ಕ್ಕೂ ಮೇಲ್ಪಟ್ಟು ಹಾಗೂ ಉತ್ಕೃಷ್ಟ ತಜ್ಞ ಚಿಕಿತ್ಸೆ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಮಂಜೂರಾತಿಗಾಗಿ ಸಲ್ಲಿಸಬೇಕಾದ ದಾಖಲಾತಿಗಳ ವಿವರಗಳು
-            </p>
-          )}
-          {(!isKn || isBoth) && (
-            <p className={isBoth ? 'text-[9.5px] text-slate-700 leading-tight' : 'text-[10.5px] font-semibold leading-snug'}>
-              Details of documents required for sanction of Medical Reimbursement above Rs. 1,000/-, up to Rs. 5,000/-, above Rs. 5,000/- &amp; Super Specialty Treatment
-            </p>
-          )}
-          <div className="mt-1 flex flex-wrap items-center justify-center gap-x-8 gap-y-0.5 text-[11px] font-bold">
-            <span className="inline-flex items-baseline gap-1">
-              <span className="shrink-0">{renderBiLabel(lang, 'D.C. Bill No.:', 'ಡಿ.ಸಿ. ಬಿಲ್ ಸಂಖ್ಯೆ:')}</span>
-              <span className="inline-block min-w-[110px] border-b border-dotted border-slate-700 px-1.5 font-mono">
-                {data.dcBillNumber || '\u00A0'}
-              </span>
-            </span>
-            <span className="inline-flex items-baseline gap-1">
-              <span className="shrink-0">{renderBiLabel(lang, 'Date:', 'ದಿನಾಂಕ:')}</span>
-              <span className="inline-block min-w-[95px] border-b border-dotted border-slate-700 px-1.5 font-mono">
-                {data.dcBillDate || data.date || '\u00A0'}
-              </span>
-            </span>
-          </div>
-          <h2 className="mt-1 text-[14px] font-bold underline underline-offset-2 leading-snug">
-            {isKn
-              ? 'ವಿಮಾದಾರರ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಅರ್ಜಿ'
-              : isBoth
-                ? 'ವಿಮಾದಾರರ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಅರ್ಜಿ / Medical Reimbursement Application'
-                : "Insured Person's Medical Reimbursement Application"}
-          </h2>
-        </div>
-
-        {/* Application Details Table (Renumbered 1-9, Aadhaar row removed) */}
-        <table className="w-full table-fixed border-collapse border border-slate-900 text-[11px]">
-          <tbody>
-            {appRows.map((r) => (
-              <tr key={r.no}>
-                <td className="border border-slate-900 px-1 py-0.5 text-center font-semibold w-[32px] align-top">
-                  {r.no}
-                </td>
-                <td className="border border-slate-900 px-1.5 py-0.5 w-[47%] align-top leading-snug">
-                  {(isKn || isBoth) && <span className="font-semibold">{r.kn}</span>}
-                  {isBoth && <span className="text-[10px] text-slate-700"> / {r.en}</span>}
-                  {!isKn && !isBoth && <span className="font-semibold">{r.en}</span>}
-                </td>
-                <td
-                  className={`border border-slate-900 px-2 py-0.5 align-top font-medium leading-snug ${
-                    r.no === 2 || r.no === 9 ? 'font-mono' : ''
-                  } ${r.no === 8 ? 'min-h-[28px] h-8' : ''}`}
-                >
-                  {r.isAmount ? (
-                    <span>
-                      {isKn ? 'ರೂ. ' : 'Rs. '}
-                      <span className="font-mono font-semibold">{r.value || ''}</span>
-                    </span>
-                  ) : (
-                    r.value || '\u00A0'
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <div className="mt-2 flex items-end justify-between gap-6 text-[11px]">
-          <div className="space-y-1 min-w-0">
-            <p className="flex items-baseline gap-1.5 flex-wrap">
-              <span className="font-semibold shrink-0">{renderBiLabel(lang, 'Place:', 'ಸ್ಥಳ:')}</span>
-              <span className="inline-block min-w-[115px] border-b border-dotted border-slate-700 px-1.5">
-                {data.place || '\u00A0'}
-              </span>
-            </p>
-            <p className="flex items-baseline gap-1.5 flex-wrap">
-              <span className="font-semibold shrink-0">{renderBiLabel(lang, 'Date:', 'ದಿನಾಂಕ:')}</span>
-              <span className="inline-block min-w-[115px] border-b border-dotted border-slate-700 px-1.5 font-mono">
-                {data.date || '\u00A0'}
-              </span>
-            </p>
-          </div>
-          <div className="text-center min-w-[190px] shrink-0">
-            <div className="h-5" />
-            <p className="text-[11.5px] font-bold leading-snug">
-              {renderBiLabel(lang, 'Signature of the Insured Person', 'ವಿಮಾದಾರರ ಸಹಿ')}
-            </p>
-          </div>
-        </div>
-
-        {/* Checklist Heading + Items 1-12 */}
-        <h3 className="mt-2 mb-1 text-center text-[11.5px] font-bold leading-snug">
+        {renderHeaderBlock(isBoth)}
+        {renderApplicationTable(isBoth)}
+        {renderApplicantSignature(isBoth)}
+        <h3 className={`${isBoth ? 'mt-2 mb-1 text-[10.5px]' : 'mt-3 mb-1.5 text-[11.5px]'} text-center font-bold leading-snug`}>
           {renderBiLabel(lang, 'Medical Reimbursement Documents Checklist', 'ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ದಾಖಲಾತಿಗಳು')}
         </h3>
-        <table className="manual-checklist-table w-full table-fixed border-collapse border border-slate-900 text-[10px] leading-tight">
-          {renderChecklistHead()}
-          {renderChecklistRows(page1Checklist)}
+        <table
+          className={`manual-checklist-table ${isBoth ? 'checklist-compact text-[9.5px] leading-tight' : 'text-[10px] leading-snug'} w-full table-fixed border-collapse border border-slate-900`}
+        >
+          {renderChecklistHead(isBoth)}
+          {renderChecklistRows(page1Checklist, isBoth)}
         </table>
       </div>
 
       {/* PAGE 2 */}
       <div className="manual-app-page p-4 sm:p-5 bg-white text-slate-900 border border-slate-300 rounded-xl print:border-0 print:rounded-none print:p-0">
-        <table className="manual-checklist-table w-full table-fixed border-collapse border border-slate-900 text-[10px] leading-tight">
-          {renderChecklistHead()}
-          {renderChecklistRows(page2Checklist)}
+        {renderRefStrip(2, isBoth)}
+        <table
+          className={`manual-checklist-table ${isBoth ? 'checklist-compact text-[9.5px] leading-tight' : 'text-[10px] leading-snug'} w-full table-fixed border-collapse border border-slate-900`}
+        >
+          {renderChecklistHead(isBoth)}
+          {renderChecklistRows(page2Checklist, isBoth)}
         </table>
-
-        {/* Officer Verification */}
-        <div className="mt-2 text-[11px] leading-snug">
-          {(isKn || isBoth) && (
-            <p className="text-center font-semibold underline underline-offset-2">
-              ಮೇಲ್ಕಂಡ ಎಲ್ಲಾ ದಾಖಲಾತಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಎಲ್ಲ ಸರಿಯಾಗಿರುವುದಾಗಿ ಈ ಮೂಲಕ ದೃಢೀಕರಿಸಲಾಗಿದೆ.
-            </p>
-          )}
-          {(!isKn || isBoth) && (
-            <p className={`text-center ${isBoth ? 'text-[10px] text-slate-700 mt-0.5' : 'font-semibold underline underline-offset-2'}`}>
-              Certified that all the above documents have been verified and found to be correct.
-            </p>
-          )}
-          <div className="mt-5 flex justify-end">
-            <div className="text-center text-[11.5px] font-bold min-w-[220px] shrink-0">
-              {isKn
-                ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ'
-                : isBoth
-                  ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ / Admin. Insurance Medical Officer'
-                  : 'Administrative Insurance Medical Officer'}
-            </div>
-          </div>
-        </div>
-
-        {/* Recommendation Block */}
-        <div className="mt-3 pt-2 border-t border-slate-300 text-[11px] leading-snug">
-          <h4 className="text-center text-[11.5px] font-bold mb-1">
-            {isKn
-              ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಂದ ವಿಮಾದಾರರ ವೈದ್ಯಕೀಯ ವೆಚ್ಚದ ಬಗ್ಗೆ ಶಿಫಾರಸು'
-              : isBoth
-                ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಂದ ಶಿಫಾರಸು / Recommendation of Admin. IMO'
-                : 'Recommendation of the Administrative Insurance Medical Officer'}
-          </h4>
-          {(isKn || isBoth) && (
-            <p className="text-justify">
-              ವಿಮಾದಾರರು ಸಲ್ಲಿಸಿರುವ ಮೇಲ್ಕಂಡ ಎಲ್ಲಾ ದಾಖಲಾತಿಗಳನ್ನು ನಾನು ಪರಿಶೀಲಿಸಿದ್ದು ಕೋರಿರುವ ವೈದ್ಯಕೀಯ ವೆಚ್ಚವು ಪ್ರಾಮಾಣಿಕತೆಯಿಂದ ಕೂಡಿದ್ದು, ಸದರಿ ಮೊತ್ತಕ್ಕೆ ಡಿ.ಸಿ. ಬಿಲ್ ಸಂಖ್ಯೆ:{' '}
-              <span className="inline-block min-w-[95px] border-b border-dotted border-slate-700 px-1.5 text-center font-mono">
-                {data.dcBillNumber || '\u00A0'}
-              </span>{' '}
-              ದಿನಾಂಕ:{' '}
-              <span className="inline-block min-w-[85px] border-b border-dotted border-slate-700 px-1.5 text-center font-mono">
-                {data.dcBillDate || '\u00A0'}
-              </span>{' '}
-              ರಲ್ಲಿ ತಯಾರಿಸಿ ಎಲ್ಲಾ ದಾಖಲೆಗಳನ್ನು ಈ ಪತ್ರದೊಂದಿಗೆ ಲಗತ್ತಿಸಿ ಮುಂದಿನ ಕ್ರಮಕ್ಕಾಗಿ ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ ಇವರಿಗೆ ಸಲ್ಲಿಸಲಾಗಿದೆ.
-            </p>
-          )}
-          {(!isKn || isBoth) && (
-            <p className={`text-justify mt-1 ${isBoth ? 'text-[10px] text-slate-700' : ''}`}>
-              Having verified all the above documents submitted by the Insured Person, the claim is found genuine. Prepared D.C. Bill No.{' '}
-              <span className="inline-block min-w-[85px] border-b border-dotted border-slate-700 px-1.5 text-center font-mono">
-                {data.dcBillNumber || '\u00A0'}
-              </span>{' '}
-              dated{' '}
-              <span className="inline-block min-w-[75px] border-b border-dotted border-slate-700 px-1.5 text-center font-mono">
-                {data.dcBillDate || '\u00A0'}
-              </span>{' '}
-              and forwarded along with all enclosures to the Medical Superintendent, ESI Hospital for further action.
-            </p>
-          )}
-          <div className="mt-5 flex justify-end">
-            <div className="text-center text-[11.5px] font-bold min-w-[220px] shrink-0">
-              {isKn
-                ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ'
-                : isBoth
-                  ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ / Admin. Insurance Medical Officer'
-                  : 'Administrative Insurance Medical Officer'}
-            </div>
-          </div>
-        </div>
-
-        {/* Notes */}
-        <div className="mt-2.5 text-[10px] leading-snug space-y-0.5">
-          <p className="font-bold text-[10.5px]">{renderBiLabel(lang, 'Note:', 'ಸೂಚನೆ:')}</p>
-          <ol className="list-decimal pl-5 space-y-1">
-            <li>
-              {(isKn || isBoth) && (
-                <span>
-                  ರೂ. 5,000/- ಕ್ಕೂ ಮೇಲ್ಪಟ್ಟ ವೈದ್ಯಕೀಯ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ ಇವರ ಮಂಜೂರಾತಿಗಾಗಿ ಸಲ್ಲಿಸುವಾಗ ನಮೂನೆಯ ಪ್ರಕಾರ ದಾಖಲಾತಿಗಳನ್ನು ಸಲ್ಲಿಸಿರುವರೇ ಎಂದು ಪರಿಶೀಲಿಸಿ ಸ್ಪಷ್ಟ ಶಿಫಾರಸಿನೊಂದಿಗೆ ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ ಇವರಿಗೆ ಸಲ್ಲಿಸುವುದು.
-                </span>
-              )}
-              {(!isKn || isBoth) && (
-                <span className={isBoth ? 'block text-[9.5px] text-slate-700' : ''}>
-                  Claims above Rs. 5,000/- shall be scrutinized as per the proforma and forwarded with clear recommendation to the Medical Superintendent, ESI Hospital for sanction.
-                </span>
-              )}
-            </li>
-            <li>
-              {(isKn || isBoth) && (
-                <span>
-                  ಉತ್ಕೃಷ್ಟ ತಜ್ಞ ಚಿಕಿತ್ಸೆಗೆ ಸಂಬಂಧಿಸಿದ ವೈದ್ಯಕೀಯ ವೆಚ್ಚ ಮರುಪಾವತಿ ಬಗ್ಗೆ ನಮೂನೆಯಲ್ಲಿರುವ ಎಲ್ಲಾ ವಿವರಗಳೊಂದಿಗೆ ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ ಇವರಿಗೆ ಕಳುಹಿಸುವುದು ಮತ್ತು ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು, ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ ಇವರು ಪರಿಶೀಲಿಸಿ ಮಂಜೂರಾತಿಗಾಗಿ ನಿರ್ದೇಶನಾಲಯಕ್ಕೆ ಸಲ್ಲಿಸುವುದು.
-                </span>
-              )}
-              {(!isKn || isBoth) && (
-                <span className={isBoth ? 'block text-[9.5px] text-slate-700' : ''}>
-                  Super Specialty reimbursement claims shall be sent with complete proforma details to MS, ESI Hospital for scrutiny and onward submission to the Directorate for sanction.
-                </span>
-              )}
-            </li>
-          </ol>
-        </div>
-
-        {/* Undertaking (Above Rs. 1,000 Page 2 only) */}
-        <div className="mt-3 pt-2 border-t border-slate-300 text-[11px] leading-snug">
-          <h4 className="text-center text-[11.5px] font-bold underline underline-offset-2 mb-1">
-            {renderBiLabel(lang, 'UNDERTAKING', 'ಮುಚ್ಚಳಿಕೆ')}
-          </h4>
-          {(isKn || isBoth) && (
-            <p className="text-justify">
-              ವಿಮಾದಾರರಾದ ನಾನು{' '}
-              <span className="inline-block min-w-[140px] border-b border-dotted border-slate-700 px-1.5 text-center font-medium">
-                {data.insuredFullName || '\u00A0'}
-              </span>{' '}
-              ವಿಮಾ ಸಂಖ್ಯೆ{' '}
-              <span className="inline-block min-w-[100px] border-b border-dotted border-slate-700 px-1.5 text-center font-mono">
-                {data.insuredNumber || '\u00A0'}
-              </span>{' '}
-              ಆಗಿದ್ದು, ತಮ್ಮಲ್ಲಿ ಈ ಮೂಲಕ ಕೋರುವುದೇನೆಂದರೆ, ನನ್ನ ಹಾಗೂ ನನ್ನ ಕುಟುಂಬವರ್ಗದವರು ತುರ್ತು ಸಂದರ್ಭದಲ್ಲಿ ಖಾಸಗಿ ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ವೈದ್ಯಕೀಯ ಸೌಲಭ್ಯವನ್ನು ಪಡೆದಿದ್ದು ಇದಕ್ಕೆ ತಗಲುವ ವೆಚ್ಚವನ್ನು ಸರ್ಕಾರದ ನಿಯಮಾನುಸಾರ ಮರುಪಾವತಿ ಮಾಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ. ಇದರ ಬಗ್ಗೆ ಯಾವುದೇ ಆಕ್ಷೇಪಣೆಗಳನ್ನು ನಾನು ಮಾಡುವುದಿಲ್ಲವೆಂದು ಈ ಮೂಲಕ ದೃಢೀಕರಿಸುತ್ತೇನೆ.
-            </p>
-          )}
-          {(!isKn || isBoth) && (
-            <p className={`text-justify mt-1 ${isBoth ? 'text-[10px] text-slate-700' : ''}`}>
-              I,{' '}
-              <span className="inline-block min-w-[130px] border-b border-dotted border-slate-700 px-1.5 text-center font-medium">
-                {data.insuredFullName || '\u00A0'}
-              </span>
-              , IP No.{' '}
-              <span className="inline-block min-w-[95px] border-b border-dotted border-slate-700 px-1.5 text-center font-mono">
-                {data.insuredNumber || '\u00A0'}
-              </span>
-              , state that I/my family member obtained emergency treatment at a private hospital and agree to reimbursement as per Government rules without raising any objection.
-            </p>
-          )}
-          <div className="mt-5 flex justify-end">
-            <div className="text-center text-[11.5px] font-bold min-w-[190px] shrink-0">
-              {renderBiLabel(lang, 'Signature of the Insured Person', 'ವಿಮಾದಾರರ ಸಹಿ')}
-            </div>
-          </div>
-        </div>
+        {renderVerificationBlock(isBoth)}
+        {renderRecommendationBlock(isBoth)}
+        {renderNotesBlock(isBoth)}
+        {renderUndertakingBlock(isBoth)}
       </div>
     </>
   );
@@ -927,7 +985,7 @@ export const ManualApplicationFormModal: React.FC<ManualApplicationFormModalProp
       styleEl.id = styleId;
       document.head.appendChild(styleEl);
     }
-    styleEl.textContent = `@media print { @page { size: A4 portrait; margin: 7mm 8mm 7mm 8mm; @top-right { content: none !important; } } }`;
+    styleEl.textContent = `@media print { @page { size: A4 portrait; margin: 6mm 7mm 6mm 7mm; @top-right { content: none !important; } } }`;
     document.body.classList.add('printing-manual-application');
 
     const handleAfterPrint = () => {
@@ -1062,8 +1120,8 @@ export const ManualApplicationFormModal: React.FC<ManualApplicationFormModalProp
                       'ರೂ. 1,000/- ಒಳಗೆ (1 ಪುಟ · ಒಂದೇ ಬದಿಯ A4 · ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಸಹಿತ)'
                     )
                   : bi(
-                      'Above ₹1,000 Proforma (2 Pages · Aadhaar row removed · 23-item Checklist)',
-                      'ರೂ. 1,000/- ಮೇಲ್ಪಟ್ಟು ನಮೂನೆ (2 ಪುಟ · ಆಧಾರ್ ಸಾಲು ತೆಗೆಯಲಾಗಿದೆ · 23 ದಾಖಲಾತಿ ಪಟ್ಟಿ)'
+                      'Above ₹1,000 Proforma (2 Pages · A4 · Aadhaar row removed · 23-item Checklist)',
+                      'ರೂ. 1,000/- ಮೇಲ್ಪಟ್ಟು ನಮೂನೆ (2 ಪುಟ · A4 · ಆಧಾರ್ ಸಾಲು ತೆಗೆಯಲಾಗಿದೆ · 23 ದಾಖಲಾತಿ ಪಟ್ಟಿ)'
                     )}
               </p>
             </div>
@@ -1469,6 +1527,15 @@ export const ManualApplicationFormModal: React.FC<ManualApplicationFormModalProp
                           <td className="px-2 py-2">
                             <div className="font-medium text-slate-900">{item.kn}</div>
                             <div className="text-[11px] text-slate-500">{item.en}</div>
+                            {item.subKn && item.subEn && (
+                              <div className="pl-3 mt-1 space-y-0.5 text-[11px] text-slate-600">
+                                {item.subKn.map((sk, idx) => (
+                                  <div key={sk}>
+                                    {sk} / {item.subEn![idx]}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
                           </td>
                           <td className="px-2 py-2 text-center">
                             <input

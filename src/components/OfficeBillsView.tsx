@@ -52,6 +52,7 @@ import {
   amountToWordsKn,
   ATTENDANCE_CODES,
   AttendanceCode,
+  buildMonthFilterOptions,
   computeSalaryMonthRow,
   createDefaultAttendanceMap,
   daysUntilLeaseExpiry,
@@ -60,11 +61,15 @@ import {
   DoctorSalaryMonthRow,
   formatFullMemoRefEn,
   formatFullMemoRefKn,
+  formatMonthKey,
   formatPeriodSummary,
   formatRsOffice,
   getCategoryMeta,
+  getDaysInCalendarMonth,
   getMonthLabelEn,
   getMonthLabelKn,
+  MONTH_NAMES_EN,
+  MONTH_NAMES_KN,
   OFFICE_BILL_CATEGORIES,
   OfficeBillCategory,
   OfficeBillRecord,
@@ -90,6 +95,55 @@ function currentMonthKey(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
+
+const MonthYearPicker: React.FC<{
+  value: string;
+  onChange: (monthKey: string) => void;
+  isKn: boolean;
+  selectClassName?: string;
+  ariaLabel?: string;
+}> = ({
+  value,
+  onChange,
+  isKn,
+  selectClassName = 'h-10 sm:h-9 px-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-200',
+  ariaLabel = 'Select month and year',
+}) => {
+  const { year, monthIndex } = parseMonthKey(value);
+  const curYear = new Date().getFullYear();
+  const minYear = Math.min(2020, year);
+  const maxYear = Math.max(curYear + 2, year);
+  const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i);
+  const names = isKn ? MONTH_NAMES_KN : MONTH_NAMES_EN;
+  return (
+    <div className="inline-flex items-center gap-1.5" aria-label={ariaLabel}>
+      <select
+        value={monthIndex}
+        aria-label="Month"
+        onChange={(e) => onChange(formatMonthKey(year, Number(e.target.value)))}
+        className={selectClassName}
+      >
+        {names.map((label, idx) => (
+          <option key={label} value={idx}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <select
+        value={year}
+        aria-label="Year"
+        onChange={(e) => onChange(formatMonthKey(Number(e.target.value), monthIndex))}
+        className={`${selectClassName} font-mono`}
+      >
+        {years.map((y) => (
+          <option key={y} value={y}>
+            {y}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+};
 
 export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
   const { uiLang, bi, langOverrides, wordRules } = useNudi();
@@ -165,6 +219,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
   // Saved bills filter
   const [savedCatFilter, setSavedCatFilter] = useState<'all' | OfficeBillCategory>('all');
   const [savedStatusFilter, setSavedStatusFilter] = useState<'all' | OfficeBillStatus>('all');
+  const [savedMonthFilter, setSavedMonthFilter] = useState<string>('');
 
   // Tracking modal state
   const [trackingBill, setTrackingBill] = useState<OfficeBillRecord | null>(null);
@@ -355,6 +410,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
     setChallanNumber('');
     const mk = currentMonthKey();
     setSingleMonthKey(mk);
+    setAddMonthPicker(mk);
     const { year, monthIndex } = parseMonthKey(mk);
     const defPayee = payees.find((p) => p.category === targetCat && p.active);
     setSelectedPayeeId(defPayee?.payeeId || '');
@@ -390,16 +446,26 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
   };
 
   const handleAddSalaryMonth = () => {
-    if (!addMonthPicker) return;
-    if (salaryMonths.some((m) => m.monthKey === addMonthPicker)) {
-      setNotice({ type: 'warn', text: `${getMonthLabelEn(addMonthPicker)} is already added in this memo.` });
-      return;
+    let targetMk = addMonthPicker || currentMonthKey();
+    if (salaryMonths.some((m) => m.monthKey === targetMk)) {
+      const latestMk = salaryMonths
+        .map((m) => m.monthKey)
+        .sort()
+        .pop() || currentMonthKey();
+      let candidate = getNextMonthKey(latestMk);
+      let guard = 0;
+      while (salaryMonths.some((m) => m.monthKey === candidate) && guard < 24) {
+        candidate = getNextMonthKey(candidate);
+        guard += 1;
+      }
+      targetMk = candidate;
     }
-    const { year, monthIndex } = parseMonthKey(addMonthPicker);
+    const { year, monthIndex } = parseMonthKey(targetMk);
+    setAddMonthPicker(targetMk);
     setSalaryMonths((prev) => [
       ...prev,
       {
-        monthKey: addMonthPicker,
+        monthKey: targetMk,
         fixedSalary: activePayee?.fixedMonthlyAmount || 60000,
         daysMap: createDefaultAttendanceMap(year, monthIndex, 'P'),
       },
@@ -409,6 +475,28 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
   const handleRemoveSalaryMonth = (monthKey: string) => {
     if (salaryMonths.length <= 1) return;
     setSalaryMonths((prev) => prev.filter((m) => m.monthKey !== monthKey));
+  };
+
+  const handleChangeSalaryMonth = (oldMonthKey: string, newMonthKey: string) => {
+    if (!newMonthKey || oldMonthKey === newMonthKey) return;
+    if (salaryMonths.some((m) => m.monthKey === newMonthKey)) {
+      setNotice({ type: 'warn', text: `${getMonthLabelEn(newMonthKey)} is already added in this memo.` });
+      return;
+    }
+    const { year, monthIndex } = parseMonthKey(newMonthKey);
+    const newDays = getDaysInCalendarMonth(year, monthIndex);
+    setAddMonthPicker(newMonthKey);
+    setSalaryMonths((prev) =>
+      prev.map((m) => {
+        if (m.monthKey !== oldMonthKey) return m;
+        const nextMap: Record<string, AttendanceCode> = {};
+        for (let d = 1; d <= newDays; d += 1) {
+          const key = String(d).padStart(2, '0');
+          nextMap[key] = m.daysMap[key] || 'P';
+        }
+        return { ...m, monthKey: newMonthKey, daysMap: nextMap };
+      })
+    );
   };
 
   const handleToggleDay = (monthKey: string, dayKey: string) => {
@@ -438,12 +526,13 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
     const monthKeys =
       category === 'doctor_salary'
         ? computedSalaryRows.map((r) => r.monthKey)
-        : category === 'keb' || category === 'rent'
-          ? [singleMonthKey]
-          : [];
+        : [singleMonthKey];
     const periodSummary =
       category === 'tds'
-        ? { en: quarterFormRef, kn: quarterFormRef }
+        ? {
+            en: quarterFormRef.trim() || getMonthLabelEn(singleMonthKey),
+            kn: quarterFormRef.trim() || getMonthLabelKn(singleMonthKey),
+          }
         : formatPeriodSummary(monthKeys);
     return {
       id: editingBillId || 'draft',
@@ -645,6 +734,8 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
     if (b.category === 'doctor_salary') {
       const sRows = parseSalaryRowsJson(b.salaryRowsJson);
       if (sRows.length > 0) {
+        const latestMk = sRows[sRows.length - 1].monthKey;
+        setAddMonthPicker(latestMk);
         setSalaryMonths(
           sRows.map((r) => ({
             monthKey: r.monthKey,
@@ -693,6 +784,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
       const nextMk = getNextMonthKey(latestMk);
       const { year, monthIndex } = parseMonthKey(nextMk);
       const baseSalary = sRows[0]?.fixedSalary || 60000;
+      setAddMonthPicker(nextMk);
       setSalaryMonths([
         {
           monthKey: nextMk,
@@ -858,13 +950,22 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
     }
   };
 
+  const savedMonthOptions = useMemo(() => buildMonthFilterOptions(bills), [bills]);
+
   const filteredSavedBills = useMemo(() => {
     return bills.filter((b) => {
       if (savedCatFilter !== 'all' && b.category !== savedCatFilter) return false;
       if (savedStatusFilter !== 'all' && b.status !== savedStatusFilter) return false;
+      if (savedMonthFilter) {
+        const months = parseMonthKeysJson(b.monthKeysJson);
+        const mmYyyy = `${savedMonthFilter.slice(5, 7)}-${savedMonthFilter.slice(0, 4)}`;
+        if (!months.includes(savedMonthFilter) && !(b.billDate || '').includes(mmYyyy)) {
+          return false;
+        }
+      }
       return true;
     });
-  }, [bills, savedCatFilter, savedStatusFilter]);
+  }, [bills, savedCatFilter, savedStatusFilter, savedMonthFilter]);
 
   const officeOverview = useMemo(() => {
     let draft = 0;
@@ -1217,7 +1318,15 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
               <select
                 value={fyShort}
                 disabled={Boolean(editingBillId)}
-                onChange={(e) => setFyShort(e.target.value)}
+                onChange={(e) => {
+                  const nextFy = e.target.value;
+                  setFyShort(nextFy);
+                  setQuarterFormRef((prev) =>
+                    /^\d{4}-\d{2}/.test(prev.trim())
+                      ? prev.trim().replace(/^\d{4}-\d{2}/, nextFy)
+                      : prev
+                  );
+                }}
                 className="w-full h-9 px-2.5 text-xs bg-white border border-slate-300 rounded-lg disabled:bg-slate-50"
               >
                 {fyOptions.map((fy) => (
@@ -1295,11 +1404,18 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="month"
-                    value={addMonthPicker}
-                    onChange={(e) => setAddMonthPicker(e.target.value)}
-                    className="h-10 sm:h-8 px-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  <MonthYearPicker
+                    value={salaryMonths.length === 1 ? salaryMonths[0].monthKey : addMonthPicker}
+                    onChange={(mk) => {
+                      if (salaryMonths.length === 1) {
+                        handleChangeSalaryMonth(salaryMonths[0].monthKey, mk);
+                      } else {
+                        setAddMonthPicker(mk);
+                      }
+                    }}
+                    isKn={isKn}
+                    selectClassName="h-10 sm:h-8 px-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900"
+                    ariaLabel="Select salary month and year"
                   />
                   <button
                     type="button"
@@ -1337,9 +1453,17 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 return (
                   <div key={row.monthKey} className="border border-slate-200 rounded-xl overflow-hidden">
                     <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-bold text-slate-900">
-                        {getMonthLabelEn(row.monthKey)} · {getMonthLabelKn(row.monthKey)}{' '}
-                        <span className="font-normal text-slate-500">({row.daysInMonth} days)</span>
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-900">
+                        <MonthYearPicker
+                          value={row.monthKey}
+                          onChange={(mk) => handleChangeSalaryMonth(row.monthKey, mk)}
+                          isKn={isKn}
+                          selectClassName="h-8 px-1.5 text-xs font-semibold bg-white border border-slate-300 rounded text-slate-900"
+                          ariaLabel={`Change month for ${getMonthLabelEn(row.monthKey)}`}
+                        />
+                        <span className="font-normal text-slate-500">
+                          {isKn ? getMonthLabelEn(row.monthKey) : getMonthLabelKn(row.monthKey)} ({row.daysInMonth} days)
+                        </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <label className="text-[11px] text-slate-600 inline-flex items-center gap-1">
@@ -1427,19 +1551,17 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 {bi('2. Bill / Invoice Details (No TDS Deducted)', '2. ಬಿಲ್ / ಇನ್‌ವಾಯ್ಸ್ ವಿವರಗಳು')}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {(category === 'keb' || category === 'rent') && (
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      {bi('Billing Month', 'ತಿಂಗಳು')}
-                    </label>
-                    <input
-                      type="month"
-                      value={singleMonthKey}
-                      onChange={(e) => setSingleMonthKey(e.target.value)}
-                      className="w-full h-9 px-2.5 text-xs bg-white border border-slate-300 rounded-lg"
-                    />
-                  </div>
-                )}
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {bi('Billing Month', 'ತಿಂಗಳು')}
+                  </label>
+                  <MonthYearPicker
+                    value={singleMonthKey}
+                    onChange={setSingleMonthKey}
+                    isKn={isKn}
+                    ariaLabel="Billing month and year"
+                  />
+                </div>
                 {category === 'keb' && (
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -1654,6 +1776,18 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 <option value="draft">{bi('Draft', 'ಕರಡು')}</option>
                 <option value="sent">{bi('Sent (Pending UTR)', 'ಕಳುಹಿಸಿದೆ (UTR ಬಾಕಿ)')}</option>
                 <option value="paid">{bi('Paid', 'ಪಾವತಿ')}</option>
+              </select>
+              <select
+                value={savedMonthFilter}
+                onChange={(e) => setSavedMonthFilter(e.target.value)}
+                className="h-9 px-2.5 text-xs bg-white border border-slate-300 rounded-lg"
+              >
+                <option value="">{bi('All Months', 'ಎಲ್ಲಾ ತಿಂಗಳುಗಳು')}</option>
+                {savedMonthOptions.map((mk) => (
+                  <option key={mk} value={mk}>
+                    {isKn ? getMonthLabelKn(mk) : getMonthLabelEn(mk)}
+                  </option>
+                ))}
               </select>
             </div>
             <button

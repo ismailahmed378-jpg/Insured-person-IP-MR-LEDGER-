@@ -374,6 +374,23 @@ export function getMonthLabelKn(monthKey: string): string {
   return `${MONTH_NAMES_KN[monthIndex]}-${year}`;
 }
 
+export function buildMonthFilterOptions(bills: Array<{ monthKeysJson?: string; billDate?: string }>): string[] {
+  const set = new Set<string>();
+  const now = new Date();
+  for (let offset = -18; offset <= 6; offset += 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    set.add(formatMonthKey(d.getFullYear(), d.getMonth()));
+  }
+  for (const b of bills) {
+    for (const mk of parseMonthKeysJson(b.monthKeysJson)) {
+      set.add(mk);
+    }
+    const dm = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec((b.billDate || '').trim());
+    if (dm) set.add(`${dm[3]}-${dm[2]}`);
+  }
+  return Array.from(set).sort((a, b) => b.localeCompare(a));
+}
+
 /**
  * Exact standard half-up rounding to whole rupee:
  * 59000.49 -> 59000.00

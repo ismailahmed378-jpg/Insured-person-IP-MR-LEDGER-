@@ -11,6 +11,7 @@ import {
   getMonthLabelEn,
   getMonthLabelKn,
   OfficeBillRecord,
+  parseMonthKeysJson,
   parseSalaryRowsJson,
 } from '../types/officeBills';
 import { useNudi } from '../contexts/NudiContext';
@@ -387,8 +388,7 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
   bill: OfficeBillRecord;
   salaryRows: DoctorSalaryMonthRow[];
   lang: UiLanguage;
-  includeLetterhead: boolean;
-}> = ({ bill, salaryRows, lang, includeLetterhead }) => {
+}> = ({ bill, salaryRows, lang }) => {
   const isKn = lang === 'kn';
   const isBoth = lang === 'both';
   const fixedMonthly =
@@ -398,7 +398,6 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
 
   return (
     <div className="office-print-page office-print-portrait p-4 sm:p-6 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
-      <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
       <h2 className="text-center text-sm font-bold underline mb-3">
         {isKn ? 'ಹಣ ಸಂದಾಯ ರಸೀದಿ' : isBoth ? 'CASH RECEIPT / ಹಣ ಸಂದಾಯ ರಸೀದಿ' : 'CASH RECEIPT'}
       </h2>
@@ -408,7 +407,7 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
           {bill.payeeNameKn || bill.payeeNameEn} ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು, ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿದ್ದು, ಇವರಿಗೆ{' '}
           <span className="font-bold underline">{bill.referenceOrderKn}</span> ರಂತೆ ತಿಂಗಳಿಗೆ ರೂ.{' '}
           <span className="font-bold font-mono">{formatRsOffice(fixedMonthly)}</span>/- ಗಳ ಸಂಚಿತ ಮೊತ್ತದಂತೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗೆ ಅನ್ವಯಿಸುವ ವೇತನ. ಅದರಂತೆ ಇವರಿಗೆ{' '}
-          <span className="font-semibold">{periodTextKn}</span> ತಿಂಗಳಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗನುಗುಣವಾಗಿ ಒಟ್ಟು (Gross) ರೂ.{' '}
+          <span className="font-semibold">{periodTextKn}</span> {salaryRows.length > 1 ? 'ತಿಂಗಳುಗಳಲ್ಲಿ' : 'ತಿಂಗಳಲ್ಲಿ'} ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗನುಗುಣವಾಗಿ ಒಟ್ಟು (Gross) ರೂ.{' '}
           <span className="font-bold font-mono">{formatRsOffice(bill.grossAmount)}</span>/- ({amountToWordsKn(bill.grossAmount)}) — ಕಡಿತಗೊಳಿಸಿದ ವೃತ್ತಿ ತೆರಿಗೆ (PT) ರೂ.{' '}
           <span className="font-bold font-mono">{formatRsOffice(bill.ptDeduction)}</span>/- — ನಿವ್ವಳ ಪಾವತಿ ಮೊತ್ತ (Net) ರೂ.{' '}
           <span className="font-bold font-mono">{formatRsOffice(bill.netAmount)}</span>/- ({amountToWordsKn(bill.netAmount)}) ಗಳನ್ನು ಡ್ರಾ ಮಾಡಲಾಗಿದೆ.
@@ -541,11 +540,23 @@ const StandardAnnexurePage: React.FC<{
 }> = ({ bill, lang, includeLetterhead }) => {
   const isKn = lang === 'kn';
   const isBoth = lang === 'both';
+  const billMonthKeys = parseMonthKeysJson(bill.monthKeysJson);
+  const monthLabelEn = billMonthKeys[0] ? getMonthLabelEn(billMonthKeys[0]) : '';
+  const monthLabelKn = billMonthKeys[0] ? getMonthLabelKn(billMonthKeys[0]) : '';
+  const periodEn =
+    bill.category === 'tds'
+      ? [bill.quarterFormRef || bill.periodLabelEn, monthLabelEn].filter(Boolean).join(' · ')
+      : bill.periodLabelEn || monthLabelEn || bill.periodLabelKn;
+  const periodKn =
+    bill.category === 'tds'
+      ? [bill.quarterFormRef || bill.periodLabelKn, monthLabelKn].filter(Boolean).join(' · ')
+      : bill.periodLabelKn || monthLabelKn || bill.periodLabelEn;
+  const hasPeriod = Boolean(periodEn || periodKn);
   return (
     <div className="office-print-page office-print-portrait p-4 sm:p-6 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
       <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
       <div className="office-keep-together mt-4">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-600 mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-600 mb-1.5">
           <span>
             {isKn
               ? formatFullMemoRefKn(bill.memoNumber)
@@ -557,6 +568,21 @@ const StandardAnnexurePage: React.FC<{
             {isKn ? `ದಿನಾಂಕ: ${bill.billDate}` : isBoth ? `Date / ದಿನಾಂಕ: ${bill.billDate}` : `Date: ${bill.billDate}`}
           </span>
         </div>
+        {hasPeriod && (
+          <p className="text-[11px] font-semibold text-slate-700 mb-2">
+            {bill.category === 'tds'
+              ? isKn
+                ? `ಅವಧಿ: ${periodKn}`
+                : isBoth
+                  ? `Period / ಅವಧಿ: ${periodEn === periodKn ? periodEn : `${periodEn} / ${periodKn}`}`
+                  : `Period: ${periodEn}`
+              : isKn
+                ? `ತಿಂಗಳು: ${periodKn}`
+                : isBoth
+                  ? `Billing Month / ತಿಂಗಳು: ${periodEn} / ${periodKn}`
+                  : `Billing Month: ${periodEn}`}
+          </p>
+        )}
         <h2 className="text-center text-sm font-bold mb-3">
           {isKn ? 'ಅನುಬಂಧ-1' : isBoth ? 'ANNEXURE-1 / ಅನುಬಂಧ-1' : 'ANNEXURE-1'}
         </h2>
@@ -1007,12 +1033,23 @@ const OfficeMemoPage: React.FC<{
               <tr>
                 <td className="border border-slate-900 px-2 py-2.5 text-center font-semibold">1</td>
                 <td className="border border-slate-900 px-2 py-2.5">
-                  {isKn
-                    ? `ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ ${bill.invoiceNumber || '—'} ದಿ: ${bill.invoiceDate || bill.billDate}`
-                    : isBoth
-                      ? `Invoice No. ${bill.invoiceNumber || '—'} dated ${bill.invoiceDate || bill.billDate} / ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ ${bill.invoiceNumber || '—'} ದಿ: ${bill.invoiceDate || bill.billDate}`
-                      : `Invoice No. ${bill.invoiceNumber || '—'} dated ${bill.invoiceDate || bill.billDate}`}
-                  {bill.invoiceRemarks ? ` (${bill.invoiceRemarks})` : ''}
+                  <div>
+                    {isKn
+                      ? `ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ ${bill.invoiceNumber || '—'} ದಿ: ${bill.invoiceDate || bill.billDate}`
+                      : isBoth
+                        ? `Invoice No. ${bill.invoiceNumber || '—'} dated ${bill.invoiceDate || bill.billDate} / ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ ${bill.invoiceNumber || '—'} ದಿ: ${bill.invoiceDate || bill.billDate}`
+                        : `Invoice No. ${bill.invoiceNumber || '—'} dated ${bill.invoiceDate || bill.billDate}`}
+                    {bill.invoiceRemarks ? ` (${bill.invoiceRemarks})` : ''}
+                  </div>
+                  {(periodEn || periodKn) && (
+                    <div className="text-[10.5px] text-slate-700 mt-0.5">
+                      {isKn
+                        ? `ತಿಂಗಳು: ${periodKn}`
+                        : isBoth
+                          ? `Month / ತಿಂಗಳು: ${periodEn} / ${periodKn}`
+                          : `Month: ${periodEn}`}
+                    </div>
+                  )}
                 </td>
                 <td className="border border-slate-900 px-2 py-2.5 text-right font-mono font-bold">
                   {formatRsOffice(bill.netAmount)}
@@ -1090,8 +1127,22 @@ const OfficeMemoPage: React.FC<{
               <tr>
                 <td className="border border-slate-900 px-2 py-2.5 text-center font-semibold">1</td>
                 <td className="border border-slate-900 px-2 py-2.5 font-medium">
-                  {bill.quarterFormRef || bill.periodLabelEn}
-                  {bill.invoiceNumber ? ` · Inv: ${bill.invoiceNumber}` : ''}
+                  <div>
+                    {bill.quarterFormRef || (isKn ? periodKn : periodEn)}
+                    {bill.invoiceNumber ? ` · Inv: ${bill.invoiceNumber}` : ''}
+                  </div>
+                  {(() => {
+                    const tdsMonths = parseMonthKeysJson(bill.monthKeysJson);
+                    if (tdsMonths.length === 0) return null;
+                    const mEn = getMonthLabelEn(tdsMonths[0]);
+                    const mKn = getMonthLabelKn(tdsMonths[0]);
+                    if (bill.quarterFormRef?.includes(mEn)) return null;
+                    return (
+                      <div className="text-[10.5px] text-slate-700 mt-0.5">
+                        {isKn ? `ತಿಂಗಳು: ${mKn}` : isBoth ? `Month / ತಿಂಗಳು: ${mEn} / ${mKn}` : `Month: ${mEn}`}
+                      </div>
+                    );
+                  })()}
                 </td>
                 <td className="border border-slate-900 px-2 py-2.5 text-right font-mono font-bold">
                   {formatRsOffice(bill.netAmount)}
@@ -1192,7 +1243,6 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
           bill={bill}
           salaryRows={salaryRows}
           lang={lang}
-          includeLetterhead={includeLetterhead}
         />
       ) : (
         <StandardAnnexurePage
@@ -1242,7 +1292,6 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
             bill={bill}
             salaryRows={salaryRows}
             lang={lang}
-            includeLetterhead={includeLetterhead}
           />
         ) : (
           <StandardAnnexurePage
