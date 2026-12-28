@@ -814,4 +814,53 @@ input:-webkit-autofill:focus {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
+  /* Isolated A4 Portrait Manual Reimbursement Application Form (Below / Above Rs. 1,000) */
+  body.printing-manual-application #root {
+    display: none !important;
+  }
+  body.printing-manual-application #manual-application-print-portal {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-manual-application #manual-application-print-portal .manual-app-page {
+    break-after: page !important;
+    page-break-after: always !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+  }
+  body.printing-manual-application #manual-application-print-portal .manual-app-page:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+  body.printing-manual-application #manual-application-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+  body.printing-manual-application #manual-application-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-manual-application #manual-application-print-portal th,
+  body.printing-manual-application #manual-application-print-portal td {
+    box-sizing: border-box !important;
+    line-height: 1.3 !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+  }
+  body.printing-manual-application #manual-application-print-portal .manual-checklist-table th,
+  body.printing-manual-application #manual-application-print-portal .manual-checklist-table td {
+    line-height: 1.22 !important;
+    padding: 2px 3px !important;
+  }
 }

@@ -74,6 +74,12 @@ import {
 import { AcknowledgementModal, QrLinkSettingsModal } from './AcknowledgementModal';
 import { GrievanceCellFormModal } from './GrievanceCellFormModal';
 import { GrievanceHospitalApprovalModal } from './GrievanceHospitalApprovalModal';
+import {
+  createInitialManualFormData,
+  ManualApplicationFormData,
+  ManualApplicationFormModal,
+  ManualFormVariant,
+} from './ManualApplicationFormModal';
 import { NudiInput } from './NudiInput';
 import { OfficeLetterhead } from './OfficeLetterhead';
 import { ReceivedPersonsPrintModal } from './ReceivedPersonsPrintModal';
@@ -235,6 +241,11 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const [listCaseworkTarget, setListCaseworkTarget] = useState<string>('queue');
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
   const [showReceivedPrintModal, setShowReceivedPrintModal] = useState(false);
+  const [manualFormState, setManualFormState] = useState<{
+    variant: ManualFormVariant;
+    data: ManualApplicationFormData;
+    allowSendBack: boolean;
+  } | null>(null);
   const [justSentIds, setJustSentIds] = useState<Set<string>>(() => new Set());
   const [objectionSlabFilter, setObjectionSlabFilter] = useState<
     'all' | 'below_10000' | 'above_10000'
@@ -1264,13 +1275,49 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
             )}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0"
-        >
-          {bi('Back to Dashboard', 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹಿಂತಿರುಗಿ')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              const amtNum = Number((claimedAmountStr || '').replace(/,/g, '')) || 0;
+              const autoVariant: ManualFormVariant =
+                amtNum > 1000 ? 'above_1000' : 'below_1000';
+              const isFam = patientRelations.some((r) => r !== 'Self');
+              setManualFormState({
+                variant: autoVariant,
+                allowSendBack: true,
+                data: createInitialManualFormData({
+                  insuredFullName: insuredFullName.trim(),
+                  insuredNumber: insuredNumber.trim(),
+                  mobileNumber: mobileNumber.trim(),
+                  claimedAmount: claimedAmountStr.trim(),
+                  patientRelations: [...patientRelations],
+                  isFamilyMember: isFam,
+                  familyDetails: isFam
+                    ? [
+                        spectaclesPatientName.trim(),
+                        patientRelations.filter((r) => r !== 'Self').join(', '),
+                      ]
+                        .filter(Boolean)
+                        .join(', ')
+                    : '',
+                  date: autoDate,
+                }),
+              });
+            }}
+            className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>{bi('Application Forms', 'ಅರ್ಜಿ ನಮೂನೆಗಳು')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+          >
+            {bi('Back to Dashboard', 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹಿಂತಿರುಗಿ')}
+          </button>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3.5 sm:space-y-6">
@@ -2851,6 +2898,41 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
 
                           <button
                             type="button"
+                            onClick={() => {
+                              const amtNum = Number(c.claimedAmount) || 0;
+                              const relParts = (c.patientRelation || 'Self')
+                                .split(',')
+                                .map((s) => s.trim())
+                                .filter(Boolean) as PatientRelation[];
+                              const safeRels: PatientRelation[] =
+                                relParts.length > 0 ? relParts : ['Self'];
+                              const isFam = safeRels.some((r) => r !== 'Self');
+                              setManualFormState({
+                                variant: amtNum > 1000 ? 'above_1000' : 'below_1000',
+                                allowSendBack: false,
+                                data: createInitialManualFormData({
+                                  insuredFullName: c.insuredFullName || '',
+                                  insuredNumber: c.insuredNumber || '',
+                                  mobileNumber: c.mobileNumber || '',
+                                  claimedAmount: amtNum > 0 ? String(amtNum) : '',
+                                  patientRelations: safeRels,
+                                  isFamilyMember: isFam,
+                                  familyDetails: isFam ? safeRels.filter((r) => r !== 'Self').join(', ') : '',
+                                  date: c.receivedDate || autoDate,
+                                  dcBillNumber: '',
+                                  dcBillDate: '',
+                                }),
+                              });
+                            }}
+                            title="Open / Print Filled Application Form (Below / Above Rs. 1,000)"
+                            className="px-2 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded hover:bg-teal-100 inline-flex items-center gap-1"
+                          >
+                            <FileText className="w-3 h-3" />
+                            <span>App Form</span>
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => openReceiptForClaim(c)}
                             title={
                               printedAckIds.has(c.id)
@@ -3299,6 +3381,30 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           bankMap={bankMap}
           title="Received Persons & Bills List"
           onClose={() => setShowReceivedPrintModal(false)}
+        />
+      )}
+
+      {manualFormState && (
+        <ManualApplicationFormModal
+          initialVariant={manualFormState.variant}
+          initialData={manualFormState.data}
+          onApplyToBillReceive={
+            manualFormState.allowSendBack
+              ? (filled) => {
+                  if (filled.insuredNumber) setInsuredNumber(filled.insuredNumber);
+                  if (filled.insuredFullName) setInsuredFullName(filled.insuredFullName);
+                  if (filled.mobileNumber) setMobileNumber(filled.mobileNumber);
+                  if (filled.claimedAmount) setClaimedAmountStr(filled.claimedAmount);
+                  if (filled.patientRelations.length > 0) {
+                    setPatientRelations(filled.patientRelations);
+                  }
+                  setRouteNotice(
+                    'Application form details copied into Bill Receive. Verify Bill Type and Bank Details before saving.'
+                  );
+                }
+              : undefined
+          }
+          onClose={() => setManualFormState(null)}
         />
       )}
     </div>
