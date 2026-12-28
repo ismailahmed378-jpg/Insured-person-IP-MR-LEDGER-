@@ -79,40 +79,40 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Live summary, ESI Hospital approval banner & ₹10,000 slab tracking',
     captureHint: 'Capture the Dashboard showing KPI cards, pipeline bar & Quick Actions.',
     setupSteps: [
-      'Switch between Today, This Month, or All Records; use Global Search for both IP Claims & Office Bills.',
+      'Switch between Today, This Month, or All Records; press F2 / Ctrl+K anywhere for fast S.No. search (F5 stays refresh).',
       'Grievance Cell banner + clickable Office Bills status strip (Draft / Sent / Paid) & Quick Action.',
       'Admin sets QR Link once and toggles Public Portal: Live / Paused.',
     ],
     exampleLabel: 'Sample KPI Snapshot',
     exampleLines: [
-      'Date Filter: All Records (Current FY)',
+      'Quick Search: F2 / Ctrl+K (Exact S.No. first)',
       'Slab 01 (> ₹10,000): 4 bills · ₹62,400',
       'Office Bills: Draft 1 · Sent 2 · Paid 8',
     ],
-    highlights: ['Zero manual tallying', 'Office Bills + Portal Controls'],
+    highlights: ['F2 / Ctrl+K quick S.No. search', 'Office Bills + Portal Controls'],
     speakerNotes:
-      'Walk through the Dashboard KPIs: live counts split by > ₹10,000 and ≤ ₹10,000, separate ESI Hospital Mysore approval banner, clickable Office Bills status strip (Draft / Sent / Paid), Global Search across IP Claims and Office Bills, and one-click Admin toggle to pause or resume the Public Status portal.',
+      'Walk through the Dashboard KPIs: live counts split by > ₹10,000 and ≤ ₹10,000, separate ESI Hospital Mysore approval banner, clickable Office Bills status strip (Draft / Sent / Paid), global F2 / Ctrl+K search across IP Claims and Office Bills (exact receiving S.No. ranked first; F5 stays Chrome refresh), and one-click Admin toggle to pause or resume the Public Status portal.',
   },
   {
     id: 'bill_receive',
     slideNumber: 7,
-    title: 'Bill Receive & Grievance Cell Approval',
-    subtitle: '10-digit IP lock, auto bank lookup & ESI Hospital, Mysore tracking',
+    title: 'Bill Receive, Manual Forms & Grievance Cell',
+    subtitle: '10-digit IP lock, 1/2-page Manual Application Forms & ESI Hospital tracking',
     captureHint: 'Capture the Bill Receive form filled with a sample/test bill.',
     setupSteps: [
-      'Auto-generates locked S.No, Financial Year & Received Date (supports 20–25 bills per batch save).',
-      'Checks ALL staff & years for duplicate IP + Amount or same IP + Bill Type today before saving.',
-      'Bank name entered in English only (auto-fetches to Annexure); Grievance Cell holds until MS approval date.',
+      'Manual Forms: ≤ ₹1,000 = 1 single A4 pg (no Undertaking); > ₹1,000 = 2 A4 pgs in ALL languages incl. Both (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ).',
+      'Use "Send to Bill Receive" or "Clear for Blank Form". Auto-generates locked S.No, FY & Received Date (up to 25 bills/batch).',
+      'Checks ALL staff & years for duplicates; Bank name in English only; Grievance Cell holds until MS approval date.',
     ],
-    exampleLabel: 'Intake Safeguards',
+    exampleLabel: 'Intake & Form Safeguards',
     exampleLines: [
+      'Manual Forms: 1 pg (≤₹1k) · 2 pgs (>₹1k)',
       'Batch Save: Up to 25 bills, zero duplicate S.No',
-      'Duplicate Check: Across all staff & years',
       'Grievance Form: Official logo · A4 / Legal / A5',
     ],
-    highlights: ['20–25 bill batch safe', 'Cross-staff duplicate check'],
+    highlights: ['1-pg & 2-pg Manual Forms', 'Cross-staff duplicate check'],
     speakerNotes:
-      'Show how counter staff receive bills individually or in batches of 20–25 at once. The locked automatic counter ensures two staff never get the same S.No., and duplicate checks run across all staff and all years.',
+      'Show how counter staff can prepare Manual Application Forms first (Below ₹1,000 prints strictly 1 single-side A4 page; Above ₹1,000 prints strictly 2 A4 pages across ALL languages including Both with auto-filled Undertaking) and click Send to Bill Receive. Locked automatic counters ensure two staff never get the same S.No., and duplicate checks run across all staff and all years.',
   },
   {
     id: 'ack_slip',
@@ -138,23 +138,23 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
   {
     id: 'verifier',
     slideNumber: 9,
-    title: 'Verifier, Objections & DC Bill Prep',
-    subtitle: 'Scrutiny workflow, objection tracking & sanction statements',
-    captureHint: 'Capture the Verifier / Pharmacist Case Work screen.',
+    title: 'VERIFICATION, Objections & DC Bill Copies',
+    subtitle: 'Scrutiny queue, ₹9,999 cap, 30 split vouchers & automatic 2/3-copy printing',
+    captureHint: 'Capture the VERIFICATION (Pharmacy Officer) screen.',
     setupSteps: [
-      'Below ₹10,000: Group waiting bills up to the ₹9,999 combined cap into 1 DC Bill statement.',
-      'Above ₹10,000: 1 hospital bill per DC Bill with up to 30 vouchers (1 main + 29 sub-bills); MS approval required before Payment.',
-      'Live "X / 30 vouchers" count, amber incomplete-row highlights, Claim vs. Sanction Diff & duplicate Bill No. + Date check.',
+      'Below ₹10,000: Group waiting bills up to ₹9,999 cap; auto-prints 2 labeled copies (Payment + Office) + red seal.',
+      'Above ₹10,000: 1 claim per DC Bill (up to 30 vouchers); auto-prints 3 labeled copies (Sanction MS Mysore / Payment / Office).',
+      'Copy Set selector reprints any single copy; live "X / 30 vouchers", amber flags & MS approval gate before Payment.',
     ],
-    exampleLabel: 'DC Bill & Print Safeguards',
+    exampleLabel: 'DC Bill Multi-Copy Sets',
     exampleLines: [
-      'Batch: Below ₹10k capped at ₹9,999 / DC Bill',
+      '> ₹10k: 3 Copies (Sanction / Payment / Office)',
+      '≤ ₹10k: 2 Copies (Payment / Office) + Red Seal',
       'Split Vouchers: Up to 30 inside 1 DC Bill No.',
-      'Print: Clean multi-page continuation rows',
     ],
-    highlights: ['₹9,999 batch & 30 vouchers', 'Clean multi-page print'],
+    highlights: ['2 & 3 labeled DC Bill copies', '30 vouchers & ₹9,999 cap'],
     speakerNotes:
-      'Explain both DC Bill flows carefully: Below ₹10,000 bills wait until approaching ₹9,999 and group into one DC Bill. Above ₹10,000 hospital cases allow 1 main line plus 29 extra sub-bills (30 vouchers total) inside 1 DC Bill No., with amber alerts for missing data and clean multi-page printing.',
+      'Explain both DC Bill flows carefully inside the VERIFICATION tab (VERIFIER role): Below ₹10,000 bills group up to ₹9,999 and print 2 labeled copies (Copy 1/2 Payment, Copy 2/2 Office) with the red seal. Above ₹10,000 hospital cases allow 1 main line plus 29 extra sub-bills (30 vouchers total) and automatically print 3 labeled copies: Copy 1/3 Sanction (MS, ESI Hospital, Mysore), Copy 2/3 Payment, and Copy 3/3 Office.',
   },
   {
     id: 'payment',
@@ -243,9 +243,9 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
   {
     id: 'team_roles',
     slideNumber: 14,
-    title: 'Usernames & Multi-Role Access Control',
+    title: 'USERS & ROLES — Multi-Role Access Control',
     subtitle: 'Admin-managed staff accounts with granular permissions',
-    captureHint: 'Capture the Usernames & Roles management tab.',
+    captureHint: 'Capture the USERS & ROLES management tab.',
     setupSteps: [
       'Admin creates 7-digit staff logins, assigns roles & reviews edits in the Audit Log tab (search, CSV export, clickable S.No.).',
       'Under Tools → Starting Bill Numbers, Admin sets next Bill S.No., DC Bill No. & Payment Letter No. (Office Memo No. is manual).',
@@ -328,47 +328,47 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     id: 'office_bills',
     slideNumber: 18,
     title: 'Office Bills & Recurring Expenses',
-    subtitle: '5 categories, manual Memo No., UTR tracking & A4 bilingual packets',
+    subtitle: '5 categories, 2-copy default (Option B), Month picker & no-header Cash Receipt',
     captureHint: 'Capture the Office Bills Entry or Saved Bills screen with common letterhead.',
     setupSteps: [
-      '5 categories: Doctor Salary, KEB, Building Rent, Stationery & TDS e-Filing — Memo Number is required manually (duplicates blocked).',
-      'Doctor Attendance supports ML and deducts only ಗೈ.ಹಾ.; PT ₹200 strictly when Gross > ₹15,000; .49/.50 whole-rupee rounding.',
-      'Manual "Send / UTR" / "Add UTR" tracking (Draft → Sent → Paid), Copy for Next Month (clears Memo No.) & A4 3+2 print packets.',
+      '5 categories: Doctor Salary, KEB, Building Rent, Stationery & TDS e-Filing — manual Memo No. & cross-browser Month+Year picker.',
+      'Doctor Salary: inline month edit, auto-advance next unused month, ತಿಂಗಳುಗಳಲ್ಲಿ for multi-month, PT ₹200 strictly when Gross > ₹15k.',
+      'Default 2 labeled copies (Payment + Office; optional 3+2 legacy), Month filter in Saved/Reports & Cash Receipt WITHOUT letterhead.',
     ],
-    exampleLabel: 'Controls & Print Standard',
+    exampleLabel: 'Copy Sets & Print Standard',
     exampleLines: [
-      '• Manual Memo No. (live EN/KN preview)',
-      '• Send Date, Pay Date & duplicate UTR check',
-      '• A4 Portrait (3+2) & Landscape reports',
+      '• Default: 2 Copies (Payment + Office)',
+      '• Optional: 3 Full Sets + 2 Extra Memos',
+      '• Cash Receipt: NO office letterhead header',
     ],
-    highlights: ['Required manual Memo No.', 'Send to MS & UTR tracking'],
+    highlights: ['2 labeled copies default', 'Month picker & UTR tracking'],
     speakerNotes:
-      'Walk through the Office Bills module: strictly 5 recurring categories, required manual Memo Number (blank and same-FY duplicates blocked, cleared automatically on Copy for Next Month), attendance math (only ಗೈ.ಹಾ. deducts, PT ₹200 strictly above ₹15,000, .49/.50 rounding), Send to MS / Add Bank UTR tracking, and A4 bilingual print packets (3 full sets + 2 extra memos).',
+      'Walk through the Office Bills module: strictly 5 recurring categories, required manual Memo Number, cross-browser Month+Year picker (printed on Annexures/Memos; TDS updates YYYY-YY), Doctor Salary inline month edit with PT ₹200 strictly above ₹15,000, Send to MS / Add Bank UTR tracking, and default 2 labeled copies across all 5 categories (Copy 1/2 Payment Copy + Copy 2/2 Office Copy, keeping 3 Full Sets + 2 Extra Memos optional). Doctor Salary Cash Receipt intentionally prints without the office letterhead header.',
   },
   {
     id: 'mobile_pwa',
     slideNumber: 19,
-    title: 'Mobile, Tablet & Installable PWA View',
-    subtitle: 'Responsive design built for Android, iOS, iPadOS & Windows Chrome',
+    title: 'Mobile, Bilingual Nav & Windows Chrome PWA',
+    subtitle: 'Stacked EN/KN navigation, borderless app icons & responsive mobile view',
     captureHint: 'Capture the app on a phone screen (or narrow browser window).',
     setupSteps: [
-      'Install directly on Android, iPhone, iPad (iPadOS), or Windows Desktop Chrome as a PWA app.',
-      '5-tab bottom navigation (incl. OFFICE / ಕಚೇರಿ) with iPhone safe-area padding & wrapped MIS tabs.',
-      'No-zoom 16px mobile inputs, card view in Verifier & sticky Save buttons (Esc to close).',
+      'Install on Android, iPhone, iPad (iPadOS), or Windows Chrome with updated borderless, safe-padded app icons.',
+      'Desktop sidebar & mobile drawer stack English + Kannada cleanly in Both mode with phone safe-area padding.',
+      '5-tab bottom nav, no-zoom 16px inputs, card view in VERIFICATION & sticky Save buttons (Esc to close).',
     ],
     exampleLabel: 'Chrome & Mobile Polish',
     exampleLines: [
-      '• 5-tab mobile bar (incl. OFFICE / ಕಚೇರಿ)',
-      '• Chrome print: Background graphics · A4',
-      '• Safe 90dvh popups + iPhone notch padding',
+      '• Borderless Windows Chrome 256/512 icons',
+      '• Stacked EN + KN nav (zero truncation)',
+      '• 5-tab mobile bar + safe 90dvh popups',
     ],
-    highlights: ['Android, iOS & Desktop', 'Zero Play Store needed'],
+    highlights: ['Crisp Windows & Mobile Icons', 'Zero Play Store needed'],
     speakerNotes:
-      'Remind HR that this is an installable web app (PWA): works in Chrome on Windows desktop, Android phones, iPhones (with notch safe-area support), and iPadOS, installs to the home screen with its own icon, and receives updates automatically.',
+      'Remind HR that this is an installable web app (PWA): works cleanly in Chrome on Windows desktop, Android phones, iPhones (with notch safe-area support), and iPadOS. Updated borderless icons prevent edge cropping on Windows Chrome (reinstall once if cached). Navigation stacks English and Kannada cleanly with zero truncation.',
   },
 ];
 
-export const HR_PPT_TOTAL_SLIDES = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 4;
+export const HR_PPT_TOTAL_SLIDES = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 5;
 
 const NAVY = '0F3D5E';
 const TEAL = '0F766E';
@@ -933,12 +933,12 @@ export async function generateHrPresentationPptx(
   );
 
   const flowSteps = [
-    { num: '01', title: 'Bill Receive', desc: '10-digit IP lock,\nauto bank fill,\nauto S.No & date', color: NAVY },
+    { num: '01', title: 'Bill Receive', desc: '1/2-pg Manual Form,\n10-digit IP lock,\nauto S.No & F2 search', color: NAVY },
     { num: '02', title: 'Ack Slip + QR', desc: 'Straight-cut A4,\ncombine same IP,\nRow 1–8 reuse', color: TEAL },
-    { num: '03', title: 'Verifier', desc: 'Scrutiny check,\nobjection return,\n₹10k slab split', color: '1D4ED8' },
-    { num: '04', title: 'DC Bill Prep', desc: 'Sanction amount,\nprint statements,\nauto numbering', color: '0369A1' },
+    { num: '03', title: 'VERIFICATION', desc: 'Scrutiny queue,\nobjection return,\n₹10k slab split', color: '1D4ED8' },
+    { num: '04', title: 'DC Bill Copies', desc: '>10k: 3 Copies\n≤10k: 2 + Red Seal\nup to 30 vouchers', color: '0369A1' },
     { num: '05', title: 'Payment / UTR', desc: 'Accounts sheet,\nbank release,\nUTR settled', color: 'B45309' },
-    { num: '06', title: 'IP Status Check', desc: 'Scan QR + Last 4\nmobile digits,\n6-step timeline', color: '047857' },
+    { num: '06', title: 'Reports & QR', desc: '11 MIS + 5 Office,\nOffice 2 Copies,\nLast-4 QR status', color: '047857' },
   ];
 
   flowSteps.forEach((st, i) => {
@@ -1318,11 +1318,11 @@ export async function generateHrPresentationPptx(
         '2. Hold waiting bills until the combined total nears ₹9,999.',
         '   Batch-receive busy days cleanly (up to 20–25 bills at once).',
         '3. Verify the batch → create 1 DC Bill statement (Below ₹10k).',
-        '   Auto-enforces the ₹9,999 combined cap inside the DC Bill.',
+        '   Auto-enforces ₹9,999 cap · prints 2 copies (Payment + Office) + red seal.',
         '4. Send weekly to Payment Section (up to 500 rows / letter).',
         '5. Record Bank UTR → auto-marks Settled & updates IP Status.',
       ],
-      foot: 'Typical volume: ~400 DC Bill statements / year  ·  ~1–10 bills per DC Bill',
+      foot: 'Typical volume: ~400 DC Bill statements / year  ·  2 labeled copies per DC Bill',
     },
     {
       badge: 'FLOW B  ·  ABOVE ₹10,000 SINGLE HOSPITAL CASE',
@@ -1331,15 +1331,15 @@ export async function generateHrPresentationPptx(
       bg: 'EFF6FF',
       steps: [
         '1. Receive single hospital claim (> ₹10,000) with IP & bank info.',
-        '   Auto-checks duplicates across all staff & years.',
+        '   Or fill 2-page Manual Form (both EN+KN) → Send to Bill Receive.',
         '2. Log MS, ESI Hospital, Mysore Sent, Return/Approved & Amount.',
         '   Forwarding to Payment stays locked until MS Approved is saved.',
-        '3. Open DC Bill (Above ₹10k) — 1 claim per DC Bill No.',
-        '   Add up to 30 vouchers (1 main + 29 sub-bills: Bill No/Date/₹).',
+        '3. Open DC Bill (Above ₹10k) — 1 claim per DC Bill No. (up to 30 vouchers).',
+        '   Auto-prints 3 copies: Sanction (MS Mysore), Payment & Office.',
         '4. Live "X / 30 vouchers", amber missing-field flags & clean Page 2.',
         '5. Send weekly to Payment → record Bank UTR (duplicate blocked).',
       ],
-      foot: 'Typical volume: ~300 DC Bill statements / year  ·  All 30 vouchers = 1 DC Bill record',
+      foot: 'Typical volume: ~300 DC Bill statements / year  ·  3 labeled copies per DC Bill',
     },
   ];
 
@@ -1421,9 +1421,58 @@ export async function generateHrPresentationPptx(
   });
 
   // ---------------------------------------------------------------------------
+  // EVERY REPORT, PRINTOUT & EXPORT GUIDE
+  // ---------------------------------------------------------------------------
+  const reportsGuideSlideNum = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 2;
+  onProgress?.(`Building slide ${reportsGuideSlideNum} of ${TOTAL_SLIDES}...`);
+  const sRep = pptx.addSlide();
+  sRep.addNotes(
+    'Reference sheet for every report, printout, PDF, Excel, and CSV export across the entire application — including Manual Application Forms (1-page / 2-page), DC Bill 2/3-copy sets, all 11 MIS Report tabs, Office Bills 2-copy packets (Option B + optional 3+2, Cash Receipt without letterhead), all 5 Office Reports (Landscape + Excel), Audit Log CSV, and Training PDFs. Tip: press F2 or Ctrl+K anywhere to find a bill by receiving S.No. before printing (F5 refreshes Chrome).'
+  );
+  addSlideChrome(
+    sRep,
+    reportsGuideSlideNum,
+    TOTAL_SLIDES,
+    'Master Print & Export Reference',
+    'Every Report, Printout & Export Across the App',
+    'Where to open, filter & print — Chrome: Background graphics ON · Margins: Default · Quick Search: F2 / Ctrl+K'
+  );
+
+  const repRows: Array<[string, string, string]> = [
+    ['BILL RECEIVE', 'Manual Forms · Grievance · Received List · Ack Slip + QR', '≤₹1k: 1 A4 pg · >₹1k: 2 pgs (all langs) · Strips 1/2/8 + Scan All QR'],
+    ['VERIFICATION', 'DC Bill Statement (Copy Set selector)', '>₹10k: 3 Copies (Sanction MS / Payment / Office) · ≤₹10k: 2 Copies + Red Seal'],
+    ['PAYMENT SECTION', 'Payment Letter & Official Annexure (Saved FY Archive)', 'Print A4 / Legal / A5 / Letter · Download Excel · Year filter'],
+    ['IP BANK DETAILS', 'IP Bank Details Register', 'Print Register (A4 / Legal / A5 / Letter) · Excel · CSV'],
+    ['MIS REPORT (11 Tabs)', 'Summary (Year-End), Received, Bill Book, Printed, DC Bills, Grievance, Objections, Spectacles 5-Yr, MS >10k, Pending & Budget, All', 'Date / Month / Quarter / FY filters · Print / PDF · Multi-sheet Excel'],
+    ['OFFICE BILLS (Packets)', 'All 5 Categories (Copy Set, EN/KN/Both, Letterhead toggle)', 'Default: 2 Copies (Payment + Office) · Optional 3+2 · Cash Receipt: NO header'],
+    ['OFFICE BILLS (5 Reports)', 'Main Register · Category Summary · Doctor PT · Pending UTR · TDS', '10-Yr FY + Month filter · Print A4 Landscape · Excel workbook'],
+    ['USERS & ROLES / GUIDE', 'Audit Log CSV · Full JSON Backup · Training PDFs & HR PPT', 'CSV · JSON Backup · Poster PDF · Full Pack PDF · IP Poster · .pptx'],
+  ];
+
+  sRep.addShape('rect', { x: 0.45, y: 1.48, w: 12.43, h: 0.42, fill: { color: NAVY }, line: { type: 'none' } });
+  sRep.addText('MENU / MODULE', { x: 0.6, y: 1.56, w: 2.35, h: 0.26, fontFace: FONT, fontSize: 9.2, bold: true, color: WHITE });
+  sRep.addText('REPORTS & PRINTOUTS', { x: 3.05, y: 1.56, w: 5.0, h: 0.26, fontFace: FONT, fontSize: 9.2, bold: true, color: WHITE });
+  sRep.addText('OUTPUT / COPIES / FORMAT', { x: 8.2, y: 1.56, w: 4.55, h: 0.26, fontFace: FONT, fontSize: 9.2, bold: true, color: WHITE });
+
+  repRows.forEach((r, idx) => {
+    const y = 1.9 + idx * 0.56;
+    const bg = idx % 2 === 0 ? WHITE : 'F8FAFC';
+    sRep.addShape('rect', { x: 0.45, y, w: 12.43, h: 0.56, fill: { color: bg }, line: { color: SLATE_200, width: 0.5 } });
+    sRep.addText(r[0], { x: 0.6, y: y + 0.08, w: 2.35, h: 0.4, fontFace: FONT, fontSize: 9, bold: true, color: NAVY, valign: 'middle' });
+    sRep.addText(r[1], { x: 3.05, y: y + 0.06, w: 5.0, h: 0.44, fontFace: FONT, fontSize: 8.8, color: SLATE_700, valign: 'middle' });
+    sRep.addText(r[2], { x: 8.2, y: y + 0.06, w: 4.55, h: 0.44, fontFace: FONT, fontSize: 8.8, bold: true, color: TEAL, valign: 'middle' });
+  });
+
+  sRep.addShape('roundRect', { x: 0.45, y: 6.52, w: 12.43, h: 0.45, fill: { color: 'FEF3C7' }, line: { color: 'F59E0B', width: 0.8 }, rectRadius: 0.08 });
+  sRep.addText(
+    'Chrome Print Tip:  Background graphics ON  ·  Margins: Default  ·  Portrait: Forms, Letters & Office Bill Packets  ·  Landscape: MIS Registers, Attendance & 5 Office Reports  ·  Shortcut: F2 / Ctrl+K',
+    { x: 0.6, y: 6.59, w: 12.13, h: 0.3, fontFace: FONT, fontSize: 8.9, bold: true, color: '78350F', align: 'center', valign: 'middle' }
+  );
+
+  // ---------------------------------------------------------------------------
   // DOUBLE-ENTRY & ERROR PREVENTION MATRIX
   // ---------------------------------------------------------------------------
-  const matrixSlideNum = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 2;
+  const matrixSlideNum = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 3;
   onProgress?.(`Building slide ${matrixSlideNum} of ${TOTAL_SLIDES}...`);
   const s20 = pptx.addSlide();
   s20.addNotes(
@@ -1526,7 +1575,7 @@ export async function generateHrPresentationPptx(
   // ---------------------------------------------------------------------------
   // 10-YEAR CAPACITY & FREE TIER (GOOGLE CLOUD / FIREBASE)
   // ---------------------------------------------------------------------------
-  const capacitySlideNum = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 3;
+  const capacitySlideNum = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 4;
   onProgress?.(`Building slide ${capacitySlideNum} of ${TOTAL_SLIDES}...`);
   const s21 = pptx.addSlide();
   s21.addNotes(

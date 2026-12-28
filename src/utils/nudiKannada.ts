@@ -393,12 +393,12 @@ export const KANNADA_OFFICE_INFO = {
 export const UI_LABELS = {
   en: {
     navQueue: 'DASHBOARD',
-    navCaseWork: 'VERIFIER',
+    navCaseWork: 'VERIFICATION',
     navPayment: 'PAYMENT SECTION',
     navIntake: 'BILL RECEIVE',
     navBank: 'IP BANK DETAILS',
     navReports: 'MIS REPORT',
-    navTeam: 'USERNAMES & ROLES',
+    navTeam: 'USERS & ROLES',
     navTraining: 'TRAINING GUIDE',
     receiveNewBill: 'Receive New Bill',
     receivePageTitle: 'Receive Insured Person (IP) Reimbursement Bills',
@@ -415,7 +415,7 @@ export const UI_LABELS = {
   },
   kn: {
     navQueue: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
-    navCaseWork: 'ಪರಿಶೀಲಕರು',
+    navCaseWork: 'ಪರಿಶೀಲನೆ',
     navPayment: 'ಪಾವತಿ ವಿಭಾಗ',
     navIntake: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಿ',
     navBank: 'ವಿಮಾದಾರರ ಬ್ಯಾಂಕ್ ವಿವರಗಳು',
@@ -437,13 +437,13 @@ export const UI_LABELS = {
   },
   both: {
     navQueue: 'DASHBOARD · ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
-    navCaseWork: 'VERIFIER · ಪರಿಶೀಲಕರು',
-    navPayment: 'PAYMENT · ಪಾವತಿ ವಿಭಾಗ',
+    navCaseWork: 'VERIFICATION · ಪರಿಶೀಲನೆ',
+    navPayment: 'PAYMENT SECTION · ಪಾವತಿ ವಿಭಾಗ',
     navIntake: 'BILL RECEIVE · ಬಿಲ್ ಸ್ವೀಕರಿಸಿ',
-    navBank: 'IP BANK · ಬ್ಯಾಂಕ್ ವಿವರಗಳು',
+    navBank: 'IP BANK DETAILS · ಬ್ಯಾಂಕ್ ವಿವರಗಳು',
     navReports: 'MIS REPORT · MIS ವರದಿ',
-    navTeam: 'ROLES · ಬಳಕೆದಾರರು',
-    navTraining: 'TRAINING · ತರಬೇತಿ ಮಾರ್ಗದರ್ಶಿ',
+    navTeam: 'USERS & ROLES · ಬಳಕೆದಾರರು ಮತ್ತು ಪಾತ್ರಗಳು',
+    navTraining: 'TRAINING GUIDE · ತರಬೇತಿ ಮಾರ್ಗದರ್ಶಿ',
     receiveNewBill: 'Receive New Bill · ಹೊಸ ಬಿಲ್ ಸ್ವೀಕರಿಸಿ',
     receivePageTitle:
       'Receive IP Reimbursement Bills · ವಿಮಾದಾರರ (IP) ಬಿಲ್ ಸ್ವೀಕೃತಿ',

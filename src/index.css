@@ -325,6 +325,14 @@ input:-webkit-autofill:focus {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal .dc-bill-print-copy {
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+  body.printing-a4-dc-bill #a4-dc-bill-print-portal .dc-bill-print-copy:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
   body.printing-a4-dc-bill #a4-dc-bill-print-portal table {
     width: 100% !important;
     max-width: 100% !important;

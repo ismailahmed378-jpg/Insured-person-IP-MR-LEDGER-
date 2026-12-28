@@ -18,11 +18,11 @@ import {
   BarChart3,
   Building2,
   ClipboardCheck,
-  ClipboardList,
   FilePlus2,
   GraduationCap,
   Landmark,
   Languages,
+  LayoutDashboard,
   LogOut,
   Menu,
   Plus,
@@ -343,7 +343,7 @@ function getDefaultTabForProfile(
 }
 
 function WorkspaceApp() {
-  const { uiLang, labels, officeEn, t } = useNudi();
+  const { uiLang, labels, officeEn, officeKn, t } = useNudi();
   const { setActiveRole } = useTheme();
   const { isLocked, secureSignOut } = useSecurity();
   const languageNavLabel =
@@ -951,12 +951,17 @@ function WorkspaceApp() {
   }> = [
     {
       id: 'daily',
-      heading: uiLang === 'kn' ? 'ದೈನಂದಿನ ಕೆಲಸ' : uiLang === 'both' ? 'Daily Work · ದೈನಂದಿನ' : 'Daily Work',
+      heading:
+        uiLang === 'kn'
+          ? 'ದೈನಂದಿನ ಕೆಲಸ'
+          : uiLang === 'both'
+            ? 'Daily Work · ದೈನಂದಿನ ಕೆಲಸ'
+            : 'Daily Work',
       items: [
         {
           id: 'queue',
           label: labels.navQueue,
-          icon: <ClipboardList className="w-4 h-4 shrink-0" />,
+          icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
         },
         {
           id: 'intake',
@@ -977,7 +982,12 @@ function WorkspaceApp() {
     },
     {
       id: 'records',
-      heading: uiLang === 'kn' ? 'ದಾಖಲೆ & ವರದಿ' : uiLang === 'both' ? 'Records · ವರದಿಗಳು' : 'Records & Reports',
+      heading:
+        uiLang === 'kn'
+          ? 'ದಾಖಲೆ & ವರದಿ'
+          : uiLang === 'both'
+            ? 'Records & Reports · ದಾಖಲೆ & ವರದಿ'
+            : 'Records & Reports',
       items: [
         {
           id: 'bank',
@@ -1025,19 +1035,68 @@ function WorkspaceApp() {
     }))
     .filter((group) => group.items.length > 0);
 
+  const dispensaryNameEn = officeEn.dispensary.replace(/\.$/, '');
+  const dispensaryNameKn = officeKn.dispensary.replace(/\.$/, '');
+  const renderDispensaryBrand = () => (
+    <div className="flex items-center gap-2.5 min-w-0">
+      <img
+        src="/icon.svg"
+        alt="ESIS Logo"
+        className="w-8 h-8 object-contain rounded-lg shrink-0"
+      />
+      <div className="min-w-0 leading-tight">
+        {uiLang !== 'kn' && (
+          <p className="text-[12px] font-bold tracking-tight text-slate-900 font-display leading-tight">
+            {dispensaryNameEn}
+          </p>
+        )}
+        {uiLang === 'kn' && (
+          <p className="text-[12px] font-bold text-slate-900 leading-tight">
+            {dispensaryNameKn}
+          </p>
+        )}
+        {uiLang === 'both' && (
+          <p className="text-[10.5px] font-medium text-slate-600 leading-tight mt-0.5">
+            {dispensaryNameKn}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderNavItemLabel = (label: string, active: boolean) => {
+    if (uiLang === 'both' && label.includes(' · ')) {
+      const [enPart, ...knParts] = label.split(' · ');
+      const knPart = knParts.join(' · ');
+      return (
+        <span className="min-w-0 leading-tight">
+          <span className="block">{enPart}</span>
+          <span
+            className={`block text-[10.5px] font-normal mt-0.5 ${
+              active ? 'text-white/85' : 'text-slate-500'
+            }`}
+          >
+            {knPart}
+          </span>
+        </span>
+      );
+    }
+    return <span className="leading-snug">{label}</span>;
+  };
+
   const mobileCandidates: Array<{
     id: NavTab;
     label: string;
     icon: React.ReactNode;
   }> = [
     { id: 'intake', label: uiLang === 'kn' ? 'ಸ್ವೀಕಾರ' : 'BILL RECEIVE', icon: <FilePlus2 className="w-[18px] h-[18px]" /> },
-    { id: 'casework', label: uiLang === 'kn' ? 'ಪರಿಶೀಲನೆ' : 'VERIFIER', icon: <ClipboardCheck className="w-[18px] h-[18px]" /> },
+    { id: 'casework', label: uiLang === 'kn' ? 'ಪರಿಶೀಲನೆ' : 'VERIFICATION', icon: <ClipboardCheck className="w-[18px] h-[18px]" /> },
     { id: 'payment', label: uiLang === 'kn' ? 'ಪಾವತಿ' : 'PAYMENT', icon: <Banknote className="w-[18px] h-[18px]" /> },
     { id: 'office', label: uiLang === 'kn' ? 'ಕಚೇರಿ' : 'OFFICE', icon: <Building2 className="w-[18px] h-[18px]" /> },
     { id: 'reports', label: uiLang === 'kn' ? 'ವರದಿ' : 'MIS REPORT', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
     { id: 'bank', label: uiLang === 'kn' ? 'ಬ್ಯಾಂಕ್' : 'BANK', icon: <Landmark className="w-[18px] h-[18px]" /> },
-    { id: 'team', label: uiLang === 'kn' ? (isAdminProfile ? 'ಪಾತ್ರಗಳು' : 'ಪ್ರೊಫೈಲ್') : (isAdminProfile ? 'ROLES' : 'PROFILE'), icon: <Users className="w-[18px] h-[18px]" /> },
-    { id: 'queue', label: uiLang === 'kn' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'DASHBOARD', icon: <ClipboardList className="w-[18px] h-[18px]" /> },
+    { id: 'team', label: uiLang === 'kn' ? (isAdminProfile ? 'ಪಾತ್ರಗಳು' : 'ಪ್ರೊಫೈಲ್') : (isAdminProfile ? 'USERS' : 'PROFILE'), icon: <Users className="w-[18px] h-[18px]" /> },
+    { id: 'queue', label: uiLang === 'kn' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'DASHBOARD', icon: <LayoutDashboard className="w-[18px] h-[18px]" /> },
   ];
   const mobileNavItems = mobileCandidates
     .filter((item) => allowedTabs.includes(item.id))
@@ -1052,17 +1111,9 @@ function WorkspaceApp() {
         }`}
       >
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-60 lg:sticky lg:top-0 lg:h-screen bg-white border-r border-slate-200 shrink-0">
-        <div className="px-4 h-16 border-b border-slate-200 flex items-center gap-2.5 shrink-0">
-          <img
-            src={OFFICE_INFO.logoPath}
-            alt="ESIS Logo"
-            referrerPolicy="no-referrer"
-            className="w-9 h-9 object-contain shrink-0"
-          />
-          <span className="text-[13px] font-bold tracking-tight text-slate-900 font-display leading-tight">
-            {officeEn.dispensary}
-          </span>
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:sticky lg:top-0 lg:h-screen bg-white border-r border-slate-200 shrink-0">
+        <div className="px-4 py-3 min-h-16 border-b border-slate-200 flex items-center shrink-0">
+          {renderDispensaryBrand()}
         </div>
 
         <nav
@@ -1071,7 +1122,7 @@ function WorkspaceApp() {
         >
           {navGroups.map((group) => (
             <div key={group.id} className="space-y-1">
-              <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400 tracking-wide">
+              <p className="px-3 pb-1 text-[11px] font-semibold text-slate-500 tracking-wide">
                 {group.heading}
               </p>
               {group.items.map((item) => {
@@ -1086,12 +1137,12 @@ function WorkspaceApp() {
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium rounded-lg transition-colors text-left leading-snug ${
                       active
                         ? 'app-nav-active'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       {item.icon}
-                      <span className="truncate">{item.label}</span>
+                      {renderNavItemLabel(item.label, active)}
                     </span>
                     {badge && (
                       <span
@@ -1136,23 +1187,13 @@ function WorkspaceApp() {
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative w-72 max-w-[85vw] bg-white border-r border-slate-200 flex flex-col z-50 h-full">
-            <div className="px-4 h-14 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={OFFICE_INFO.logoPath}
-                  alt="ESIS Logo"
-                  referrerPolicy="no-referrer"
-                  className="w-7 h-7 object-contain shrink-0"
-                />
-                <span className="text-xs font-bold text-slate-900 font-display truncate">
-                  {officeEn.dispensary}
-                </span>
-              </div>
+            <div className="px-4 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2.5 min-h-14 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              {renderDispensaryBrand()}
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="p-2 text-slate-500 rounded-lg hover:bg-slate-100"
+                className="p-2 text-slate-500 rounded-lg hover:bg-slate-100 shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1163,7 +1204,7 @@ function WorkspaceApp() {
             >
               {navGroups.map((group) => (
                 <div key={group.id} className="space-y-1">
-                  <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400 tracking-wide">
+                  <p className="px-3 pb-1 text-[11px] font-semibold text-slate-500 tracking-wide">
                     {group.heading}
                   </p>
                   {group.items.map((item) => {
@@ -1177,12 +1218,12 @@ function WorkspaceApp() {
                         className={`w-full min-h-[42px] flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium rounded-lg text-left leading-snug ${
                           active
                             ? 'app-nav-active'
-                            : 'text-slate-600 hover:bg-slate-100'
+                            : 'text-slate-700 hover:bg-slate-100'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           {item.icon}
-                          <span className="truncate">{item.label}</span>
+                          {renderNavItemLabel(item.label, active)}
                         </span>
                         {badge && (
                           <span
@@ -1203,7 +1244,7 @@ function WorkspaceApp() {
                 </div>
               ))}
             </nav>
-            <div className="p-4 border-t border-slate-200 bg-slate-50/60">
+            <div className="px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-slate-50/60">
               <p className="text-xs font-semibold text-slate-900 uppercase">
                 {profile.displayName}
               </p>
@@ -1489,7 +1530,7 @@ function WorkspaceApp() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => navigateTo(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-1 min-h-[50px] py-1.5 px-1 rounded-xl text-[11px] tracking-tight transition-colors min-w-0 ${
+                className={`relative flex flex-col items-center justify-center gap-1 min-h-[50px] py-1.5 px-1 rounded-xl text-[10px] sm:text-[11px] tracking-tight transition-colors min-w-0 ${
                   active
                     ? 'text-teal-700 bg-teal-50 font-semibold'
                     : 'text-slate-500 font-medium hover:text-slate-800 active:bg-slate-100'

@@ -911,6 +911,9 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
   >('portrait');
   const [printDuplexEdge, setPrintDuplexEdge] =
     useState<DuplexEdgeOption>('none');
+  const [printCopyMode, setPrintCopyMode] = useState<
+    'all' | 'sanction' | 'payment' | 'office'
+  >('all');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -2508,14 +2511,75 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     }
   };
 
+  const isAbove10kPrintSet =
+    isAboveSlabMode ||
+    (focusClaim ? isAbove10kClaim(focusClaim) : false) ||
+    activeClaims.some((c) => isAbove10kClaim(c));
+
+  const availablePrintCopies = useMemo(() => {
+    const copies: Array<{
+      id: 'sanction' | 'payment' | 'office';
+      shortLabel: string;
+      badgeText: string;
+    }> = [];
+    if (isAbove10kPrintSet) {
+      copies.push({
+        id: 'sanction',
+        shortLabel: 'Sanction (ESI Hospital Mysore)',
+        badgeText:
+          'COPY 1/3 · SANCTION COPY — MS, ESI HOSPITAL, MYSORE / ಮಂಜೂರಾತಿ ಪ್ರತಿ',
+      });
+      copies.push({
+        id: 'payment',
+        shortLabel: 'Payment Copy',
+        badgeText: 'COPY 2/3 · PAYMENT COPY / ಪಾವತಿ ಪ್ರತಿ',
+      });
+      copies.push({
+        id: 'office',
+        shortLabel: 'Office Copy',
+        badgeText: 'COPY 3/3 · OFFICE COPY / ಕಚೇರಿ ಪ್ರತಿ',
+      });
+    } else {
+      copies.push({
+        id: 'payment',
+        shortLabel: 'Payment Copy',
+        badgeText: 'COPY 1/2 · PAYMENT COPY / ಪಾವತಿ ಪ್ರತಿ',
+      });
+      copies.push({
+        id: 'office',
+        shortLabel: 'Office Copy',
+        badgeText: 'COPY 2/2 · OFFICE COPY / ಕಚೇರಿ ಪ್ರತಿ',
+      });
+    }
+    return copies;
+  }, [isAbove10kPrintSet]);
+
+  const effectiveCopyMode =
+    printCopyMode === 'sanction' && !isAbove10kPrintSet ? 'all' : printCopyMode;
+
+  const selectedPrintCopies = useMemo(
+    () =>
+      effectiveCopyMode === 'all'
+        ? availablePrintCopies
+        : availablePrintCopies.filter((cp) => cp.id === effectiveCopyMode),
+    [availablePrintCopies, effectiveCopyMode]
+  );
+
   const handlePrint = async () => {
     const paperLabel = printPaperSize.toUpperCase();
+    const copySummary =
+      effectiveCopyMode === 'all'
+        ? isAbove10kPrintSet
+          ? '3 Copies (Sanction · Payment · Office)'
+          : '2 Copies (Payment · Office)'
+        : selectedPrintCopies[0]?.shortLabel || '1 Copy';
     const ok = await confirmAction({
       tone: 'print',
       title: 'Print DC Bill Statement?',
       message: 'Confirm printing this DC Bill statement.',
       details: [
         { label: 'DC Bill No.', value: dcBillNumber || '—' },
+        { label: 'Copies', value: copySummary },
         {
           label: 'Layout',
           value: `${paperLabel} (${printOrientation}${printDuplexEdge !== 'none' ? ` · ${getDuplexEdgeLabel(printDuplexEdge)}` : ''})`,
@@ -2628,7 +2692,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     </div>
   );
 
-  const renderSheetContent = (isPrintView: boolean) => (
+  const renderSheetContent = (isPrintView: boolean, copyBadgeText?: string) => (
     <div
       className={
         isPrintView
@@ -2638,6 +2702,13 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
           : 'bg-white border border-slate-200 rounded-xl p-2.5 sm:p-6 text-slate-900 space-y-3 sm:space-y-5'
       }
     >
+      {isPrintView && copyBadgeText && (
+        <div className="flex justify-end mb-1">
+          <span className="inline-block border border-black px-1.5 py-[1px] text-[7.5px] font-bold uppercase tracking-wide text-black bg-slate-100">
+            {copyBadgeText}
+          </span>
+        </div>
+      )}
       {/* Official Bilingual Office Address Header (Hidden in compact Easy Entry; shown in Table View, Format & Print) */}
       {(isPrintView || entryLayout !== 'cards') && (
         <div
@@ -6110,13 +6181,38 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                   ))}
                 </select>
 
+                <select
+                  aria-label="Preview copy set"
+                  value={effectiveCopyMode}
+                  onChange={(e) =>
+                    setPrintCopyMode(
+                      e.target.value as 'all' | 'sanction' | 'payment' | 'office'
+                    )
+                  }
+                  className="px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-teal-700"
+                >
+                  <option value="all">
+                    {isAbove10kPrintSet
+                      ? 'All 3 Copies (Sanction · Payment · Office)'
+                      : 'All 2 Copies (Payment · Office)'}
+                  </option>
+                  {availablePrintCopies.map((cp) => (
+                    <option key={cp.id} value={cp.id}>
+                      Only {cp.shortLabel}
+                    </option>
+                  ))}
+                </select>
+
                 <button
                   type="button"
                   onClick={handlePrint}
                   className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Print {printPaperSize.toUpperCase()}</span>
+                  <span>
+                    Print {printPaperSize.toUpperCase()} ({selectedPrintCopies.length}{' '}
+                    {selectedPrintCopies.length === 1 ? 'Copy' : 'Copies'})
+                  </span>
                 </button>
 
                 <button
@@ -6132,22 +6228,25 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             </div>
 
             <div
-              className="flex-1 overflow-auto p-4 sm:p-6 bg-slate-200/70"
+              className="flex-1 overflow-auto p-4 sm:p-6 bg-slate-200/70 space-y-6"
               onClick={(e) => {
                 if (e.target === e.currentTarget) {
                   closePrintPreview();
                 }
               }}
             >
-              <div
-                className={`mx-auto bg-white shadow-2xl border border-slate-300 box-border transition-all duration-150 ${
-                  printOrientation === 'portrait'
-                    ? 'w-[210mm] max-w-full min-h-[297mm] p-[6mm]'
-                    : 'w-[297mm] max-w-full min-h-[210mm] p-[7mm]'
-                }`}
-              >
-                {renderSheetContent(true)}
-              </div>
+              {selectedPrintCopies.map((cp) => (
+                <div
+                  key={cp.id}
+                  className={`mx-auto bg-white shadow-2xl border border-slate-300 box-border transition-all duration-150 ${
+                    printOrientation === 'portrait'
+                      ? 'w-[210mm] max-w-full min-h-[297mm] p-[6mm]'
+                      : 'w-[297mm] max-w-full min-h-[210mm] p-[7mm]'
+                  }`}
+                >
+                  {renderSheetContent(true, cp.badgeText)}
+                </div>
+              ))}
             </div>
           </div>,
           document.body
@@ -6157,7 +6256,11 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
       {!focusedAboveBill &&
         createPortal(
           <div id="a4-dc-bill-print-portal" className="hidden">
-            {renderSheetContent(true)}
+            {selectedPrintCopies.map((cp) => (
+              <div key={cp.id} className="dc-bill-print-copy">
+                {renderSheetContent(true, cp.badgeText)}
+              </div>
+            ))}
           </div>,
           document.body
         )}

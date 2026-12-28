@@ -11,6 +11,7 @@ import {
   Download,
   FileCheck2,
   FilePlus2,
+  FileSpreadsheet,
   GraduationCap,
   HelpCircle,
   Layers,
@@ -22,6 +23,7 @@ import {
   RefreshCw,
   RotateCcw,
   Scissors,
+  Search,
   Send,
   ShieldCheck,
   Smartphone,
@@ -69,8 +71,8 @@ const FLOW_ROW_1: FlowStep[] = [
     icon: FilePlus2,
     enTitle: 'BILL RECEIVE',
     knTitle: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಿ',
-    enDesc: 'Enter 10-digit IP No., Name, Mobile, Bill Type, Amt & Bank (Name as per Bank Account in English only). Auto serial.',
-    knDesc: '10 ಅಂಕಿಯ IP ಸಂ., ಹೆಸರು, ಮೊಬೈಲ್, ವಿಧ, ಮೊತ್ತ, ಬ್ಯಾಂಕ್ (ಬ್ಯಾಂಕ್ ಖಾತೆ ಹೆಸರು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ) ನಮೂದಿಸಿ.',
+    enDesc: 'Enter 10-digit IP No., Name, Mobile, Bill Type, Amt & Bank (English only), or fill Manual Form (1 pg ≤₹1k / 2 pgs >₹1k) and Send to Bill Receive.',
+    knDesc: '10 ಅಂಕಿಯ IP ಸಂ., ಹೆಸರು, ಮೊಬೈಲ್, ವಿಧ, ಮೊತ್ತ, ಬ್ಯಾಂಕ್ (ಇಂಗ್ಲಿಷ್ ಮಾತ್ರ) ನಮೂದಿಸಿ ಅಥವಾ ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ (1 ಪುಟ ≤₹1k / 2 ಪುಟ >₹1k) ತುಂಬಿ ಕಳುಹಿಸಿ.',
     roleEn: 'Case Worker',
     roleKn: 'ಕೇಸ್ ವರ್ಕರ್',
     accent: 'border-t-teal-600 bg-teal-50/50',
@@ -80,8 +82,8 @@ const FLOW_ROW_1: FlowStep[] = [
     icon: Scissors,
     enTitle: 'ACK SLIP & QR CODE',
     knTitle: 'ಸ್ವೀಕೃತಿ ರಸೀದಿ ಮತ್ತು QR',
-    enDesc: 'Print single or combined multi-bill Ack Slip with Scan All QR (Row 1–8). Reprint anytime.',
-    knDesc: 'ಒಂದು ಅಥವಾ ಒಟ್ಟಿಗೆ ಹಲವು ಬಿಲ್‌ಗಳ Ack Slip (Scan All QR, ಸಾಲು 1–8). ಯಾವಾಗಲೂ ಮರುಮುದ್ರಿಸಿ.',
+    enDesc: 'Print single or combined multi-bill Ack Slip with Scan All QR (Row 1–8). Find any bill fast with F2 / Ctrl+K.',
+    knDesc: 'ಒಂದು ಅಥವಾ ಒಟ್ಟಿಗೆ ಹಲವು ಬಿಲ್‌ಗಳ Ack Slip (Scan All QR, ಸಾಲು 1–8). F2 / Ctrl+K ಒತ್ತಿ ತಕ್ಷಣ ಹುಡುಕಿ.',
     roleEn: 'Case Worker',
     roleKn: 'ಕೇಸ್ ವರ್ಕರ್',
     accent: 'border-t-cyan-600 bg-cyan-50/50',
@@ -89,10 +91,10 @@ const FLOW_ROW_1: FlowStep[] = [
   {
     step: 4,
     icon: Send,
-    enTitle: 'SEND TO VERIFIER',
-    knTitle: 'ಪರಿಶೀಲಕರಿಗೆ ಕಳುಹಿಸಿ',
-    enDesc: 'Forward the received bill to the VERIFIER queue or a specific Pharmacy Officer.',
-    knDesc: 'ಸ್ವೀಕರಿಸಿದ ಬಿಲ್ ಅನ್ನು ಪರಿಶೀಲಕರ ಪಟ್ಟಿಗೆ ಅಥವಾ ನಿರ್ದಿಷ್ಟ ಅಧಿಕಾರಿಗೆ ಕಳುಹಿಸಿ.',
+    enTitle: 'SEND TO VERIFICATION',
+    knTitle: 'ಪರಿಶೀಲನೆಗೆ ಕಳುಹಿಸಿ',
+    enDesc: 'Forward the received bill to the VERIFICATION queue or a specific Pharmacy Officer (VERIFIER).',
+    knDesc: 'ಸ್ವೀಕರಿಸಿದ ಬಿಲ್ ಅನ್ನು VERIFICATION (ಪರಿಶೀಲನೆ) ಪಟ್ಟಿಗೆ ಅಥವಾ ನಿರ್ದಿಷ್ಟ ಅಧಿಕಾರಿಗೆ ಕಳುಹಿಸಿ.',
     roleEn: 'Case Worker',
     roleKn: 'ಕೇಸ್ ವರ್ಕರ್',
     accent: 'border-t-sky-600 bg-sky-50/50',
@@ -105,8 +107,8 @@ const FLOW_ROW_2: FlowStep[] = [
     icon: ShieldCheck,
     enTitle: 'VERIFY & SLAB SPLIT',
     knTitle: 'ಪರಿಶೀಲನೆ ಮತ್ತು ವಿಂಗಡಣೆ',
-    enDesc: 'Approve valid bills into ≤ ₹10,000 or > ₹10,000 DC Bill slab, or raise an Objection.',
-    knDesc: 'ಸರಿ ಇರುವ ಬಿಲ್‌ಗಳನ್ನು ≤ ₹10,000 / > ₹10,000 ಗುಂಪಿಗೆ ಕಳುಹಿಸಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ.',
+    enDesc: 'Approve valid bills into ≤ ₹10,000 or > ₹10,000 DC Bill slab, or raise an Objection (returns to Step 2).',
+    knDesc: 'ಸರಿ ಇರುವ ಬಿಲ್‌ಗಳನ್ನು ≤ ₹10,000 / > ₹10,000 ಗುಂಪಿಗೆ ಕಳುಹಿಸಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ (ಹಂತ 2 ಕ್ಕೆ ವಾಪಸು).',
     roleEn: 'VERIFIER',
     roleKn: 'ಪರಿಶೀಲಕರು',
     accent: 'border-t-emerald-600 bg-emerald-50/50',
@@ -114,10 +116,10 @@ const FLOW_ROW_2: FlowStep[] = [
   {
     step: 6,
     icon: FileCheck2,
-    enTitle: 'DC BILL & SEAL',
-    knTitle: 'ಡಿ.ಸಿ. ಬಿಲ್ ಮತ್ತು ಮುದ್ರೆ',
-    enDesc: 'Fill Bill No., Date, Bill Type & Sanction Amt. Net Amt totals automatically. Print & sign.',
-    knDesc: 'ಬಿಲ್ ಸಂ., ದಿನಾಂಕ, ವಿಧ, ಮಂಜೂರಾತಿ ನಮೂದಿಸಿ. ನಿವ್ವಳ ಮೊತ್ತ ಸ್ವಯಂಚಾಲಿತ. ಸಹಿ ಮಾಡಿ.',
+    enTitle: 'DC BILL & COPIES',
+    knTitle: 'ಡಿ.ಸಿ. ಬಿಲ್ ಮತ್ತು ಪ್ರತಿಗಳು',
+    enDesc: 'Fill Bill No., Date, Type & Sanction Amt. Print 3 copies (>₹10k: Sanction/Payment/Office) or 2 copies (≤₹10k: Payment/Office).',
+    knDesc: 'ಬಿಲ್ ಸಂ., ದಿನಾಂಕ, ವಿಧ, ಮಂಜೂರಾತಿ ನಮೂದಿಸಿ. 3 ಪ್ರತಿ (>₹10k: ಮಂಜೂರಾತಿ/ಪಾವತಿ/ಕಚೇರಿ) ಅಥವಾ 2 ಪ್ರತಿ (≤₹10k: ಪಾವತಿ/ಕಚೇರಿ) ಮುದ್ರಿಸಿ.',
     roleEn: 'VERIFIER',
     roleKn: 'ಪರಿಶೀಲಕರು',
     accent: 'border-t-teal-700 bg-teal-50/60',
@@ -153,7 +155,7 @@ const ROLE_CARDS = [
     color: 'border-l-slate-700',
     items: [
       {
-        en: 'Manage staff logins, roles, and password resets in USERNAMES & ROLES; review history in Audit Log (search, filter, load older, CSV export, clickable S.No.).',
+        en: 'Manage staff logins, roles, and password resets in USERS & ROLES; review history in Audit Log (search, filter, load older, CSV export, clickable S.No.).',
         kn: 'ಬಳಕೆದಾರರ ಲಾಗಿನ್, ಪಾತ್ರಗಳು, ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವಿಕೆ ಮತ್ತು Audit Log (ಹುಡುಕಾಟ, ಫಿಲ್ಟರ್, CSV ರಫ್ತು) ನಿರ್ವಹಿಸಿ.',
       },
       {
@@ -176,27 +178,31 @@ const ROLE_CARDS = [
         kn: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (ಕೊನೆಯ 4 ಅಂಕಿಗಳ QR ಸುರಕ್ಷತೆಗೆ) ಮತ್ತು ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ (ಪಾವತಿ ಅನುಬಂಧಕ್ಕೆ ಸ್ವಯಂ ಸೇರುತ್ತದೆ).',
       },
       {
-        en: 'For Grievance Cell Bills: Date of Registration starts empty (type ddmmyy → auto dd-mm-yyyy); ERC File No. & Token No. are optional and all other Section 02 & 03 fields (incl. MLC YES/NO) are mandatory. Enter ESI Hospital, Mysore dates before sending to VERIFIER.',
-        kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗೆ Date of Registration ಖಾಲಿ ಇರುತ್ತದೆ (ddmmyy ಟೈಪ್ ಮಾಡಿದರೆ dd-mm-yyyy ಆಗುತ್ತದೆ); ERC File No. & Token No. ಐಚ್ಛಿಕ, ಉಳಿದ ಎಲ್ಲಾ ವಿವರಗಳು (MLC YES/NO ಸೇರಿ) ಕಡ್ಡಾಯ. ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ದಿನಾಂಕಗಳ ನಂತರವೇ VERIFIER ಗೆ ಕಳುಹಿಸಿ.',
+        en: 'For Grievance Cell Bills: Date of Registration starts empty (type ddmmyy → auto dd-mm-yyyy); ERC File No. & Token No. are optional and all other Section 02 & 03 fields (incl. MLC YES/NO) are mandatory. Enter ESI Hospital, Mysore dates before sending to VERIFICATION.',
+        kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗೆ Date of Registration ಖಾಲಿ ಇರುತ್ತದೆ (ddmmyy ಟೈಪ್ ಮಾಡಿದರೆ dd-mm-yyyy ಆಗುತ್ತದೆ); ERC File No. & Token No. ಐಚ್ಛಿಕ, ಉಳಿದ ಎಲ್ಲಾ ವಿವರಗಳು (MLC YES/NO ಸೇರಿ) ಕಡ್ಡಾಯ. ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ದಿನಾಂಕಗಳ ನಂತರವೇ VERIFICATION ಗೆ ಕಳುಹಿಸಿ.',
       },
       {
-        en: 'Print single or combined Ack Slips (Scan All QR), reprint via Ack Printed, and clear objections.',
-        kn: 'ಒಂದು ಅಥವಾ ಒಟ್ಟಿಗೆ Ack Slip (Scan All QR) ಮುದ್ರಿಸಿ, ಮರುಮುದ್ರಿಸಿ, ಆಕ್ಷೇಪಣೆ ಸರಿಪಡಿಸಿ.',
+        en: 'Manual Application Forms: Below ₹1,000 prints 1 single-side A4 page (no Undertaking); Above ₹1,000 prints 2 A4 pages in ALL languages incl. Both (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ). Use "Send to Bill Receive" or "Clear for Blank Form".',
+        kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು: ₹1,000 ಒಳಗೆ = 1 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ); ₹1,000 ಮೇಲೆ = ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ (Both ಸೇರಿ) 2 A4 ಪುಟ (ಸ್ವಯಂ ಭರ್ತಿ ಮುಚ್ಚಳಿಕೆ). "Send to Bill Receive" ಅಥವಾ "Clear for Blank Form" ಬಳಸಿ.',
+      },
+      {
+        en: 'Print single or combined Ack Slips (Scan All QR), reprint via Ack Printed, and press F2 / Ctrl+K anytime to look up a bill by S.No.',
+        kn: 'ಒಂದು ಅಥವಾ ಒಟ್ಟಿಗೆ Ack Slip (Scan All QR) ಮುದ್ರಿಸಿ, ಮರುಮುದ್ರಿಸಿ; ಯಾವುದೇ ಪುಟದಿಂದ F2 / Ctrl+K ಒತ್ತಿ ಕ್ರ.ಸಂ. ಮೂಲಕ ಬಿಲ್ ಹುಡುಕಿ.',
       },
     ],
   },
   {
-    roleEn: 'VERIFIER (Pharmacy Officer)',
-    roleKn: 'ಪರಿಶೀಲಕರು (ಫಾರ್ಮಸಿ ಅಧಿಕಾರಿ)',
+    roleEn: 'VERIFIER (Pharmacy Officer) — VERIFICATION Tab',
+    roleKn: 'ಪರಿಶೀಲಕರು (ಫಾರ್ಮಸಿ ಅಧಿಕಾರಿ) — ಪರಿಶೀಲನೆ ಟ್ಯಾಬ್',
     color: 'border-l-emerald-600',
     items: [
       {
-        en: 'Review queued bills, approve into ≤ ₹10,000 or > ₹10,000 slab, or raise Objections.',
-        kn: 'ಬಿಲ್ ಪರಿಶೀಲಿಸಿ ≤ ₹10,000 / > ₹10,000 ಗುಂಪಿಗೆ ಕಳುಹಿಸಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ.',
+        en: 'Open VERIFICATION tab: review queued bills, approve into ≤ ₹10,000 or > ₹10,000 slab, or raise Objections.',
+        kn: 'VERIFICATION (ಪರಿಶೀಲನೆ) ಟ್ಯಾಬ್ ತೆರೆದು ಬಿಲ್ ಪರಿಶೀಲಿಸಿ ≤ ₹10,000 / > ₹10,000 ಗುಂಪಿಗೆ ಕಳುಹಿಸಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ.',
       },
       {
-        en: 'Prepare & sign DC Bills (Net Amount synced to Sanction Amt.) and forward to Payment.',
-        kn: 'ಡಿ.ಸಿ. ಬಿಲ್ ತಯಾರಿಸಿ ಸಹಿ ಮಾಡಿ ಪಾವತಿ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಿ.',
+        en: 'Print DC Bill copy sets automatically: Above ₹10,000 prints 3 labeled copies (Sanction — MS ESI Hospital Mysore, Payment, Office); ≤ ₹10,000 prints 2 labeled copies (Payment, Office). Use Copy Set selector to reprint a single copy.',
+        kn: 'ಡಿ.ಸಿ. ಬಿಲ್ ಸ್ವಯಂಚಾಲಿತ ಪ್ರತಿಗಳು: ₹10,000 ಮೇಲೆ = 3 ಪ್ರತಿ (ಮಂಜೂರಾತಿ — ESI ಆಸ್ಪತ್ರೆ ಮೈಸೂರು, ಪಾವತಿ, ಕಚೇರಿ); ₹10,000 ಒಳಗೆ = 2 ಪ್ರತಿ (ಪಾವತಿ, ಕಚೇರಿ). ಒಂದೇ ಪ್ರತಿ ಮರುಮುದ್ರಿಸಲು Copy Set ಆಯ್ಕೆ ಬಳಸಿ.',
       },
     ],
   },
@@ -383,19 +389,23 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         kn: '10 ವರ್ಷದ ದಾಖಲೆ ವೀಕ್ಷಣೆ: ಆ್ಯಪ್ ವೇಗವಾಗಿಯೂ ಉಚಿತವಾಗಿಯೂ ಇರಲು ಇತ್ತೀಚಿನ ದಾಖಲೆಗಳು ಮೊದಲು ತೆರೆಯುತ್ತವೆ. ಹಳೆಯ ಬಿಲ್‌ಗಳಿಗಾಗಿ "Load Older" / "Load Full Year" (10 ವರ್ಷದವರೆಗೆ) ಮತ್ತು Payment Section → Saved / Reports ನಲ್ಲಿ Year ಆಯ್ಕೆಯನ್ನು ಬಳಸಿ.',
       },
       {
-        en: 'Admin Tools, Audit Log & Backup/Restore: Under Usernames & Roles → Tools, Admins set starting Bill S.No., DC Bill No., and Payment Letter No. (Office Bill Memo No. is manual). Use Audit Log to review all claim changes (with CSV export), Download Full Backup (.json) / Restore missing records safely, and edit EN/KN text in Language Editor (incl. DC Bill Format & Office Bills).',
-        kn: 'ಅಡ್ಮಿನ್ ಟೂಲ್ಸ್, Audit Log & ಬ್ಯಾಕಪ್/ರಿಸ್ಟೋರ್: Tools ನಲ್ಲಿ ಆರಂಭಿಕ ಬಿಲ್/DC/ಪಾವತಿ ಸಂಖ್ಯೆ ಸೆಟ್ ಮಾಡಿ (Office Bill Memo ಸಂಖ್ಯೆ ಕೈಯಿಂದ ನಮೂದಿಸಬೇಕು). Audit Log (CSV ಸಹಿತ), ಪೂರ್ಣ JSON ಬ್ಯಾಕಪ್ / Safe Restore, ಮತ್ತು Language Editor (DC Bill & Office Bills ಸಹಿತ) ಬಳಸಿ.',
+        en: 'Admin Tools, Audit Log & Backup/Restore: Under USERS & ROLES → Tools, Admins set starting Bill S.No., DC Bill No., and Payment Letter No. (Office Bill Memo No. is manual). Use Audit Log to review all claim changes (with CSV export), Download Full Backup (.json) / Restore missing records safely, and edit EN/KN text in Language Editor (incl. DC Bill Format & Office Bills).',
+        kn: 'ಅಡ್ಮಿನ್ ಟೂಲ್ಸ್, Audit Log & ಬ್ಯಾಕಪ್/ರಿಸ್ಟೋರ್: USERS & ROLES → Tools ನಲ್ಲಿ ಆರಂಭಿಕ ಬಿಲ್/DC/ಪಾವತಿ ಸಂಖ್ಯೆ ಸೆಟ್ ಮಾಡಿ (Office Bill Memo ಸಂಖ್ಯೆ ಕೈಯಿಂದ ನಮೂದಿಸಬೇಕು). Audit Log (CSV ಸಹಿತ), ಪೂರ್ಣ JSON ಬ್ಯಾಕಪ್ / Safe Restore, ಮತ್ತು Language Editor (DC Bill & Office Bills ಸಹಿತ) ಬಳಸಿ.',
       },
       {
-        en: 'Dashboard Status Strip, Global Search & 5-Tab Mobile Bar: Dashboard shows clickable Office Bills counts (Draft / Sent / Paid) & Quick Action; Global Search finds both IP Claims and Office Bills (Memo, Payee, Invoice, UTR); phones show a 5-tab bottom bar (incl. OFFICE / ಕಚೇರಿ) with iPhone safe-area & iPadOS install support.',
-        kn: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಪಟ್ಟಿ, ಗ್ಲೋಬಲ್ ಹುಡುಕಾಟ & 5-ಟ್ಯಾಬ್ ಮೊಬೈಲ್ ಬಾರ್: ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ Office Bills (Draft / Sent / Paid) ಸ್ಥಿತಿ, ಗ್ಲೋಬಲ್ ಹುಡುಕಾಟದಲ್ಲಿ Office Bills ಹುಡುಕಾಟ, ಮತ್ತು ಮೊಬೈಲ್‌ನಲ್ಲಿ OFFICE / ಕಚೇರಿ ಸಹಿತ 5-ಟ್ಯಾಬ್ ಬಾಟಮ್ ಬಾರ್ ಇದೆ.',
+        en: 'F2 / Ctrl+K Quick Search Shortcut (F5 stays Chrome refresh): Press F2 (or Ctrl+K / Cmd+K) on any screen to jump straight to a claim by receiving S.No. (e.g., 42, 042, 042/26-27 — exact S.No. ranks first), IP No., Name, UTR, or Office Bill Memo/Payee/Invoice. Navigate with ↑ / ↓, Enter to open, Esc to close.',
+        kn: 'F2 / Ctrl+K ತ್ವರಿತ ಹುಡುಕಾಟ (F5 Chrome ರಿಫ್ರೆಶ್ ಆಗಿಯೇ ಇರುತ್ತದೆ): ಯಾವುದೇ ಪುಟದಿಂದ F2 (ಅಥವಾ Ctrl+K) ಒತ್ತಿ ಸ್ವೀಕೃತಿ ಕ್ರ.ಸಂ. (42, 042, 042/26-27 — ನಿಖರ ಕ್ರ.ಸಂ. ಮೊದಲು), IP ಸಂ., ಹೆಸರು, UTR ಅಥವಾ ಕಚೇರಿ ಬಿಲ್ ಹುಡುಕಿ. ↑ / ↓, Enter, Esc ಬಳಸಿ.',
+      },
+      {
+        en: 'Bilingual Stacked Sidebar, Mobile Bar & Windows Chrome App Icons: Navigation stacks English + Kannada cleanly with zero truncation in Both mode and phone safe-area padding. App icons are borderless and safe-padded for Windows Chrome / mobile — if an old cropped icon is cached, uninstall & reinstall once after publishing.',
+        kn: 'ದ್ವಿಭಾಷಾ ಸೈಡ್‌ಬಾರ್, ಮೊಬೈಲ್ ಬಾರ್ & ವಿಂಡೋಸ್ ಕ್ರೋಮ್ ಆ್ಯಪ್ ಐಕಾನ್‌ಗಳು: Both ಮೋಡ್‌ನಲ್ಲಿ ಇಂಗ್ಲಿಷ್ + ಕನ್ನಡ ಕಟ್ ಆಗದಂತೆ ಜೋಡಣೆಗೊಂಡಿದೆ. ಹೊಸ ಅಂಚು-ರಹಿತ ಐಕಾನ್‌ಗಳು Windows Chrome ಗೆ ಸಿದ್ಧವಾಗಿವೆ (ಹಳೆಯ ಐಕಾನ್ ಕಾಣಿಸಿದರೆ ಒಮ್ಮೆ Uninstall & Reinstall ಮಾಡಿ).',
       },
     ],
   },
   {
     badge: '09 · OFFICE BILLS & RECURRING PAYMENTS',
-    titleEn: 'Office Bills (5 Categories), Manual Memo No., UTR Tracking & A4 Print',
-    titleKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು (5 ವಿಭಾಗಗಳು), ಕೈಯಿಂದ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ, UTR ಟ್ರ್ಯಾಕಿಂಗ್ & A4 ಪ್ರಿಂಟ್',
+    titleEn: 'Office Bills (5 Categories), 2-Copy Print Default (Option B), Month Picker & Cash Receipt',
+    titleKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು (5 ವಿಭಾಗಗಳು), 2-ಪ್ರತಿ ಪ್ರಿಂಟ್ (ಐಚ್ಛಿಕ 3+2), ತಿಂಗಳ ಆಯ್ಕೆ & ನಗದು ರಸೀದಿ',
     accent: 'border-l-amber-600 bg-amber-50/50',
     points: [
       {
@@ -403,18 +413,130 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         kn: '5 ಅನುಮೋದಿತ ವಿಭಾಗಗಳು & ಕಡ್ಡಾಯ ಕೈಯಿಂದ Memo No.: ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ, KEB (HHCL901), ಕಟ್ಟಡ ಬಾಡಿಗೆ (₹49,000/ತಿಂ), ಸ್ಟೇಷನರಿ, TDS ಇ-ಫೈಲಿಂಗ್. ಪ್ರತಿ ಬಿಲ್‌ಗೂ ಜ್ಞಾಪನ ಸಂಖ್ಯೆಯನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸುವುದು ಕಡ್ಡಾಯ (ಖಾಲಿ ಅಥವಾ ಅದೇ FY ನಕಲಿ ಸಂಖ್ಯೆಗೆ ನಿರ್ಬಂಧ) ಹಾಗೂ ಲೈವ್ EN/KN ಶೀರ್ಷಿಕೆ ಪೂರ್ವವೀಕ್ಷಣೆ ಇದೆ.',
       },
       {
-        en: 'Doctor Attendance & Salary Rules: Supports ಹಾ (Present), ಗೈ.ಹಾ. (Absent — only code that deducts), ಸಾ.ರ. (CL), ಅನು (Permission), and ML (Menstrual Leave). Auto-adjusts 28/29/30/31 days, applies PT ₹200 strictly when Gross > ₹15,000, and rounds to whole rupees (.49 down / .50 up).',
-        kn: 'ವೈದ್ಯರ ಹಾಜರಾತಿ & ವೇತನ ನಿಯಮಗಳು: ಹಾ, ಗೈ.ಹಾ. (ವೇತನ ಕಡಿತಕ್ಕೆ ಮಾತ್ರ), ಸಾ.ರ., ಅನು, ಮತ್ತು ML (ಋತುಚಕ್ರ ರಜೆ) ಬೆಂಬಲಿಸುತ್ತದೆ. 28/29/30/31 ದಿನಗಳನ್ನು ತಾನೇ ಗಣಿಸುತ್ತದೆ; Gross > ₹15,000 ಇದ್ದಾಗ ಮಾತ್ರ PT ₹200 ಕಡಿತ ಹಾಗೂ .49/.50 ಪೂರ್ಣಾಂಕ ಸುತ್ತುಗಟ್ಟುವಿಕೆ.',
+        en: 'Doctor Attendance, Salary & Month/Year Dropdown Picker: Cross-browser Month + Year picker across all 5 categories (Billing Month saved & printed on Annexures/Memos; TDS updates YYYY-YY automatically). Doctor Salary supports inline month edit, auto-advances next unused month, uses ತಿಂಗಳುಗಳಲ್ಲಿ for multi-month receipts, deducts only ಗೈ.ಹಾ. (Absent), applies PT ₹200 strictly when Gross > ₹15,000, and rounds .49/.50.',
+        kn: 'ವೈದ್ಯರ ಹಾಜರಾತಿ & ತಿಂಗಳ/ವರ್ಷದ ಆಯ್ಕೆ: ಎಲ್ಲಾ 5 ವಿಭಾಗಗಳಲ್ಲೂ Month + Year ಡ್ರಾಪ್‌ಡೌನ್ ಇದೆ (Annexure/Memo ಮೇಲೆ ಮುದ್ರಿತವಾಗುತ್ತದೆ). ವೈದ್ಯರ ವೇತನದಲ್ಲಿ inline ತಿಂಗಳ ತಿದ್ದುಪಡಿ, ಮುಂದಿನ ಖಾಲಿ ತಿಂಗಳು ಸ್ವಯಂ ಆಯ್ಕೆ, ಬಹು-ತಿಂಗಳಿಗೆ "ತಿಂಗಳುಗಳಲ್ಲಿ", ಗೈ.ಹಾ. ದಿನಕ್ಕೆ ಮಾತ್ರ ಕಡಿತ, Gross > ₹15,000 ಇದ್ದಾಗ ಮಾತ್ರ PT ₹200.',
       },
       {
-        en: 'Send to MS / Add Bank UTR Tracking: After preparing bills for Medical Superintendent, ESI Hospital, Mysore, use "Send / UTR" / "Add UTR" on Saved Bills to update status manually (Draft → Sent → Paid), Sent Date, Payment Date, Bank UTR & Challan No. Duplicate UTRs are blocked automatically.',
-        kn: 'MS ಗೆ ಕಳುಹಿಸಿ / ಬ್ಯಾಂಕ್ UTR ಟ್ರ್ಯಾಕಿಂಗ್: ಬಿಲ್ ಸಿದ್ಧಪಡಿಸಿ ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರಿಗೆ ಕಳುಹಿಸಿದ ನಂತರ Saved Bills ನಲ್ಲಿ "Send / UTR" / "Add UTR" ಬಳಸಿ ಸ್ಥಿತಿ (Draft → Sent → Paid), ದಿನಾಂಕಗಳು, Bank UTR & Challan ನಮೂದಿಸಿ (ನಕಲಿ UTR ನಿರ್ಬಂಧಿತ).',
+        en: 'Send to MS / Add Bank UTR & Month Filter in Reports: Use "Send / UTR" / "Add UTR" on Saved Bills to track Draft → Sent → Paid (duplicate UTRs blocked). Saved Bills and all 5 Office Reports include a Month filter (PT register respects selected month).',
+        kn: 'MS ಗೆ ಕಳುಹಿಸಿ / UTR ಟ್ರ್ಯಾಕಿಂಗ್ & ತಿಂಗಳ ಫಿಲ್ಟರ್: Saved Bills ನಲ್ಲಿ Draft → Sent → Paid (ನಕಲಿ UTR ನಿರ್ಬಂಧಿತ) ದಾಖಲಿಸಿ. Saved Bills ಮತ್ತು ಎಲ್ಲಾ 5 Office Reports ನಲ್ಲೂ Month ಫಿಲ್ಟರ್ ಇದೆ (PT ವರದಿ ಆಯ್ದ ತಿಂಗಳನ್ನೇ ತೋರಿಸುತ್ತದೆ).',
       },
       {
-        en: 'A4 Print Packet, Language Editor & Copy for Next Month: Prints on A4 (Portrait memos/packets: 3 Full Sets + 2 Extra Memos; Landscape reports) with common letterhead or Pre-Printed Paper toggle and editable EN/KN text in Language Editor. "Copy" creates next month\'s draft and clears Memo No., invoice, dates & UTR fresh.',
-        kn: 'A4 ಪ್ರಿಂಟ್ ಪ್ಯಾಕೆಟ್, ಭಾಷಾ ಸಂಪಾದಕ & ಮುಂದಿನ ತಿಂಗಳಿಗೆ ನಕಲು: A4 ಗಾತ್ರದಲ್ಲಿ (3 ಪೂರ್ಣ ಸೆಟ್ + 2 ಹೆಚ್ಚುವರಿ ಮೆಮೊ — Portrait; ವರದಿಗಳು — Landscape), ಪ್ರಿ-ಪ್ರಿಂಟೆಡ್ ಪೇಪರ್ ಆಯ್ಕೆ ಮತ್ತು Language Editor ಬೆಂಬಲ. "Copy" ಒತ್ತಿದಾಗ ಮುಂದಿನ ತಿಂಗಳ ಡ್ರಾಫ್ಟ್ ಸಿದ್ಧವಾಗಿ Memo ಸಂಖ್ಯೆ, ಇನ್‌ವಾಯ್ಸ್ & UTR ಖಾಲಿಯಾಗುತ್ತವೆ.',
+        en: '2 Labeled Copies Default (Option B) & No-Header Cash Receipt: Default print outputs 2 labeled copies across all 5 categories — Copy 1/2 PAYMENT COPY (ಪಾವತಿ ಪ್ರತಿ) & Copy 2/2 OFFICE COPY (ಕಚೇರಿ ಪ್ರತಿ). Switch copy selector anytime to reprint Payment only, Office only, or optional 3 Full Sets + 2 Extra Memos. Doctor Salary Cash Receipt intentionally prints WITHOUT the office letterhead header (all other pages keep it).',
+        kn: '2 ಲೇಬಲ್ ಪ್ರತಿಗಳು (ಡೀಫಾಲ್ಟ್) & ಶೀರ್ಷಿಕೆ-ರಹಿತ ನಗದು ರಸೀದಿ: ಎಲ್ಲಾ 5 ವಿಭಾಗಗಳಲ್ಲೂ ಡೀಫಾಲ್ಟ್ ಆಗಿ Copy 1/2 ಪಾವತಿ ಪ್ರತಿ + Copy 2/2 ಕಚೇರಿ ಪ್ರತಿ ಮುದ್ರಿತವಾಗುತ್ತದೆ (ಐಚ್ಛಿಕವಾಗಿ 3 ಪೂರ್ಣ ಸೆಟ್ + 2 ಜ್ಞಾಪನ ಅಥವಾ ಒಂದೇ ಪ್ರತಿ ಆಯ್ಕೆ ಲಭ್ಯ). ವೈದ್ಯರ ವೇತನದ Cash Receipt ನಲ್ಲಿ ಕಚೇರಿ ಲೆಟರ್‌ಹೆಡ್ ಶೀರ್ಷಿಕೆ ಬರುವುದಿಲ್ಲ (ಉಳಿದ ಎಲ್ಲಾ ಪುಟಗಳಲ್ಲೂ ಇರುತ್ತದೆ).',
       },
     ],
+  },
+];
+
+const REPORTS_MASTER_GUIDE: Array<{
+  moduleEn: string;
+  moduleKn: string;
+  reportEn: string;
+  reportKn: string;
+  howEn: string;
+  howKn: string;
+  outputEn: string;
+  outputKn: string;
+}> = [
+  {
+    moduleEn: 'BILL RECEIVE',
+    moduleKn: 'ಬಿಲ್ ಸ್ವೀಕಾರ',
+    reportEn: 'Manual Application Form (≤ ₹1,000 / > ₹1,000)',
+    reportKn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್ (≤ ₹1,000 / > ₹1,000)',
+    howEn: 'Open from Bill Receive / Bill Row → Application Form. Fill details or click Clear for Blank Form; Send to Bill Receive.',
+    howKn: 'Bill Receive / ಬಿಲ್ ಸಾಲಿನಿಂದ Application Form ತೆರೆಯಿರಿ. ವಿವರ ತುಂಬಿ ಅಥವಾ Clear for Blank Form ಒತ್ತಿ; Send to Bill Receive ಬಳಸಿ.',
+    outputEn: '≤ ₹1,000: 1 single A4 pg (no Undertaking) · > ₹1,000: 2 A4 pgs in ALL languages incl. Both (auto-filled Undertaking)',
+    outputKn: '≤ ₹1,000: 1 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ) · > ₹1,000: ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ (Both ಸೇರಿ) 2 A4 ಪುಟ (ಸ್ವಯಂ ಮುಚ್ಚಳಿಕೆ)',
+  },
+  {
+    moduleEn: 'BILL RECEIVE',
+    moduleKn: 'ಬಿಲ್ ಸ್ವೀಕಾರ',
+    reportEn: 'Grievance Cell Form & Received Persons List',
+    reportKn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಫಾರ್ಮ್ & ಸ್ವೀಕೃತ ಪಟ್ಟಿ',
+    howEn: 'Row icon → Grievance Cell Form; top Print button → Received Persons List.',
+    howKn: 'ಸಾಲಿನ ಐಕಾನ್ → Grievance Cell Form; ಮೇಲಿನ Print ಬಟನ್ → Received Persons List.',
+    outputEn: 'Print Preview (A4 / Legal / A5 / Letter)',
+    outputKn: 'ಪ್ರಿಂಟ್ ಪೂರ್ವವೀಕ್ಷಣೆ (A4 / Legal / A5 / Letter)',
+  },
+  {
+    moduleEn: 'BILL RECEIVE',
+    moduleKn: 'ಬಿಲ್ ಸ್ವೀಕಾರ',
+    reportEn: 'Acknowledgement Slip & QR Code',
+    reportKn: 'ಸ್ವೀಕೃತಿ ರಸೀದಿ ಮತ್ತು QR ಕೋಡ್',
+    howEn: 'Click Ack Slip / Ack Printed on row, or select multiple same-day bills → Print Acknowledgements.',
+    howKn: 'Ack Slip / Ack Printed ಒತ್ತಿ, ಅಥವಾ ಒಂದೇ ದಿನದ ಹಲವು ಬಿಲ್ ಆಯ್ಕೆಮಾಡಿ ಒಟ್ಟಿಗೆ ಮುದ್ರಿಸಿ.',
+    outputEn: 'Straight Strip (1) · IP + Office (2) · Full Sheet (8) · Scan All QR',
+    outputKn: '1 ಸ್ಟ್ರಿಪ್ · IP + ಕಚೇರಿ (2) · ಪೂರ್ಣ A4 (8) · Scan All QR',
+  },
+  {
+    moduleEn: 'VERIFICATION',
+    moduleKn: 'ಪರಿಶೀಲನೆ',
+    reportEn: 'DC Bill Statement (Multi-Copy)',
+    reportKn: 'ಡಿ.ಸಿ. ಬಿಲ್ ಸ್ಟೇಟ್‌ಮೆಂಟ್ (ಬಹು-ಪ್ರತಿ)',
+    howEn: 'VERIFICATION → DC Bill Prep → Print Preview → pick Paper Size, Orientation & Copy Set.',
+    howKn: 'VERIFICATION → DC Bill Prep → Print Preview → ಕಾಗದ ಗಾತ್ರ ಮತ್ತು Copy Set ಆಯ್ಕೆಮಾಡಿ.',
+    outputEn: '> ₹10k: 3 copies (Sanction MS Mysore / Payment / Office) · ≤ ₹10k: 2 copies (Payment / Office) · Single-copy reprint',
+    outputKn: '> ₹10k: 3 ಪ್ರತಿ (ಮಂಜೂರಾತಿ MS ಮೈಸೂರು / ಪಾವತಿ / ಕಚೇರಿ) · ≤ ₹10k: 2 ಪ್ರತಿ (ಪಾವತಿ / ಕಚೇರಿ)',
+  },
+  {
+    moduleEn: 'PAYMENT SECTION',
+    moduleKn: 'ಪಾವತಿ ವಿಭಾಗ',
+    reportEn: 'Payment Letter & Official Annexure',
+    reportKn: 'ಪಾವತಿ ಪತ್ರ ಮತ್ತು ಅಧಿಕೃತ ಅನುಬಂಧ',
+    howEn: 'Select approved DC Bills → Annexure Format → Save / Print / Download Excel. Older letters: Saved tab → Year dropdown.',
+    howKn: 'DC ಬಿಲ್ ಆಯ್ಕೆಮಾಡಿ → Annexure Format → Save / Print / Excel. ಹಳೆಯ ಪತ್ರಗಳು: Saved → Year ಆಯ್ಕೆ.',
+    outputEn: 'Print (A4 / Legal / A5 / Letter) · Excel · Saved FY archive',
+    outputKn: 'ಪ್ರಿಂಟ್ (A4 / Legal / A5 / Letter) · Excel · FY ಆರ್ಕೈವ್',
+  },
+  {
+    moduleEn: 'IP BANK DETAILS',
+    moduleKn: 'IP ಬ್ಯಾಂಕ್ ವಿವರಗಳು',
+    reportEn: 'IP Bank Details Register',
+    reportKn: 'IP ಬ್ಯಾಂಕ್ ವಿವರಗಳ ರಿಜಿಸ್ಟರ್',
+    howEn: 'Search/filter records → click Print, Excel, or CSV on top bar.',
+    howKn: 'ದಾಖಲೆಗಳನ್ನು ಹುಡುಕಿ/ಫಿಲ್ಟರ್ ಮಾಡಿ → Print, Excel ಅಥವಾ CSV ಒತ್ತಿ.',
+    outputEn: 'Print Register (A4 / Legal / A5 / Letter) · Excel · CSV',
+    outputKn: 'ಪ್ರಿಂಟ್ ರಿಜಿಸ್ಟರ್ (A4 / Legal / A5 / Letter) · Excel · CSV',
+  },
+  {
+    moduleEn: 'MIS REPORT (11 Tabs)',
+    moduleKn: 'MIS ವರದಿ (11 ಟ್ಯಾಬ್‌ಗಳು)',
+    reportEn: 'MIS REPORT (Year-End), Received List, IP Bill Book, Printed Book, DC Bills, Grievance, Objections, Spectacles (5-Yr), MS Sanction (>10k), Pending & Budget, All',
+    reportKn: 'MIS REPORT (ವರ್ಷಾಂತ್ಯ), Received List, IP Bill Book, Printed Book, DC Bills, Grievance, Objections, Spectacles (5-Yr), MS Sanction (>10k), Pending & Budget, All',
+    howEn: 'Choose tab → pick Date / Month / Quarter / Year (FY or Calendar) → Filter Bill Type / Slab → click Print / PDF, Print Year-End, or Excel.',
+    howKn: 'ಟ್ಯಾಬ್ ಆಯ್ಕೆ → ದಿನಾಂಕ / ತಿಂಗಳು / ತ್ರೈಮಾಸಿಕ / ವರ್ಷ (FY/Calendar) → Print / PDF, Print Year-End ಅಥವಾ Excel ಒತ್ತಿ.',
+    outputEn: 'Print / PDF (multi-size) · Excel ("Year-End Summary", "Spectacles 5-Yr", "Budget Summary" + Lists)',
+    outputKn: 'Print / PDF · Excel ("Year-End Summary", "Spectacles 5-Yr", "Budget Summary" + ಪಟ್ಟಿಗಳು)',
+  },
+  {
+    moduleEn: 'OFFICE BILLS — Packets',
+    moduleKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು — ಪ್ಯಾಕೆಟ್',
+    reportEn: 'Bill Print Packet (All 5 Categories)',
+    reportKn: 'ಬಿಲ್ ಪ್ರಿಂಟ್ ಪ್ಯಾಕೆಟ್ (ಎಲ್ಲಾ 5 ವಿಭಾಗ)',
+    howEn: 'Pick Copy Set (2 Copies default / Payment only / Office only / 3+2 legacy), Language (KN/EN/Both) & Letterhead toggle → Save & Print or Preview.',
+    howKn: 'Copy Set (2 ಪ್ರತಿ ಡೀಫಾಲ್ಟ್ / ಪಾವತಿ / ಕಚೇರಿ / 3+2), ಭಾಷೆ ಮತ್ತು ಲೆಟರ್‌ಹೆಡ್ ಆಯ್ಕೆಮಾಡಿ → Save & Print.',
+    outputEn: 'A4 Portrait (Attendance Landscape) · 2 labeled copies default · Optional 3+2 · Cash Receipt: NO letterhead',
+    outputKn: 'A4 Portrait (ಹಾಜರಾತಿ Landscape) · 2 ಲೇಬಲ್ ಪ್ರತಿ ಡೀಫಾಲ್ಟ್ · ಐಚ್ಛಿಕ 3+2 · Cash Receipt: ಲೆಟರ್‌ಹೆಡ್ ಇಲ್ಲ',
+  },
+  {
+    moduleEn: 'OFFICE BILLS — 5 Reports',
+    moduleKn: 'ಕಚೇರಿ ವರದಿಗಳು (5)',
+    reportEn: 'Main Register · Category-Wise Summary · Doctor Salary & PT · Pending Payment (UTR) · TDS e-Filing Register',
+    reportKn: 'ಮುಖ್ಯ ರಿಜಿಸ್ಟರ್ · ವರ್ಗವಾರು ಸಾರಾಂಶ · ವೈದ್ಯರ ವೇತನ & PT · ಬಾಕಿ ಪಾವತಿ (UTR) · TDS ಇ-ಫೈಲಿಂಗ್',
+    howEn: 'Office Bills → Office Reports tab → pick sub-tab → filter Financial Year (10 Yrs), Month, Category & Status.',
+    howKn: 'Office Bills → Office Reports → ಉಪ-ಟ್ಯಾಬ್ ಆಯ್ಕೆ → FY (10 ವರ್ಷ), Month, ವರ್ಗ ಮತ್ತು ಸ್ಥಿತಿ ಫಿಲ್ಟರ್.',
+    outputEn: 'Print A4 (Landscape, bilingual header) · Excel workbook',
+    outputKn: 'A4 Landscape ಪ್ರಿಂಟ್ · Excel ರಫ್ತು',
+  },
+  {
+    moduleEn: 'USERS & ROLES / TRAINING',
+    moduleKn: 'ಬಳಕೆದಾರರು / ತರಬೇತಿ',
+    reportEn: 'Audit Log CSV · Full JSON Backup · Training PDFs & HR PPT',
+    reportKn: 'Audit Log CSV · ಪೂರ್ಣ JSON ಬ್ಯಾಕಪ್ · ತರಬೇತಿ PDF & HR PPT',
+    howEn: 'USERS & ROLES → Audit Log (Export CSV) or Tools (Backup). TRAINING GUIDE → Poster PDF, Full Pack PDF, IP Poster PDF, HR PPT (.pptx).',
+    howKn: 'USERS & ROLES → Audit Log (CSV) ಅಥವಾ Tools (Backup). TRAINING GUIDE → Poster PDF, Full Pack PDF, IP Poster PDF, HR PPT.',
+    outputEn: 'CSV · JSON Backup · A4 PDFs · Editable PowerPoint (.pptx)',
+    outputKn: 'CSV · JSON ಬ್ಯಾಕಪ್ · A4 PDF · PowerPoint (.pptx)',
   },
 ];
 
@@ -489,8 +611,8 @@ const DOS_LIST = [
     kn: 'ಬ್ಯಾಂಕ್ ಪಾವತಿ ನಂತರ ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು UTR ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.',
   },
   {
-    en: 'For Grievance Cell Bills, record both ESI Hospital, Mysore manual dates (Sent & Approved) before sending to VERIFIER.',
-    kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗಳನ್ನು VERIFIER ಗೆ ಕಳುಹಿಸುವ ಮೊದಲು ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಕಳುಹಿಸಿದ ಮತ್ತು ಅನುಮೋದನೆ ದಿನಾಂಕಗಳನ್ನು ದಾಖಲಿಸಿ.',
+    en: 'For Grievance Cell Bills, record both ESI Hospital, Mysore manual dates (Sent & Approved) before sending to VERIFICATION.',
+    kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗಳನ್ನು VERIFICATION ಗೆ ಕಳುಹಿಸುವ ಮೊದಲು ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಕಳುಹಿಸಿದ ಮತ್ತು ಅನುಮೋದನೆ ದಿನಾಂಕಗಳನ್ನು ದಾಖಲಿಸಿ.',
   },
   {
     en: 'For Above ₹10,000 bills, record MS, ESI Hospital, Mysore Sent Date, Return/Approved Date (or Objection Date) & Approved Amount (₹) via "MS Sanction" — Payment forwarding stays locked until MS approval is entered.',
@@ -513,20 +635,32 @@ const DOS_LIST = [
     kn: 'ಆರ್ಥಿಕ ವರ್ಷಾಂತ್ಯದಲ್ಲಿ MIS Report → Year-wise ತೆರೆದು ಆರಂಭಿಕ/ಅಂತ್ಯ ಬಾಕಿ, UTR ಪರಿಶೀಲನೆ, ಮತ್ತು ಹಂತವಾರು ಬಾಕಿ ಪರಿಶೀಲಿಸಿ Excel "Year-End Summary" ಪಡೆಯಿರಿ.',
   },
   {
-    en: 'In Google Chrome printing, enable "Background graphics" with Margins: "Default" (5 mm safe margins). On phones, Verifier queues show tap-friendly cards, inputs prevent auto-zoom, and popups support Esc to close.',
-    kn: 'Google Chrome ಪ್ರಿಂಟ್ ಮಾಡುವಾಗ "Background graphics" ಆನ್ ಮಾಡಿ ಮತ್ತು Margins: "Default" (5 mm ಸುರಕ್ಷಿತ ಅಂಚು) ಇಡಿ. ಮೊಬೈಲ್‌ನಲ್ಲಿ Verifier ಕಾರ್ಡ್ ವೀಕ್ಷಣೆ, ಆಟೋ-ಝೂಮ್ ರಹಿತ ಇನ್‌ಪುಟ್ ಮತ್ತು Esc ಮೂಲಕ ಪಾಪ್‌ಅಪ್ ಮುಚ್ಚುವ ಸೌಲಭ್ಯವಿದೆ.',
+    en: 'Use Manual Application Forms cleanly: Below ₹1,000 prints 1 single-side A4 page (no Undertaking); Above ₹1,000 prints 2 A4 pages in ALL languages incl. Both (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ).',
+    kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್: ₹1,000 ಒಳಗೆ = 1 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ); ₹1,000 ಮೇಲೆ = Both ಸೇರಿ ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ 2 A4 ಪುಟ (ಸ್ವಯಂ ಮುಚ್ಚಳಿಕೆ).',
+  },
+  {
+    en: 'Print all required DC Bill copies: Above ₹10,000 = 3 labeled copies (Sanction — MS, ESI Hospital, Mysore / Payment / Office); ≤ ₹10,000 = 2 labeled copies (Payment / Office).',
+    kn: 'DC ಬಿಲ್ ಪ್ರತಿಗಳನ್ನು ಮುದ್ರಿಸಿ: ₹10,000 ಮೇಲೆ = 3 ಪ್ರತಿ (ಮಂಜೂರಾತಿ — ESI ಆಸ್ಪತ್ರೆ ಮೈಸೂರು / ಪಾವತಿ / ಕಚೇರಿ); ≤ ₹10,000 = 2 ಪ್ರತಿ (ಪಾವತಿ / ಕಚೇರಿ).',
+  },
+  {
+    en: 'Press F2 (or Ctrl+K / Cmd+K) anywhere to search instantly by receiving S.No. (exact match first), IP No., Name, UTR, or Office Bill. Use ↑/↓, Enter & Esc (F5 stays Chrome refresh).',
+    kn: 'ಯಾವುದೇ ಪುಟದಿಂದ F2 (ಅಥವಾ Ctrl+K) ಒತ್ತಿ ಸ್ವೀಕೃತಿ ಕ್ರ.ಸಂ., IP, ಹೆಸರು, UTR ಅಥವಾ ಕಚೇರಿ ಬಿಲ್ ತಕ್ಷಣ ಹುಡುಕಿ (F5 Chrome ರಿಫ್ರೆಶ್ ಆಗಿರುತ್ತದೆ).',
+  },
+  {
+    en: 'In Google Chrome printing, enable "Background graphics" with Margins: "Default" (5 mm safe margins). On phones, Verification queues show tap-friendly cards, inputs prevent auto-zoom, and popups support Esc to close.',
+    kn: 'Google Chrome ಪ್ರಿಂಟ್ ಮಾಡುವಾಗ "Background graphics" ಆನ್ ಮಾಡಿ ಮತ್ತು Margins: "Default" (5 mm ಸುರಕ್ಷಿತ ಅಂಚು) ಇಡಿ. ಮೊಬೈಲ್‌ನಲ್ಲಿ ಪರಿಶೀಲನೆ ಕಾರ್ಡ್ ವೀಕ್ಷಣೆ, ಆಟೋ-ಝೂಮ್ ರಹಿತ ಇನ್‌ಪುಟ್ ಮತ್ತು Esc ಮೂಲಕ ಪಾಪ್‌ಅಪ್ ಮುಚ್ಚುವ ಸೌಲಭ್ಯವಿದೆ.',
   },
   {
     en: 'Use "Load Full Year" (bills) and the "Year" dropdown (Payment Section → Saved / Reports) to find older records across 10 years, and clear amber incomplete-voucher highlights before printing a DC Bill.',
     kn: '10 ವರ್ಷದ ಹಳೆಯ ದಾಖಲೆಗಳನ್ನು ನೋಡಲು "Load Full Year" ಮತ್ತು Payment Section → Saved / Reports ನಲ್ಲಿನ "Year" ಆಯ್ಕೆ ಬಳಸಿ; DC ಬಿಲ್ ಪ್ರಿಂಟ್ ಮಾಡುವ ಮೊದಲು ಹಳದಿ (Amber) ಅಪೂರ್ಣ ವೋಚರ್ ಗುರುತುಗಳನ್ನು ಸರಿಪಡಿಸಿ.',
   },
   {
-    en: 'In Office Bills, enter a unique manual Memo Number on every bill (incl. Copy for Next Month), print on A4 (Portrait packets / Landscape reports), and record Sent Date, Payment Date & Bank UTR via "Send / UTR" / "Add UTR".',
-    kn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ ಪ್ರತಿ ಬಿಲ್‌ಗೆ ಪ್ರತ್ಯೇಕ ಜ್ಞಾಪನ ಸಂಖ್ಯೆಯನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಿ, A4 ಗಾತ್ರದಲ್ಲಿ ಮುದ್ರಿಸಿ (Portrait ಪ್ಯಾಕೆಟ್ / Landscape ವರದಿ), ಮತ್ತು "Send / UTR" / "Add UTR" ಮೂಲಕ ದಿನಾಂಕ & UTR ದಾಖಲಿಸಿ.',
+    en: 'In Office Bills, enter a unique manual Memo No., pick the Billing Month/Year dropdown, print default 2 labeled copies (Payment + Office; 3+2 stays optional), leave Doctor Salary Cash Receipt letterhead-free, and record Bank UTR via "Send / UTR".',
+    kn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ ಪ್ರತ್ಯೇಕ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ, ತಿಂಗಳು/ವರ್ಷ ಆಯ್ಕೆಮಾಡಿ, 2 ಲೇಬಲ್ ಪ್ರತಿ (ಪಾವತಿ + ಕಚೇರಿ; ಐಚ್ಛಿಕ 3+2) ಮುದ್ರಿಸಿ (Cash Receipt ಗೆ ಲೆಟರ್‌ಹೆಡ್ ಇರುವುದಿಲ್ಲ), ಮತ್ತು "Send / UTR" ನಲ್ಲಿ UTR ದಾಖಲಿಸಿ.',
   },
   {
-    en: 'Admins: take a periodic Full JSON Backup (includes Bill Book prints, Office Bills & Payees) from Usernames & Roles → Tools and review changes in the Audit Log tab.',
-    kn: 'ಆಡಳಿತಾಧಿಕಾರಿಗಳು Usernames & Roles → Tools ನಲ್ಲಿ ನಿಯಮಿತವಾಗಿ Full JSON Backup ತೆಗೆದುಕೊಳ್ಳಿ ಮತ್ತು Audit Log ನಲ್ಲಿ ಬದಲಾವಣೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
+    en: 'Admins: take a periodic Full JSON Backup (includes Bill Book prints, Office Bills & Payees) from USERS & ROLES → Tools, check Audit Log (CSV export), and uninstall/reinstall the Windows Chrome app once if an old cropped icon is cached.',
+    kn: 'ಆಡಳಿತಾಧಿಕಾರಿಗಳು USERS & ROLES → Tools ನಲ್ಲಿ ನಿಯಮಿತವಾಗಿ Full JSON Backup ತೆಗೆದುಕೊಳ್ಳಿ, Audit Log (CSV) ಪರಿಶೀಲಿಸಿ, ಮತ್ತು ಹಳೆಯ ಕ್ರಾಪ್ ಐಕಾನ್ ಕಾಣಿಸಿದರೆ Windows Chrome ಆ್ಯಪ್ ಒಮ್ಮೆ Uninstall/Reinstall ಮಾಡಿ.',
   },
 ];
 
@@ -544,16 +678,24 @@ const DONTS_LIST = [
     kn: 'ಖಾಸಗಿ dev ಲಿಂಕ್ QR ಮುದ್ರಿಸಬೇಡಿ — QR Link ನಲ್ಲಿ ಪ್ರಕಟಿಸಿದ ಲೈವ್ ವಿಳಾಸ ಒಮ್ಮೆ ಸೆಟ್ ಮಾಡಿ.',
   },
   {
-    en: 'Do not create a new bill for an objected claim — correct it and re-send to VERIFIER.',
-    kn: 'ಆಕ್ಷೇಪಣೆಯಾದ ಬಿಲ್‌ಗೆ ಹೊಸ ಬಿಲ್ ಮಾಡಬೇಡಿ — ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಿ.',
+    en: 'Do not create a new bill for an objected claim — correct it and re-send to VERIFICATION.',
+    kn: 'ಆಕ್ಷೇಪಣೆಯಾದ ಬಿಲ್‌ಗೆ ಹೊಸ ಬಿಲ್ ಮಾಡಬೇಡಿ — ಸರಿಪಡಿಸಿ ಮತ್ತೆ VERIFICATION ಗೆ ಕಳುಹಿಸಿ.',
   },
   {
-    en: 'Do not skip the ≤ ₹10,000 vs > ₹10,000 slab rule — only ≤ ₹10,000 gets the red seal.',
-    kn: '₹10,000 ಮಿತಿ ನಿಯಮ ತಪ್ಪಬೇಡಿ — ಕೆಂಪು ಮುದ್ರೆ ≤ ₹10,000 ಬಿಲ್‌ಗೆ ಮಾತ್ರ.',
+    en: 'Do not skip the ≤ ₹10,000 vs > ₹10,000 slab rule — only ≤ ₹10,000 gets the red seal, and > ₹10,000 requires 3 copies (incl. MS Sanction copy).',
+    kn: '₹10,000 ಮಿತಿ ನಿಯಮ ತಪ್ಪಬೇಡಿ — ಕೆಂಪು ಮುದ್ರೆ ≤ ₹10,000 ಬಿಲ್‌ಗೆ ಮಾತ್ರ, ಹಾಗೂ > ₹10,000 ಗೆ 3 ಪ್ರತಿ (MS ಮಂಜೂರಾತಿ ಸಹಿತ) ಕಡ್ಡಾಯ.',
   },
   {
-    en: 'Do not send a Grievance Cell Bill to VERIFIER while ESI Hospital, Mysore approval is Pending or under Objection.',
-    kn: 'ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಅನುಮೋದನೆ ಬಾಕಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆಯಲ್ಲಿದ್ದಾಗ ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್ ಅನ್ನು VERIFIER ಗೆ ಕಳುಹಿಸಬೇಡಿ.',
+    en: 'Do not add an office letterhead header to the Doctor Salary Cash Receipt page — it is kept letterhead-free by design.',
+    kn: 'ವೈದ್ಯರ ವೇತನದ Cash Receipt ಪುಟಕ್ಕೆ ಕಚೇರಿ ಲೆಟರ್‌ಹೆಡ್ ಶೀರ್ಷಿಕೆ ಸೇರಿಸಬೇಡಿ — ಅದು ಶೀರ್ಷಿಕೆ ರಹಿತವಾಗಿಯೇ ಮುದ್ರಿತವಾಗುತ್ತದೆ.',
+  },
+  {
+    en: 'Do not press F5 expecting Bill Search — F5 refreshes Chrome. Always press F2 or Ctrl+K.',
+    kn: 'ಬಿಲ್ ಹುಡುಕಲು F5 ಒತ್ತಬೇಡಿ — F5 ಕ್ರೋಮ್ ಪುಟವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡುತ್ತದೆ. ಯಾವಾಗಲೂ F2 ಅಥವಾ Ctrl+K ಬಳಸಿ.',
+  },
+  {
+    en: 'Do not send a Grievance Cell Bill to VERIFICATION while ESI Hospital, Mysore approval is Pending or under Objection.',
+    kn: 'ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಅನುಮೋದನೆ ಬಾಕಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆಯಲ್ಲಿದ್ದಾಗ ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್ ಅನ್ನು VERIFICATION ಗೆ ಕಳುಹಿಸಬೇಡಿ.',
   },
   {
     en: 'Do not type Kannada in bank fields or assume IP Name is always the bank account name — enter the exact English passbook name.',
@@ -569,14 +711,26 @@ const QUIZ_ITEMS = [
   {
     qEn: 'What happens when a VERIFIER raises an Objection on a bill?',
     qKn: 'ಪರಿಶೀಲಕರು ಬಿಲ್ ಮೇಲೆ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿದರೆ ಏನಾಗುತ್ತದೆ?',
-    aEn: 'It returns to BILL RECEIVE so the Case Worker can correct it and re-send to VERIFIER.',
-    aKn: 'ಅದು BILL RECEIVE ವಿಭಾಗಕ್ಕೆ ಹಿಂತಿರುಗುತ್ತದೆ; ಕೇಸ್ ವರ್ಕರ್ ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸುತ್ತಾರೆ.',
+    aEn: 'It returns to BILL RECEIVE so the Case Worker can correct it and re-send to the VERIFICATION tab.',
+    aKn: 'ಅದು BILL RECEIVE ವಿಭಾಗಕ್ಕೆ ಹಿಂತಿರುಗುತ್ತದೆ; ಕೇಸ್ ವರ್ಕರ್ ಸರಿಪಡಿಸಿ ಮತ್ತೆ VERIFICATION ಟ್ಯಾಬ್‌ಗೆ ಕಳುಹಿಸುತ್ತಾರೆ.',
   },
   {
-    qEn: 'Which DC Bill slab prints the red sanction stamp seal?',
-    qKn: 'ಯಾವ ಡಿ.ಸಿ. ಬಿಲ್‌ನಲ್ಲಿ ಕೆಂಪು ಮಂಜೂರಾತಿ ಮುದ್ರೆ (Seal) ಬರುತ್ತದೆ?',
-    aEn: 'Only Rs. 10,000 & Below DC Bills (when total sanction ≤ ₹10,000).',
-    aKn: '₹10,000 ಮತ್ತು ಕಡಿಮೆ ಮೊತ್ತದ ಡಿ.ಸಿ. ಬಿಲ್‌ಗಳಲ್ಲಿ ಮಾತ್ರ.',
+    qEn: 'How many pages do the Below ₹1,000 and Above ₹1,000 Manual Application Forms print?',
+    qKn: '₹1,000 ಒಳಗಿನ ಮತ್ತು ₹1,000 ಮೇಲ್ಪಟ್ಟ ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು ಎಷ್ಟು ಪುಟ ಮುದ್ರಿತವಾಗುತ್ತವೆ?',
+    aEn: 'Below ₹1,000 = 1 single-side A4 page (no Undertaking). Above ₹1,000 = 2 A4 pages in ALL languages incl. Both, with auto-filled Undertaking (ಮುಚ್ಚಳಿಕೆ).',
+    aKn: '₹1,000 ಒಳಗೆ = 1 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ). ₹1,000 ಮೇಲೆ = Both ಸೇರಿ ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ 2 A4 ಪುಟ (ಸ್ವಯಂ ಭರ್ತಿ ಮುಚ್ಚಳಿಕೆ).',
+  },
+  {
+    qEn: 'How many labeled DC Bill copies print for > ₹10,000 vs ≤ ₹10,000?',
+    qKn: '₹10,000 ಮೇಲೆ ಮತ್ತು ≤ ₹10,000 ಡಿ.ಸಿ. ಬಿಲ್‌ಗಳಿಗೆ ಎಷ್ಟು ಲೇಬಲ್ ಪ್ರತಿಗಳು ಮುದ್ರಿತವಾಗುತ್ತವೆ?',
+    aEn: 'Above ₹10,000 = 3 copies (Sanction — MS, ESI Hospital, Mysore / Payment / Office). ≤ ₹10,000 = 2 copies (Payment / Office), with red sanction seal.',
+    aKn: '₹10,000 ಮೇಲೆ = 3 ಪ್ರತಿ (ಮಂಜೂರಾತಿ — ESI ಆಸ್ಪತ್ರೆ ಮೈಸೂರು / ಪಾವತಿ / ಕಚೇರಿ). ≤ ₹10,000 = 2 ಪ್ರತಿ (ಪಾವತಿ / ಕಚೇರಿ) ಮತ್ತು ಕೆಂಪು ಮುದ್ರೆ.',
+  },
+  {
+    qEn: 'Which keyboard shortcut searches any bill by receiving S.No. immediately?',
+    qKn: 'ಯಾವುದೇ ಪುಟದಿಂದ ಸ್ವೀಕೃತಿ ಕ್ರ.ಸಂ. ಮೂಲಕ ಬಿಲ್ ಹುಡುಕುವ ಶಾರ್ಟ್‌ಕಟ್ ಯಾವುದು?',
+    aEn: 'Press F2 (or Ctrl+K / Cmd+K). F5 stays reserved for normal Chrome page refresh.',
+    aKn: 'F2 (ಅಥವಾ Ctrl+K) ಒತ್ತಿ. F5 ಕ್ರೋಮ್ ಪುಟ ರಿಫ್ರೆಶ್ ಮಾಡಲು ಇರುತ್ತದೆ.',
   },
   {
     qEn: 'Where does the Net Amount (ನಿವ್ವಳ ಮೊತ್ತ) column take its value from?',
@@ -603,14 +757,8 @@ const QUIZ_ITEMS = [
     aKn: '3 ಬಿಲ್‌ಗಳನ್ನು ಒಟ್ಟಿಗೆ ಆಯ್ಕೆಮಾಡಿ ಒಂದೇ Scan All QR ಇರುವ Ack Slip ಮುದ್ರಿಸಿ.',
   },
   {
-    qEn: 'Why must staff click Sync IP Status on the Dashboard after updates?',
-    qKn: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ Sync IP Status ಏಕೆ ಒತ್ತಬೇಕು?',
-    aEn: 'To publish existing bills under the Last-4 Mobile lock and remove old unlocked links.',
-    aKn: 'ಹಳೆಯ ಬಿಲ್‌ಗಳನ್ನು ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿ ಸುರಕ್ಷತೆಯೊಂದಿಗೆ ನವೀಕರಿಸಲು.',
-  },
-  {
-    qEn: 'When can a Grievance Cell Bill be sent from Bill Receive to VERIFIER?',
-    qKn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್ ಅನ್ನು ಯಾವಾಗ VERIFIER ಗೆ ಕಳುಹಿಸಬಹುದು?',
+    qEn: 'When can a Grievance Cell Bill be sent from Bill Receive to VERIFICATION?',
+    qKn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್ ಅನ್ನು ಯಾವಾಗ VERIFICATION ಗೆ ಕಳುಹಿಸಬಹುದು?',
     aEn: 'Only after entering the Sent to ESI Hospital, Mysore date, selecting Approved by ESI Hospital, Mysore, and entering the manual approval date.',
     aKn: 'ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಕಳುಹಿಸಿದ ದಿನಾಂಕ, ಅನುಮೋದಿತ ಸ್ಥಿತಿ ಮತ್ತು ಅನುಮೋದನೆ ದಿನಾಂಕ ನಮೂದಿಸಿದ ನಂತರವೇ.',
   },
@@ -627,6 +775,12 @@ const QUIZ_ITEMS = [
     aKn: 'ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರು ಅಥವಾ ಅಕ್ಷರಗಳು ವಿಭಿನ್ನವಾಗಿರಬಹುದು (ಬ್ಯಾಂಕ್ ವಿವರದಲ್ಲಿ ಕನ್ನಡ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ). ಈ ಇಂಗ್ಲಿಷ್ ಹೆಸರು ನೇರವಾಗಿ ಪಾವತಿ ಅನುಬಂಧಕ್ಕೆ ಸ್ವಯಂ ಸೇರುತ್ತದೆ.',
   },
   {
+    qEn: 'In Office Bills, how many copies print by default and which page has no letterhead?',
+    qKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ ಡೀಫಾಲ್ಟ್ ಆಗಿ ಎಷ್ಟು ಪ್ರತಿಗಳು ಮುದ್ರಿತವಾಗುತ್ತವೆ ಮತ್ತು ಯಾವ ಪುಟದಲ್ಲಿ ಲೆಟರ್‌ಹೆಡ್ ಇರುವುದಿಲ್ಲ?',
+    aEn: 'Default prints 2 labeled copies (Copy 1/2 Payment Copy + Copy 2/2 Office Copy) across all 5 categories; 3+2 remains optional. Doctor Salary Cash Receipt has NO office letterhead header.',
+    aKn: 'ಎಲ್ಲಾ 5 ವಿಭಾಗಗಳಲ್ಲೂ ಡೀಫಾಲ್ಟ್ 2 ಲೇಬಲ್ ಪ್ರತಿಗಳು (ಪಾವತಿ + ಕಚೇರಿ); 3+2 ಐಚ್ಛಿಕವಾಗಿರುತ್ತದೆ. ವೈದ್ಯರ ವೇತನದ Cash Receipt ನಲ್ಲಿ ಲೆಟರ್‌ಹೆಡ್ ಇರುವುದಿಲ್ಲ.',
+  },
+  {
     qEn: 'How are Memo Numbers and salary deductions handled in Office Bills?',
     qKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ (Memo Number) ಮತ್ತು ವೇತನ ಕಡಿತವನ್ನು ಹೇಗೆ ನಿರ್ವಹಿಸಲಾಗುತ್ತದೆ?',
     aEn: 'Memo Number must be entered manually on every bill (duplicates in the same FY are blocked, and Copy clears it). Only ಗೈ.ಹಾ. (Absent) deducts salary, and PT ₹200 applies strictly when Gross > ₹15,000.',
@@ -635,8 +789,8 @@ const QUIZ_ITEMS = [
   {
     qEn: 'Where can Admins check office-wide bill edits and restore missing records from a backup?',
     qKn: 'ಆಡಳಿತಾಧಿಕಾರಿಗಳು ಎಲ್ಲಾ ಬಿಲ್ ಬದಲಾವಣೆಗಳನ್ನು ಎಲ್ಲಿ ನೋಡಬಹುದು ಮತ್ತು ಬ್ಯಾಕಪ್‌ನಿಂದ ಕಳೆದ ದಾಖಲೆಗಳನ್ನು ಹೇಗೆ ಮರುಸ್ಥಾಪಿಸಬಹುದು?',
-    aEn: 'Open Usernames & Roles → Audit Log (with search, filter & CSV export) to view edits, and use Tools → Restore Backup (.json) to restore missing records safely without overwriting existing ones.',
-    aKn: 'Usernames & Roles → Audit Log ನಲ್ಲಿ (ಹುಡುಕಾಟ, ಫಿಲ್ಟರ್ & CSV ರಫ್ತು ಸಹಿತ) ಬದಲಾವಣೆಗಳನ್ನು ನೋಡಿ ಮತ್ತು Tools → Restore Backup (.json) ಮೂಲಕ ಇರುವ ದಾಖಲೆಗಳಿಗೆ ಧಕ್ಕೆಯಾಗದಂತೆ ಕಳೆದ ದಾಖಲೆಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸಿ.',
+    aEn: 'Open USERS & ROLES → Audit Log (with search, filter & CSV export) to view edits, and use Tools → Restore Backup (.json) to restore missing records safely without overwriting existing ones.',
+    aKn: 'USERS & ROLES → Audit Log ನಲ್ಲಿ (ಹುಡುಕಾಟ, ಫಿಲ್ಟರ್ & CSV ರಫ್ತು ಸಹಿತ) ಬದಲಾವಣೆಗಳನ್ನು ನೋಡಿ ಮತ್ತು Tools → Restore Backup (.json) ಮೂಲಕ ಇರುವ ದಾಖಲೆಗಳಿಗೆ ಧಕ್ಕೆಯಾಗದಂತೆ ಕಳೆದ ದಾಖಲೆಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸಿ.',
   },
 ];
 
@@ -1097,7 +1251,7 @@ export const TrainingGuideView: React.FC = () => {
       showEn && showKn
         ? 'Objection Loop: Issue found at Step 5 -> Raise Objection -> Returns to Step 2 (BILL RECEIVE) -> Correct & Re-send.  |  ಆಕ್ಷೇಪಣೆ ಪ್ರಕ್ರಿಯೆ: ಹಂತ 5 -> ಆಕ್ಷೇಪಣೆ -> ಹಂತ 2 ಕ್ಕೆ ಹಿಂತಿರುಗಿ -> ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಿ.'
         : showEn
-          ? 'Objection Loop: If an issue is found at Step 5 (VERIFIER), raise an Objection -> Returns to Step 2 (BILL RECEIVE) -> Fix details & Re-send to Step 5. Do not enter a duplicate bill.'
+          ? 'Objection Loop: If an issue is found at Step 5 (VERIFICATION), raise an Objection -> Returns to Step 2 (BILL RECEIVE) -> Fix details & Re-send to Step 5. Do not enter a duplicate bill.'
           : 'ಆಕ್ಷೇಪಣೆ ಪ್ರಕ್ರಿಯೆ: ಹಂತ 5 ರಲ್ಲಿ ತೊಂದರೆ ಕಂಡುಬಂದರೆ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ -> ಬಿಲ್ ಹಂತ 2 (ಬಿಲ್ ಸ್ವೀಕರಿಸಿ) ಗೆ ಹಿಂತಿರುಗುತ್ತದೆ -> ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಹಂತ 5 ಕ್ಕೆ ಕಳುಹಿಸಿ.';
     const objPng = renderWrappedTextPng(objText, {
       widthPx: Math.round((usableW - 8) * 3.7795),
@@ -1109,10 +1263,10 @@ export const TrainingGuideView: React.FC = () => {
     doc.addImage(objPng.dataUrl, 'PNG', marginX + 4, callY + (14 - objPng.heightMm) / 2, objPng.widthMm, Math.min(objPng.heightMm, 11.5));
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.6);
+    doc.setFontSize(7.4);
     doc.setTextColor(71, 85, 105);
-    doc.text('Roles: Admin  •  Case Worker  •  VERIFIER  •  MIS  |  Use QR Link once & Sync IP Status', marginX, 201);
-    doc.text('QR Status = Last 4 Mobile Digits  |  Rs. 10,000 & Below = Red Seal', pageW - marginX, 201, { align: 'right' });
+    doc.text('Roles: Admin • Case Worker • VERIFIER (VERIFICATION Tab) • MIS  |  Quick Search: F2 / Ctrl+K (F5 = Refresh)', marginX, 201);
+    doc.text('DC Bill: >10k = 3 Copies, <=10k = 2 Copies + Red Seal  |  Office Bills: 2 Copies Default', pageW - marginX, 201, { align: 'right' });
   };
 
   const handleDownloadPosterPdf = async () => {
@@ -1268,14 +1422,14 @@ export const TrainingGuideView: React.FC = () => {
         border: readonly [number, number, number];
       }> = [
         {
-          title: 'Rs. 10,000 & Below Slab',
-          body: 'Includes red double-border Sanction Stamp Seal at the bottom. Both Claim & Net Amount match.',
+          title: 'Rs. 10,000 & Below Slab — 2 Labeled Copies',
+          body: 'Prints red Sanction Stamp Seal + 2 copies automatically: Copy 1/2 Payment Copy & Copy 2/2 Office Copy. Reprint any single copy from Preview.',
           bg: [254, 242, 242],
           border: [220, 38, 38],
         },
         {
-          title: 'Above Rs. 10,000 Slab',
-          body: 'Same 9-column table and Net Amount total, without the red stamp seal.',
+          title: 'Above Rs. 10,000 Slab — 3 Labeled Copies',
+          body: 'Same 9-column table (no red seal). Prints 3 copies: Copy 1/3 Sanction Copy (MS, ESI Hospital, Mysore), Copy 2/3 Payment Copy & Copy 3/3 Office Copy.',
           bg: [248, 250, 252],
           border: [71, 85, 105],
         },
@@ -1364,89 +1518,200 @@ export const TrainingGuideView: React.FC = () => {
       );
       doc.addImage(portalBanner.dataUrl, 'PNG', marginX + 4, py + (15 - Math.min(portalBanner.heightMm, 12)) / 2, portalBanner.widthMm, Math.min(portalBanner.heightMm, 12));
 
-      // Page 4: Do's & Don'ts + Staff Quick Quiz
+      // Page 4+: Complete Paginated DO's, DON'Ts & Staff Quick Quiz (nothing clipped or dropped)
       doc.addPage('a4', 'portrait');
-      py = drawTitle("DO's & DON'Ts  ·  ಮಾಡಬೇಕಾದ್ದು ಮತ್ತು ಮಾಡಬಾರದ್ದು", '', 12);
-      const drawListCard = (x: number, title: string, items: Array<{ en: string; kn: string }>, bg: readonly [number, number, number], border: readonly [number, number, number]) => {
-        doc.setFillColor(bg[0], bg[1], bg[2]);
-        doc.setDrawColor(border[0], border[1], border[2]);
-        doc.roundedRect(x, py, cardW, 78, 2, 2, 'FD');
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(9.5);
-        doc.setTextColor(15, 23, 42);
-        doc.text(title, x + 3.5, py + 7);
-        let ly = py + 10.5;
+      py = drawTitle("DO's — Best Practices", 'ಮಾಡಬೇಕಾದ್ದು', 12);
+      const drawFlowList = (
+        items: Array<{ en: string; kn: string }>,
+        bullet: string,
+        fill: readonly [number, number, number],
+        border: readonly [number, number, number]
+      ) => {
         items.forEach((it) => {
-          const txt = showEn && showKn ? `• ${it.en} (${it.kn})` : showEn ? `• ${it.en}` : `• ${it.kn}`;
-          const png = renderWrappedTextPng(txt, { widthPx: Math.round((cardW - 7) * 3.7795), fontPx: 8.1, color: '#1e293b', lineHeight: 1.28 });
-          if (ly + png.heightMm < py + 76.5) {
-            doc.addImage(png.dataUrl, 'PNG', x + 3.5, ly, png.widthMm, png.heightMm);
-            ly += png.heightMm + 1.5;
+          const txt =
+            showEn && showKn ? `${bullet} ${it.en}\n   ${it.kn}` : showEn ? `${bullet} ${it.en}` : `${bullet} ${it.kn}`;
+          const lines = txt.split('\n');
+          const rendered = lines.map((line, li) =>
+            renderWrappedTextPng(line, {
+              widthPx: Math.round((usableW - 7) * 3.7795),
+              fontPx: li === 0 ? 8.3 : 7.9,
+              color: li === 0 ? '#0f172a' : '#475569',
+              lineHeight: 1.25,
+            })
+          );
+          const blockH = rendered.reduce((sum, r) => sum + r.heightMm + 0.6, 0) + 2.8;
+          if (py + blockH > 285) {
+            doc.addPage('a4', 'portrait');
+            py = 14;
           }
+          doc.setFillColor(fill[0], fill[1], fill[2]);
+          doc.setDrawColor(border[0], border[1], border[2]);
+          doc.setLineWidth(0.2);
+          doc.roundedRect(marginX, py, usableW, blockH, 1.5, 1.5, 'FD');
+          let ly = py + 1.5;
+          rendered.forEach((r) => {
+            doc.addImage(r.dataUrl, 'PNG', marginX + 3.5, ly, r.widthMm, r.heightMm);
+            ly += r.heightMm + 0.6;
+          });
+          py += blockH + 1.6;
         });
       };
-      drawListCard(marginX, "DO's — Best Practices", DOS_LIST, [236, 253, 245], [16, 185, 129]);
-      drawListCard(marginX + cardW + colGap, "DON'Ts — Avoid These", DONTS_LIST, [254, 242, 242], [239, 68, 68]);
-      py += 85;
+      drawFlowList(DOS_LIST, '✓', [236, 253, 245], [167, 243, 208]);
 
-      py = drawTitle('Staff Training Quick Quiz', 'ಸಿಬ್ಬಂದಿ ಅಭ್ಯಾಸ ಪ್ರಶ್ನೆಗಳು', py);
+      py += 4;
+      if (py > 250) {
+        doc.addPage('a4', 'portrait');
+        py = 14;
+      }
+      py = drawTitle("DON'Ts — Avoid These", 'ಮಾಡಬಾರದ್ದು', py);
+      drawFlowList(DONTS_LIST, '✕', [254, 242, 242], [254, 202, 202]);
+
+      doc.addPage('a4', 'portrait');
+      py = drawTitle('Staff Training Quick Quiz', 'ಸಿಬ್ಬಂದಿ ಅಭ್ಯಾಸ ಪ್ರಶ್ನೆಗಳು', 12);
       QUIZ_ITEMS.forEach((q, i) => {
-        const blockText = showQuizAnswers
-          ? `Q${i + 1}. ${q.qEn} / ${q.qKn}\nAns: ${q.aEn} / ${q.aKn}`
-          : `Q${i + 1}. ${q.qEn}\n${q.qKn}`;
-        const lines = blockText.split('\n');
+        const blocks: Array<{ text: string; bold?: boolean; color: string; size: number }> = [];
+        if (showEn) blocks.push({ text: `Q${i + 1}. ${q.qEn}`, bold: true, color: '#0f172a', size: 8.6 });
+        if (showKn) blocks.push({ text: `${showEn ? '   ' : `Q${i + 1}. `}${q.qKn}`, bold: !showEn, color: '#0f766e', size: 8.2 });
+        if (showQuizAnswers) {
+          if (showEn) blocks.push({ text: `Ans: ${q.aEn}`, color: '#065f46', size: 8.0 });
+          if (showKn) blocks.push({ text: `${showEn ? '   ' : 'ಉತ್ತರ: '}${q.aKn}`, color: '#334155', size: 7.8 });
+        }
+        const rendered = blocks.map((b) =>
+          renderWrappedTextPng(b.text, {
+            widthPx: Math.round((usableW - 7) * 3.7795),
+            fontPx: b.size,
+            color: b.color,
+            bold: b.bold,
+            lineHeight: 1.25,
+          })
+        );
+        const blockH = rendered.reduce((s, r) => s + r.heightMm + 0.6, 0) + 3.2;
+        if (py + blockH > 285) {
+          doc.addPage('a4', 'portrait');
+          py = 14;
+        }
         doc.setFillColor(248, 250, 252);
         doc.setDrawColor(203, 213, 225);
-        doc.roundedRect(marginX, py, usableW, 18.5, 2, 2, 'FD');
-        let qy = py + 2;
-        lines.forEach((l, li) => {
-          const png = renderWrappedTextPng(l, {
-            widthPx: Math.round((usableW - 7) * 3.7795),
-            fontPx: li === 0 ? 9.1 : 8.5,
-            color: li === 0 ? '#0f172a' : '#0f766e',
-            bold: li === 0,
-          });
-          doc.addImage(png.dataUrl, 'PNG', marginX + 3.5, qy, png.widthMm, Math.min(png.heightMm, 7.2));
-          qy += Math.min(png.heightMm, 7.2) + 0.8;
+        doc.setLineWidth(0.25);
+        doc.roundedRect(marginX, py, usableW, blockH, 1.5, 1.5, 'FD');
+        let qy = py + 1.6;
+        rendered.forEach((r) => {
+          doc.addImage(r.dataUrl, 'PNG', marginX + 3.5, qy, r.widthMm, r.heightMm);
+          qy += r.heightMm + 0.6;
         });
-        py += 21;
+        py += blockH + 2;
       });
 
-      // Page 5: MIS Report Deep-Dive (Year-End, Pending Budget & Aging, Spectacles 5-Yr, MS Sanction >10k)
+      // Next Page(s): Deep-Dive Cards (EN + KN both rendered cleanly when EN+KN selected)
       doc.addPage('a4', 'portrait');
-      py = drawTitle('MIS Report Deep-Dive: Year-End, Budget, Spectacles 5-Yr & MS Sanction (>10k)', 'MIS ವರದಿ ವಿವರ', 12);
+      py = drawTitle('Complete Workflow Deep-Dive (MIS, Manual Forms, DC Copies, F2, Office Bills)', 'ಸಂಪೂರ್ಣ ಕಾರ್ಯವಿಧಾನ ವಿವರ', 12);
       for (const card of MIS_DEEP_DIVE_CARDS) {
-        const estimatedH = 8 + card.points.length * 10.5;
-        if (py + estimatedH > 282) {
+        const renderedPts = card.points.map((pt) => {
+          const enPng = showEn
+            ? renderWrappedTextPng(`• ${pt.en}`, {
+                widthPx: Math.round((usableW - 7) * 3.7795),
+                fontPx: 7.6,
+                color: '#0f172a',
+                lineHeight: 1.24,
+              })
+            : null;
+          const knPng = showKn
+            ? renderWrappedTextPng(`${showEn ? '  ' : '• '}${pt.kn}`, {
+                widthPx: Math.round((usableW - 7) * 3.7795),
+                fontPx: 7.3,
+                color: '#475569',
+                lineHeight: 1.24,
+              })
+            : null;
+          return { enPng, knPng };
+        });
+        const cardTitle = showEn && showKn ? `${card.badge} — ${card.titleEn} · ${card.titleKn}` : showEn ? `${card.badge} — ${card.titleEn}` : `${card.badge} — ${card.titleKn}`;
+        const titlePng = renderWrappedTextPng(cardTitle, {
+          widthPx: Math.round((usableW - 7) * 3.7795),
+          fontPx: 8.6,
+          color: '#1e3a8a',
+          bold: true,
+        });
+        const totalH =
+          titlePng.heightMm +
+          3 +
+          renderedPts.reduce(
+            (sum, p) => sum + (p.enPng ? p.enPng.heightMm + 0.5 : 0) + (p.knPng ? p.knPng.heightMm + 0.8 : 0.4),
+            0
+          ) +
+          3.5;
+        if (py + Math.min(totalH, 45) > 282) {
           doc.addPage('a4', 'portrait');
           py = 14;
         }
         doc.setFillColor(248, 250, 252);
         doc.setDrawColor(148, 163, 184);
-        doc.roundedRect(marginX, py, usableW, Math.max(22, estimatedH), 2, 2, 'FD');
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
-        doc.setTextColor(30, 58, 138);
-        doc.text(`${card.badge}  —  ${card.titleEn}`, marginX + 3.5, py + 5.5);
-        let cy = py + 7.5;
-        for (const pt of card.points) {
-          const lineTxt = showEn ? `• ${pt.en}` : `• ${pt.kn}`;
-          const png = renderWrappedTextPng(lineTxt, {
-            widthPx: Math.round((usableW - 7) * 3.7795),
-            fontPx: 7.4,
-            color: '#1e293b',
-            lineHeight: 1.24,
-          });
-          if (cy + png.heightMm > 284) {
+        doc.setLineWidth(0.25);
+        doc.roundedRect(marginX, py, usableW, Math.min(totalH, 285 - py), 2, 2, 'FD');
+        let cy = py + 2;
+        doc.addImage(titlePng.dataUrl, 'PNG', marginX + 3.5, cy, titlePng.widthMm, titlePng.heightMm);
+        cy += titlePng.heightMm + 1.5;
+        for (const p of renderedPts) {
+          const itemH = (p.enPng ? p.enPng.heightMm + 0.5 : 0) + (p.knPng ? p.knPng.heightMm + 0.8 : 0.4);
+          if (cy + itemH > 284) {
             doc.addPage('a4', 'portrait');
             cy = 14;
             py = 14;
           }
-          doc.addImage(png.dataUrl, 'PNG', marginX + 3.5, cy, png.widthMm, png.heightMm);
-          cy += png.heightMm + 1.2;
+          if (p.enPng) {
+            doc.addImage(p.enPng.dataUrl, 'PNG', marginX + 3.5, cy, p.enPng.widthMm, p.enPng.heightMm);
+            cy += p.enPng.heightMm + 0.5;
+          }
+          if (p.knPng) {
+            doc.addImage(p.knPng.dataUrl, 'PNG', marginX + 3.5, cy, p.knPng.widthMm, p.knPng.heightMm);
+            cy += p.knPng.heightMm + 0.8;
+          }
         }
-        py = Math.max(py + 24, cy + 3);
+        py = cy + 3.5;
       }
+
+      // Final Page(s): Every Report & Printout Master Guide
+      doc.addPage('a4', 'portrait');
+      py = drawTitle('Every Report, Printout & Export Guide', 'ಎಲ್ಲಾ ವರದಿಗಳು, ಪ್ರಿಂಟ್ ಮತ್ತು ರಫ್ತು ಮಾರ್ಗದರ್ಶಿ', 12);
+      REPORTS_MASTER_GUIDE.forEach((row) => {
+        const modText = showEn && showKn ? `${row.moduleEn} · ${row.moduleKn}` : showEn ? row.moduleEn : row.moduleKn;
+        const repText = showEn && showKn ? `${row.reportEn} · ${row.reportKn}` : showEn ? row.reportEn : row.reportKn;
+        const howText = showEn && showKn ? `${row.howEn} / ${row.howKn}` : showEn ? row.howEn : row.howKn;
+        const outText = showEn && showKn ? `${row.outputEn} / ${row.outputKn}` : showEn ? row.outputEn : row.outputKn;
+        const modPng = renderWrappedTextPng(`[${modText}]  ${repText}`, {
+          widthPx: Math.round((usableW - 7) * 3.7795),
+          fontPx: 8.2,
+          color: '#0f172a',
+          bold: true,
+        });
+        const howPng = renderWrappedTextPng(`${showEn ? 'How:' : 'ವಿಧಾನ:'} ${howText}`, {
+          widthPx: Math.round((usableW - 7) * 3.7795),
+          fontPx: 7.5,
+          color: '#334155',
+        });
+        const outPng = renderWrappedTextPng(`${showEn ? 'Output:' : 'ಔಟ್‌ಪುಟ್:'} ${outText}`, {
+          widthPx: Math.round((usableW - 7) * 3.7795),
+          fontPx: 7.5,
+          color: '#0f766e',
+          bold: true,
+        });
+        const boxH = modPng.heightMm + howPng.heightMm + outPng.heightMm + 5.2;
+        if (py + boxH > 285) {
+          doc.addPage('a4', 'portrait');
+          py = 14;
+        }
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.25);
+        doc.roundedRect(marginX, py, usableW, boxH, 1.5, 1.5, 'FD');
+        let ry = py + 1.6;
+        doc.addImage(modPng.dataUrl, 'PNG', marginX + 3.5, ry, modPng.widthMm, modPng.heightMm);
+        ry += modPng.heightMm + 0.8;
+        doc.addImage(howPng.dataUrl, 'PNG', marginX + 3.5, ry, howPng.widthMm, howPng.heightMm);
+        ry += howPng.heightMm + 0.8;
+        doc.addImage(outPng.dataUrl, 'PNG', marginX + 3.5, ry, outPng.widthMm, outPng.heightMm);
+        py += boxH + 2;
+      });
 
       doc.save('ESIS_Training_Full_Pack.pdf');
     } finally {
@@ -1913,12 +2178,12 @@ export const TrainingGuideView: React.FC = () => {
                 <RotateCcw className="w-3 h-3 inline" />
                 Objection Loop:
               </span>
-              If an issue is found at Step 5 (VERIFIER), raise an Objection → Bill returns to Step 2 (BILL RECEIVE) → Fix details &amp; Re-send to Step 5. Do not enter a duplicate bill.
+              If an issue is found at Step 5 (VERIFICATION tab), raise an Objection → Bill returns to Step 2 (BILL RECEIVE) → Fix details &amp; Re-send to Step 5. Do not enter a duplicate bill.
             </p>
           )}
           {showKn && (
             <p className="font-medium mt-0.5">
-              <strong>ಆಕ್ಷೇಪಣೆ ಪ್ರಕ್ರಿಯೆ:</strong> ಹಂತ 5 ರಲ್ಲಿ ತೊಂದರೆ ಕಂಡುಬಂದರೆ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ → ಬಿಲ್ ಹಂತ 2 (ಬಿಲ್ ಸ್ವೀಕರಿಸಿ) ಗೆ ಹಿಂತಿರುಗುತ್ತದೆ → ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಹಂತ 5 ಕ್ಕೆ ಕಳುಹಿಸಿ (ಹೊಸ ಬಿಲ್ ದಾಖಲಿಸಬೇಡಿ).
+              <strong>ಆಕ್ಷೇಪಣೆ ಪ್ರಕ್ರಿಯೆ:</strong> ಹಂತ 5 (ಪರಿಶೀಲನೆ ಟ್ಯಾಬ್) ರಲ್ಲಿ ತೊಂದರೆ ಕಂಡುಬಂದರೆ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ → ಬಿಲ್ ಹಂತ 2 (ಬಿಲ್ ಸ್ವೀಕರಿಸಿ) ಗೆ ಹಿಂತಿರುಗುತ್ತದೆ → ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಹಂತ 5 ಕ್ಕೆ ಕಳುಹಿಸಿ (ಹೊಸ ಬಿಲ್ ದಾಖಲಿಸಬೇಡಿ).
             </p>
           )}
         </div>
@@ -1932,12 +2197,12 @@ export const TrainingGuideView: React.FC = () => {
       >
         <span>
           {showEn
-            ? 'Roles: Office Administrator • Case Worker (SDA/FDA) • VERIFIER (Pharmacy Officer) • MIS Report'
-            : 'ಪಾತ್ರಗಳು: ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ • ಕೇಸ್ ವರ್ಕರ್ • ಪರಿಶೀಲಕರು (ಫಾರ್ಮಸಿ ಅಧಿಕಾರಿ) • MIS ವರದಿ'}
+            ? 'Roles: Office Administrator • Case Worker (SDA/FDA) • VERIFIER (VERIFICATION Tab) • MIS Report'
+            : 'ಪಾತ್ರಗಳು: ಕಚೇರಿ ಆಡಳಿತಾಧಿಕಾರಿ • ಕೇಸ್ ವರ್ಕರ್ • ಪರಿಶೀಲಕರು (ಪರಿಶೀಲನೆ ಟ್ಯಾಬ್) • MIS ವರದಿ'}
         </span>
         {showEn && showKn && (
           <span className="text-slate-500">
-            QR Status = Last 4 Mobile Digits · Use QR Link once &amp; Sync IP Status · ≤ ₹10,000 = Red Seal
+            F2 / Ctrl+K = Search · &gt; ₹10k = 3 Copies · ≤ ₹10k = 2 Copies + Red Seal · Office Bills = 2 Copies Default
           </span>
         )}
       </div>
@@ -2073,33 +2338,33 @@ export const TrainingGuideView: React.FC = () => {
           <div className="rounded-lg border border-red-200 bg-red-50/40 p-2.5">
             <p className="font-bold text-red-900">
               {showEn && showKn
-                ? '₹10,000 & Below Slab · ₹10,000 ಮತ್ತು ಕಡಿಮೆ'
+                ? '₹10,000 & Below Slab — 2 Labeled Copies · ₹10,000 ಒಳಗೆ — 2 ಪ್ರತಿ'
                 : showEn
-                  ? '₹10,000 & Below Slab'
-                  : '₹10,000 ಮತ್ತು ಕಡಿಮೆ'}
+                  ? '₹10,000 & Below Slab — 2 Labeled Copies'
+                  : '₹10,000 ಮತ್ತು ಕಡಿಮೆ — 2 ಲೇಬಲ್ ಪ್ರತಿ'}
             </p>
             <p className="text-red-800 mt-0.5">
               {showEn && showKn
-                ? 'Includes the red double-border Sanction Stamp Seal at the bottom. ಕೆಳಭಾಗದಲ್ಲಿ ಕೆಂಪು ಮಂಜೂರಾತಿ ಮುದ್ರೆ (Seal) ಬರುತ್ತದೆ.'
+                ? 'Red Sanction Stamp Seal + 2 copies automatically: Copy 1/2 Payment Copy (ಪಾವತಿ ಪ್ರತಿ) & Copy 2/2 Office Copy (ಕಚೇರಿ ಪ್ರತಿ).'
                 : showEn
-                  ? 'Includes the red double-border Sanction Stamp Seal at the bottom.'
-                  : 'ಕೆಳಭಾಗದಲ್ಲಿ ಕೆಂಪು ಮಂಜೂರಾತಿ ಮುದ್ರೆ (Seal) ಬರುತ್ತದೆ.'}
+                  ? 'Includes red Sanction Stamp Seal and prints 2 labeled copies: Copy 1/2 Payment Copy & Copy 2/2 Office Copy.'
+                  : 'ಕೆಂಪು ಮಂಜೂರಾತಿ ಮುದ್ರೆ (Seal) ಸಹಿತ 2 ಪ್ರತಿಗಳು: ಪ್ರತಿ 1/2 ಪಾವತಿ ಪ್ರತಿ & ಪ್ರತಿ 2/2 ಕಚೇರಿ ಪ್ರತಿ.'}
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
             <p className="font-bold text-slate-900">
               {showEn && showKn
-                ? 'Above ₹10,000 Slab · ₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು'
+                ? 'Above ₹10,000 Slab — 3 Labeled Copies · ₹10,000 ಮೇಲೆ — 3 ಪ್ರತಿ'
                 : showEn
-                  ? 'Above ₹10,000 Slab'
-                  : '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು'}
+                  ? 'Above ₹10,000 Slab — 3 Labeled Copies'
+                  : '₹10,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು — 3 ಲೇಬಲ್ ಪ್ರತಿ'}
             </p>
             <p className="text-slate-700 mt-0.5">
               {showEn && showKn
-                ? 'Same 9-column table & Net Amount total, without the red stamp seal. ಅದೇ 9 ಕಾಲಮ್‌ಗಳು ಮತ್ತು ನಿವ್ವಳ ಮೊತ್ತ; ಕೆಂಪು ಮುದ್ರೆ ಇರುವುದಿಲ್ಲ.'
+                ? 'No red seal. Prints 3 copies: Copy 1/3 Sanction Copy — MS, ESI Hospital, Mysore (ಮಂಜೂರಾತಿ), Copy 2/3 Payment (ಪಾವತಿ) & Copy 3/3 Office (ಕಚೇರಿ).'
                 : showEn
-                  ? 'Same 9-column table & Net Amount total, without the red stamp seal.'
-                  : 'ಅದೇ 9 ಕಾಲಮ್‌ಗಳು ಮತ್ತು ನಿವ್ವಳ ಮೊತ್ತ; ಕೆಂಪು ಮುದ್ರೆ ಇರುವುದಿಲ್ಲ.'}
+                  ? 'No red seal. Prints 3 labeled copies: Copy 1/3 Sanction Copy (MS, ESI Hospital, Mysore), Copy 2/3 Payment Copy & Copy 3/3 Office Copy.'
+                  : 'ಕೆಂಪು ಮುದ್ರೆ ಇರುವುದಿಲ್ಲ. 3 ಪ್ರತಿಗಳು: ಪ್ರತಿ 1/3 ಮಂಜೂರಾತಿ (ESI ಆಸ್ಪತ್ರೆ ಮೈಸೂರು), ಪ್ರತಿ 2/3 ಪಾವತಿ & ಪ್ರತಿ 3/3 ಕಚೇರಿ.'}
             </p>
           </div>
         </div>
@@ -2273,6 +2538,102 @@ export const TrainingGuideView: React.FC = () => {
     </section>
   );
 
+  const renderReportsMasterGuide = (isPrint: boolean) => (
+    <section
+      className={`bg-white ${
+        isPrint ? 'p-1 break-before-page' : 'border border-teal-200 rounded-xl p-4 sm:p-5'
+      } space-y-3`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-teal-100">
+        <div>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded bg-teal-50 text-teal-900 border border-teal-200">
+            <FileSpreadsheet className="w-3 h-3" />
+            <span>
+              {showEn && showKn
+                ? 'EVERY REPORT & PRINTOUT · ಎಲ್ಲಾ ವರದಿ & ಪ್ರಿಂಟ್'
+                : showEn
+                  ? 'EVERY REPORT & PRINTOUT'
+                  : 'ಎಲ್ಲಾ ವರದಿ & ಪ್ರಿಂಟ್'}
+            </span>
+          </span>
+          <h2 className="mt-1 text-sm sm:text-base font-bold text-slate-900">
+            {showEn ? 'Complete Reports, Printouts & Exports Guide' : ''}
+            {showEn && showKn ? ' · ' : ''}
+            {showKn ? 'ಎಲ್ಲಾ ವರದಿಗಳು, ಪ್ರಿಂಟ್ ಮತ್ತು ರಫ್ತು ಮಾರ್ಗದರ್ಶಿ' : ''}
+          </h2>
+          <p className="text-[11px] text-slate-600 mt-0.5 flex flex-wrap items-center gap-1.5">
+            <Search className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+            <span>
+              {showEn
+                ? 'Press F2 / Ctrl+K anywhere to find any bill by S.No. before printing (F5 stays Chrome refresh).'
+                : ''}
+              {showEn && showKn ? ' · ' : ''}
+              {showKn
+                ? 'ಪ್ರಿಂಟ್ ಮಾಡುವ ಮೊದಲು F2 / Ctrl+K ಒತ್ತಿ ಕ್ರ.ಸಂ. ಮೂಲಕ ಬಿಲ್ ಹುಡುಕಿ (F5 Chrome ರಿಫ್ರೆಶ್).'
+                : ''}
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[700px] border-collapse text-[10.5px]">
+          <thead>
+            <tr className="bg-slate-100 text-slate-900 text-left">
+              <th className="border border-slate-300 px-2 py-1.5 font-bold w-[16%]">
+                {showEn && showKn ? 'Menu / ಮೆನು' : showEn ? 'Menu' : 'ಮೆನು'}
+              </th>
+              <th className="border border-slate-300 px-2 py-1.5 font-bold w-[26%]">
+                {showEn && showKn ? 'Report / Printout · ವರದಿ' : showEn ? 'Report / Printout' : 'ವರದಿ / ಪ್ರಿಂಟ್'}
+              </th>
+              <th className="border border-slate-300 px-2 py-1.5 font-bold w-[31%]">
+                {showEn && showKn ? 'How to Open / ತೆರೆಯುವ ವಿಧಾನ' : showEn ? 'How to Open' : 'ತೆರೆಯುವ ವಿಧಾನ'}
+              </th>
+              <th className="border border-slate-300 px-2 py-1.5 font-bold w-[27%]">
+                {showEn && showKn ? 'Output / Copies · ಔಟ್‌ಪುಟ್' : showEn ? 'Output / Copies' : 'ಔಟ್‌ಪುಟ್ / ಪ್ರತಿ'}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {REPORTS_MASTER_GUIDE.map((row, idx) => (
+              <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
+                <td className="border border-slate-300 px-2 py-1.5 align-top font-bold text-slate-900">
+                  {showEn && <div className="leading-snug">{row.moduleEn}</div>}
+                  {showKn && <div className="text-teal-800 font-semibold leading-snug">{row.moduleKn}</div>}
+                </td>
+                <td className="border border-slate-300 px-2 py-1.5 align-top font-semibold text-slate-800">
+                  {showEn && <div className="leading-snug">{row.reportEn}</div>}
+                  {showKn && <div className="text-slate-600 leading-snug">{row.reportKn}</div>}
+                </td>
+                <td className="border border-slate-300 px-2 py-1.5 align-top text-slate-700">
+                  {showEn && <div className="leading-snug">{row.howEn}</div>}
+                  {showKn && <div className="text-slate-600 leading-snug">{row.howKn}</div>}
+                </td>
+                <td className="border border-slate-300 px-2 py-1.5 align-top text-teal-900 font-medium">
+                  {showEn && <div className="leading-snug">{row.outputEn}</div>}
+                  {showKn && <div className="text-slate-600 leading-snug">{row.outputKn}</div>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-[10.5px] text-amber-950 leading-snug break-inside-avoid">
+        {showEn && (
+          <p className="font-semibold">
+            Chrome Print Tips: Enable &ldquo;Background graphics&rdquo; · Keep Margins: &ldquo;Default&rdquo; · Portrait for Application Forms, Letters &amp; Office Bill Packets · Landscape for wide MIS Registers, Attendance &amp; all 5 Office Reports.
+          </p>
+        )}
+        {showKn && (
+          <p className="text-amber-900 mt-0.5">
+            Chrome ಪ್ರಿಂಟ್ ಸಲಹೆ: &ldquo;Background graphics&rdquo; ಆನ್ ಮಾಡಿ · Margins: &ldquo;Default&rdquo; ಇಡಿ · ಅರ್ಜಿ, ಪತ್ರ ಮತ್ತು Office Bill ಪ್ಯಾಕೆಟ್‌ಗೆ Portrait · MIS ರಿಜಿಸ್ಟರ್, ಹಾಜರಾತಿ ಮತ್ತು 5 Office Reports ಗೆ Landscape ಬಳಸಿ.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+
   const renderDosDontsAndQuiz = (isPrint: boolean, revealAnswers: boolean) => (
     <section
       className={`bg-white ${
@@ -2342,7 +2703,17 @@ export const TrainingGuideView: React.FC = () => {
               onClick={() => setShowQuizAnswers((v) => !v)}
               className="px-2.5 py-1 text-[11px] font-semibold rounded-md border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
             >
-              {showQuizAnswers ? 'Hide Answers' : 'Show Answers'}
+              {showQuizAnswers
+                ? showEn && showKn
+                  ? 'Hide Answers · ಉತ್ತರ ಮುಚ್ಚಿ'
+                  : showEn
+                    ? 'Hide Answers'
+                    : 'ಉತ್ತರ ಮುಚ್ಚಿ'
+                : showEn && showKn
+                  ? 'Show Answers · ಉತ್ತರ ತೋರಿಸಿ'
+                  : showEn
+                    ? 'Show Answers'
+                    : 'ಉತ್ತರ ತೋರಿಸಿ'}
             </button>
           )}
         </div>
@@ -2758,6 +3129,7 @@ export const TrainingGuideView: React.FC = () => {
           {renderWorkflowPoster(false)}
           {renderRoleGuideAndImage(false)}
           {renderFormatsReference(false)}
+          {renderReportsMasterGuide(false)}
           {renderMisDeepDive(false)}
           {renderDosDontsAndQuiz(false, showQuizAnswers)}
         </>
@@ -2778,6 +3150,7 @@ export const TrainingGuideView: React.FC = () => {
             <div className="training-extra-pages">
               {renderRoleGuideAndImage(true)}
               {renderFormatsReference(true)}
+              {renderReportsMasterGuide(true)}
               {renderMisDeepDive(true)}
               {renderDosDontsAndQuiz(true, showQuizAnswers)}
             </div>

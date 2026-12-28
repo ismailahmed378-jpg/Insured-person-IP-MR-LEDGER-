@@ -20,10 +20,40 @@ import { UiLanguage } from '../utils/nudiKannada';
 import { OfficeLetterhead } from './OfficeLetterhead';
 
 export type OfficePrintMode =
-  | 'full_packet' // 3 Full Sets + 2 Extra Office Memorandums
+  | 'two_copies' // Default: Copy 1/2 Payment Copy + Copy 2/2 Office Copy
+  | 'copy_payment' // Reprint only Copy 1/2 Payment Copy
+  | 'copy_office' // Reprint only Copy 2/2 Office Copy
+  | 'full_packet' // Optional (Option B): 3 Full Sets + 2 Extra Office Memorandums
   | 'single_memo'
   | 'single_annexure'
   | 'single_attendance';
+
+type OfficeCopyRole = 'payment' | 'office';
+
+const CopyBadgeStrip: React.FC<{ copyRole?: OfficeCopyRole; lang: UiLanguage }> = ({
+  copyRole,
+  lang,
+}) => {
+  if (!copyRole) return null;
+  const isPayment = copyRole === 'payment';
+  const isKn = lang === 'kn';
+  const isBoth = lang === 'both';
+  const labelEn = isPayment ? 'COPY 1/2 · PAYMENT COPY' : 'COPY 2/2 · OFFICE COPY';
+  const labelKn = isPayment ? 'ಪ್ರತಿ 1/2 · ಪಾವತಿ ಪ್ರತಿ' : 'ಪ್ರತಿ 2/2 · ಕಚೇರಿ ಪ್ರತಿ';
+  return (
+    <div className="flex justify-end mb-1.5">
+      <span
+        className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide border rounded ${
+          isPayment
+            ? 'border-teal-700 bg-teal-50 text-teal-900'
+            : 'border-slate-700 bg-slate-100 text-slate-900'
+        }`}
+      >
+        {isKn ? labelKn : isBoth ? `${labelEn} / ${labelKn}` : labelEn}
+      </span>
+    </div>
+  );
+};
 
 interface OfficeBillPrintPackProps {
   bill: OfficeBillRecord;
@@ -255,7 +285,8 @@ const AttendanceSheetPage: React.FC<{
   row: DoctorSalaryMonthRow;
   lang: UiLanguage;
   includeLetterhead: boolean;
-}> = ({ bill, row, lang, includeLetterhead }) => {
+  copyRole?: OfficeCopyRole;
+}> = ({ bill, row, lang, includeLetterhead, copyRole }) => {
   const isKn = lang === 'kn';
   const isBoth = lang === 'both';
   const monthLabel = isKn
@@ -274,6 +305,7 @@ const AttendanceSheetPage: React.FC<{
 
   return (
     <div className="office-print-page office-print-landscape p-3 sm:p-5 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
+      <CopyBadgeStrip copyRole={copyRole} lang={lang} />
       <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
       <p className="text-center text-xs font-bold mb-2 leading-snug">
         {isKn
@@ -388,7 +420,8 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
   bill: OfficeBillRecord;
   salaryRows: DoctorSalaryMonthRow[];
   lang: UiLanguage;
-}> = ({ bill, salaryRows, lang }) => {
+  copyRole?: OfficeCopyRole;
+}> = ({ bill, salaryRows, lang, copyRole }) => {
   const isKn = lang === 'kn';
   const isBoth = lang === 'both';
   const fixedMonthly =
@@ -398,6 +431,7 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
 
   return (
     <div className="office-print-page office-print-portrait p-4 sm:p-6 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
+      <CopyBadgeStrip copyRole={copyRole} lang={lang} />
       <h2 className="text-center text-sm font-bold underline mb-3">
         {isKn ? 'ಹಣ ಸಂದಾಯ ರಸೀದಿ' : isBoth ? 'CASH RECEIPT / ಹಣ ಸಂದಾಯ ರಸೀದಿ' : 'CASH RECEIPT'}
       </h2>
@@ -537,7 +571,8 @@ const StandardAnnexurePage: React.FC<{
   bill: OfficeBillRecord;
   lang: UiLanguage;
   includeLetterhead: boolean;
-}> = ({ bill, lang, includeLetterhead }) => {
+  copyRole?: OfficeCopyRole;
+}> = ({ bill, lang, includeLetterhead, copyRole }) => {
   const isKn = lang === 'kn';
   const isBoth = lang === 'both';
   const billMonthKeys = parseMonthKeysJson(bill.monthKeysJson);
@@ -554,6 +589,7 @@ const StandardAnnexurePage: React.FC<{
   const hasPeriod = Boolean(periodEn || periodKn);
   return (
     <div className="office-print-page office-print-portrait p-4 sm:p-6 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
+      <CopyBadgeStrip copyRole={copyRole} lang={lang} />
       <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
       <div className="office-keep-together mt-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-600 mb-1.5">
@@ -653,7 +689,8 @@ const OfficeMemoPage: React.FC<{
   salaryRows: DoctorSalaryMonthRow[];
   lang: UiLanguage;
   includeLetterhead: boolean;
-}> = ({ bill, salaryRows, lang, includeLetterhead }) => {
+  copyRole?: OfficeCopyRole;
+}> = ({ bill, salaryRows, lang, includeLetterhead, copyRole }) => {
   const isKn = lang === 'kn';
   const isBoth = lang === 'both';
 
@@ -664,6 +701,7 @@ const OfficeMemoPage: React.FC<{
 
   return (
     <div className="office-print-page office-print-portrait p-4 sm:p-6 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
+      <CopyBadgeStrip copyRole={copyRole} lang={lang} />
       <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
       <MemoRefAndDate bill={bill} lang={lang} />
       <AddresseeBlock lang={lang} />
@@ -1218,7 +1256,7 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
     };
   }, [previewOnly, onClose]);
 
-  const renderFullSet = (setKey: string) => (
+  const renderFullSet = (setKey: string, copyRole?: OfficeCopyRole) => (
     <React.Fragment key={setKey}>
       {bill.category === 'doctor_salary' &&
         salaryRows.map((row) => (
@@ -1228,6 +1266,7 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
             row={row}
             lang={lang}
             includeLetterhead={includeLetterhead}
+            copyRole={copyRole}
           />
         ))}
       <OfficeMemoPage
@@ -1236,6 +1275,7 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
         salaryRows={salaryRows}
         lang={lang}
         includeLetterhead={includeLetterhead}
+        copyRole={copyRole}
       />
       {bill.category === 'doctor_salary' ? (
         <CashReceiptCertificateAnnexurePage
@@ -1243,6 +1283,7 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
           bill={bill}
           salaryRows={salaryRows}
           lang={lang}
+          copyRole={copyRole}
         />
       ) : (
         <StandardAnnexurePage
@@ -1250,6 +1291,7 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
           bill={bill}
           lang={lang}
           includeLetterhead={includeLetterhead}
+          copyRole={copyRole}
         />
       )}
     </React.Fragment>
@@ -1257,6 +1299,14 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
 
   const content = (
     <>
+      {mode === 'two_copies' && (
+        <>
+          {renderFullSet('set1_payment', 'payment')}
+          {renderFullSet('set2_office', 'office')}
+        </>
+      )}
+      {mode === 'copy_payment' && renderFullSet('only_payment', 'payment')}
+      {mode === 'copy_office' && renderFullSet('only_office', 'office')}
       {mode === 'full_packet' && (
         <>
           {renderFullSet('set1')}

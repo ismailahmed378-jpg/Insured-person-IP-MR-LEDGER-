@@ -177,8 +177,11 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
 
   const fyOptions = useMemo(() => buildRecentFyShortOptions(10), []);
 
-  // Print state — default to Both (English + Kannada) across all Office Bill formats
+  // Print state — default to Both (English + Kannada) & 2 Copies (Payment + Office)
   const [printLang, setPrintLang] = useState<UiLanguage>('both');
+  const [printCopyMode, setPrintCopyMode] = useState<
+    'two_copies' | 'copy_payment' | 'copy_office' | 'full_packet'
+  >('two_copies');
   const [includeLetterhead, setIncludeLetterhead] = useState<boolean>(true);
   const [printJob, setPrintJob] = useState<{ bill: OfficeBillRecord; mode: OfficePrintMode } | null>(null);
   const [previewBill, setPreviewBill] = useState<OfficeBillRecord | null>(null);
@@ -702,7 +705,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
         text: `Saved Memo ${saved.memoNumber} (${formatRsOffice(savedBillObj.netAmount)}).`,
       });
       if (andPrint) {
-        setPrintJob({ bill: savedBillObj, mode: 'full_packet' });
+        setPrintJob({ bill: savedBillObj, mode: printCopyMode });
       }
     } catch (err) {
       setNotice({ type: 'err', text: formatFriendlyError(err, 'Failed to save office bill.') });
@@ -1017,14 +1020,37 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
             {bi(
-              'Contract Doctor Salary · KEB · Building Rent · Stationery · TDS e-Filing — 3 Full Sets + 2 Extra Memos',
-              'ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ · ವಿದ್ಯುತ್ · ಕಟ್ಟಡ ಬಾಡಿಗೆ · ಲೇಖನ ಸಾಮಗ್ರಿ · ಇ-ಟಿಡಿಎಸ್ — 3 ಪೂರ್ಣ ಸೆಟ್ + 2 ಹೆಚ್ಚುವರಿ ಜ್ಞಾಪನ'
+              'Contract Doctor Salary · KEB · Building Rent · Stationery · TDS e-Filing — 2 Copies (Payment + Office) · Optional 3+2',
+              'ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ · ವಿದ್ಯುತ್ · ಕಟ್ಟಡ ಬಾಡಿಗೆ · ಲೇಖನ ಸಾಮಗ್ರಿ · ಇ-ಟಿಡಿಎಸ್ — 2 ಪ್ರತಿಗಳು (ಪಾವತಿ + ಕಚೇರಿ) · ಐಚ್ಛಿಕ 3+2'
             )}
           </p>
         </div>
 
         {/* Print controls strip */}
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={printCopyMode}
+            onChange={(e) =>
+              setPrintCopyMode(
+                e.target.value as 'two_copies' | 'copy_payment' | 'copy_office' | 'full_packet'
+              )
+            }
+            aria-label="Print Copy Set"
+            className="h-10 sm:h-8 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg font-medium text-slate-800"
+          >
+            <option value="two_copies">
+              {bi('Copies: 2 (Payment + Office)', 'ಪ್ರತಿಗಳು: 2 (ಪಾವತಿ + ಕಚೇರಿ)')}
+            </option>
+            <option value="copy_payment">
+              {bi('Copy 1/2: Payment Only', 'ಪ್ರತಿ 1/2: ಪಾವತಿ ಮಾತ್ರ')}
+            </option>
+            <option value="copy_office">
+              {bi('Copy 2/2: Office Only', 'ಪ್ರತಿ 2/2: ಕಚೇರಿ ಮಾತ್ರ')}
+            </option>
+            <option value="full_packet">
+              {bi('3 Full Sets + 2 Extra Memos', '3 ಪೂರ್ಣ ಸೆಟ್ + 2 ಹೆಚ್ಚುವರಿ ಜ್ಞಾಪನ')}
+            </option>
+          </select>
           <select
             value={printLang}
             onChange={(e) => setPrintLang(e.target.value as UiLanguage)}
@@ -1716,10 +1742,16 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 >
                   <Printer className="w-4 h-4" />
                   <span>
-                    {bi(
-                      'Save & Print (3 Full Sets + 2 Extra Memos)',
-                      'ಉಳಿಸಿ & ಮುದ್ರಿಸಿ (3 ಸೆಟ್ + 2 ಹೆಚ್ಚುವರಿ ಜ್ಞಾಪನ)'
-                    )}
+                    {printCopyMode === 'two_copies'
+                      ? bi('Save & Print (2 Copies: Payment + Office)', 'ಉಳಿಸಿ & ಮುದ್ರಿಸಿ (2 ಪ್ರತಿ: ಪಾವತಿ + ಕಚೇರಿ)')
+                      : printCopyMode === 'copy_payment'
+                        ? bi('Save & Print (Payment Copy)', 'ಉಳಿಸಿ & ಮುದ್ರಿಸಿ (ಪಾವತಿ ಪ್ರತಿ)')
+                        : printCopyMode === 'copy_office'
+                          ? bi('Save & Print (Office Copy)', 'ಉಳಿಸಿ & ಮುದ್ರಿಸಿ (ಕಚೇರಿ ಪ್ರತಿ)')
+                          : bi(
+                              'Save & Print (3 Full Sets + 2 Extra Memos)',
+                              'ಉಳಿಸಿ & ಮುದ್ರಿಸಿ (3 ಸೆಟ್ + 2 ಹೆಚ್ಚುವರಿ ಜ್ಞಾಪನ)'
+                            )}
                   </span>
                 </button>
                 {draftPreview && (
@@ -1875,12 +1907,28 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                             <div className="inline-flex items-center gap-1">
                               <button
                                 type="button"
-                                onClick={() => setPrintJob({ bill: b, mode: 'full_packet' })}
+                                onClick={() => setPrintJob({ bill: b, mode: printCopyMode })}
                                 className="px-2 py-1 text-[11px] font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded inline-flex items-center gap-1"
-                                title="Print 3 Full Sets + 2 Extra Memos"
+                                title={
+                                  printCopyMode === 'two_copies'
+                                    ? 'Print 2 Copies (Payment + Office)'
+                                    : printCopyMode === 'copy_payment'
+                                      ? 'Print Copy 1/2 (Payment Copy)'
+                                      : printCopyMode === 'copy_office'
+                                        ? 'Print Copy 2/2 (Office Copy)'
+                                        : 'Print 3 Full Sets + 2 Extra Memos'
+                                }
                               >
                                 <Printer className="w-3 h-3" />
-                                <span>3+2</span>
+                                <span>
+                                  {printCopyMode === 'two_copies'
+                                    ? '2'
+                                    : printCopyMode === 'copy_payment'
+                                      ? 'Pay'
+                                      : printCopyMode === 'copy_office'
+                                        ? 'Off'
+                                        : '3+2'}
+                                </span>
                               </button>
                               <button
                                 type="button"
@@ -2351,11 +2399,32 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setPrintJob({ bill: previewBill, mode: 'copy_payment' })}
+                  className="h-8 px-2.5 text-xs font-medium bg-white border border-teal-300 text-teal-900 rounded-lg hover:bg-teal-50"
+                >
+                  {bi('Payment Copy', 'ಪಾವತಿ ಪ್ರತಿ')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintJob({ bill: previewBill, mode: 'copy_office' })}
+                  className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-300 text-slate-800 rounded-lg hover:bg-slate-100"
+                >
+                  {bi('Office Copy', 'ಕಚೇರಿ ಪ್ರತಿ')}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setPrintJob({ bill: previewBill, mode: 'full_packet' })}
+                  className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-100"
+                >
+                  3+2 Sets
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintJob({ bill: previewBill, mode: 'two_copies' })}
                   className="h-8 px-3 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-1"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Print 3 Sets + 2 Memos</span>
+                  <span>{bi('Print 2 Copies', '2 ಪ್ರತಿ ಮುದ್ರಿಸಿ')}</span>
                 </button>
               </div>
             </div>
