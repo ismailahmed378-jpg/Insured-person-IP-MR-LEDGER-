@@ -1158,7 +1158,7 @@ service cloud.firestore {
         ]) &&
         isValidId(counterId) &&
         data.counterId == counterId &&
-        data.kind in ['claims', 'dc', 'payment'] &&
+        data.kind in ['claims', 'dc', 'payment', 'office'] &&
         data.fy is string && data.fy.size() >= 7 && data.fy.size() <= 12 &&
         data.fy.matches('^[0-9]{4}-[0-9]{2,4}$') &&
         data.lastSeq is int && data.lastSeq >= 0 && data.lastSeq <= 99999 &&
@@ -1175,7 +1175,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           isAdmin() ||
           (incoming().kind == 'claims' && isIntake()) ||
-          (incoming().kind in ['claims', 'dc', 'payment'] && isReviewer())
+          (incoming().kind in ['claims', 'dc', 'payment', 'office'] && isReviewer())
         );
       allow update: if isVerified() && isValidId(counterId) &&
         isValidCounter(incoming(), counterId) &&
@@ -1188,7 +1188,7 @@ service cloud.firestore {
             incoming().lastSeq > existing().lastSeq &&
             incoming().lastSeq <= existing().lastSeq + 25 && (
               (incoming().kind == 'claims' && isIntake()) ||
-              (incoming().kind in ['claims', 'dc', 'payment'] && isReviewer())
+              (incoming().kind in ['claims', 'dc', 'payment', 'office'] && isReviewer())
             )
           )
         );
@@ -1241,6 +1241,166 @@ service cloud.firestore {
         (isAdmin() || isReviewer() || existing().receivedByUid == request.auth.uid);
       allow delete: if isVerified() && isValidId(claimId) &&
         (isAdmin() || isReviewer() || existing().receivedByUid == request.auth.uid);
+    }
+
+    // 12. Office Bills Payee Directory (5 Official Categories Only)
+    function isValidOfficePayee(data, payeeId) {
+      return data.keys().hasAll([
+          'payeeId', 'category', 'nameEn', 'nameKn', 'bankPayeeName', 'bankName',
+          'accountNumber', 'ifscCode', 'fixedMonthlyAmount', 'ptThreshold', 'ptAmount',
+          'active', 'createdByUid', 'createdByUsername', 'updatedByUid', 'updatedByUsername',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'payeeId', 'category', 'nameEn', 'nameKn', 'bankPayeeName', 'bankName',
+          'branchName', 'accountNumber', 'ifscCode', 'fixedMonthlyAmount',
+          'referenceOrderKn', 'referenceOrderEn', 'rrNumber',
+          'vendorAddressKn', 'vendorAddressEn', 'leaseStartDate', 'leaseEndDate',
+          'ptThreshold', 'ptAmount', 'active',
+          'createdByUid', 'createdByUsername', 'updatedByUid', 'updatedByUsername',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(payeeId) &&
+        data.payeeId == payeeId &&
+        data.category in ['doctor_salary', 'keb', 'rent', 'stationery', 'tds'] &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 140 &&
+        data.nameKn is string && data.nameKn.size() <= 140 &&
+        data.bankPayeeName is string && data.bankPayeeName.size() >= 1 && data.bankPayeeName.size() <= 140 &&
+        data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 120 &&
+        isOptStr(data, 'branchName', 120) &&
+        data.accountNumber is string && data.accountNumber.size() >= 4 && data.accountNumber.size() <= 40 &&
+        data.ifscCode is string && data.ifscCode.size() >= 4 && data.ifscCode.size() <= 20 &&
+        data.ifscCode.matches('^[A-Z0-9]+$') &&
+        data.fixedMonthlyAmount is number && data.fixedMonthlyAmount >= 0 && data.fixedMonthlyAmount <= 10000000 &&
+        isOptStr(data, 'referenceOrderKn', 400) &&
+        isOptStr(data, 'referenceOrderEn', 400) &&
+        isOptStr(data, 'rrNumber', 60) &&
+        isOptStr(data, 'vendorAddressKn', 300) &&
+        isOptStr(data, 'vendorAddressEn', 300) &&
+        isOptStr(data, 'leaseStartDate', 20) &&
+        isOptStr(data, 'leaseEndDate', 20) &&
+        data.ptThreshold is number && data.ptThreshold >= 0 && data.ptThreshold <= 1000000 &&
+        data.ptAmount is number && data.ptAmount >= 0 && data.ptAmount <= 100000 &&
+        data.active is bool &&
+        isValidId(data.createdByUid) &&
+        data.createdByUsername is string && data.createdByUsername.size() >= 2 && data.createdByUsername.size() <= 40 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUsername is string && data.updatedByUsername.size() >= 2 && data.updatedByUsername.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /officePayees/{payeeId} {
+      allow get: if isVerified() && isValidId(payeeId) && (isAdmin() || isReviewer() || isMisReport());
+      allow list: if isVerified() && (isAdmin() || isReviewer() || isMisReport());
+      allow create: if isVerified() && isValidId(payeeId) &&
+        isValidOfficePayee(incoming(), payeeId) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer());
+      allow update: if isVerified() && isValidId(payeeId) &&
+        isValidOfficePayee(incoming(), payeeId) &&
+        incoming().payeeId == existing().payeeId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer());
+      allow delete: if isAdmin() && isValidId(payeeId);
+    }
+
+    // 13. Office Bills Packets (Contract Doctor Salary, KEB, Rent, Stationery, standalone TDS e-Filing)
+    function isValidOfficeBill(data) {
+      return data.keys().hasAll([
+          'category', 'memoNumber', 'memoSeq', 'fyShort', 'billDate',
+          'payeeId', 'payeeNameEn', 'payeeNameKn', 'bankPayeeName', 'bankName',
+          'accountNumber', 'ifscCode', 'monthKeysJson', 'salaryRowsJson',
+          'grossAmount', 'ptDeduction', 'netAmount', 'invoiceCertified', 'status',
+          'createdByUid', 'createdByUsername', 'updatedByUid', 'updatedByUsername',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'category', 'memoNumber', 'memoSeq', 'fyShort', 'billDate',
+          'payeeId', 'payeeNameEn', 'payeeNameKn', 'bankPayeeName', 'bankName',
+          'branchName', 'accountNumber', 'ifscCode',
+          'referenceOrderKn', 'referenceOrderEn', 'vendorAddressKn', 'vendorAddressEn',
+          'rrNumber', 'invoiceNumber', 'invoiceDate', 'quarterFormRef',
+          'periodLabelEn', 'periodLabelKn', 'monthKeysJson', 'salaryRowsJson',
+          'leaseStartDate', 'leaseEndDate',
+          'grossAmount', 'ptDeduction', 'netAmount', 'invoiceCertified', 'invoiceRemarks',
+          'status', 'sentDate', 'paymentDate', 'bankUtrNumber', 'challanNumber',
+          'createdByUid', 'createdByUsername', 'updatedByUid', 'updatedByUsername',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.category in ['doctor_salary', 'keb', 'rent', 'stationery', 'tds'] &&
+        data.memoNumber is string && data.memoNumber.size() >= 1 && data.memoNumber.size() <= 40 &&
+        data.memoSeq is int && data.memoSeq >= 1 && data.memoSeq <= 99999 &&
+        data.fyShort is string && data.fyShort.size() >= 7 && data.fyShort.size() <= 10 &&
+        data.fyShort.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.billDate is string && data.billDate.size() >= 8 && data.billDate.size() <= 20 &&
+        isValidId(data.payeeId) &&
+        data.payeeNameEn is string && data.payeeNameEn.size() >= 1 && data.payeeNameEn.size() <= 140 &&
+        data.payeeNameKn is string && data.payeeNameKn.size() <= 140 &&
+        data.bankPayeeName is string && data.bankPayeeName.size() >= 1 && data.bankPayeeName.size() <= 140 &&
+        data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 120 &&
+        isOptStr(data, 'branchName', 120) &&
+        data.accountNumber is string && data.accountNumber.size() >= 4 && data.accountNumber.size() <= 40 &&
+        data.ifscCode is string && data.ifscCode.size() >= 4 && data.ifscCode.size() <= 20 &&
+        data.ifscCode.matches('^[A-Z0-9]+$') &&
+        isOptStr(data, 'referenceOrderKn', 400) &&
+        isOptStr(data, 'referenceOrderEn', 400) &&
+        isOptStr(data, 'vendorAddressKn', 300) &&
+        isOptStr(data, 'vendorAddressEn', 300) &&
+        isOptStr(data, 'rrNumber', 60) &&
+        isOptStr(data, 'invoiceNumber', 80) &&
+        isOptStr(data, 'invoiceDate', 20) &&
+        isOptStr(data, 'quarterFormRef', 120) &&
+        isOptStr(data, 'periodLabelEn', 120) &&
+        isOptStr(data, 'periodLabelKn', 120) &&
+        data.monthKeysJson is string && data.monthKeysJson.size() <= 2000 &&
+        data.salaryRowsJson is string && data.salaryRowsJson.size() <= 80000 &&
+        isOptStr(data, 'leaseStartDate', 20) &&
+        isOptStr(data, 'leaseEndDate', 20) &&
+        data.grossAmount is number && data.grossAmount >= 0 && data.grossAmount <= 100000000 &&
+        data.ptDeduction is number && data.ptDeduction >= 0 && data.ptDeduction <= 10000000 &&
+        data.netAmount is number && data.netAmount >= 0 && data.netAmount <= 100000000 &&
+        data.invoiceCertified is bool &&
+        isOptStr(data, 'invoiceRemarks', 500) &&
+        data.status in ['draft', 'sent', 'paid'] &&
+        isOptStr(data, 'sentDate', 20) &&
+        isOptStr(data, 'paymentDate', 20) &&
+        isOptStr(data, 'bankUtrNumber', 80) &&
+        isOptStr(data, 'challanNumber', 80) &&
+        isValidId(data.createdByUid) &&
+        data.createdByUsername is string && data.createdByUsername.size() >= 2 && data.createdByUsername.size() <= 40 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUsername is string && data.updatedByUsername.size() >= 2 && data.updatedByUsername.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /officeBills/{billId} {
+      allow get: if isVerified() && isValidId(billId) && (isAdmin() || isReviewer() || isMisReport());
+      allow list: if isVerified() && (isAdmin() || isReviewer() || isMisReport());
+      allow create: if isVerified() && isValidId(billId) &&
+        isValidOfficeBill(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer());
+      allow update: if isVerified() && isValidId(billId) &&
+        isValidOfficeBill(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isReviewer());
+      allow delete: if isVerified() && isValidId(billId) && (
+        isAdmin() || (isReviewer() && existing().createdByUid == request.auth.uid)
+      );
     }
   }
 }

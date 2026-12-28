@@ -1,0 +1,1183 @@
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  amountToWordsEn,
+  amountToWordsKn,
+  ATTENDANCE_CODES,
+  DoctorSalaryMonthRow,
+  formatFullMemoRefEn,
+  formatFullMemoRefKn,
+  formatRsOffice,
+  getMonthLabelEn,
+  getMonthLabelKn,
+  OfficeBillRecord,
+  parseSalaryRowsJson,
+} from '../types/officeBills';
+import { UiLanguage } from '../utils/nudiKannada';
+import { OfficeLetterhead } from './OfficeLetterhead';
+
+export type OfficePrintMode =
+  | 'full_packet' // 3 Full Sets + 2 Extra Office Memorandums
+  | 'single_memo'
+  | 'single_annexure'
+  | 'single_attendance';
+
+interface OfficeBillPrintPackProps {
+  bill: OfficeBillRecord;
+  lang: UiLanguage;
+  mode: OfficePrintMode;
+  includeLetterhead: boolean;
+  onClose?: () => void;
+  previewOnly?: boolean;
+}
+
+const LetterheadSlot: React.FC<{ includeLetterhead: boolean; lang: UiLanguage }> = ({
+  includeLetterhead,
+  lang,
+}) => {
+  if (!includeLetterhead) {
+    return (
+      <div
+        className="w-full"
+        style={{ height: '26mm' }}
+        aria-label="Blank space for pre-printed letterhead"
+      />
+    );
+  }
+  return (
+    <div className="mb-2.5 pb-2 border-b-2 border-slate-800">
+      <OfficeLetterhead compact lang={lang} />
+    </div>
+  );
+};
+
+const MemoRefAndDate: React.FC<{ bill: OfficeBillRecord; lang: UiLanguage }> = ({
+  bill,
+  lang,
+}) => {
+  const isKn = lang === 'kn';
+  const isBoth = lang === 'both';
+  return (
+    <div className="flex items-start justify-between gap-4 text-[11px] font-semibold text-slate-900 mb-3">
+      <div>
+        <div>{isKn ? formatFullMemoRefKn(bill.memoNumber) : formatFullMemoRefEn(bill.memoNumber)}</div>
+        {isBoth && (
+          <div className="text-[10px] text-slate-600 font-normal">
+            {formatFullMemoRefKn(bill.memoNumber)}
+          </div>
+        )}
+      </div>
+      <div className="text-right tabular-nums whitespace-nowrap">
+        <div>
+          {isKn ? `ದಿನಾಂಕ: ${bill.billDate}` : isBoth ? `Date / ದಿನಾಂಕ: ${bill.billDate}` : `Date: ${bill.billDate}`}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const AddresseeBlock: React.FC<{ lang: UiLanguage }> = ({ lang }) => {
+  const isKn = lang === 'kn';
+  const isBoth = lang === 'both';
+  return (
+    <div className="text-[11px] leading-snug text-slate-900 mb-3">
+      <p className="font-semibold">{isKn ? 'ಗೆ,' : isBoth ? 'To / ಗೆ,' : 'To,'}</p>
+      <div className="pl-5 mt-0.5 space-y-0.5">
+        <p className="font-semibold">
+          {isKn ? 'ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು' : isBoth ? 'The Medical Superintendent / ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು' : 'The Medical Superintendent'}
+        </p>
+        <p>{isKn ? 'ಕಾರಾವಿ ಆಸ್ಪತ್ರೆ' : isBoth ? 'ESI Hospital / ಕಾರಾವಿ ಆಸ್ಪತ್ರೆ' : 'ESI Hospital'}</p>
+        <p>{isKn ? 'ಮೈಸೂರು.' : isBoth ? 'Mysuru. / ಮೈಸೂರು.' : 'Mysuru.'}</p>
+      </div>
+      <p className="mt-2 font-semibold">{isKn ? 'ಮಾನ್ಯರೇ,' : isBoth ? 'Sir / ಮಾನ್ಯರೇ,' : 'Sir,'}</p>
+    </div>
+  );
+};
+
+const OfficerSignatureBlock: React.FC<{ lang: UiLanguage; showCopyTo?: boolean }> = ({
+  lang,
+  showCopyTo = true,
+}) => {
+  const isKn = lang === 'kn';
+  const isBoth = lang === 'both';
+  return (
+    <div className="mt-8 office-keep-together">
+      <div className="flex justify-end">
+        <div className="text-center text-[11px] leading-snug text-slate-900 min-w-[210px]">
+          <div className="h-9" />
+          <p className="font-semibold">
+            {isKn ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ,' : 'Administrative Insurance Medical Officer,'}
+          </p>
+          {isBoth && (
+            <p className="text-[10px] font-semibold">ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ,</p>
+          )}
+          <p>{isKn ? 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
+          {isBoth && <p className="text-[10px]">ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.</p>}
+        </div>
+      </div>
+      {showCopyTo && (
+        <div className="mt-4 text-[10.5px] text-slate-800">
+          <p className="font-semibold underline">
+            {isKn ? 'ಪ್ರತಿಯನ್ನು:-' : isBoth ? 'Copy to / ಪ್ರತಿಯನ್ನು:-' : 'Copy to:-'}
+          </p>
+          <p className="pl-4 mt-0.5">{isKn ? '1. ಕಛೇರಿ ಪ್ರತಿ.' : isBoth ? '1. Office Copy / ಕಛೇರಿ ಪ್ರತಿ.' : '1. Office Copy.'}</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const AnnexureVerifiedSignatures: React.FC<{ lang: UiLanguage }> = ({ lang }) => {
+  const isKn = lang === 'kn';
+  const isBoth = lang === 'both';
+  return (
+    <div className="office-keep-together mt-2.5">
+      <p className="text-[10.5px] font-medium text-slate-900 leading-snug">
+        {isKn
+          ? '* ಮೇಲೆ ನಮೂದಿಸಿರುವ ಫಲಾನುಭವಿಯ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಖಾತೆ ನಂಬರ್, IFSC CODE ಸರಿ ಇದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.'
+          : isBoth
+            ? '* Certified that the above Beneficiary Name, Bank Name, Account Number, and IFSC Code are verified and correct. / ಮೇಲೆ ನಮೂದಿಸಿರುವ ಫಲಾನುಭವಿಯ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಖಾತೆ ನಂಬರ್, IFSC CODE ಸರಿ ಇದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.'
+            : '* Certified that the above Beneficiary Name, Bank Name, Account Number, and IFSC Code are verified and correct.'}
+      </p>
+      <div className="mt-8 flex items-end justify-between text-[11px] font-semibold text-slate-900 px-2">
+        <div className="text-center">
+          <div className="h-8" />
+          <p>{isKn ? 'ಲಿಪಿಕ ನೌಕರರ ಸಹಿ' : isBoth ? 'Clerical Staff / ಲಿಪಿಕ ನೌಕರರ ಸಹಿ' : 'Clerical Staff Signature'}</p>
+        </div>
+        <div className="text-center">
+          <div className="h-8" />
+          <p>{isKn ? 'ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ ಸಹಿ' : isBoth ? 'IMO / ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ ಸಹಿ' : 'Insurance Medical Officer'}</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const AttendanceSheetPage: React.FC<{
+  bill: OfficeBillRecord;
+  row: DoctorSalaryMonthRow;
+  lang: UiLanguage;
+  includeLetterhead: boolean;
+}> = ({ bill, row, lang, includeLetterhead }) => {
+  const isKn = lang === 'kn';
+  const isBoth = lang === 'both';
+  const monthLabel = isKn
+    ? getMonthLabelKn(row.monthKey)
+    : isBoth
+      ? `${getMonthLabelEn(row.monthKey)} (${getMonthLabelKn(row.monthKey)})`
+      : getMonthLabelEn(row.monthKey);
+
+  const shortForCode = (code: string) => {
+    const found = ATTENDANCE_CODES.find((c) => c.code === code);
+    if (!found) return '';
+    return isKn || isBoth ? found.shortKn : found.shortEn;
+  };
+
+  const dayNumbers = Array.from({ length: row.daysInMonth }, (_, i) => i + 1);
+
+  return (
+    <div className="office-print-page office-print-landscape p-3 sm:p-5 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
+      <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
+      <p className="text-center text-[11px] font-bold mb-2 leading-snug">
+        {isKn
+          ? `ಗುತ್ತಿಗೆ ಆಧಾರಿತ ಸೇವೆಯಲ್ಲಿ ನೇಮಕಾತಿ ಹೊಂದಿರುವ ವೈದ್ಯಾಧಿಕಾರಿಗಳು ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು. ಇಲ್ಲಿ ${monthLabel} ತಿಂಗಳಿನಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ವಿವರಣಾ ಪಟ್ಟಿ`
+          : isBoth
+            ? `Duty Attendance Statement of Contract Medical Officer, ESI Dispensary, Belawadi, Mysuru for ${monthLabel} / ಗುತ್ತಿಗೆ ಆಧಾರಿತ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ${getMonthLabelKn(row.monthKey)} ತಿಂಗಳ ಕರ್ತವ್ಯ ವಿವರಣಾ ಪಟ್ಟಿ`
+            : `Duty Attendance Statement of Contract Medical Officer, ESI Dispensary, Belawadi, Mysuru for the month of ${monthLabel}`}
+      </p>
+
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[780px] print:min-w-0 border-collapse border border-slate-900 text-[9px]">
+          <thead>
+            <tr className="bg-slate-100">
+              <th rowSpan={2} className="border border-slate-900 px-1 py-1 text-center w-[30px]">
+                {isKn ? 'ಕ್ರ.ಸಂ.' : isBoth ? 'Sl. / ಕ್ರ.ಸಂ.' : 'Sl.'}
+              </th>
+              <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-left w-[112px]">
+                {isKn ? 'ಗುತ್ತಿಗೆ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ಹೆಸರು' : isBoth ? 'Doctor Name / ಹೆಸರು' : 'Contract Doctor Name'}
+              </th>
+              <th rowSpan={2} className="border border-slate-900 px-1 py-1 text-center w-[66px]">
+                {isKn ? 'ತಿಂಗಳು' : isBoth ? 'Month / ತಿಂಗಳು' : 'Month'}
+              </th>
+              <th colSpan={dayNumbers.length} className="border border-slate-900 py-0.5 text-center">
+                {isKn ? 'ತಾರೀಖು' : isBoth ? 'Date / ತಾರೀಖು' : 'Date'}
+              </th>
+              <th rowSpan={2} className="border border-slate-900 px-1 py-1 text-center w-[58px]">
+                {isKn ? 'ಆಯಾ ಮಾಹೆಯಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ಒಟ್ಟು ದಿನಗಳು' : isBoth ? 'Paid Days / ಒಟ್ಟು' : 'Total Paid Days'}
+              </th>
+            </tr>
+            <tr className="bg-slate-50">
+              {dayNumbers.map((d) => (
+                <th key={d} className="border border-slate-900 px-0.5 py-0.5 text-center font-mono text-[8.5px] office-day-cell">
+                  {String(d).padStart(2, '0')}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="border border-slate-900 px-1 py-2 text-center font-semibold">1</td>
+              <td className="border border-slate-900 px-1.5 py-2 font-semibold leading-snug">
+                {isKn ? bill.payeeNameKn || bill.payeeNameEn : isBoth ? (
+                  <>
+                    <div>{bill.payeeNameEn}</div>
+                    {bill.payeeNameKn && <div className="text-[8.5px] font-medium text-slate-700">{bill.payeeNameKn}</div>}
+                  </>
+                ) : bill.payeeNameEn}
+              </td>
+              <td className="border border-slate-900 px-1 py-2 text-center leading-snug">
+                {isKn ? getMonthLabelKn(row.monthKey) : isBoth ? (
+                  <>
+                    <div>{getMonthLabelEn(row.monthKey)}</div>
+                    <div className="text-[8.5px] text-slate-700">{getMonthLabelKn(row.monthKey)}</div>
+                  </>
+                ) : getMonthLabelEn(row.monthKey)}
+              </td>
+              {dayNumbers.map((d) => {
+                const key = String(d).padStart(2, '0');
+                const code = row.daysMap[key] || 'P';
+                return (
+                  <td
+                    key={d}
+                    className={`border border-slate-900 px-0.5 py-2 text-center font-semibold text-[8px] leading-none whitespace-nowrap office-day-cell ${
+                      code === 'A'
+                        ? 'bg-rose-100 text-rose-900'
+                        : code === 'ML'
+                          ? 'bg-purple-100 text-purple-900'
+                          : ''
+                    }`}
+                  >
+                    {shortForCode(code)}
+                  </td>
+                );
+              })}
+              <td className="border border-slate-900 px-1 py-2 text-center font-bold font-mono text-[10px] whitespace-nowrap">
+                {row.paidDays} / {row.daysInMonth}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-4 text-[10px]">
+        <div className="space-y-0.5">
+          {ATTENDANCE_CODES.map((c) => (
+            <p key={c.code}>
+              <span className="font-bold">{isKn || isBoth ? c.shortKn : c.shortEn}</span> ={' '}
+              {isKn ? c.labelKn : isBoth ? `${c.labelEn} / ${c.labelKn}` : c.labelEn}
+            </p>
+          ))}
+          <p className="mt-1 text-[9.5px] text-slate-700">
+            {isKn
+              ? `ಸಾರಾಂಶ: ಹಾಜರಿ=${row.presentCount}, ಗೈ.ಹಾ.=${row.absentCount} (ಕಡಿತ), ಸಾ.ರ.=${row.clCount}, ಅನು=${row.permCount}, ML=${row.mlCount} → ಪಾವತಿ ದಿನಗಳು=${row.paidDays}`
+              : isBoth
+                ? `Summary: Present=${row.presentCount}, Absent=${row.absentCount} (deducted), CL=${row.clCount}, Perm=${row.permCount}, ML=${row.mlCount} → Paid Days=${row.paidDays} / ಸಾರಾಂಶ: ಹಾಜರಿ=${row.presentCount}, ಗೈ.ಹಾ.=${row.absentCount} (ಕಡಿತ), ಸಾ.ರ.=${row.clCount}, ಅನು=${row.permCount}, ML=${row.mlCount} → ಪಾವತಿ ದಿನಗಳು=${row.paidDays}`
+                : `Summary: Present=${row.presentCount}, Absent=${row.absentCount} (deducted), CL=${row.clCount}, Perm=${row.permCount}, ML=${row.mlCount} → Paid Days=${row.paidDays}`}
+          </p>
+        </div>
+        <div className="text-center font-semibold min-w-[210px]">
+          <div className="h-9" />
+          <p>{isKn ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು,' : 'Administrative Insurance Medical Officer,'}</p>
+          {isBoth && <p className="text-[9px]">ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು,</p>}
+          <p>{isKn ? 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
+          {isBoth && <p className="text-[9px]">ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.</p>}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const CashReceiptCertificateAnnexurePage: React.FC<{
+  bill: OfficeBillRecord;
+  salaryRows: DoctorSalaryMonthRow[];
+  lang: UiLanguage;
+  includeLetterhead: boolean;
+}> = ({ bill, salaryRows, lang, includeLetterhead }) => {
+  const isKn = lang === 'kn';
+  const isBoth = lang === 'both';
+  const fixedMonthly =
+    salaryRows.length > 0 ? salaryRows[0].fixedSalary : bill.grossAmount;
+  const periodTextKn = bill.periodLabelKn || bill.periodLabelEn;
+  const periodTextEn = bill.periodLabelEn || bill.periodLabelKn;
+
+  return (
+    <div className="office-print-page office-print-portrait p-4 sm:p-6 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
+      <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
+      <h2 className="text-center text-sm font-bold underline mb-3">
+        {isKn ? 'ಹಣ ಸಂದಾಯ ರಸೀದಿ' : isBoth ? 'CASH RECEIPT / ಹಣ ಸಂದಾಯ ರಸೀದಿ' : 'CASH RECEIPT'}
+      </h2>
+
+      {(isKn || isBoth) && (
+        <p className="text-[11px] leading-relaxed text-justify indent-8 mb-2">
+          {bill.payeeNameKn || bill.payeeNameEn} ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿದ್ದು, ಇವರಿಗೆ{' '}
+          <span className="font-bold underline">{bill.referenceOrderKn}</span> ರಂತೆ ತಿಂಗಳಿಗೆ ರೂ.{' '}
+          <span className="font-bold font-mono">{formatRsOffice(fixedMonthly)}</span>/- ಗಳ ಸಂಚಿತ ಮೊತ್ತದಂತೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗೆ ಅನ್ವಯಿಸುವ ವೇತನ. ಅದರಂತೆ ಇವರಿಗೆ{' '}
+          <span className="font-semibold">{periodTextKn}</span> ತಿಂಗಳಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗನುಗುಣವಾಗಿ ಒಟ್ಟು (Gross) ರೂ.{' '}
+          <span className="font-bold font-mono">{formatRsOffice(bill.grossAmount)}</span>/- ({amountToWordsKn(bill.grossAmount)}) — ಕಟಾಯಿಸಿದ ವೃತ್ತಿ ತೆರಿಗೆ (PT) ರೂ.{' '}
+          <span className="font-bold font-mono">{formatRsOffice(bill.ptDeduction)}</span>/- — ನಿವ್ವಳ ಪಾವತಿ ಮೊತ್ತ (Net) ರೂ.{' '}
+          <span className="font-bold font-mono">{formatRsOffice(bill.netAmount)}</span>/- ({amountToWordsKn(bill.netAmount)}) ಗಳನ್ನು ಡ್ರಾ ಮಾಡಲಾಗಿದೆ.
+        </p>
+      )}
+      {(!isKn || isBoth) && (
+        <p className={`text-[10.5px] leading-relaxed text-justify indent-8 mb-2 ${isBoth ? 'text-slate-700' : ''}`}>
+          {bill.payeeNameEn}, Contract Medical Officer working on contract basis at ESI Dispensary, Belawadi, Mysuru, is eligible for consolidated remuneration of Rs.{' '}
+          <span className="font-bold font-mono">{formatRsOffice(fixedMonthly)}</span>/- per month as per{' '}
+          <span className="font-bold underline">{bill.referenceOrderEn || bill.referenceOrderKn}</span>. Accordingly, for duty performed during{' '}
+          <span className="font-semibold">{periodTextEn}</span>, Gross Amount Rs.{' '}
+          <span className="font-bold font-mono">{formatRsOffice(bill.grossAmount)}</span>/- ({amountToWordsEn(bill.grossAmount)}), less Professional Tax (PT) Rs.{' '}
+          <span className="font-bold font-mono">{formatRsOffice(bill.ptDeduction)}</span>/-, Net Payable Rs.{' '}
+          <span className="font-bold font-mono">{formatRsOffice(bill.netAmount)}</span>/- ({amountToWordsEn(bill.netAmount)}) is drawn.
+        </p>
+      )}
+
+      <div className="flex justify-end mt-2 mb-1.5">
+        <div className="text-center text-[10px] leading-snug min-w-[210px]">
+          <div className="h-5" />
+          <p className="font-semibold">
+            {isKn
+              ? bill.payeeNameKn || bill.payeeNameEn
+              : isBoth && bill.payeeNameKn
+                ? `${bill.payeeNameEn} / ${bill.payeeNameKn}`
+                : bill.payeeNameEn}
+          </p>
+          <p>{isKn ? 'ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು' : isBoth ? 'Contract Medical Officer / ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು' : 'Contract Medical Officer'}</p>
+          <p>{isKn ? 'ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : isBoth ? 'ESI Dispensary, Belawadi / ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
+        </div>
+      </div>
+
+      {/* Certifications block */}
+      <div className="office-keep-together border-t border-slate-300 pt-1.5 mb-2">
+        <h3 className="text-[10.5px] font-bold underline mb-1">
+          {isKn ? 'ದೃಢೀಕರಣ' : isBoth ? 'CERTIFICATION / ದೃಢೀಕರಣ' : 'CERTIFICATION'}
+        </h3>
+        <ol className="list-decimal pl-5 space-y-0.5 text-[9.5px] leading-snug">
+          <li>
+            {isKn
+              ? 'ಈ ಬಿಲ್ಲಿನ ಹಣವನ್ನು ಹಿಂದಿನ ಯಾವ ಬಿಲ್ಲಿನಲ್ಲೂ ಡ್ರಾ ಮಾಡಿರುವುದಿಲ್ಲ ಎಂದು ದೃಢೀಕರಿಸಿದೆ.'
+              : isBoth
+                ? 'Certified that the amount of this bill has not been drawn in any previous bill. / ಈ ಬಿಲ್ಲಿನ ಹಣವನ್ನು ಹಿಂದಿನ ಯಾವ ಬಿಲ್ಲಿನಲ್ಲೂ ಡ್ರಾ ಮಾಡಿರುವುದಿಲ್ಲ ಎಂದು ದೃಢೀಕರಿಸಿದೆ.'
+                : 'Certified that the amount of this bill has not been drawn in any previous bill.'}
+          </li>
+          <li>
+            {isKn
+              ? `${bill.payeeNameKn || bill.payeeNameEn} ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ${periodTextKn} ರಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿರುತ್ತಾರೆ ಎಂದು ದೃಢೀಕರಿಸಿದೆ.`
+              : isBoth
+                ? `Certified that ${bill.payeeNameEn} has worked on contract basis at ESI Dispensary, Belawadi, Mysuru during ${periodTextEn}. / ${bill.payeeNameKn || bill.payeeNameEn} ರವರು ${periodTextKn} ರಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿರುತ್ತಾರೆ ಎಂದು ದೃಢೀಕರಿಸಿದೆ.`
+                : `Certified that ${bill.payeeNameEn}, Contract Medical Officer, worked on contract basis at ESI Dispensary, Belawadi, Mysuru during ${periodTextEn}.`}
+          </li>
+        </ol>
+        <div className="flex justify-end mt-1.5">
+          <div className="text-center text-[10px] leading-snug min-w-[210px]">
+            <div className="h-5" />
+            <p className="font-semibold">
+              {isKn ? 'ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು' : isBoth ? 'Insurance Medical Officer / ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು' : 'Insurance Medical Officer'}
+            </p>
+            <p>{isKn ? 'ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : isBoth ? 'ESI Dispensary, Belawadi / ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Annexure-1 (kept completely together!) */}
+      <div className="office-keep-together border-t border-slate-300 pt-1.5">
+        <h3 className="text-center text-[10.5px] font-bold mb-1">
+          {isKn ? 'ಅನುಬಂಧ-1' : isBoth ? 'ANNEXURE-1 / ಅನುಬಂಧ-1' : 'ANNEXURE-1'}
+        </h3>
+        <div className="overflow-x-auto print:overflow-visible">
+          <table className="w-full min-w-[560px] print:min-w-0 border-collapse border border-slate-900 text-[9.5px]">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-900 px-1 py-1 text-center w-[34px]">
+                  {isKn ? 'ಕ್ರ.ಸಂ.' : isBoth ? 'Sl. / ಕ್ರ.ಸಂ.' : 'Sl.'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1 text-left">
+                  {isKn ? 'ಪಾವತಿ ಮಾಡಬೇಕಾಗಿರುವವರ ಹೆಸರು' : isBoth ? 'Payee Name / ಪಾವತಿದಾರರ ಹೆಸರು' : 'Payee Name'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1 text-left">
+                  {isKn ? 'ಬ್ಯಾಂಕ್ ಹೆಸರು' : isBoth ? 'Bank Name / ಬ್ಯಾಂಕ್ ಹೆಸರು' : 'Bank Name'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1 text-center">
+                  {isKn ? 'ಖಾತೆ ನಂ' : isBoth ? 'Account No. / ಖಾತೆ ನಂ' : 'Account No.'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1 text-center">
+                  IFSC CODE
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1 text-right">
+                  {isKn ? 'ಒಟ್ಟು (Gross) ರೂ.' : isBoth ? 'Gross / ಒಟ್ಟು ರೂ.' : 'Gross (Rs.)'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1 text-right">
+                  {isKn ? 'ವೃತ್ತಿ ತೆರಿಗೆ (PT)' : isBoth ? 'PT / ವೃ.ತೆ.' : 'PT (Rs.)'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1 text-right">
+                  {isKn ? 'ನಿವ್ವಳ (Net) ರೂ.' : isBoth ? 'Net / ನಿವ್ವಳ ರೂ.' : 'Net (Rs.)'}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="border border-slate-900 px-1 py-1.5 text-center font-semibold">1</td>
+                <td className="border border-slate-900 px-1.5 py-1.5 font-semibold">{bill.bankPayeeName}</td>
+                <td className="border border-slate-900 px-1.5 py-1.5">{bill.bankName}</td>
+                <td className="border border-slate-900 px-1.5 py-1.5 text-center font-mono whitespace-nowrap">{bill.accountNumber}</td>
+                <td className="border border-slate-900 px-1.5 py-1.5 text-center font-mono whitespace-nowrap">{bill.ifscCode}</td>
+                <td className="border border-slate-900 px-1.5 py-1.5 text-right font-mono font-semibold whitespace-nowrap">
+                  {formatRsOffice(bill.grossAmount)}
+                </td>
+                <td className="border border-slate-900 px-1.5 py-1.5 text-right font-mono whitespace-nowrap">
+                  {formatRsOffice(bill.ptDeduction)}
+                </td>
+                <td className="border border-slate-900 px-1.5 py-1.5 text-right font-mono font-bold whitespace-nowrap">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <AnnexureVerifiedSignatures lang={lang} />
+      </div>
+    </div>
+  );
+};
+
+const StandardAnnexurePage: React.FC<{
+  bill: OfficeBillRecord;
+  lang: UiLanguage;
+  includeLetterhead: boolean;
+}> = ({ bill, lang, includeLetterhead }) => {
+  const isKn = lang === 'kn';
+  const isBoth = lang === 'both';
+  return (
+    <div className="office-print-page office-print-portrait p-4 sm:p-6 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
+      <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
+      <div className="office-keep-together mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-slate-600 mb-2">
+          <span>
+            {isKn
+              ? formatFullMemoRefKn(bill.memoNumber)
+              : isBoth
+                ? `${formatFullMemoRefEn(bill.memoNumber)} · ${formatFullMemoRefKn(bill.memoNumber)}`
+                : formatFullMemoRefEn(bill.memoNumber)}
+          </span>
+          <span className="whitespace-nowrap">
+            {isKn ? `ದಿನಾಂಕ: ${bill.billDate}` : isBoth ? `Date / ದಿನಾಂಕ: ${bill.billDate}` : `Date: ${bill.billDate}`}
+          </span>
+        </div>
+        <h2 className="text-center text-sm font-bold mb-3">
+          {isKn ? 'ಅನುಬಂಧ-1' : isBoth ? 'ANNEXURE-1 / ಅನುಬಂಧ-1' : 'ANNEXURE-1'}
+        </h2>
+        <div className="overflow-x-auto print:overflow-visible">
+          <table className="w-full min-w-[520px] print:min-w-0 border-collapse border border-slate-900 text-[10px]">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-900 px-2 py-2 text-center w-[46px]">
+                  {isKn ? 'ಕ್ರ.ಸಂ.' : isBoth ? 'Sl. / ಕ್ರ.ಸಂ.' : 'Sl. No.'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-left">
+                  {isKn ? 'ಪಾವತಿ ಮಾಡಬೇಕಾಗಿರುವವರ ಹೆಸರು' : isBoth ? 'Payee Name / ಪಾವತಿದಾರರ ಹೆಸರು' : 'Payee Name'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-left">
+                  {isKn ? 'ಬ್ಯಾಂಕ್ ಹೆಸರು' : isBoth ? 'Bank Name / ಬ್ಯಾಂಕ್ ಹೆಸರು' : 'Bank Name'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-center">
+                  {isKn ? 'ಖಾತೆ ನಂ' : isBoth ? 'Account No. / ಖಾತೆ ನಂ' : 'Account No.'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-center">
+                  IFSC CODE
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-right">
+                  {isKn ? 'ಮೊತ್ತ ರೂ.' : isBoth ? 'Amount / ಮೊತ್ತ ರೂ.' : 'Amount (Rs.)'}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="border border-slate-900 px-2 py-3 text-center font-semibold">1</td>
+                <td className="border border-slate-900 px-2 py-3 font-semibold">{bill.bankPayeeName}</td>
+                <td className="border border-slate-900 px-2 py-3">{bill.bankName}</td>
+                <td className="border border-slate-900 px-2 py-3 text-center font-mono whitespace-nowrap">{bill.accountNumber}</td>
+                <td className="border border-slate-900 px-2 py-3 text-center font-mono whitespace-nowrap">{bill.ifscCode}</td>
+                <td className="border border-slate-900 px-2 py-3 text-right font-mono font-bold whitespace-nowrap">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-[10px] text-slate-700">
+          {isKn
+            ? `ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amountToWordsKn(bill.netAmount)}`
+            : isBoth
+              ? `Amount in words: ${amountToWordsEn(bill.netAmount)} / ${amountToWordsKn(bill.netAmount)}`
+              : `Amount in words: ${amountToWordsEn(bill.netAmount)}`}
+        </p>
+        {bill.invoiceCertified && (
+          <p className="mt-3 px-2.5 py-2 border border-slate-400 bg-slate-50 text-[10px] leading-snug">
+            {isKn
+              ? `ದೃಢೀಕರಣ: ಈ ಬಿಲ್/ಇನ್‌ವಾಯ್ಸ್ ಸಂಖ್ಯೆ ${bill.invoiceNumber || bill.rrNumber || bill.quarterFormRef || '—'} ಮೊತ್ತ ರೂ. ${formatRsOffice(bill.netAmount)}/- ಪರಿಶೀಲಿಸಿ ಸರಿ ಇದೆ ಹಾಗೂ ಹಿಂದಿನ ಯಾವ ಬಿಲ್ಲಿನಲ್ಲೂ ಡ್ರಾ ಮಾಡಿರುವುದಿಲ್ಲ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.`
+              : isBoth
+                ? `Invoice Certification: Verified Bill/Invoice ${bill.invoiceNumber || bill.rrNumber || bill.quarterFormRef || '—'} for Rs. ${formatRsOffice(bill.netAmount)}/- and not claimed earlier. / ಪರಿಶೀಲಿಸಿ ಸರಿ ಇದೆ ಹಾಗೂ ಹಿಂದಿನ ಯಾವ ಬಿಲ್ಲಿನಲ್ಲೂ ಡ್ರಾ ಮಾಡಿರುವುದಿಲ್ಲ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.`
+                : `Invoice Certification: Verified that Bill/Invoice No. ${bill.invoiceNumber || bill.rrNumber || bill.quarterFormRef || '—'} for Rs. ${formatRsOffice(bill.netAmount)}/- is correct and has not been claimed in any previous bill.`}
+          </p>
+        )}
+        <div className="mt-4">
+          <AnnexureVerifiedSignatures lang={lang} />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const OfficeMemoPage: React.FC<{
+  bill: OfficeBillRecord;
+  salaryRows: DoctorSalaryMonthRow[];
+  lang: UiLanguage;
+  includeLetterhead: boolean;
+}> = ({ bill, salaryRows, lang, includeLetterhead }) => {
+  const isKn = lang === 'kn';
+  const isBoth = lang === 'both';
+
+  const periodKn = bill.periodLabelKn || bill.periodLabelEn;
+  const periodEn = bill.periodLabelEn || bill.periodLabelKn;
+  const amtWordsKn = amountToWordsKn(bill.netAmount);
+  const amtWordsEn = amountToWordsEn(bill.netAmount);
+
+  return (
+    <div className="office-print-page office-print-portrait p-4 sm:p-6 bg-white text-slate-900 border border-slate-200 rounded-xl print:border-0 print:rounded-none print:p-0">
+      <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
+      <MemoRefAndDate bill={bill} lang={lang} />
+      <AddresseeBlock lang={lang} />
+
+      {/* Category-specific Office Memorandum body matching uploaded PDFs */}
+      {bill.category === 'doctor_salary' && (
+        <>
+          <div className="text-[10.5px] mb-2 space-y-1">
+            <p className="font-bold text-center">
+              {isKn
+                ? 'ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕಾರ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಗುತ್ತಿಗೆ ಆಧಾರಿತ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ ವೇತನವನ್ನು ಮಂಜೂರು ಮಾಡುವ ಬಗ್ಗೆ.'
+                : isBoth
+                  ? 'Subject: Sanction of salary to Contract Medical Officer working at this dispensary.'
+                  : 'Subject: Sanction of salary to Contract Medical Officer working at this dispensary.'}
+            </p>
+            {isBoth && (
+              <p className="font-bold text-center text-[10px] text-slate-800">
+                ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕಾರ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಗುತ್ತಿಗೆ ಆಧಾರಿತ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ ವೇತನವನ್ನು ಮಂಜೂರು ಮಾಡುವ ಬಗ್ಗೆ.
+              </p>
+            )}
+            <p className="pl-6">
+              <span className="font-semibold">{isKn ? 'ಉಲ್ಲೇಖ: ' : isBoth ? 'Ref / ಉಲ್ಲೇಖ: ' : 'Ref: '}</span>
+              {isKn ? bill.referenceOrderKn : isBoth ? `${bill.referenceOrderEn} / ${bill.referenceOrderKn}` : bill.referenceOrderEn || bill.referenceOrderKn}
+            </p>
+            <p className="text-center tracking-widest text-slate-600">* * *</p>
+          </div>
+          {(!isKn || isBoth) && (
+            <p className="text-[10px] leading-snug text-justify indent-8 mb-1.5">
+              With reference to the subject and Government notification cited above, it is requested to sanction the salary payable for duty performed during {periodEn} to the Contract Medical Officer working at this dispensary as detailed below.
+            </p>
+          )}
+          {(isKn || isBoth) && (
+            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[10px] text-slate-800' : 'text-[11px]'}`}>
+              ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಉಲ್ಲೇಖಿತ ಪತ್ರದ ಅಧಿಸೂಚನೆಯನ್ವಯ, ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಈ ಕೆಳಕಂಡ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ {periodKn} ತಿಂಗಳಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗನುಗುಣವಾಗಿ ಅನ್ವಯಿಸುವ ವೇತನವನ್ನು ಈ ಕೆಳಕಂಡಂತೆ ಮಂಜೂರು ಮಾಡಿಕೊಡಬೇಕಾಗಿ ಕೋರಿದೆ.
+            </p>
+          )}
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[520px] print:min-w-0 border-collapse border border-slate-900 text-[9.5px]">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-900 px-1 py-1.5 text-center w-[34px]">
+                  {isKn ? 'ಕ್ರ.ಸಂ.' : isBoth ? 'Sl. / ಕ್ರ.ಸಂ.' : 'Sl.'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1.5 text-left">
+                  {isKn ? 'ಗುತ್ತಿಗೆ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ಹೆಸರು' : isBoth ? 'Doctor Name / ವೈದ್ಯಾಧಿಕಾರಿ ಹೆಸರು' : 'Contract Doctor Name'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1.5 text-center">
+                  {isKn ? 'ತಿಂಗಳು' : isBoth ? 'Month / ತಿಂಗಳು' : 'Month'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1.5 text-center w-[66px]">
+                  {isKn ? 'ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ಒಟ್ಟು ದಿನಗಳು' : isBoth ? 'Paid Days / ಒಟ್ಟು ದಿನ' : 'Paid Days'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1.5 text-right">
+                  {isKn
+                    ? `ತಿಂಗಳಿಗೆ ರೂ. ${formatRsOffice(salaryRows[0]?.fixedSalary || 60000)}/- ಸಂಚಿತ ವೇತನ`
+                    : isBoth
+                      ? 'Gross / ಒಟ್ಟು ವೇತನ ರೂ.'
+                      : 'Gross Salary (Rs.)'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1.5 text-right">
+                  {isKn ? 'ಕಟಾಯಿಸಿದ ವೃತ್ತಿ ತೆರಿಗೆ ಮೊತ್ತ ರೂ.' : isBoth ? 'PT / ವೃತ್ತಿ ತೆರಿಗೆ ರೂ.' : 'PT Deducted (Rs.)'}
+                </th>
+                <th className="border border-slate-900 px-1.5 py-1.5 text-right">
+                  {isKn ? 'ನಿವ್ವಳ ಮೊತ್ತ ರೂ.' : isBoth ? 'Net / ನಿವ್ವಳ ಮೊತ್ತ ರೂ.' : 'Net Amount (Rs.)'}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {salaryRows.map((r, idx) => (
+                <tr key={r.monthKey}>
+                  {idx === 0 && (
+                    <>
+                      <td
+                        rowSpan={salaryRows.length}
+                        className="border border-slate-900 px-1.5 py-2 text-center font-semibold align-middle"
+                      >
+                        1
+                      </td>
+                      <td
+                        rowSpan={salaryRows.length}
+                        className="border border-slate-900 px-1.5 py-2 font-semibold align-middle"
+                      >
+                        {isKn ? bill.payeeNameKn || bill.payeeNameEn : isBoth ? (
+                          <>
+                            <div>{bill.payeeNameEn}</div>
+                            {bill.payeeNameKn && <div className="text-[9px] text-slate-700">{bill.payeeNameKn}</div>}
+                          </>
+                        ) : bill.payeeNameEn}
+                      </td>
+                    </>
+                  )}
+                  <td className="border border-slate-900 px-1.5 py-1.5 text-center">
+                    {isKn ? getMonthLabelKn(r.monthKey) : isBoth ? (
+                      <>
+                        <div>{getMonthLabelEn(r.monthKey)}</div>
+                        <div className="text-[8.5px] text-slate-700">{getMonthLabelKn(r.monthKey)}</div>
+                      </>
+                    ) : getMonthLabelEn(r.monthKey)}
+                  </td>
+                  <td className="border border-slate-900 px-1.5 py-1.5 text-center font-mono">
+                    {r.paidDays} / {r.daysInMonth}
+                  </td>
+                  <td className="border border-slate-900 px-1.5 py-1.5 text-right font-mono font-semibold">
+                    {formatRsOffice(r.grossAmount)}
+                  </td>
+                  <td className="border border-slate-900 px-1.5 py-1.5 text-right font-mono">
+                    {formatRsOffice(r.ptAmount)}
+                  </td>
+                  <td className="border border-slate-900 px-1.5 py-1.5 text-right font-mono font-bold">
+                    {formatRsOffice(r.netAmount)}
+                  </td>
+                </tr>
+              ))}
+              <tr className="bg-slate-50 font-bold">
+                <td colSpan={4} className="border border-slate-900 px-2 py-2 text-center">
+                  {isKn ? 'ಒಟ್ಟು ರೂ.' : isBoth ? 'TOTAL / ಒಟ್ಟು ರೂ.' : 'TOTAL (Rs.)'}
+                </td>
+                <td className="border border-slate-900 px-1.5 py-2 text-right font-mono">
+                  {formatRsOffice(bill.grossAmount)}
+                </td>
+                <td className="border border-slate-900 px-1.5 py-2 text-right font-mono">
+                  {formatRsOffice(bill.ptDeduction)}
+                </td>
+                <td className="border border-slate-900 px-1.5 py-2 text-right font-mono">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+            </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[9.5px] text-slate-700">
+            {isKn
+              ? `ನಿವ್ವಳ ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amtWordsKn}`
+              : isBoth
+                ? `Net in words / ನಿವ್ವಳ ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amtWordsEn} / ${amtWordsKn}`
+                : `Net Amount in words: ${amtWordsEn}`}
+          </p>
+        </>
+      )}
+
+      {bill.category === 'keb' && (
+        <>
+          <div className="text-[10.5px] mb-2 space-y-1">
+            <p className="font-bold text-center">
+              {isKn
+                ? 'ವಿಷಯ:- ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು ಭರಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.'
+                : 'Subject: Sanction for payment of Electricity (KEB/CESC) Bill.'}
+            </p>
+            {isBoth && (
+              <p className="font-bold text-center text-[10px] text-slate-800">
+                ವಿಷಯ:- ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು ಭರಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.
+              </p>
+            )}
+            <p className="pl-6">
+              <span className="font-semibold">{isKn ? 'ಉಲ್ಲೇಖ:- ' : isBoth ? 'Ref / ಉಲ್ಲೇಖ:- ' : 'Ref: '}</span>
+              RR No: {bill.rrNumber || '—'}, Bill No.: {bill.invoiceNumber || '—'},{' '}
+              {isKn ? 'ದಿನಾಂಕ:' : isBoth ? 'Date / ದಿನಾಂಕ:' : 'Date:'} {bill.invoiceDate || bill.billDate}.
+            </p>
+            <p className="text-center tracking-widest text-slate-600">* * *</p>
+          </div>
+          {(!isKn || isBoth) && (
+            <p className="text-[10px] leading-snug text-justify indent-8 mb-1.5">
+              With reference to the subject and bill cited above, it is requested to sanction payment of the Electricity Bill for {periodEn} payable to {bill.bankPayeeName} for Rs. {formatRsOffice(bill.netAmount)}/- ({amtWordsEn}).
+            </p>
+          )}
+          {(isKn || isBoth) && (
+            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[10px] text-slate-800' : 'text-[11px]'}`}>
+              ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಮತ್ತು ಉಲ್ಲೇಖಿತ ಪತ್ರದಂತೆ ಈ ಚಿಕಿತ್ಸಾಲಯದ {periodKn} ತಿಂಗಳ ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು {bill.bankPayeeName} ಇವರಿಗೆ ಪಾವತಿಸುವ ಸಲುವಾಗಿ ಬಿಲ್ಲಿನ ಒಟ್ಟು ಮೊತ್ತ ರೂ. {formatRsOffice(bill.netAmount)}/- ({amtWordsKn}) ಗಳನ್ನು ಪಾವತಿಸಬೇಕಾಗಿದೆ ಎಂದು ಕೋರಿದೆ.
+            </p>
+          )}
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[440px] print:min-w-0 border-collapse border border-slate-900 text-[10px]">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-900 px-2 py-2 text-center w-[52px]">
+                  {isKn ? 'ಕ್ರಮ ಸಂಖ್ಯೆ' : isBoth ? 'Sl. / ಕ್ರ.ಸಂ.' : 'Sl. No.'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-left">
+                  {isKn ? 'ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ ಮತ್ತು ಆರ್.ಆರ್. ಸಂಖ್ಯೆ, ದಿನಾಂಕ' : isBoth ? 'RR No., Bill No. & Date / ಬಿಲ್ಲಿನ ವಿವರ' : 'RR No., Bill No. & Date'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-center">
+                  {isKn ? 'ತಿಂಗಳು' : isBoth ? 'Month / ತಿಂಗಳು' : 'Month'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-right">
+                  {isKn ? 'ಬಿಲ್‌ನ ಮೊತ್ತ' : isBoth ? 'Amount / ಮೊತ್ತ ರೂ.' : 'Bill Amount (Rs.)'}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="border border-slate-900 px-2 py-2.5 text-center font-semibold">01</td>
+                <td className="border border-slate-900 px-2 py-2.5">
+                  <div className="font-mono font-semibold">{bill.rrNumber}, {bill.invoiceNumber}</div>
+                  <div className="text-[9.5px] text-slate-600">{bill.invoiceDate || bill.billDate}</div>
+                </td>
+                <td className="border border-slate-900 px-2 py-2.5 text-center">
+                  {isKn ? periodKn : isBoth ? `${periodEn} / ${periodKn}` : periodEn}
+                </td>
+                <td className="border border-slate-900 px-2 py-2.5 text-right font-mono font-bold">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+              <tr className="bg-slate-50 font-bold">
+                <td colSpan={3} className="border border-slate-900 px-2 py-2 text-center">
+                  {isKn ? 'ಒಟ್ಟು ರೂ.' : isBoth ? 'TOTAL / ಒಟ್ಟು ರೂ.' : 'TOTAL (Rs.)'}
+                </td>
+                <td className="border border-slate-900 px-2 py-2 text-right font-mono">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+            </tbody>
+            </table>
+          </div>
+          <p className="mt-2.5 text-[10.5px] font-medium">
+            {isKn
+              ? 'ಈ ಮೂಲಕ ಮಂಜೂರಾತಿ ನೀಡಲಾಗಿದೆ.'
+              : isBoth
+                ? 'Sanction is hereby accorded. / ಈ ಮೂಲಕ ಮಂಜೂರಾತಿ ನೀಡಲಾಗಿದೆ.'
+                : 'Sanction is hereby accorded.'}
+          </p>
+        </>
+      )}
+
+      {bill.category === 'rent' && (
+        <>
+          <div className="text-[10.5px] mb-2 space-y-1">
+            <p className="font-bold text-center">
+              {isKn
+                ? 'ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದ ಕಟ್ಟಡದ ಬಾಡಿಗೆ ಬಿಲ್ಲನ್ನು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.'
+                : 'Subject: Sanction for payment of Dispensary Building Rent Bill.'}
+            </p>
+            {isBoth && (
+              <p className="font-bold text-center text-[10px] text-slate-800">
+                ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದ ಕಟ್ಟಡದ ಬಾಡಿಗೆ ಬಿಲ್ಲನ್ನು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.
+              </p>
+            )}
+            <div className="pl-6 space-y-0.5 text-[10px]">
+              <p>
+                <span className="font-semibold">{isKn ? 'ಉಲ್ಲೇಖ: 1) ' : isBoth ? 'Ref / ಉಲ್ಲೇಖ: 1) ' : 'Ref: 1) '}</span>
+                {isKn ? bill.referenceOrderKn : isBoth ? `${bill.referenceOrderEn || bill.referenceOrderKn} / ${bill.referenceOrderKn}` : bill.referenceOrderEn || bill.referenceOrderKn}
+              </p>
+              <p className="pl-6 sm:pl-12">
+                2) {isKn ? 'ಕಟ್ಟಡದ ಮಾಲೀಕರು ನೀಡಿದ ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ:' : isBoth ? 'Owner Bill No. / ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ:' : 'Owner Bill No.:'} {bill.invoiceNumber || '—'}{' '}
+                {isKn ? 'ದಿನಾಂಕ:' : isBoth ? 'Date / ದಿನಾಂಕ:' : 'Date:'} {bill.invoiceDate || bill.billDate}
+              </p>
+            </div>
+            <p className="text-center tracking-widest text-slate-600">* * * * *</p>
+          </div>
+          {(!isKn || isBoth) && (
+            <p className="text-[10px] leading-snug text-justify indent-8 mb-1.5">
+              With reference to the subject and order cited at (1) above, sanction is hereby accorded for payment of Dispensary Building Rent for {periodEn} payable to {bill.bankPayeeName} for Rs. {formatRsOffice(bill.netAmount)}/- ({amtWordsEn}).
+            </p>
+          )}
+          {(isKn || isBoth) && (
+            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[10px] text-slate-800' : 'text-[11px]'}`}>
+              ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಈ ಚಿಕಿತ್ಸಾಲಯದ {periodKn} ತಿಂಗಳ ಕಟ್ಟಡದ ಬಾಡಿಗೆ ಬಿಲ್ಲನ್ನು ಪಾವತಿಸುವ ಸಲುವಾಗಿ ಈ ಕೆಳಕಂಡಂತೆ ಅರ್ಹ ತಿಂಗಳ ಬಿಲ್‌ನ ಮೊತ್ತ ಉಲ್ಲೇಖ (1) ರಂತೆ ರೂ. {formatRsOffice(bill.netAmount)}/- ({amtWordsKn}) ಗಳನ್ನು ಈ ಮೂಲಕ ಮಂಜೂರಾತಿ ನೀಡಲಾಗಿದೆ.
+            </p>
+          )}
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[460px] print:min-w-0 border-collapse border border-slate-900 text-[10px]">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-900 px-2 py-2 text-center w-[52px]">
+                  {isKn ? 'ಕ್ರಮ ಸಂಖ್ಯೆ' : isBoth ? 'Sl. / ಕ್ರ.ಸಂ.' : 'Sl. No.'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-left">
+                  {isKn ? 'ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ/ದಿನಾಂಕ' : isBoth ? 'Bill No. & Date / ಬಿಲ್ ಸಂಖ್ಯೆ' : 'Bill No. & Date'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-center">
+                  {isKn ? 'ತಿಂಗಳು' : isBoth ? 'Month / ತಿಂಗಳು' : 'Month'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-right">
+                  {isKn ? 'ತಿಂಗಳ ಬಾಡಿಗೆ ಮೊತ್ತ' : isBoth ? 'Rent / ಬಾಡಿಗೆ ರೂ.' : 'Monthly Rent (Rs.)'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-right">
+                  {isKn ? 'ಬಿಲ್‌ನ ಮೊತ್ತ' : isBoth ? 'Amount / ಮೊತ್ತ ರೂ.' : 'Bill Amount (Rs.)'}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="border border-slate-900 px-2 py-2.5 text-center font-semibold">01</td>
+                <td className="border border-slate-900 px-2 py-2.5 font-mono">
+                  {bill.invoiceNumber || '—'} / {bill.invoiceDate || bill.billDate}
+                </td>
+                <td className="border border-slate-900 px-2 py-2.5 text-center">
+                  {isKn ? periodKn : isBoth ? `${periodEn} / ${periodKn}` : periodEn}
+                </td>
+                <td className="border border-slate-900 px-2 py-2.5 text-right font-mono">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+                <td className="border border-slate-900 px-2 py-2.5 text-right font-mono font-bold">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+              <tr className="bg-slate-50 font-bold">
+                <td colSpan={4} className="border border-slate-900 px-2 py-2 text-center">
+                  {isKn ? 'ಒಟ್ಟು ರೂ.' : isBoth ? 'TOTAL / ಒಟ್ಟು ರೂ.' : 'TOTAL (Rs.)'}
+                </td>
+                <td className="border border-slate-900 px-2 py-2 text-right font-mono">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+            </tbody>
+            </table>
+          </div>
+          {(bill.leaseStartDate || bill.leaseEndDate) && (
+            <div className="mt-2.5 text-[9.5px] leading-snug text-slate-800 space-y-0.5">
+              {(!isKn || isBoth) && (
+                <p>
+                  <span className="font-semibold">Note: </span>
+                  As per the Directorate order cited above, the dispensary building lease agreement is valid from {bill.leaseStartDate || '—'} to {bill.leaseEndDate || '—'}, and copy is enclosed.
+                </p>
+              )}
+              {(isKn || isBoth) && (
+                <p>
+                  <span className="font-semibold">ಷರಾ: </span>
+                  ನಿರ್ದೇಶನಾಲಯದ ಆದೇಶ ಪತ್ರದ ಪ್ರಕಾರ ಈ ಚಿಕಿತ್ಸಾಲಯದ ಬಾಡಿಗೆ ಕರಾರು ಪತ್ರ {bill.leaseStartDate || '—'} ರಿಂದ {bill.leaseEndDate || '—'} ಅವಧಿಗೆ ಚಾಲ್ತಿಯಲ್ಲಿದ್ದು, ಕರಾರು ಪತ್ರದ ಪ್ರತಿಯನ್ನು ಲಗತ್ತಿಸಿ ಪ್ರತಿಪಾದಿಸಲು ಸಲ್ಲಿಸಲಾಗಿದೆ.
+                </p>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {bill.category === 'stationery' && (
+        <>
+          <div className="text-[10.5px] mb-2 space-y-1">
+            <p className="font-bold text-center">
+              {isKn
+                ? 'ವಿಷಯ:- ಕಛೇರಿ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಾಗ್ರಿ ಮತ್ತು ಸರಕುಗಳನ್ನು ಖರೀದಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.'
+                : 'Subject: Sanction for purchase of Stationery and office supplies.'}
+            </p>
+            {isBoth && (
+              <p className="font-bold text-center text-[10px] text-slate-800">
+                ವಿಷಯ:- ಕಛೇರಿ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಾಗ್ರಿ ಮತ್ತು ಸರಕುಗಳನ್ನು ಖರೀದಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.
+              </p>
+            )}
+            <p className="text-center tracking-widest text-slate-600">* * *</p>
+          </div>
+          {(!isKn || isBoth) && (
+            <p className="text-[10px] leading-snug text-justify indent-8 mb-1.5">
+              With reference to the subject cited above, sanction is hereby accorded for purchase of stationery and office supplies for this dispensary from {bill.vendorAddressEn || bill.payeeNameEn} as detailed below.
+            </p>
+          )}
+          {(isKn || isBoth) && (
+            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[10px] text-slate-800' : 'text-[11px]'}`}>
+              ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಈ ಚಿಕಿತ್ಸಾಲಯದ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಾಗ್ರಿ ಮತ್ತು ಪರಿಕರಗಳನ್ನು {bill.vendorAddressKn || bill.payeeNameKn} ಇವರಿಂದ ಖರೀದಿಸಿರುವ ಸಲುವಾಗಿ ಈ ಕೆಳಕಂಡಂತೆ ಮಂಜೂರಾತಿ ನೀಡಲಾಗಿದೆ.
+            </p>
+          )}
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[380px] print:min-w-0 border-collapse border border-slate-900 text-[10px]">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-900 px-2 py-2 text-center w-[52px]">
+                  {isKn ? 'ಸಂಖ್ಯೆ' : isBoth ? 'Sl. / ಸಂಖ್ಯೆ' : 'Sl. No.'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-left">
+                  {isKn ? 'ವಿವರಗಳು' : isBoth ? 'Particulars / ವಿವರಗಳು' : 'Particulars'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-right w-[125px]">
+                  {isKn ? 'ಮೊತ್ತ ರೂ.' : isBoth ? 'Amount / ಮೊತ್ತ ರೂ.' : 'Amount (Rs.)'}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="border border-slate-900 px-2 py-2.5 text-center font-semibold">1</td>
+                <td className="border border-slate-900 px-2 py-2.5">
+                  {isKn
+                    ? `ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ ${bill.invoiceNumber || '—'} ದಿ: ${bill.invoiceDate || bill.billDate}`
+                    : isBoth
+                      ? `Invoice No. ${bill.invoiceNumber || '—'} dated ${bill.invoiceDate || bill.billDate} / ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ ${bill.invoiceNumber || '—'} ದಿ: ${bill.invoiceDate || bill.billDate}`
+                      : `Invoice No. ${bill.invoiceNumber || '—'} dated ${bill.invoiceDate || bill.billDate}`}
+                  {bill.invoiceRemarks ? ` (${bill.invoiceRemarks})` : ''}
+                </td>
+                <td className="border border-slate-900 px-2 py-2.5 text-right font-mono font-bold">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+              <tr className="bg-slate-50 font-bold">
+                <td colSpan={2} className="border border-slate-900 px-2 py-2 text-center">
+                  {isKn ? 'ಒಟ್ಟು ರೂ.' : isBoth ? 'TOTAL / ಒಟ್ಟು ರೂ.' : 'TOTAL (Rs.)'}
+                </td>
+                <td className="border border-slate-900 px-2 py-2 text-right font-mono">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+            </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[9.5px] text-slate-700">
+            {isKn
+              ? `ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amtWordsKn}`
+              : isBoth
+                ? `Amount in words / ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amtWordsEn} / ${amtWordsKn}`
+                : `Amount in words: ${amtWordsEn}`}
+          </p>
+          <p className="mt-2 text-[10.5px] font-medium">
+            {isKn
+              ? 'ಪಾವತಿಸಬೇಕಾಗಿ ಕೋರಿದೆ.'
+              : isBoth
+                ? 'Requested to arrange payment. / ಪಾವತಿಸಬೇಕಾಗಿ ಕೋರಿದೆ.'
+                : 'Requested to arrange payment.'}
+          </p>
+        </>
+      )}
+
+      {bill.category === 'tds' && (
+        <>
+          <div className="text-[10.5px] mb-2 space-y-1">
+            <p className="font-bold text-center">
+              {isKn
+                ? `ವಿಷಯ: ಆದಾಯ ತೆರಿಗೆಯ ಇ-ಟಿಡಿಎಸ್ ಫೈಲಿಂಗ್ ಶುಲ್ಕವನ್ನು ${bill.payeeNameKn || bill.payeeNameEn} ಸಂಸ್ಥೆಗೆ ಪಾವತಿಸುವ ಬಗ್ಗೆ.`
+                : `Subject: Payment of Income Tax e-TDS Filing Charges to ${bill.payeeNameEn}.`}
+            </p>
+            {isBoth && (
+              <p className="font-bold text-center text-[10px] text-slate-800">
+                ವಿಷಯ: ಆದಾಯ ತೆರಿಗೆಯ ಇ-ಟಿಡಿಎಸ್ ಫೈಲಿಂಗ್ ಶುಲ್ಕವನ್ನು {bill.payeeNameKn || bill.payeeNameEn} ಸಂಸ್ಥೆಗೆ ಪಾವತಿಸುವ ಬಗ್ಗೆ.
+              </p>
+            )}
+            <p className="text-center tracking-widest text-slate-600">* * * * * * * *</p>
+          </div>
+          {(!isKn || isBoth) && (
+            <p className="text-[10px] leading-snug text-justify indent-8 mb-1.5">
+              Income tax deducted from the salaries of staff working at this dispensary has to be filed online with the Income Tax Department through {bill.vendorAddressEn || bill.payeeNameEn}. The e-TDS filing charges are detailed below for payment sanction.
+            </p>
+          )}
+          {(isKn || isBoth) && (
+            <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[10px] text-slate-800' : 'text-[11px]'}`}>
+              ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಸಿಬ್ಬಂದಿವರ್ಗದವರ ವೇತನದಲ್ಲಿ ಆದಾಯ ತೆರಿಗೆಯನ್ನು ಕಟಾಯಿಸಿ, ಕಡಿತಗೊಳಿಸಲಾದ ಆದಾಯ ತೆರಿಗೆಯ ಮಾಹಿತಿಯನ್ನು ಅಂತರ್ ಜಾಲದ ಮೂಲಕ ಆದಾಯ ತೆರಿಗೆ ಇಲಾಖೆಗೆ ಸಲ್ಲಿಸಬೇಕಾಗಿದ್ದು, {bill.vendorAddressKn || bill.payeeNameKn}, ಇವರ ಮೂಲಕ ಸಲ್ಲಿಸಲು ಅನುಮತಿ ನೀಡಲಾಗಿದೆ. ಇ-ಟಿಡಿಎಸ್ ಫೈಲಿಂಗ್ ವೆಚ್ಚದ ವಿವರ ಕೆಳಕಂಡಂತಿರುತ್ತದೆ.
+            </p>
+          )}
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[380px] print:min-w-0 border-collapse border border-slate-900 text-[10px]">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-900 px-2 py-2 text-center w-[52px]">
+                  {isKn ? 'ಕ್ರಮ ಸಂಖ್ಯೆ' : isBoth ? 'Sl. / ಕ್ರ.ಸಂ.' : 'Sl. No.'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-left">
+                  {isKn ? 'ವಿವರಗಳು' : isBoth ? 'Particulars / ವಿವರಗಳು' : 'Particulars'}
+                </th>
+                <th className="border border-slate-900 px-2 py-2 text-right w-[125px]">
+                  {isKn ? 'ಮೊತ್ತ ರೂ.' : isBoth ? 'Amount / ಮೊತ್ತ ರೂ.' : 'Amount (Rs.)'}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="border border-slate-900 px-2 py-2.5 text-center font-semibold">1</td>
+                <td className="border border-slate-900 px-2 py-2.5 font-medium">
+                  {bill.quarterFormRef || bill.periodLabelEn}
+                  {bill.invoiceNumber ? ` · Inv: ${bill.invoiceNumber}` : ''}
+                </td>
+                <td className="border border-slate-900 px-2 py-2.5 text-right font-mono font-bold">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+              <tr className="bg-slate-50 font-bold">
+                <td colSpan={2} className="border border-slate-900 px-2 py-2 text-center">
+                  {isKn ? 'ಒಟ್ಟು ರೂ.' : isBoth ? 'TOTAL / ಒಟ್ಟು ರೂ.' : 'TOTAL (Rs.)'}
+                </td>
+                <td className="border border-slate-900 px-2 py-2 text-right font-mono">
+                  {formatRsOffice(bill.netAmount)}
+                </td>
+              </tr>
+            </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[9.5px] text-slate-700">
+            {isKn
+              ? `ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amtWordsKn}`
+              : isBoth
+                ? `Amount in words / ಮೊತ್ತ ಅಕ್ಷರಗಳಲ್ಲಿ: ${amtWordsEn} / ${amtWordsKn}`
+                : `Amount in words: ${amtWordsEn}`}
+          </p>
+        </>
+      )}
+
+      <OfficerSignatureBlock lang={lang} showCopyTo={true} />
+    </div>
+  );
+};
+
+export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
+  bill,
+  lang,
+  mode,
+  includeLetterhead,
+  previewOnly = false,
+  onClose,
+}) => {
+  const salaryRows = parseSalaryRowsJson(bill.salaryRowsJson);
+
+  useEffect(() => {
+    if (previewOnly) return;
+    const styleId = 'dynamic-office-print-page-size';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `@media print {
+      @page office-portrait { size: A4 portrait; margin: 10mm 10mm 10mm 10mm; @top-right { content: none !important; } }
+      @page office-landscape { size: A4 landscape; margin: 8mm 7mm 8mm 7mm; @top-right { content: none !important; } }
+      @page { size: A4 portrait; margin: 10mm 10mm 10mm 10mm; @top-right { content: none !important; } }
+    }`;
+    document.body.classList.add('printing-office-bill');
+
+    const handleAfterPrint = () => {
+      document.body.classList.remove('printing-office-bill');
+      styleEl?.remove();
+      onClose?.();
+    };
+    window.addEventListener('afterprint', handleAfterPrint, { once: true });
+    const timer = window.setTimeout(() => {
+      window.print();
+    }, 150);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('afterprint', handleAfterPrint);
+      document.body.classList.remove('printing-office-bill');
+      styleEl?.remove();
+    };
+  }, [previewOnly, onClose]);
+
+  const renderFullSet = (setKey: string) => (
+    <React.Fragment key={setKey}>
+      {bill.category === 'doctor_salary' &&
+        salaryRows.map((row) => (
+          <AttendanceSheetPage
+            key={`${setKey}_att_${row.monthKey}`}
+            bill={bill}
+            row={row}
+            lang={lang}
+            includeLetterhead={includeLetterhead}
+          />
+        ))}
+      <OfficeMemoPage
+        key={`${setKey}_memo`}
+        bill={bill}
+        salaryRows={salaryRows}
+        lang={lang}
+        includeLetterhead={includeLetterhead}
+      />
+      {bill.category === 'doctor_salary' ? (
+        <CashReceiptCertificateAnnexurePage
+          key={`${setKey}_cash`}
+          bill={bill}
+          salaryRows={salaryRows}
+          lang={lang}
+          includeLetterhead={includeLetterhead}
+        />
+      ) : (
+        <StandardAnnexurePage
+          key={`${setKey}_ann`}
+          bill={bill}
+          lang={lang}
+          includeLetterhead={includeLetterhead}
+        />
+      )}
+    </React.Fragment>
+  );
+
+  const content = (
+    <>
+      {mode === 'full_packet' && (
+        <>
+          {renderFullSet('set1')}
+          {renderFullSet('set2')}
+          {renderFullSet('set3')}
+          <OfficeMemoPage
+            key="extra_memo_1"
+            bill={bill}
+            salaryRows={salaryRows}
+            lang={lang}
+            includeLetterhead={includeLetterhead}
+          />
+          <OfficeMemoPage
+            key="extra_memo_2"
+            bill={bill}
+            salaryRows={salaryRows}
+            lang={lang}
+            includeLetterhead={includeLetterhead}
+          />
+        </>
+      )}
+      {mode === 'single_memo' && (
+        <OfficeMemoPage
+          bill={bill}
+          salaryRows={salaryRows}
+          lang={lang}
+          includeLetterhead={includeLetterhead}
+        />
+      )}
+      {mode === 'single_annexure' &&
+        (bill.category === 'doctor_salary' ? (
+          <CashReceiptCertificateAnnexurePage
+            bill={bill}
+            salaryRows={salaryRows}
+            lang={lang}
+            includeLetterhead={includeLetterhead}
+          />
+        ) : (
+          <StandardAnnexurePage
+            bill={bill}
+            lang={lang}
+            includeLetterhead={includeLetterhead}
+          />
+        ))}
+      {mode === 'single_attendance' &&
+        salaryRows.map((row) => (
+          <AttendanceSheetPage
+            key={`single_att_${row.monthKey}`}
+            bill={bill}
+            row={row}
+            lang={lang}
+            includeLetterhead={includeLetterhead}
+          />
+        ))}
+    </>
+  );
+
+  if (previewOnly) {
+    return <div className="space-y-4">{content}</div>;
+  }
+
+  let portal = document.getElementById('office-bill-print-portal');
+  if (!portal) {
+    portal = document.createElement('div');
+    portal.id = 'office-bill-print-portal';
+    portal.className = 'hidden print:block';
+    document.body.appendChild(portal);
+  }
+  return createPortal(content, portal);
+};

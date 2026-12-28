@@ -16,6 +16,7 @@ import {
 import {
   Banknote,
   BarChart3,
+  Building2,
   ClipboardCheck,
   ClipboardList,
   FilePlus2,
@@ -142,6 +143,11 @@ const TrainingGuideView = lazyWithRetry(() =>
 const LanguageEditorView = lazyWithRetry(() =>
   import('./components/LanguageEditorView').then((m) => ({
     default: m.LanguageEditorView,
+  }))
+);
+const OfficeBillsView = lazyWithRetry(() =>
+  import('./components/OfficeBillsView').then((m) => ({
+    default: m.OfficeBillsView,
   }))
 );
 
@@ -284,6 +290,7 @@ type NavTab =
   | 'queue'
   | 'casework'
   | 'payment'
+  | 'office'
   | 'intake'
   | 'bank'
   | 'reports'
@@ -295,11 +302,14 @@ function getAllowedTabsForProfile(
   profile: Pick<StaffPublic, 'role' | 'roles'>
 ): NavTab[] {
   if (hasAdminAccess(profile)) {
-    return ['queue', 'casework', 'payment', 'intake', 'bank', 'reports', 'team', 'language', 'training'];
+    return ['queue', 'casework', 'payment', 'office', 'intake', 'bank', 'reports', 'team', 'language', 'training'];
   }
   const tabs: NavTab[] = ['queue'];
   if (hasVerifierAccess(profile)) {
     tabs.push('casework', 'payment');
+  }
+  if (hasVerifierAccess(profile) || hasMisReportAccess(profile)) {
+    tabs.push('office');
   }
   if (hasIntakeAccess(profile)) {
     tabs.push('intake');
@@ -334,10 +344,17 @@ function WorkspaceApp() {
       : uiLang === 'both'
         ? 'LANGUAGE EDITOR · ಭಾಷಾ ಸಂಪಾದಕ'
         : 'LANGUAGE EDITOR';
+  const officeNavLabel =
+    uiLang === 'kn'
+      ? 'ಕಛೇರಿ ಬಿಲ್‌ಗಳು'
+      : uiLang === 'both'
+        ? 'OFFICE BILLS · ಕಛೇರಿ ಬಿಲ್‌ಗಳು'
+        : 'OFFICE BILLS';
   const NAV_LABELS: Record<NavTab, string> = {
     queue: labels.navQueue,
     casework: labels.navCaseWork,
     payment: labels.navPayment,
+    office: officeNavLabel,
     intake: labels.navIntake,
     bank: labels.navBank,
     reports: labels.navReports,
@@ -967,6 +984,11 @@ function WorkspaceApp() {
       heading: uiLang === 'kn' ? 'ಕಚೇರಿ' : uiLang === 'both' ? 'Office · ಕಚೇರಿ' : 'Office',
       items: [
         {
+          id: 'office',
+          label: officeNavLabel,
+          icon: <Building2 className="w-4 h-4 shrink-0" />,
+        },
+        {
           id: 'team',
           label: navLabelForTab('team'),
           icon: <Users className="w-4 h-4 shrink-0" />,
@@ -1211,7 +1233,12 @@ function WorkspaceApp() {
 
           {/* Right: Quick Search + Options + Primary Action + Logout (always 1 crisp row) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <GlobalClaimSearch claims={claims} onSelectClaim={openClaim} />
+            <GlobalClaimSearch
+              claims={claims}
+              onSelectClaim={openClaim}
+              canSearchOffice={allowedTabs.includes('office')}
+              onOpenOfficeBills={() => setActiveTab('office')}
+            />
 
             <WorkspaceOptionsMenu
               userUid={profile.uid}
@@ -1406,6 +1433,8 @@ function WorkspaceApp() {
                   setActiveTab('casework');
                 }}
               />
+            ) : effectiveTab === 'office' ? (
+              <OfficeBillsView actor={profile} />
             ) : effectiveTab === 'language' && isAdminProfile ? (
               <LanguageEditorView actor={profile} />
             ) : effectiveTab === 'training' ? (

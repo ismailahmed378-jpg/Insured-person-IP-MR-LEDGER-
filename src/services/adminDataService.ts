@@ -16,6 +16,10 @@ import {
 import { isBootstrappedAdmin } from './claimsService';
 import { invalidateDcBillsCache } from './dcBillService';
 import { invalidateIpBillBookPrintsCache } from './ipBillBookPrintService';
+import {
+  invalidateOfficeBillsCache,
+  invalidateOfficePayeesCache,
+} from './officeBillsService';
 import { invalidatePaymentPrintsCache } from './paymentPrintService';
 import { StaffPublic } from '../types/claims';
 
@@ -24,6 +28,8 @@ export type ClearDataTarget =
   | 'dcBills'
   | 'paymentPrints'
   | 'ipBankAccounts'
+  | 'officeBills'
+  | 'officePayees'
   | 'localDrafts'
   | 'all';
 
@@ -32,6 +38,8 @@ export interface DataCollectionCounts {
   dcBills: number;
   paymentPrints: number;
   ipBankAccounts: number;
+  officeBills: number;
+  officePayees: number;
   localDrafts: number;
 }
 
@@ -42,7 +50,22 @@ export interface ClearDataResult {
   deletedDcBills: number;
   deletedPaymentPrints: number;
   deletedIpBankAccounts: number;
+  deletedOfficeBills: number;
+  deletedOfficePayees: number;
   clearedLocalKeys: number;
+}
+
+export interface AdminBackupResult {
+  fileName: string;
+  counts: {
+    claims: number;
+    lineItems: number;
+    dcBills: number;
+    paymentPrints: number;
+    ipBankAccounts: number;
+    officeBills: number;
+    officePayees: number;
+  };
 }
 
 const BATCH_LIMIT = 400;
@@ -108,17 +131,28 @@ export async function fetchAdminDataCounts(
   actor: StaffPublic
 ): Promise<DataCollectionCounts> {
   assertAdmin(actor);
-  const [claims, dcBills, paymentPrints, ipBankAccounts] = await Promise.all([
+  const [
+    claims,
+    dcBills,
+    paymentPrints,
+    ipBankAccounts,
+    officeBills,
+    officePayees,
+  ] = await Promise.all([
     countCollectionSafe('claims'),
     countCollectionSafe('dcBills'),
     countCollectionSafe('paymentPrints'),
     countCollectionSafe('ipBankAccounts'),
+    countCollectionSafe('officeBills'),
+    countCollectionSafe('officePayees'),
   ]);
   return {
     claims,
     dcBills,
     paymentPrints,
     ipBankAccounts,
+    officeBills,
+    officePayees,
     localDrafts: getLocalDraftKeys().length,
   };
 }
@@ -209,6 +243,8 @@ export async function clearAdminData(
     deletedDcBills: 0,
     deletedPaymentPrints: 0,
     deletedIpBankAccounts: 0,
+    deletedOfficeBills: 0,
+    deletedOfficePayees: 0,
     clearedLocalKeys: 0,
   };
 
@@ -251,10 +287,165 @@ export async function clearAdminData(
     );
   }
 
+  if (target === 'officeBills' || target === 'all') {
+    onStatus?.('Clearing saved Office Bills...');
+    result.deletedOfficeBills = await deleteCollectionInBatches(
+      'officeBills',
+      (n) => onStatus?.(`Deleted ${n} Office Bill(s)...`)
+    );
+    invalidateOfficeBillsCache();
+  }
+
+  if (target === 'officePayees' || target === 'all') {
+    onStatus?.('Clearing Office Bill Payees...');
+    result.deletedOfficePayees = await deleteCollectionInBatches(
+      'officePayees',
+      (n) => onStatus?.(`Deleted ${n} Office Bill payee(s)...`)
+    );
+    invalidateOfficePayeesCache();
+  }
+
   if (target === 'localDrafts' || target === 'all') {
     onStatus?.('Clearing local drafts...');
     result.clearedLocalKeys = clearLocalDraftStorage();
   }
 
   return result;
+}
+
+function serializeBackupValue(val: unknown): unknown {
+  if (val === null || val === undefined) return val;
+  if (Array.isArray(val)) return val.map(serializeBackupValue);
+  if (typeof val === 'object') {
+    const maybeTs = val as { toDate?: () => Date };
+    if (typeof maybeTs.toDate === 'function') {
+      try {
+        return maybeTs.toDate().toISOString();
+      } catch {
+        return String(val);
+      }
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      out[k] = serializeBackupValue(v);
+    }
+    return out;
+  }
+  return val;
+}
+
+async function fetchCollectionDocsForBackup(
+  collectionPath: string
+): Promise<Array<{ id: string; data: Record<string, unknown> }>> {
+  try {
+    const snap = await getDocs(collection(db, collectionPath));
+    return snap.docs.map((d) => ({
+      id: d.id,
+      data: serializeBackupValue(d.data()) as Record<string, unknown>,
+    }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, collectionPath);
+  }
+}
+
+export async function exportFullAdminBackupJson(
+  actor: StaffPublic,
+  onStatus?: (message: string) => void
+): Promise<AdminBackupResult> {
+  assertAdmin(actor);
+
+  onStatus?.('Reading claims, DC Bills, Payment letters, Bank records & Office Bills...');
+  const [
+    claims,
+    dcBills,
+    paymentPrints,
+    ipBankAccounts,
+    officeBills,
+    officePayees,
+  ] = await Promise.all([
+    fetchCollectionDocsForBackup('claims'),
+    fetchCollectionDocsForBackup('dcBills'),
+    fetchCollectionDocsForBackup('paymentPrints'),
+    fetchCollectionDocsForBackup('ipBankAccounts'),
+    fetchCollectionDocsForBackup('officeBills'),
+    fetchCollectionDocsForBackup('officePayees'),
+  ]);
+
+  const lineItemsByClaimId: Record<
+    string,
+    Array<{ id: string; data: Record<string, unknown> }>
+  > = {};
+  let totalLineItems = 0;
+
+  if (claims.length > 0) {
+    const chunkSize = 15;
+    for (let i = 0; i < claims.length; i += chunkSize) {
+      const slice = claims.slice(i, i + chunkSize);
+      onStatus?.(
+        `Reading bill line items (${Math.min(i + chunkSize, claims.length)} / ${claims.length})...`
+      );
+      const chunkResults = await Promise.all(
+        slice.map(async (c) => ({
+          claimId: c.id,
+          items: await fetchCollectionDocsForBackup(`claims/${c.id}/lineItems`),
+        }))
+      );
+      for (const entry of chunkResults) {
+        if (entry.items.length > 0) {
+          lineItemsByClaimId[entry.claimId] = entry.items;
+          totalLineItems += entry.items.length;
+        }
+      }
+    }
+  }
+
+  const now = new Date();
+  const dateStamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(now.getDate()).padStart(2, '0')}`;
+  const fileName = `ESI_IP_MR_Ledger_Full_Backup_${dateStamp}.json`;
+
+  const payload = {
+    schemaVersion: 1,
+    exportedAt: now.toISOString(),
+    exportedBy: actor.displayName || actor.username,
+    counts: {
+      claims: claims.length,
+      lineItems: totalLineItems,
+      dcBills: dcBills.length,
+      paymentPrints: paymentPrints.length,
+      ipBankAccounts: ipBankAccounts.length,
+      officeBills: officeBills.length,
+      officePayees: officePayees.length,
+    },
+    collections: {
+      claims,
+      lineItemsByClaimId,
+      dcBills,
+      paymentPrints,
+      ipBankAccounts,
+      officeBills,
+      officePayees,
+    },
+  };
+
+  onStatus?.('Preparing backup file download...');
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: 'application/json;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  return {
+    fileName,
+    counts: payload.counts,
+  };
 }

@@ -3,18 +3,22 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useNudi } from '../contexts/NudiContext';
 import { useLiveCalendar } from '../hooks/useLiveCalendar';
 import { OFFICE_INFO } from '../types/claims';
+import { UiLanguage } from '../utils/nudiKannada';
 
 interface OfficeLetterheadProps {
   compact?: boolean;
+  lang?: UiLanguage;
 }
 
 export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
   compact = false,
+  lang,
 }) => {
   const { uiLang, officeEn, officeKn } = useNudi();
   const { currentFyShort } = useLiveCalendar();
-  const isKn = uiLang === 'kn';
-  const isBoth = uiLang === 'both';
+  const effectiveLang = lang ?? uiLang;
+  const isKn = effectiveLang === 'kn';
+  const isBoth = effectiveLang === 'both';
   const [expanded, setExpanded] = useState(false);
 
   const govText = isKn
@@ -63,8 +67,8 @@ export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
                 {officeKn.dispensary}
               </p>
             )}
-            {/* Full title & address always visible on tablet/desktop & print */}
-            <div className="hidden sm:block print:block mt-0.5 space-y-0.5">
+            {/* Full title & address always visible on compact/preview, tablet/desktop & print */}
+            <div className={compact ? 'block mt-0.5 space-y-0.5' : 'hidden sm:block print:block mt-0.5 space-y-0.5'}>
               <p className="text-[11px] font-medium text-slate-700 leading-snug">
                 {titleText}
                 {isBoth ? ` · ${officeKn.title}` : ''}

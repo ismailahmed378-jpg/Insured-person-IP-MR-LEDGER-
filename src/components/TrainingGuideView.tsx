@@ -34,6 +34,7 @@ import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
 import { buildPrintPageStyle } from '../utils/printLayout';
 import { useNudi } from '../contexts/NudiContext';
 import { HrPresentationBuilder } from './HrPresentationBuilder';
+import { HR_PPT_TOTAL_SLIDES } from '../utils/hrPresentationPpt';
 
 type DisplayLang = 'both' | 'en' | 'kn';
 type GuideTab = 'staff' | 'ip' | 'hr_ppt';
@@ -380,6 +381,26 @@ const MIS_DEEP_DIVE_CARDS: Array<{
       {
         en: 'Admin Starting Bill Numbers & Language Editor: Under Usernames & Roles → Tools, Admins can set starting Bill S.No., DC Bill No., and Payment Letter No. to continue from the paper register. Use Language Editor (including the DC Bill Format section) to correct any Kannada or English spelling across the app.',
         kn: 'ಆರಂಭಿಕ ಬಿಲ್ ಸಂಖ್ಯೆ & ಭಾಷಾ ಸಂಪಾದಕ (Admin): Usernames & Roles → Tools ನಲ್ಲಿ ಪೇಪರ್ ರಿಜಿಸ್ಟರ್ ಮುಂದುವರಿಸಲು ಆರಂಭಿಕ ಬಿಲ್/DC/ಪಾವತಿ ಸಂಖ್ಯೆಗಳನ್ನು ಸೆಟ್ ಮಾಡಿ. Language Editor (DC Bill Format ವಿಭಾಗ ಸಹಿತ) ಮೂಲಕ ಯಾವುದೇ ಕನ್ನಡ/ಇಂಗ್ಲಿಷ್ ಕಾಗುಣಿತ ತಿದ್ದುಪಡಿ ಮಾಡಿ.',
+      },
+    ],
+  },
+  {
+    badge: '09 · OFFICE BILLS & RECURRING PAYMENTS',
+    titleEn: 'Office Bills (5 Categories), Attendance, Bilingual Print & Monthly Copy',
+    titleKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು (5 ವಿಭಾಗಗಳು), ಹಾಜರಾತಿ, ದ್ವಿಭಾಷಾ ಪ್ರಿಂಟ್ & ಮಾಸಿಕ ನಕಲು',
+    accent: 'border-l-amber-600 bg-amber-50/50',
+    points: [
+      {
+        en: '5 Approved Categories: Contract Doctor Salary, KEB (HHCL901), Building Rent (₹49,000/mo), Stationery, and TDS e-Filing. Every bill shares the common Bill Receiving letterhead on screen and supports English, ಕನ್ನಡ, or Both languages.',
+        kn: '5 ಅನುಮೋದಿತ ವಿಭಾಗಗಳು: ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ, KEB (HHCL901), ಕಟ್ಟಡ ಬಾಡಿಗೆ (₹49,000/ತಿಂ), ಸ್ಟೇಷನರಿ, ಮತ್ತು TDS ಇ-ಫೈಲಿಂಗ್. ಎಲ್ಲಾ ಬಿಲ್‌ಗಳಿಗೂ ಒಂದೇ ಸಾಮಾನ್ಯ ಲೆಟರ್‌ಹೆಡ್ ಹಾಗೂ ಇಂಗ್ಲಿಷ್, ಕನ್ನಡ ಅಥವಾ ಎರಡೂ ಭಾಷೆಗಳ ಪ್ರಿಂಟ್ ಸೌಲಭ್ಯವಿದೆ.',
+      },
+      {
+        en: 'Doctor Attendance & Salary Rules: Supports ಹಾ (Present), ಗೈ.ಹಾ. (Absent — only code that deducts), ಸಾ.ರ. (CL), ಅನು (Permission), and ML (Menstrual Leave). Auto-adjusts 28/29/30/31 days, applies PT ₹200 strictly when Gross > ₹15,000, and rounds to whole rupees (.49 down / .50 up).',
+        kn: 'ವೈದ್ಯರ ಹಾಜರಾತಿ & ವೇತನ ನಿಯಮಗಳು: ಹಾ, ಗೈ.ಹಾ. (ವೇತನ ಕಡಿತಕ್ಕೆ ಮಾತ್ರ), ಸಾ.ರ., ಅನು, ಮತ್ತು ML (ಋತುಚಕ್ರ ರಜೆ) ಬೆಂಬಲಿಸುತ್ತದೆ. 28/29/30/31 ದಿನಗಳನ್ನು ತಾನೇ ಗಣಿಸುತ್ತದೆ; Gross > ₹15,000 ಇದ್ದಾಗ ಮಾತ್ರ PT ₹200 ಕಡಿತ ಹಾಗೂ .49/.50 ಪೂರ್ಣಾಂಕ ಸುತ್ತುಗಟ್ಟುವಿಕೆ.',
+      },
+      {
+        en: 'Print Packet & Copy for Next Month: Print 3 Full Sets + 2 Extra Office Memorandums (with Letterhead or Pre-Printed Paper toggle). Use "Copy" beside any saved bill to prepare next month\'s draft in one click — invoice, dates, and UTR reset cleanly.',
+        kn: 'ಪ್ರಿಂಟ್ ಪ್ಯಾಕೆಟ್ & ಮುಂದಿನ ತಿಂಗಳಿಗೆ ನಕಲು: 3 ಪೂರ್ಣ ಸೆಟ್ + 2 ಹೆಚ್ಚುವರಿ ಮೆಮೊರಾಂಡಮ್‌ಗಳನ್ನು (ಲೆಟರ್‌ಹೆಡ್ ಸಹಿತ / ಪ್ರಿ-ಪ್ರಿಂಟೆಡ್ ಪೇಪರ್ ಆಯ್ಕೆ) ಪ್ರಿಂಟ್ ಮಾಡಿ. ಉಳಿಸಿದ ಬಿಲ್‌ನ "Copy" ಒತ್ತಿ ಒಂದೇ ಕ್ಲಿಕ್‌ನಲ್ಲಿ ಮುಂದಿನ ತಿಂಗಳ ಡ್ರಾಫ್ಟ್ ಸಿದ್ಧಪಡಿಸಿ.',
       },
     ],
   },
@@ -2502,7 +2523,7 @@ export const TrainingGuideView: React.FC = () => {
                 ? 'Bilingual English & Kannada printable poster and staff training pack.'
                 : guideTab === 'ip'
                   ? 'Simple bilingual A4 notice-board poster for Insured Persons (ವಿಮಾದಾರರಿಗೆ ಮಾರ್ಗದರ್ಶಿ).'
-                  : 'Upload screenshots and download a ready 18-slide PowerPoint deck for HR submission.'}
+                  : `Upload screenshots and download a ready ${HR_PPT_TOTAL_SLIDES}-slide PowerPoint deck for HR submission.`}
             </p>
           </div>
 

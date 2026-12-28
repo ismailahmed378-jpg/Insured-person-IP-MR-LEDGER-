@@ -439,6 +439,76 @@ input:-webkit-autofill:focus {
     overflow-wrap: anywhere !important;
     word-break: break-word !important;
   }
+  body.printing-office-bill #root,
+  body.printing-office-report #root {
+    display: none !important;
+  }
+  body.printing-office-bill #office-bill-print-portal,
+  body.printing-office-report #office-report-print-portal {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-office-bill #office-bill-print-portal .office-print-page {
+    break-after: page !important;
+    page-break-after: always !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+  }
+  body.printing-office-bill #office-bill-print-portal .office-print-page:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+  body.printing-office-bill #office-bill-print-portal .office-print-landscape {
+    page: office-landscape;
+  }
+  body.printing-office-bill #office-bill-print-portal .office-print-portrait {
+    page: office-portrait;
+  }
+  body.printing-office-bill #office-bill-print-portal .office-keep-together,
+  body.printing-office-report #office-report-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-office-bill #office-bill-print-portal table,
+  body.printing-office-report #office-report-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+  }
+  body.printing-office-bill #office-bill-print-portal th,
+  body.printing-office-bill #office-bill-print-portal td {
+    line-height: 1.38 !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+  }
+  body.printing-office-bill #office-bill-print-portal .office-day-cell {
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+    overflow-wrap: normal !important;
+    padding-left: 1px !important;
+    padding-right: 1px !important;
+  }
+  body.printing-office-report #office-report-print-portal th,
+  body.printing-office-report #office-report-print-portal td {
+    line-height: 1.32 !important;
+    padding: 2.5px 3px !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  body.printing-office-report #office-report-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-office-report #office-report-print-portal tfoot {
+    display: table-row-group !important;
+  }
   body.printing-a4-grievance-report #root {
     display: none !important;
   }

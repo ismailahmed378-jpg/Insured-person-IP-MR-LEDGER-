@@ -37,6 +37,7 @@ import {
   clearAdminData,
   ClearDataTarget,
   DataCollectionCounts,
+  exportFullAdminBackupJson,
   fetchAdminDataCounts,
 } from '../services/adminDataService';
 import {
@@ -197,6 +198,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   const [clearSuccess, setClearSuccess] = useState<string | null>(null);
   const [clearError, setClearError] = useState<string | null>(null);
   const [clearAllConfirmText, setClearAllConfirmText] = useState('');
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
 
   const loadDirectory = useCallback(async () => {
     setLoading(true);
@@ -264,7 +266,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       title: target === 'all' ? 'Clear ALL Application Data?' : `Clear ${label}?`,
       message:
         target === 'all'
-          ? 'This will permanently delete all reimbursement claims, line items, saved DC Bills, Payment Annexures, IP Bank Directory entries, and local drafts. Staff accounts, roles, themes, and append-only audit history are preserved. This cannot be undone.'
+          ? 'This will permanently delete all reimbursement claims, line items, saved DC Bills, Payment Annexures, IP Bank Directory entries, saved Office Bills, Office Bill Payees, and local drafts. Staff accounts, roles, themes, and append-only audit history are preserved. This cannot be undone.'
           : `This will permanently delete ${label}. This action cannot be undone.`,
       details: [
         { label: 'Target', value: label },
@@ -289,6 +291,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       if (res.deletedDcBills > 0) summaryParts.push(`${res.deletedDcBills} DC Bill(s)`);
       if (res.deletedPaymentPrints > 0) summaryParts.push(`${res.deletedPaymentPrints} Payment Annexure(s)`);
       if (res.deletedIpBankAccounts > 0) summaryParts.push(`${res.deletedIpBankAccounts} IP Bank record(s)`);
+      if (res.deletedOfficeBills > 0) summaryParts.push(`${res.deletedOfficeBills} Office Bill(s)`);
+      if (res.deletedOfficePayees > 0) summaryParts.push(`${res.deletedOfficePayees} Office Payee(s)`);
       if (res.clearedLocalKeys > 0) summaryParts.push(`${res.clearedLocalKeys} local draft(s)`);
       setClearSuccess(
         summaryParts.length > 0
@@ -304,6 +308,29 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       setClearError(formatFriendlyError(err, `Unable to clear ${label}.`));
     } finally {
       setClearingTarget(null);
+      setClearProgress(null);
+    }
+  };
+
+  const handleDownloadFullBackup = async () => {
+    if (!isStrictAdmin || downloadingBackup || clearingTarget) return;
+    setDownloadingBackup(true);
+    setClearError(null);
+    setClearSuccess(null);
+    setClearProgress('Starting full JSON backup...');
+    try {
+      const res = await exportFullAdminBackupJson(currentUser, (msg) => {
+        setClearProgress(msg);
+      });
+      setClearSuccess(
+        `Backup downloaded (${res.fileName}): ${res.counts.claims} claim(s), ${res.counts.lineItems} line item(s), ${res.counts.dcBills} DC Bill(s), ${res.counts.paymentPrints} Payment Annexure(s), ${res.counts.ipBankAccounts} IP Bank record(s), ${res.counts.officeBills} Office Bill(s), ${res.counts.officePayees} Office Payee(s).`
+      );
+    } catch (err) {
+      setClearError(
+        formatFriendlyError(err, 'Unable to download full backup.')
+      );
+    } finally {
+      setDownloadingBackup(false);
       setClearProgress(null);
     }
   };
@@ -2577,17 +2604,32 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => void loadDataCounts()}
-              disabled={loadingCounts || Boolean(clearingTarget)}
-              className="px-2.5 py-1.5 text-xs font-medium text-red-900 bg-white border border-red-200 rounded-lg hover:bg-red-50 inline-flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${loadingCounts ? 'animate-spin' : ''}`}
-              />
-              <span>{loadingCounts ? 'Refreshing...' : 'Refresh Counts'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleDownloadFullBackup()}
+                disabled={downloadingBackup || Boolean(clearingTarget)}
+                className="px-2.5 py-1.5 text-xs font-semibold text-teal-900 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>
+                  {downloadingBackup
+                    ? 'Preparing Backup...'
+                    : 'Download Full Backup (.json)'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadDataCounts()}
+                disabled={loadingCounts || Boolean(clearingTarget) || downloadingBackup}
+                className="px-2.5 py-1.5 text-xs font-medium text-red-900 bg-white border border-red-200 rounded-lg hover:bg-red-50 inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${loadingCounts ? 'animate-spin' : ''}`}
+                />
+                <span>{loadingCounts ? 'Refreshing...' : 'Refresh Counts'}</span>
+              </button>
+            </div>
           </div>
 
           <div className="p-3.5 sm:p-6 space-y-4">
@@ -2633,6 +2675,18 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                     label: 'IP Bank Directory',
                     desc: 'Saved insured person bank account records',
                     count: dataCounts?.ipBankAccounts ?? null,
+                  },
+                  {
+                    target: 'officeBills' as const,
+                    label: 'Office Bills',
+                    desc: 'Saved Doctor Salary, KEB, Rent, Stationery & TDS bills',
+                    count: dataCounts?.officeBills ?? null,
+                  },
+                  {
+                    target: 'officePayees' as const,
+                    label: 'Office Bill Payees',
+                    desc: 'Saved payee master records for the 5 office categories',
+                    count: dataCounts?.officePayees ?? null,
                   },
                   {
                     target: 'localDrafts' as const,
@@ -2713,6 +2767,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
                           dataCounts.dcBills +
                           dataCounts.paymentPrints +
                           dataCounts.ipBankAccounts +
+                          dataCounts.officeBills +
+                          dataCounts.officePayees +
                           dataCounts.localDrafts
                       : null
                   )

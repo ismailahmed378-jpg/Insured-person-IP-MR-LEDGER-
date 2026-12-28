@@ -52,17 +52,26 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
       labelKn: `ಪಾವತಿ ಪತ್ರ ಸಂಖ್ಯೆ (${fyShort})`,
       hint: `Optional starting sequence for bank payment letters`,
     },
+    {
+      kind: 'office',
+      fy: fyShort,
+      labelEn: `Office Memo No. (FY ${fyShort})`,
+      labelKn: `ಕಛೇರಿ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ (${fyShort})`,
+      hint: `For Salary, KEB, Rent, Stationery & TDS memos`,
+    },
   ];
 
   const [values, setValues] = useState<Record<CounterKind, string>>({
     claims: '',
     dc: '',
     payment: '',
+    office: '',
   });
   const [currentLast, setCurrentLast] = useState<Record<CounterKind, number | null>>({
     claims: null,
     dc: null,
     payment: null,
+    office: null,
   });
   const [loading, setLoading] = useState(true);
   const [savingKind, setSavingKind] = useState<CounterKind | null>(null);
@@ -72,16 +81,18 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
     setLoading(true);
     setNotice(null);
     try {
-      const [c, d, p] = await Promise.all([
+      const [c, d, p, o] = await Promise.all([
         getCounterLastSeq('claims', fyLong),
         getCounterLastSeq('dc', fyShort),
         getCounterLastSeq('payment', fyShort),
+        getCounterLastSeq('office', fyShort),
       ]);
-      setCurrentLast({ claims: c, dc: d, payment: p });
+      setCurrentLast({ claims: c, dc: d, payment: p, office: o });
       setValues({
         claims: c !== null ? String(c + 1) : '',
         dc: d !== null ? String(d + 1) : '',
         payment: p !== null ? String(p + 1) : '',
+        office: o !== null ? String(o + 1) : '',
       });
     } catch {
       setNotice({
@@ -111,7 +122,7 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
     const ok = await confirmAction({
       tone: 'save',
       title: `Set Next ${row.labelEn}?`,
-      message: `The next new ${row.kind === 'claims' ? 'Bill Receive receipt' : row.kind === 'dc' ? 'DC Bill' : 'Payment Letter'} will start at number ${parsed}. Use this only to continue after your manual paper register.`,
+      message: `The next new ${row.kind === 'claims' ? 'Bill Receive receipt' : row.kind === 'dc' ? 'DC Bill' : row.kind === 'office' ? 'Office Bill Memo' : 'Payment Letter'} will start at number ${parsed}. Use this only to continue after your manual paper register.`,
       details: [
         { label: 'Register', value: row.labelEn },
         {
@@ -198,7 +209,7 @@ export const StartingNumbersCard: React.FC<StartingNumbersCardProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {rows.map((row) => (
             <div
               key={row.kind}

@@ -18,7 +18,7 @@ import {
   VALIDATION_LIMITS,
 } from '../types/claims';
 
-export type CounterKind = 'claims' | 'dc' | 'payment';
+export type CounterKind = 'claims' | 'dc' | 'payment' | 'office';
 
 export interface IpClaimCheckRecord {
   claimId: string;

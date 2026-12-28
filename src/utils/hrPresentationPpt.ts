@@ -312,21 +312,42 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Toggle EN, ಕನ್ನಡ, or Both; type Kannada using built-in Nudi 6 (Phonetic / KaGaPa) or virtual keypad.',
       'Admin Language Editor lets staff fix any Kannada/English spelling—including DC Bill Format signatures.',
-      'Updated Training Guide (Cards 01–08) covers 30-voucher DC Bills, duplicate checks & 10-yr archive.',
+      'Updated Training Guide (Cards 01–09) covers 30-voucher DC Bills, Office Bills & 10-yr archive.',
     ],
     exampleLabel: 'Included Tools & Guides',
     exampleLines: [
       '• Language Editor (incl. DC Bill footer)',
-      '• Staff Workflow & 30-Voucher Guide (A4)',
+      '• Staff Workflow & Office Bills Guide (A4)',
       '• Separate IP Notice-Board Poster (A4)',
     ],
     highlights: ['Editable Kannada & English', 'Updated bilingual training'],
     speakerNotes:
-      'Show the Language Editor: if any Kannada spelling needs correction—even on the DC Bill footer signatures—Admin edits it once without touching code. Also highlight Cards 07 and 08 added to the printable Staff Training Guide.',
+      'Show the Language Editor: if any Kannada spelling needs correction—even on the DC Bill footer signatures—Admin edits it once without touching code. Also highlight Cards 07, 08, and 09 (Office Bills) added to the printable Staff Training Guide.',
+  },
+  {
+    id: 'office_bills',
+    slideNumber: 18,
+    title: 'Office Bills & Recurring Expenses',
+    subtitle: '5 approved categories, attendance deductions, bilingual 3+2 print packets',
+    captureHint: 'Capture the Office Bills Entry or Saved Bills screen with common letterhead.',
+    setupSteps: [
+      'Covers strictly 5 approved bills: Contract Doctor Salary, KEB, Building Rent, Stationery & TDS e-Filing.',
+      'Doctor Attendance supports ML (Menstrual Leave) and deducts only ಗೈ.ಹಾ.; auto-computes 28/29/30/31 days, PT ₹200 (> ₹15,000), and .49/.50 rounding.',
+      '1-click Copy for Next Month, common Bill Receiving letterhead, bilingual EN/KN formats & 3 Full Sets + 2 Extra Memos.',
+    ],
+    exampleLabel: '5 Approved Categories',
+    exampleLines: [
+      '• Doctor Salary · KEB (HHCL901)',
+      '• Building Rent (₹49,000/mo)',
+      '• Stationery · TDS e-Filing',
+    ],
+    highlights: ['Bilingual 3+2 stapling packet', 'Copy for Next Month'],
+    speakerNotes:
+      'Walk through the Office Bills module covering all 5 recurring office categories with strict math rules (only absent days deduct, PT ₹200 strictly above ₹15,000 gross, whole-rupee .49/.50 rounding), full English + Kannada print packets with optional pre-printed paper mode, and one-click Copy for Next Month.',
   },
   {
     id: 'mobile_pwa',
-    slideNumber: 18,
+    slideNumber: 19,
     title: 'Mobile, Tablet & Installable PWA View',
     subtitle: 'Responsive design built for phones, tablets & desktops',
     captureHint: 'Capture the app on a phone screen (or narrow browser window).',
@@ -570,7 +591,7 @@ export async function generateHrPresentationPptx(
   onProgress?.(`Building slide 1 of ${TOTAL_SLIDES}...`);
   const s1 = pptx.addSlide();
   s1.addNotes(
-    'Welcome HR / reviewing officers. This 22-slide deck explains the Insured Person (IP) Medical Reimbursement Digital Ledger end-to-end: how every bill moves from Bill Receive to UTR settlement, how double-entry errors are prevented, and how 10+ years of records run free on Google Cloud / Firebase.'
+    `Welcome HR / reviewing officers. This ${TOTAL_SLIDES}-slide deck explains the Insured Person (IP) Medical Reimbursement Digital Ledger end-to-end: how every bill moves from Bill Receive to UTR settlement, how Office Bills run, how double-entry errors are prevented, and how 10+ years of records run free on Google Cloud / Firebase.`
   );
   s1.background = { color: NAVY };
 
@@ -1268,16 +1289,17 @@ export async function generateHrPresentationPptx(
   }
 
   // ---------------------------------------------------------------------------
-  // SLIDE 19: WORKED REAL-WORLD FLOWS (BELOW ₹10k vs ABOVE ₹10k)
+  // WORKED REAL-WORLD FLOWS (BELOW ₹10k vs ABOVE ₹10k)
   // ---------------------------------------------------------------------------
-  onProgress?.(`Building slide 19 of ${TOTAL_SLIDES}...`);
+  const workedFlowsSlideNum = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 1;
+  onProgress?.(`Building slide ${workedFlowsSlideNum} of ${TOTAL_SLIDES}...`);
   const s19 = pptx.addSlide();
   s19.addNotes(
     'Walk HR through our two exact real-world cases side by side. Left: Below ₹10,000 bills like a ₹1,200 Spectacles bill arrive individually, wait until the batch nears ₹9,999, then go as 1 DC Bill to Payment and UTR. Right: Above ₹10,000 hospital cases take 1 claim per DC Bill and split into up to 30 vouchers (1 main + 29 sub-bills), still stored as 1 DC Bill No.'
   );
   addSlideChrome(
     s19,
-    19,
+    workedFlowsSlideNum,
     TOTAL_SLIDES,
     'End-to-End Real Examples  ·  Office Workflow',
     'Two Real-World Bill Flows: Below ₹10,000 vs. Above ₹10,000',
@@ -1399,16 +1421,17 @@ export async function generateHrPresentationPptx(
   });
 
   // ---------------------------------------------------------------------------
-  // SLIDE 20: DOUBLE-ENTRY & ERROR PREVENTION MATRIX
+  // DOUBLE-ENTRY & ERROR PREVENTION MATRIX
   // ---------------------------------------------------------------------------
-  onProgress?.(`Building slide 20 of ${TOTAL_SLIDES}...`);
+  const matrixSlideNum = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 2;
+  onProgress?.(`Building slide ${matrixSlideNum} of ${TOTAL_SLIDES}...`);
   const s20 = pptx.addSlide();
   s20.addNotes(
     'This single slide answers audit questions about human error and double payment. Every check runs automatically across ALL staff and ALL years—while protecting bank account numbers from intake-only staff.'
   );
   addSlideChrome(
     s20,
-    20,
+    matrixSlideNum,
     TOTAL_SLIDES,
     'Audit Controls  ·  Error Prevention',
     'Double-Entry & Fraud Protection Matrix (7 Automatic Checks)',
@@ -1500,16 +1523,17 @@ export async function generateHrPresentationPptx(
   );
 
   // ---------------------------------------------------------------------------
-  // SLIDE 21: 10-YEAR CAPACITY & FREE TIER (GOOGLE CLOUD / FIREBASE)
+  // 10-YEAR CAPACITY & FREE TIER (GOOGLE CLOUD / FIREBASE)
   // ---------------------------------------------------------------------------
-  onProgress?.(`Building slide 21 of ${TOTAL_SLIDES}...`);
+  const capacitySlideNum = 3 + HR_PPT_SCREENSHOT_SLOTS.length + 3;
+  onProgress?.(`Building slide ${capacitySlideNum} of ${TOTAL_SLIDES}...`);
   const s21 = pptx.addSlide();
   s21.addNotes(
     'Use this slide if HR asks about ongoing cost or storage. Everything runs on Google Cloud / Firebase free tier. At 1,200 bills and 700 DC Bills per year, 10 years uses roughly 50–80 MB—less than 10% of the 1 GB free storage. Every public IP status check costs only 1 read.'
   );
   addSlideChrome(
     s21,
-    21,
+    capacitySlideNum,
     TOTAL_SLIDES,
     'Hosting, Scale & Cost  ·  Google Cloud / Firebase',
     '10-Year Storage Capacity & Zero Monthly Cost',
