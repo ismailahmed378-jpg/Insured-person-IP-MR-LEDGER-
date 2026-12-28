@@ -379,7 +379,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
         type: 'ok',
         text:
           added > 0
-            ? `${added} official payees loaded (Dr. Sowmya B.P, CESC, Puttamma, Janata Bazar, Sanmitha Associates).`
+            ? `${added} official payees loaded (Dr. Sowmya B.P., CESC, Puttamma, Janata Bazar, Sanmitha Associates).`
             : 'All 5 official payees are already present.',
       });
     } catch (err) {
@@ -912,12 +912,12 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
         <div>
           <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-snug flex items-center gap-2">
             <Building2 className="w-5 h-5 text-teal-700" />
-            <span>{bi(`${officePageTitleEn} (MS, ESI Hospital, Mysore)`, `${officePageTitleKn} (ಕಾರಾವಿ ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು)`)}</span>
+            <span>{bi(`${officePageTitleEn} (MS, ESI Hospital, Mysuru)`, `${officePageTitleKn} (ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು)`)}</span>
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
             {bi(
               'Contract Doctor Salary · KEB · Building Rent · Stationery · TDS e-Filing — 3 Full Sets + 2 Extra Memos',
-              'ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ · ವಿದ್ಯುತ್ · ಕಟ್ಟಡ ಬಾಡಿಗೆ · ಲೇಖನ ಸಾಮಾಗ್ರಿ · ಇ-ಟಿಡಿಎಸ್ — 3 ಪೂರ್ಣ ಸೆಟ್ + 2 ಹೆಚ್ಚುವರಿ ಜ್ಞಾಪನ'
+              'ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ · ವಿದ್ಯುತ್ · ಕಟ್ಟಡ ಬಾಡಿಗೆ · ಲೇಖನ ಸಾಮಗ್ರಿ · ಇ-ಟಿಡಿಎಸ್ — 3 ಪೂರ್ಣ ಸೆಟ್ + 2 ಹೆಚ್ಚುವರಿ ಜ್ಞಾಪನ'
             )}
           </p>
         </div>
@@ -978,7 +978,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
           className="text-left bg-white border border-slate-200 hover:border-amber-300 rounded-xl px-3 py-2.5 transition-colors"
         >
           <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-            {bi('Draft', 'ಡ್ರಾಫ್ಟ್')}
+            {bi('Draft', 'ಕರಡು')}
           </p>
           <p className="mt-0.5 text-lg font-bold font-mono tabular-nums text-amber-800">
             {officeOverview.draft}
@@ -1040,7 +1040,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
           { id: 'entry' as MainTab, icon: <FileText className="w-3.5 h-3.5" />, label: editingBillId ? bi('Edit Bill', 'ಬಿಲ್ ತಿದ್ದುಪಡಿ') : bi('New Bill Entry', 'ಹೊಸ ಬಿಲ್ ನಮೂದು') },
           { id: 'saved' as MainTab, icon: <CalendarDays className="w-3.5 h-3.5" />, label: `${bi('Saved Bills & UTR', 'ಉಳಿಸಿದ ಬಿಲ್‌ಗಳು')} (${bills.length})` },
           { id: 'payees' as MainTab, icon: <Users className="w-3.5 h-3.5" />, label: `${bi('Payee Directory', 'ಪಾವತಿದಾರರ ಪಟ್ಟಿ')} (${payees.length})` },
-          { id: 'reports' as MainTab, icon: <Printer className="w-3.5 h-3.5" />, label: bi('Office Reports', 'ಕಛೇರಿ ವರದಿಗಳು') },
+          { id: 'reports' as MainTab, icon: <Printer className="w-3.5 h-3.5" />, label: bi('Office Reports', 'ಕಚೇರಿ ವರದಿಗಳು') },
         ].map((t) => (
           <button
             key={t.id}
@@ -1087,7 +1087,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
               )}
             </p>
             <p className="mt-0.5 text-xs text-amber-800">
-              Dr. Sowmya B.P · AEE CESC Hootagalli · Puttamma (Rent) · Janata Bazar (Stationery) · Sanmitha Associates (TDS)
+              Dr. Sowmya B.P. · AEE CESC Hootagalli · Puttamma (Rent) · Janata Bazar (Stationery) · Sanmitha Associates (TDS)
             </p>
           </div>
           <button
@@ -1108,7 +1108,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
           <div className="bg-white border border-slate-200 rounded-xl p-3">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span className="text-xs font-semibold text-slate-700">
-                {bi('1. Select Office Bill Category', '1. ಕಛೇರಿ ಬಿಲ್ ವರ್ಗ ಆಯ್ಕೆ ಮಾಡಿ')}
+                {bi('1. Select Office Bill Category', '1. ಕಚೇರಿ ಬಿಲ್ ವರ್ಗ ಆಯ್ಕೆ ಮಾಡಿ')}
               </span>
               {editingBillId && (
                 <button
@@ -1543,7 +1543,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                   </strong>{' '}
                   {bi(
                     'Certified that the bill/goods/services are received, verified, rates are correct, and this amount has not been claimed earlier.',
-                    'ಈ ಬಿಲ್ಲಿನ ಸಾಮಾಗ್ರಿ/ಸೇವೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಸರಿ ಇದೆ ಹಾಗೂ ಹಿಂದಿನ ಯಾವ ಬಿಲ್ಲಿನಲ್ಲೂ ಡ್ರಾ ಮಾಡಿರುವುದಿಲ್ಲ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.'
+                    'ಈ ಬಿಲ್ಲಿನ ಸಾಮಗ್ರಿ/ಸೇವೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಸರಿ ಇದೆ ಹಾಗೂ ಹಿಂದಿನ ಯಾವ ಬಿಲ್ಲಿನಲ್ಲೂ ಡ್ರಾ ಮಾಡಿರುವುದಿಲ್ಲ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.'
                   )}
                 </span>
               </label>
@@ -1686,7 +1686,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                   {filteredSavedBills.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                        {bi('No saved office bills yet. Create your first bill in New Bill Entry.', 'ಯಾವುದೇ ಕಛೇರಿ ಬಿಲ್ ಉಳಿಸಲಾಗಿಲ್ಲ.')}
+                        {bi('No saved office bills yet. Create your first bill in New Bill Entry.', 'ಯಾವುದೇ ಕಚೇರಿ ಬಿಲ್ ಉಳಿಸಲಾಗಿಲ್ಲ.')}
                       </td>
                     </tr>
                   ) : (
@@ -1964,7 +1964,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                   className="w-full h-9 px-2.5 border border-slate-300 rounded-lg"
                 >
                   <option value="draft">Draft</option>
-                  <option value="sent">Sent to MS, ESI Hospital, Mysore</option>
+                  <option value="sent">Sent to MS, ESI Hospital, Mysuru</option>
                   <option value="paid">Paid (UTR Recorded)</option>
                 </select>
               </div>
@@ -2266,7 +2266,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
               <div>
                 <h3 className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
                   <History className="w-4 h-4 text-teal-700" />
-                  <span>{bi('Office Bill Audit History', 'ಕಛೇರಿ ಬಿಲ್ ಇತಿಹಾಸ')}</span>
+                  <span>{bi('Office Bill Audit History', 'ಕಚೇರಿ ಬಿಲ್ ಇತಿಹಾಸ')}</span>
                 </h3>
                 <p className="text-xs text-slate-500 font-mono">
                   Memo {auditBill.memoNumber} · {auditBill.payeeNameEn}

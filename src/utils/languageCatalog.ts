@@ -151,22 +151,22 @@ export const LANGUAGE_CATALOG: LanguageCatalogEntry[] = [
     category: 'officeBills',
     label: 'Office Memo Clinic Line',
     defaultEn: 'ESI Dispensary, Belawadi, Mysuru.',
-    defaultKn: 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
+    defaultKn: 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
     hint: 'Printed below the signature designation on Office Memorandums',
   },
   {
     key: 'officeBills.copyToTitle',
     category: 'officeBills',
     label: 'Copy To Heading',
-    defaultEn: 'Copy to:-',
-    defaultKn: 'ಪ್ರತಿಯನ್ನು:-',
+    defaultEn: 'Copy to:',
+    defaultKn: 'ಪ್ರತಿಯನ್ನು:',
   },
   {
     key: 'officeBills.officeCopyLine',
     category: 'officeBills',
     label: 'Office Copy Line',
     defaultEn: '1. Office Copy.',
-    defaultKn: '1. ಕಛೇರಿ ಪ್ರತಿ.',
+    defaultKn: '1. ಕಚೇರಿ ಪ್ರತಿ.',
   },
   {
     key: 'officeBills.verifiedText',
@@ -175,7 +175,7 @@ export const LANGUAGE_CATALOG: LanguageCatalogEntry[] = [
     defaultEn:
       '* Certified that the above Beneficiary Name, Bank Name, Account Number, and IFSC Code are verified and correct.',
     defaultKn:
-      '* ಮೇಲೆ ನಮೂದಿಸಿರುವ ಫಲಾನುಭವಿಯ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಖಾತೆ ನಂಬರ್, IFSC CODE ಸರಿ ಇದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.',
+      '* ಮೇಲೆ ನಮೂದಿಸಿರುವ ಫಲಾನುಭವಿಯ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಖಾತೆ ಸಂಖ್ಯೆ, IFSC ಕೋಡ್ ಸರಿ ಇದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.',
     hint: 'Printed at the bottom of Annexure-1 across all 5 Office Bill categories',
   },
   {

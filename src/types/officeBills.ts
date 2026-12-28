@@ -100,9 +100,9 @@ export const OFFICE_BILL_CATEGORIES: Array<{
   {
     id: 'stationery',
     labelEn: 'Stationery Bill',
-    labelKn: 'ಲೇಖನ ಸಾಮಾಗ್ರಿ ಬಿಲ್',
+    labelKn: 'ಲೇಖನ ಸಾಮಗ್ರಿ ಬಿಲ್',
     shortEn: 'Stationery',
-    shortKn: 'ಲೇಖನ ಸಾಮಾಗ್ರಿ',
+    shortKn: 'ಲೇಖನ ಸಾಮಗ್ರಿ',
   },
   {
     id: 'tds',
@@ -225,8 +225,8 @@ export const DEFAULT_OFFICE_PAYEES: DefaultPayeeSeed[] = [
   {
     payeeId: 'payee_doctor_sowmya',
     category: 'doctor_salary',
-    nameEn: 'Dr. Sowmya B.P',
-    nameKn: 'ಡಾ|| ಸೌಮ್ಯ. ಬಿ.ಪಿ',
+    nameEn: 'Dr. Sowmya B.P.',
+    nameKn: 'ಡಾ. ಸೌಮ್ಯ ಬಿ.ಪಿ.',
     bankPayeeName: 'SOWMYA B P',
     bankName: 'STATE BANK OF INDIA VIJAY NAGAR EXTENSION',
     branchName: 'VIJAY NAGAR EXTENSION',
@@ -277,7 +277,7 @@ export const DEFAULT_OFFICE_PAYEES: DefaultPayeeSeed[] = [
     accountNumber: '110135960580',
     ifscCode: 'CNRB0011729',
     fixedMonthlyAmount: 49000,
-    referenceOrderKn: 'ನಿರ್ದೇಶಕರು ಕಾರಾವಿ ಯೋ(ವೈ.) ಸೇವೆಗಳು ಬೆಂಗಳೂರು ಇವರ ಆದೇಶ ಸಂಖ್ಯೆ: ಕಟ್ಟಡ / 24 / 2022-23 ದಿನಾಂಕ: 02-11-2022',
+    referenceOrderKn: 'ನಿರ್ದೇಶಕರು, ಕಾ.ರಾ.ವಿ. ಯೋ(ವೈ.) ಸೇವೆಗಳು, ಬೆಂಗಳೂರು ಇವರ ಆದೇಶ ಸಂಖ್ಯೆ: ಕಟ್ಟಡ / 24 / 2022-23, ದಿನಾಂಕ: 02-11-2022',
     referenceOrderEn: 'Director ESI Scheme (Med) Services Bengaluru Order No.: Building / 24 / 2022-23, Date: 02-11-2022',
     rrNumber: '',
     vendorAddressKn: '',
@@ -293,9 +293,9 @@ export const DEFAULT_OFFICE_PAYEES: DefaultPayeeSeed[] = [
     category: 'stationery',
     nameEn: 'Janata Bazar, Mysuru',
     nameKn: 'ಮೆ|| ಜನತಾ ಬಜಾರ್, ಮೈಸೂರು',
-    bankPayeeName: 'Mysore & Chamrajanagar Disttco-op Central Bank',
-    bankName: 'Mysore & Chamrajanagar Dist Co-op Central Bank',
-    branchName: 'Mysore',
+    bankPayeeName: 'Mysore & Chamarajanagar Dist. Co-op Central Bank',
+    bankName: 'Mysore & Chamarajanagar Dist. Co-op Central Bank',
+    branchName: 'Mysuru',
     accountNumber: '612010006225',
     ifscCode: 'KSCB0007001',
     fixedMonthlyAmount: 0,
@@ -314,7 +314,7 @@ export const DEFAULT_OFFICE_PAYEES: DefaultPayeeSeed[] = [
     payeeId: 'payee_tds_sanmitha',
     category: 'tds',
     nameEn: 'M/s Sanmitha Associates',
-    nameKn: 'ಮೆ.ಸನ್ಮಿತ ಅಸೋಸಿಯೇಟ್',
+    nameKn: 'ಮೆ. ಸನ್ಮಿತ ಅಸೋಸಿಯೇಟ್ಸ್',
     bankPayeeName: 'Sanmitha Associates',
     bankName: 'BANK OF BARODA GANDHI SQUARE MYSORE',
     branchName: 'GANDHI SQUARE MYSORE',
@@ -324,7 +324,7 @@ export const DEFAULT_OFFICE_PAYEES: DefaultPayeeSeed[] = [
     referenceOrderKn: '',
     referenceOrderEn: '',
     rrNumber: '',
-    vendorAddressKn: 'ಮೆ. ಮ.ಸನ್ಮಿತ ಅಸೋಸಿಯೇಟ್, 765, 1 ನೇ ಮಹಡಿ, ಗಾಂಧಿ ವೃತ್ತ, ಮೈಸೂರು.',
+    vendorAddressKn: 'ಮೆ. ಸನ್ಮಿತ ಅಸೋಸಿಯೇಟ್ಸ್, 765, 1ನೇ ಮಹಡಿ, ಗಾಂಧಿ ವೃತ್ತ, ಮೈಸೂರು.',
     vendorAddressEn: 'M/s Sanmitha Associates, 765, 1st Floor, Gandhi Square, Mysuru.',
     leaseStartDate: '',
     leaseEndDate: '',
@@ -473,20 +473,20 @@ export function deriveManualMemoSeq(memoNumber: string, fallback = 1): number {
 
 export function formatFullMemoRefKn(memoNumber: string): string {
   const clean = (memoNumber || '').trim();
-  if (!clean) return 'ಸಂ: ಕಾರಾವಿಚಿ:ಬೆಳವಾಡಿ: :2026-27';
+  if (!clean) return 'ಸಂ: ಕಾರಾವಿಚಿ:ಬೆಳವಾಡಿ: 2026-27';
   const parts = clean.split('/');
   if (parts.length === 2 && parts[0] && parts[1]) {
-    return `ಸಂ: ಕಾರಾವಿಚಿ:ಬೆಳವಾಡಿ: ${parts[0]} :${parts[1]}`;
+    return `ಸಂ: ಕಾರಾವಿಚಿ:ಬೆಳವಾಡಿ: ${parts[0].trim()}:${parts[1].trim()}`;
   }
   return `ಸಂ: ಕಾರಾವಿಚಿ:ಬೆಳವಾಡಿ: ${clean}`;
 }
 
 export function formatFullMemoRefEn(memoNumber: string): string {
   const clean = (memoNumber || '').trim();
-  if (!clean) return 'No.: ESID:Belawadi: :2026-27';
+  if (!clean) return 'No.: ESID:Belawadi: 2026-27';
   const parts = clean.split('/');
   if (parts.length === 2 && parts[0] && parts[1]) {
-    return `No.: ESID:Belawadi: ${parts[0]} :${parts[1]}`;
+    return `No.: ESID:Belawadi: ${parts[0].trim()}:${parts[1].trim()}`;
   }
   return `No.: ESID:Belawadi: ${clean}`;
 }

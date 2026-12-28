@@ -130,7 +130,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
   }, [filteredBills, isKn]);
 
   const reportTitles: Record<ReportSubTab, { en: string; kn: string }> = {
-    register: { en: 'Main Office Bills Register', kn: 'ಮುಖ್ಯ ಕಛೇರಿ ಬಿಲ್‌ಗಳ ರಿಜಿಸ್ಟರ್' },
+    register: { en: 'Main Office Bills Register', kn: 'ಮುಖ್ಯ ಕಚೇರಿ ಬಿಲ್‌ಗಳ ರಿಜಿಸ್ಟರ್' },
     summary: { en: 'Category-Wise Summary', kn: 'ವರ್ಗವಾರು ಸಾರಾಂಶ' },
     doctor_pt: { en: 'Contract Doctor Salary & PT Register', kn: 'ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ & PT ರಿಜಿಸ್ಟರ್' },
     pending: { en: 'Pending Payment (Sent — Awaiting UTR)', kn: 'ಬಾಕಿ ಪಾವತಿ (UTR ಬಾಕಿ)' },
@@ -380,7 +380,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
           {filteredBills.length === 0 ? (
             <tr>
               <td colSpan={reportTab === 'pending' ? 12 : 11} className={`${cellCls} text-center text-slate-500 py-6`}>
-                {bi('No Office Bills found for this filter.', 'ಈ ಆಯ್ಕೆಯಲ್ಲಿ ಯಾವುದೇ ಕಛೇರಿ ಬಿಲ್‌ಗಳಿಲ್ಲ.')}
+                {bi('No Office Bills found for this filter.', 'ಈ ಆಯ್ಕೆಯಲ್ಲಿ ಯಾವುದೇ ಕಚೇರಿ ಬಿಲ್‌ಗಳಿಲ್ಲ.')}
               </td>
             </tr>
           ) : (
@@ -397,8 +397,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                     <div>{isKn ? b.periodLabelKn || b.periodLabelEn : b.periodLabelEn || b.quarterFormRef || '—'}</div>
                     {(b.invoiceNumber || b.rrNumber) && (
                       <div className="text-[11px] text-slate-500 font-mono">
-                        {b.rrNumber ? `RR: ${b.rrNumber} ` : ''}
-                        {b.invoiceNumber ? `Bill: ${b.invoiceNumber}` : ''}
+                        {[b.rrNumber ? `RR: ${b.rrNumber}` : '', b.invoiceNumber ? `Bill: ${b.invoiceNumber}` : ''].filter(Boolean).join(' · ')}
                       </div>
                     )}
                   </td>

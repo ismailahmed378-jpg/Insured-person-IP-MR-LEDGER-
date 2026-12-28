@@ -88,7 +88,7 @@ const AddresseeBlock: React.FC<{ lang: UiLanguage }> = ({ lang }) => {
         <p className="font-semibold">
           {isKn ? 'ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು' : isBoth ? 'The Medical Superintendent / ವೈದ್ಯಕೀಯ ಅಧೀಕ್ಷಕರು' : 'The Medical Superintendent'}
         </p>
-        <p>{isKn ? 'ಕಾರಾವಿ ಆಸ್ಪತ್ರೆ' : isBoth ? 'ESI Hospital / ಕಾರಾವಿ ಆಸ್ಪತ್ರೆ' : 'ESI Hospital'}</p>
+        <p>{isKn ? 'ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ' : isBoth ? 'ESI Hospital / ಕಾ.ರಾ.ವಿ. ಆಸ್ಪತ್ರೆ' : 'ESI Hospital'}</p>
         <p>{isKn ? 'ಮೈಸೂರು.' : isBoth ? 'Mysuru. / ಮೈಸೂರು.' : 'Mysuru.'}</p>
       </div>
       <p className="mt-2 font-semibold">{isKn ? 'ಮಾನ್ಯರೇ,' : isBoth ? 'Sir / ಮಾನ್ಯರೇ,' : 'Sir,'}</p>
@@ -128,21 +128,21 @@ const OfficerSignatureBlock: React.FC<{ lang: UiLanguage; showCopyTo?: boolean }
     langOverrides,
     'officeBills.clinicLine',
     'kn',
-    'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
+    'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
     wordRules
   );
   const copyEn = getCatalogOverride(
     langOverrides,
     'officeBills.copyToTitle',
     'en',
-    'Copy to:-',
+    'Copy to:',
     wordRules
   );
   const copyKn = getCatalogOverride(
     langOverrides,
     'officeBills.copyToTitle',
     'kn',
-    'ಪ್ರತಿಯನ್ನು:-',
+    'ಪ್ರತಿಯನ್ನು:',
     wordRules
   );
   const officeCopyEn = getCatalogOverride(
@@ -156,7 +156,7 @@ const OfficerSignatureBlock: React.FC<{ lang: UiLanguage; showCopyTo?: boolean }
     langOverrides,
     'officeBills.officeCopyLine',
     'kn',
-    '1. ಕಛೇರಿ ಪ್ರತಿ.',
+    '1. ಕಚೇರಿ ಪ್ರತಿ.',
     wordRules
   );
   return (
@@ -173,7 +173,7 @@ const OfficerSignatureBlock: React.FC<{ lang: UiLanguage; showCopyTo?: boolean }
       {showCopyTo && (
         <div className="mt-4 text-xs text-slate-800">
           <p className="font-semibold underline">
-            {isKn ? copyKn : isBoth ? `${copyEn.replace(/:-$/, '')} / ${copyKn}` : copyEn}
+            {isKn ? copyKn : isBoth ? `${copyEn.replace(/:-?$/, '')} / ${copyKn}` : copyEn}
           </p>
           <p className="pl-4 mt-0.5">
             {isKn ? officeCopyKn : isBoth ? `${officeCopyEn.replace(/\.$/, '')} / ${officeCopyKn}` : officeCopyEn}
@@ -199,7 +199,7 @@ const AnnexureVerifiedSignatures: React.FC<{ lang: UiLanguage }> = ({ lang }) =>
     langOverrides,
     'officeBills.verifiedText',
     'kn',
-    '* ಮೇಲೆ ನಮೂದಿಸಿರುವ ಫಲಾನುಭವಿಯ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಖಾತೆ ನಂಬರ್, IFSC CODE ಸರಿ ಇದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.',
+    '* ಮೇಲೆ ನಮೂದಿಸಿರುವ ಫಲಾನುಭವಿಯ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಹೆಸರು, ಬ್ಯಾಂಕ್ ಖಾತೆ ಸಂಖ್ಯೆ, IFSC ಕೋಡ್ ಸರಿ ಇದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.',
     wordRules
   );
   const clerkEn = getCatalogOverride(
@@ -276,7 +276,7 @@ const AttendanceSheetPage: React.FC<{
       <LetterheadSlot includeLetterhead={includeLetterhead} lang={lang} />
       <p className="text-center text-xs font-bold mb-2 leading-snug">
         {isKn
-          ? `ಗುತ್ತಿಗೆ ಆಧಾರಿತ ಸೇವೆಯಲ್ಲಿ ನೇಮಕಾತಿ ಹೊಂದಿರುವ ವೈದ್ಯಾಧಿಕಾರಿಗಳು ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು. ಇಲ್ಲಿ ${monthLabel} ತಿಂಗಳಿನಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ವಿವರಣಾ ಪಟ್ಟಿ`
+          ? `ಗುತ್ತಿಗೆ ಆಧಾರಿತ ಸೇವೆಯಲ್ಲಿ ನೇಮಕಾತಿ ಹೊಂದಿರುವ ವೈದ್ಯಾಧಿಕಾರಿಗಳು, ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ ${monthLabel} ತಿಂಗಳಿನಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ವಿವರಣಾ ಪಟ್ಟಿ`
           : isBoth
             ? `Duty Attendance Statement of Contract Medical Officer, ESI Dispensary, Belawadi, Mysuru for ${monthLabel} / ಗುತ್ತಿಗೆ ಆಧಾರಿತ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ${getMonthLabelKn(row.monthKey)} ತಿಂಗಳ ಕರ್ತವ್ಯ ವಿವರಣಾ ಪಟ್ಟಿ`
             : `Duty Attendance Statement of Contract Medical Officer, ESI Dispensary, Belawadi, Mysuru for the month of ${monthLabel}`}
@@ -373,10 +373,10 @@ const AttendanceSheetPage: React.FC<{
         </div>
         <div className="text-center font-semibold min-w-[210px]">
           <div className="h-9" />
-          <p>{isKn ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು,' : 'Administrative Insurance Medical Officer,'}</p>
-          {isBoth && <p className="text-[10px]">ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು,</p>}
-          <p>{isKn ? 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
-          {isBoth && <p className="text-[10px]">ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.</p>}
+          <p>{isKn ? 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ,' : 'Administrative Insurance Medical Officer,'}</p>
+          {isBoth && <p className="text-[10px]">ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ,</p>}
+          <p>{isKn ? 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
+          {isBoth && <p className="text-[10px]">ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.</p>}
         </div>
       </div>
     </div>
@@ -405,11 +405,11 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
 
       {(isKn || isBoth) && (
         <p className="text-xs leading-relaxed text-justify indent-8 mb-2">
-          {bill.payeeNameKn || bill.payeeNameEn} ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿದ್ದು, ಇವರಿಗೆ{' '}
+          {bill.payeeNameKn || bill.payeeNameEn} ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು, ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿದ್ದು, ಇವರಿಗೆ{' '}
           <span className="font-bold underline">{bill.referenceOrderKn}</span> ರಂತೆ ತಿಂಗಳಿಗೆ ರೂ.{' '}
           <span className="font-bold font-mono">{formatRsOffice(fixedMonthly)}</span>/- ಗಳ ಸಂಚಿತ ಮೊತ್ತದಂತೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗೆ ಅನ್ವಯಿಸುವ ವೇತನ. ಅದರಂತೆ ಇವರಿಗೆ{' '}
           <span className="font-semibold">{periodTextKn}</span> ತಿಂಗಳಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗನುಗುಣವಾಗಿ ಒಟ್ಟು (Gross) ರೂ.{' '}
-          <span className="font-bold font-mono">{formatRsOffice(bill.grossAmount)}</span>/- ({amountToWordsKn(bill.grossAmount)}) — ಕಟಾಯಿಸಿದ ವೃತ್ತಿ ತೆರಿಗೆ (PT) ರೂ.{' '}
+          <span className="font-bold font-mono">{formatRsOffice(bill.grossAmount)}</span>/- ({amountToWordsKn(bill.grossAmount)}) — ಕಡಿತಗೊಳಿಸಿದ ವೃತ್ತಿ ತೆರಿಗೆ (PT) ರೂ.{' '}
           <span className="font-bold font-mono">{formatRsOffice(bill.ptDeduction)}</span>/- — ನಿವ್ವಳ ಪಾವತಿ ಮೊತ್ತ (Net) ರೂ.{' '}
           <span className="font-bold font-mono">{formatRsOffice(bill.netAmount)}</span>/- ({amountToWordsKn(bill.netAmount)}) ಗಳನ್ನು ಡ್ರಾ ಮಾಡಲಾಗಿದೆ.
         </p>
@@ -437,7 +437,7 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
                 : bill.payeeNameEn}
           </p>
           <p>{isKn ? 'ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು' : isBoth ? 'Contract Medical Officer / ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು' : 'Contract Medical Officer'}</p>
-          <p>{isKn ? 'ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : isBoth ? 'ESI Dispensary, Belawadi / ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
+          <p>{isKn ? 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : isBoth ? 'ESI Dispensary, Belawadi / ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
         </div>
       </div>
 
@@ -456,7 +456,7 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
           </li>
           <li>
             {isKn
-              ? `${bill.payeeNameKn || bill.payeeNameEn} ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ${periodTextKn} ರಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿರುತ್ತಾರೆ ಎಂದು ದೃಢೀಕರಿಸಿದೆ.`
+              ? `${bill.payeeNameKn || bill.payeeNameEn} ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು, ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ${periodTextKn} ರಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿರುತ್ತಾರೆ ಎಂದು ದೃಢೀಕರಿಸಿದೆ.`
               : isBoth
                 ? `Certified that ${bill.payeeNameEn} has worked on contract basis at ESI Dispensary, Belawadi, Mysuru during ${periodTextEn}. / ${bill.payeeNameKn || bill.payeeNameEn} ರವರು ${periodTextKn} ರಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿರುತ್ತಾರೆ ಎಂದು ದೃಢೀಕರಿಸಿದೆ.`
                 : `Certified that ${bill.payeeNameEn}, Contract Medical Officer, worked on contract basis at ESI Dispensary, Belawadi, Mysuru during ${periodTextEn}.`}
@@ -466,9 +466,9 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
           <div className="text-center text-[11px] leading-snug min-w-[210px]">
             <div className="h-5" />
             <p className="font-semibold">
-              {isKn ? 'ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು' : isBoth ? 'Insurance Medical Officer / ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳು' : 'Insurance Medical Officer'}
+              {isKn ? 'ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ' : isBoth ? 'Insurance Medical Officer / ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ' : 'Insurance Medical Officer'}
             </p>
-            <p>{isKn ? 'ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : isBoth ? 'ESI Dispensary, Belawadi / ಕಾ.ರಾ.ವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
+            <p>{isKn ? 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.' : isBoth ? 'ESI Dispensary, Belawadi / ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ' : 'ESI Dispensary, Belawadi, Mysuru.'}</p>
           </div>
         </div>
       </div>
@@ -492,7 +492,7 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
                   {isKn ? 'ಬ್ಯಾಂಕ್ ಹೆಸರು' : isBoth ? 'Bank Name / ಬ್ಯಾಂಕ್ ಹೆಸರು' : 'Bank Name'}
                 </th>
                 <th className="border border-slate-900 px-1.5 py-1 text-center">
-                  {isKn ? 'ಖಾತೆ ನಂ' : isBoth ? 'Account No. / ಖಾತೆ ನಂ' : 'Account No.'}
+                  {isKn ? 'ಖಾತೆ ನಂ.' : isBoth ? 'Account No. / ಖಾತೆ ನಂ.' : 'Account No.'}
                 </th>
                 <th className="border border-slate-900 px-1.5 py-1 text-center">
                   IFSC CODE
@@ -574,7 +574,7 @@ const StandardAnnexurePage: React.FC<{
                   {isKn ? 'ಬ್ಯಾಂಕ್ ಹೆಸರು' : isBoth ? 'Bank Name / ಬ್ಯಾಂಕ್ ಹೆಸರು' : 'Bank Name'}
                 </th>
                 <th className="border border-slate-900 px-2 py-2 text-center">
-                  {isKn ? 'ಖಾತೆ ನಂ' : isBoth ? 'Account No. / ಖಾತೆ ನಂ' : 'Account No.'}
+                  {isKn ? 'ಖಾತೆ ನಂ.' : isBoth ? 'Account No. / ಖಾತೆ ನಂ.' : 'Account No.'}
                 </th>
                 <th className="border border-slate-900 px-2 py-2 text-center">
                   IFSC CODE
@@ -698,7 +698,7 @@ const OfficeMemoPage: React.FC<{
                       : 'Gross Salary (Rs.)'}
                 </th>
                 <th className="border border-slate-900 px-1.5 py-1.5 text-right">
-                  {isKn ? 'ಕಟಾಯಿಸಿದ ವೃತ್ತಿ ತೆರಿಗೆ ಮೊತ್ತ ರೂ.' : isBoth ? 'PT / ವೃತ್ತಿ ತೆರಿಗೆ ರೂ.' : 'PT Deducted (Rs.)'}
+                  {isKn ? 'ಕಡಿತಗೊಳಿಸಿದ ವೃತ್ತಿ ತೆರಿಗೆ ಮೊತ್ತ ರೂ.' : isBoth ? 'PT / ವೃತ್ತಿ ತೆರಿಗೆ ರೂ.' : 'PT Deducted (Rs.)'}
                 </th>
                 <th className="border border-slate-900 px-1.5 py-1.5 text-right">
                   {isKn ? 'ನಿವ್ವಳ ಮೊತ್ತ ರೂ.' : isBoth ? 'Net / ನಿವ್ವಳ ಮೊತ್ತ ರೂ.' : 'Net Amount (Rs.)'}
@@ -783,17 +783,17 @@ const OfficeMemoPage: React.FC<{
           <div className="text-xs mb-2 space-y-1">
             <p className="font-bold text-center">
               {isKn
-                ? 'ವಿಷಯ:- ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು ಭರಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.'
+                ? 'ವಿಷಯ: ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು ಭರಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.'
                 : 'Subject: Sanction for payment of Electricity (KEB/CESC) Bill.'}
             </p>
             {isBoth && (
               <p className="font-bold text-center text-[11px] text-slate-800">
-                ವಿಷಯ:- ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು ಭರಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.
+                ವಿಷಯ: ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು ಭರಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.
               </p>
             )}
             <p className="pl-6">
-              <span className="font-semibold">{isKn ? 'ಉಲ್ಲೇಖ:- ' : isBoth ? 'Ref / ಉಲ್ಲೇಖ:- ' : 'Ref: '}</span>
-              RR No: {bill.rrNumber || '—'}, Bill No.: {bill.invoiceNumber || '—'},{' '}
+              <span className="font-semibold">{isKn ? 'ಉಲ್ಲೇಖ: ' : isBoth ? 'Ref / ಉಲ್ಲೇಖ: ' : 'Ref: '}</span>
+              RR No.: {bill.rrNumber || '—'}, Bill No.: {bill.invoiceNumber || '—'},{' '}
               {isKn ? 'ದಿನಾಂಕ:' : isBoth ? 'Date / ದಿನಾಂಕ:' : 'Date:'} {bill.invoiceDate || bill.billDate}.
             </p>
             <p className="text-center tracking-widest text-slate-600">* * *</p>
@@ -968,12 +968,12 @@ const OfficeMemoPage: React.FC<{
           <div className="text-xs mb-2 space-y-1">
             <p className="font-bold text-center">
               {isKn
-                ? 'ವಿಷಯ:- ಕಛೇರಿ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಾಗ್ರಿ ಮತ್ತು ಸರಕುಗಳನ್ನು ಖರೀದಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.'
+                ? 'ವಿಷಯ: ಕಚೇರಿ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಗ್ರಿ ಮತ್ತು ಸರಕುಗಳನ್ನು ಖರೀದಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.'
                 : 'Subject: Sanction for purchase of Stationery and office supplies.'}
             </p>
             {isBoth && (
               <p className="font-bold text-center text-[11px] text-slate-800">
-                ವಿಷಯ:- ಕಛೇರಿ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಾಗ್ರಿ ಮತ್ತು ಸರಕುಗಳನ್ನು ಖರೀದಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.
+                ವಿಷಯ: ಕಚೇರಿ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಗ್ರಿ ಮತ್ತು ಸರಕುಗಳನ್ನು ಖರೀದಿಸಲು ಮಂಜೂರಾತಿ ನೀಡುವ ಬಗ್ಗೆ.
               </p>
             )}
             <p className="text-center tracking-widest text-slate-600">* * *</p>
@@ -985,7 +985,7 @@ const OfficeMemoPage: React.FC<{
           )}
           {(isKn || isBoth) && (
             <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[11px] text-slate-800' : 'text-xs'}`}>
-              ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಈ ಚಿಕಿತ್ಸಾಲಯದ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಾಗ್ರಿ ಮತ್ತು ಪರಿಕರಗಳನ್ನು {bill.vendorAddressKn || bill.payeeNameKn} ಇವರಿಂದ ಖರೀದಿಸಿರುವ ಸಲುವಾಗಿ ಈ ಕೆಳಕಂಡಂತೆ ಮಂಜೂರಾತಿ ನೀಡಲಾಗಿದೆ.
+              ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಈ ಚಿಕಿತ್ಸಾಲಯದ ಉಪಯೋಗಕ್ಕಾಗಿ ಲೇಖನ ಸಾಮಗ್ರಿ ಮತ್ತು ಪರಿಕರಗಳನ್ನು {bill.vendorAddressKn || bill.payeeNameKn} ಇವರಿಂದ ಖರೀದಿಸಿರುವ ಸಲುವಾಗಿ ಈ ಕೆಳಕಂಡಂತೆ ಮಂಜೂರಾತಿ ನೀಡಲಾಗಿದೆ.
             </p>
           )}
           <div className="overflow-x-auto print:overflow-visible">
@@ -1068,7 +1068,7 @@ const OfficeMemoPage: React.FC<{
           )}
           {(isKn || isBoth) && (
             <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[11px] text-slate-800' : 'text-xs'}`}>
-              ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಸಿಬ್ಬಂದಿವರ್ಗದವರ ವೇತನದಲ್ಲಿ ಆದಾಯ ತೆರಿಗೆಯನ್ನು ಕಟಾಯಿಸಿ, ಕಡಿತಗೊಳಿಸಲಾದ ಆದಾಯ ತೆರಿಗೆಯ ಮಾಹಿತಿಯನ್ನು ಅಂತರ್ ಜಾಲದ ಮೂಲಕ ಆದಾಯ ತೆರಿಗೆ ಇಲಾಖೆಗೆ ಸಲ್ಲಿಸಬೇಕಾಗಿದ್ದು, {bill.vendorAddressKn || bill.payeeNameKn}, ಇವರ ಮೂಲಕ ಸಲ್ಲಿಸಲು ಅನುಮತಿ ನೀಡಲಾಗಿದೆ. ಇ-ಟಿಡಿಎಸ್ ಫೈಲಿಂಗ್ ವೆಚ್ಚದ ವಿವರ ಕೆಳಕಂಡಂತಿರುತ್ತದೆ.
+              ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಸಿಬ್ಬಂದಿವರ್ಗದವರ ವೇತನದಲ್ಲಿ ಆದಾಯ ತೆರಿಗೆಯನ್ನು ಕಡಿತಗೊಳಿಸಿ, ಕಡಿತಗೊಳಿಸಲಾದ ಆದಾಯ ತೆರಿಗೆಯ ಮಾಹಿತಿಯನ್ನು ಅಂತರ್ಜಾಲದ ಮೂಲಕ ಆದಾಯ ತೆರಿಗೆ ಇಲಾಖೆಗೆ ಸಲ್ಲಿಸಬೇಕಾಗಿದ್ದು, {bill.vendorAddressKn || bill.payeeNameKn} ಇವರ ಮೂಲಕ ಸಲ್ಲಿಸಲು ಅನುಮತಿ ನೀಡಲಾಗಿದೆ. ಇ-ಟಿಡಿಎಸ್ ಫೈಲಿಂಗ್ ವೆಚ್ಚದ ವಿವರ ಕೆಳಕಂಡಂತಿರುತ್ತದೆ.
             </p>
           )}
           <div className="overflow-x-auto print:overflow-visible">
