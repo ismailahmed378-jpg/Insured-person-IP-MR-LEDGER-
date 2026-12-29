@@ -491,6 +491,16 @@ input:-webkit-autofill:focus {
     max-width: 100% !important;
     border-collapse: collapse !important;
   }
+  body.printing-office-bill #office-bill-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-office-bill #office-bill-print-portal tfoot {
+    display: table-row-group !important;
+  }
+  body.printing-office-bill #office-bill-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
   body.printing-office-bill #office-bill-print-portal th,
   body.printing-office-bill #office-bill-print-portal td {
     line-height: 1.38 !important;

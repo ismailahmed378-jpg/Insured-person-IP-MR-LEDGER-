@@ -295,3 +295,92 @@ export function clearDynamicPrintPageStyle(
     el.remove();
   }
 }
+
+/**
+ * Temporarily sets document.title before window.print() so Chrome "Save as PDF"
+ * suggests a clean, descriptive filename, and restores the original title
+ * automatically after printing (or via the returned cleanup function).
+ */
+export function setTempPrintTitle(rawTitle: string): () => void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return () => {};
+  }
+  const previousTitle = document.title;
+  const cleanTitle = rawTitle
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  if (cleanTitle) {
+    document.title = cleanTitle;
+  }
+  let restored = false;
+  const restore = () => {
+    if (restored) return;
+    restored = true;
+    document.title = previousTitle;
+    window.removeEventListener('afterprint', restore);
+  };
+  window.addEventListener('afterprint', restore, { once: true });
+  return restore;
+}
+
+/**
+ * Runs cleanup reliably across Desktop Chrome, Android Chrome/PWA, and iOS
+ * Safari/PWA where `afterprint` can sometimes be missed when cancelling Print.
+ * Also supports `matchMedia('print')` change and a gentle focus fallback.
+ */
+export function attachSafePrintCleanup(onCleanup: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  let done = false;
+  let focusTimer = 0;
+
+  const finish = () => {
+    if (done) return;
+    done = true;
+    window.clearTimeout(focusTimer);
+    window.removeEventListener('afterprint', finish);
+    window.removeEventListener('focus', onFocus);
+    if (mql) {
+      try {
+        mql.removeEventListener('change', onMqlChange);
+      } catch {
+        // Older Safari fallback
+      }
+    }
+    onCleanup();
+  };
+
+  const onFocus = () => {
+    window.clearTimeout(focusTimer);
+    focusTimer = window.setTimeout(finish, 450);
+  };
+
+  let mql: MediaQueryList | null = null;
+  const onMqlChange = (e: MediaQueryListEvent) => {
+    if (!e.matches) finish();
+  };
+
+  window.addEventListener('afterprint', finish, { once: true });
+  window.addEventListener('focus', onFocus);
+  try {
+    mql = window.matchMedia('print');
+    mql.addEventListener('change', onMqlChange);
+  } catch {
+    mql = null;
+  }
+
+  return () => {
+    done = true;
+    window.clearTimeout(focusTimer);
+    window.removeEventListener('afterprint', finish);
+    window.removeEventListener('focus', onFocus);
+    if (mql) {
+      try {
+        mql.removeEventListener('change', onMqlChange);
+      } catch {
+        // Older Safari fallback
+      }
+    }
+  };
+}

@@ -20,9 +20,11 @@ import {
   MsRegisterFilter,
 } from '../utils/msSanction';
 import {
+  attachSafePrintCleanup,
   buildPrintPageStyle,
   clearDynamicPrintPageStyle,
   PAPER_SIZE_OPTIONS,
+  setTempPrintTitle,
 } from '../utils/printLayout';
 import type { PaperSizeOption } from '../services/reportExportService';
 import { MsSanctionModal } from './MsSanctionModal';
@@ -132,7 +134,19 @@ export const MsSanctionReportSection: React.FC<MsSanctionReportSectionProps> = (
       true
     );
     document.body.classList.add('printing-ms-sanction');
-    setTimeout(() => window.print(), 120);
+    const restoreTitle = setTempPrintTitle('MS-Sanction-Above-10k-Register');
+    attachSafePrintCleanup(() => {
+      restoreTitle();
+      document.body.classList.remove('printing-ms-sanction');
+      clearDynamicPrintPageStyle();
+    });
+    try {
+      window.print();
+    } catch {
+      restoreTitle();
+      document.body.classList.remove('printing-ms-sanction');
+      clearDynamicPrintPageStyle();
+    }
   };
 
   const handleExportExcel = async () => {

@@ -208,7 +208,11 @@ export async function exportBillReportToExcel(
     { wch: 22 },
     { wch: 16 },
     { wch: 16 },
+    { wch: 16 },
+    { wch: 16 },
   ];
+  ws['!autofilter'] = { ref: `A6:W${6 + dataRows.length}` };
+  ws['!margins'] = { left: 0.3, right: 0.3, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 };
 
   const wb = XLSX.utils.book_new();
   if (meta.yearEndSummary) {
@@ -268,6 +272,7 @@ export async function exportBillReportToExcel(
       { wch: 16 },
       { wch: 10 },
     ];
+    yeWs['!margins'] = { left: 0.35, right: 0.35, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 };
     XLSX.utils.book_append_sheet(wb, yeWs, 'Year-End Summary');
   }
   XLSX.utils.book_append_sheet(wb, ws, 'Bill Receive Report');
@@ -410,6 +415,8 @@ export async function exportBillReportToExcel(
       { wch: 18 },
       { wch: 16 },
     ];
+    grWs['!autofilter'] = { ref: `A5:M${5 + grRows.length}` };
+    grWs['!margins'] = { left: 0.3, right: 0.3, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 };
     XLSX.utils.book_append_sheet(wb, grWs, 'Grievance Case History');
   }
 
@@ -474,6 +481,8 @@ export async function exportBillReportToExcel(
       { wch: 15 },
       { wch: 30 },
     ];
+    msWs['!autofilter'] = { ref: `A3:M${3 + msReg.rows.length}` };
+    msWs['!margins'] = { left: 0.3, right: 0.3, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 };
     XLSX.utils.book_append_sheet(wb, msWs, 'MS Sanction >10k');
   }
 

@@ -25,9 +25,11 @@ import {
   SpectaclesRegisterRowStatus,
 } from '../utils/spectaclesEligibility';
 import {
+  attachSafePrintCleanup,
   buildPrintPageStyle,
   clearDynamicPrintPageStyle,
   PAPER_SIZE_OPTIONS,
+  setTempPrintTitle,
 } from '../utils/printLayout';
 import type { PaperSizeOption } from '../services/reportExportService';
 
@@ -170,7 +172,19 @@ export const SpectaclesRegisterReportSection: React.FC<
       true
     );
     document.body.classList.add('printing-spectacles-register');
-    setTimeout(() => window.print(), 120);
+    const restoreTitle = setTempPrintTitle('Spectacles-5-Yr-Register');
+    attachSafePrintCleanup(() => {
+      restoreTitle();
+      document.body.classList.remove('printing-spectacles-register');
+      clearDynamicPrintPageStyle();
+    });
+    try {
+      window.print();
+    } catch {
+      restoreTitle();
+      document.body.classList.remove('printing-spectacles-register');
+      clearDynamicPrintPageStyle();
+    }
   };
 
   const handleExportExcel = async () => {

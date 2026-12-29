@@ -877,6 +877,8 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
   const [incomingSelectedIds, setIncomingSelectedIds] = useState<Set<string>>(
     new Set()
   );
+  const [incomingBillTypeFilter, setIncomingBillTypeFilter] =
+    useState<string>('all');
   const [justSentToVerifyIds, setJustSentToVerifyIds] = useState<Set<string>>(
     new Set()
   );
@@ -1308,7 +1310,11 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
         c.status !== 'rejected' &&
         !c.sentToVerify &&
         !c.sentToDcBill &&
-        !justSentToVerifyIds.has(c.id)
+        !justSentToVerifyIds.has(c.id) &&
+        (Boolean(c.sentToCasework) ||
+          Boolean(c.assignedCaseworkUsername) ||
+          Boolean(c.pharmacistUsername) ||
+          c.status !== 'received')
     );
     return [...list].sort((a, b) => {
       const aCw = a.sentToCasework ? 0 : 1;
@@ -1321,9 +1327,25 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     });
   }, [currentSlabClaims, justSentToVerifyIds]);
 
+  const incomingBillTypeCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of currentSlabIncoming) {
+      const bt = c.billType || 'Medicine';
+      map.set(bt, (map.get(bt) || 0) + 1);
+    }
+    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [currentSlabIncoming]);
+
+  const filteredSlabIncoming = useMemo(() => {
+    if (incomingBillTypeFilter === 'all') return currentSlabIncoming;
+    return currentSlabIncoming.filter(
+      (c) => (c.billType || 'Medicine') === incomingBillTypeFilter
+    );
+  }, [currentSlabIncoming, incomingBillTypeFilter]);
+
   const visibleIncomingSelected = useMemo(
-    () => currentSlabIncoming.filter((c) => incomingSelectedIds.has(c.id)),
-    [currentSlabIncoming, incomingSelectedIds]
+    () => filteredSlabIncoming.filter((c) => incomingSelectedIds.has(c.id)),
+    [filteredSlabIncoming, incomingSelectedIds]
   );
 
   const incomingSelectedTotal = useMemo(
@@ -1336,8 +1358,8 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
   );
 
   const allIncomingSelected =
-    currentSlabIncoming.length > 0 &&
-    visibleIncomingSelected.length === currentSlabIncoming.length;
+    filteredSlabIncoming.length > 0 &&
+    visibleIncomingSelected.length === filteredSlabIncoming.length;
 
   const toggleIncomingRow = (id: string) => {
     setIncomingSelectedIds((prev) => {
@@ -1352,7 +1374,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     if (allIncomingSelected) {
       setIncomingSelectedIds(new Set());
     } else {
-      setIncomingSelectedIds(new Set(currentSlabIncoming.map((c) => c.id)));
+      setIncomingSelectedIds(new Set(filteredSlabIncoming.map((c) => c.id)));
     }
   };
 
@@ -5226,23 +5248,64 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                 </div>
               )}
 
-              <div className="px-3.5 py-2 sm:px-4 bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-600">
-                Select bills below to reveal the <strong>Send to Verify</strong>{' '}
-                button. Sent bills move into the <strong>Verify Queue</strong>{' '}
-                in the VERIFIER dashboard above.
+              <div className="px-3.5 py-2 sm:px-4 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                <span>
+                  Select bills below to reveal the <strong>Send to Verify</strong>{' '}
+                  button. Sent bills move into the <strong>Verify Queue</strong>{' '}
+                  in the VERIFIER dashboard above.
+                </span>
+                {(incomingBillTypeCounts.length > 1 ||
+                  incomingBillTypeFilter !== 'all') && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setIncomingBillTypeFilter('all')}
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-medium whitespace-nowrap ${
+                        incomingBillTypeFilter === 'all'
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      All ({currentSlabIncoming.length})
+                    </button>
+                    {incomingBillTypeCounts.map(([bt, count]) => (
+                      <button
+                        key={bt}
+                        type="button"
+                        onClick={() => setIncomingBillTypeFilter(bt)}
+                        className={`px-2 py-0.5 rounded-md border text-[11px] font-medium whitespace-nowrap ${
+                          incomingBillTypeFilter === bt
+                            ? 'bg-teal-700 text-white border-teal-700'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        {bt === 'Grievance Cell Bill' ? 'Grievance' : bt} ({count})
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {loading ? (
                 <div className="p-6 text-center text-xs text-slate-500">
                   Loading incoming bills...
                 </div>
-              ) : currentSlabIncoming.length === 0 ? (
+              ) : filteredSlabIncoming.length === 0 ? (
                 <div className="p-6 text-center text-xs text-slate-500 space-y-2.5">
                   <p>
-                    No pending{' '}
-                    {isAboveSlabMode ? 'Above Rs. 10,000' : 'Rs. 10,000 & Below'}{' '}
-                    bills waiting to be sent to Verify Queue.
+                    {incomingBillTypeFilter !== 'all'
+                      ? `No ${incomingBillTypeFilter} bills waiting in this incoming queue.`
+                      : `No sent ${isAboveSlabMode ? 'Above Rs. 10,000' : 'Rs. 10,000 & Below'} bills from Bill Receive waiting to be sent to Verify Queue.`}
                   </p>
+                  {incomingBillTypeFilter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setIncomingBillTypeFilter('all')}
+                      className="px-2.5 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100"
+                    >
+                      Show All Bill Types
+                    </button>
+                  )}
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
@@ -5292,7 +5355,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {currentSlabIncoming.map((c) => {
+                      {filteredSlabIncoming.map((c) => {
                         const isChecked = incomingSelectedIds.has(c.id);
                         const sentCwDate = c.sentToCaseworkAtIso
                           ? formatIsoTimestampDdMmYyyy(c.sentToCaseworkAtIso)
@@ -5358,7 +5421,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                                 </div>
                               ) : (
                                 <span className="text-[11px] text-slate-500">
-                                  Pending
+                                  In Progress
                                 </span>
                               )}
                             </td>

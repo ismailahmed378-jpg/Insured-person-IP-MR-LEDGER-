@@ -720,6 +720,68 @@ export async function exportOfficeBillsToExcel(params: {
   }
 
   const ws = XLSX.utils.aoa_to_sheet(rows);
+  const headerRowIdx = 5; // 0-based row 6
+  const lastRowNum = Math.max(headerRowIdx + 1, rows.length);
+  const lastColLetter =
+    params.reportMode === 'summary'
+      ? 'G'
+      : params.reportMode === 'doctor_pt'
+        ? 'Q'
+        : params.reportMode === 'tds'
+          ? 'K'
+          : 'O';
+
+  ws['!cols'] =
+    params.reportMode === 'summary'
+      ? [
+          { wch: 28 },
+          { wch: 10 },
+          { wch: 16 },
+          { wch: 16 },
+          { wch: 18 },
+          { wch: 16 },
+          { wch: 16 },
+        ]
+      : params.reportMode === 'doctor_pt'
+        ? [
+            { wch: 8 }, { wch: 14 }, { wch: 16 }, { wch: 24 }, { wch: 12 },
+            { wch: 13 }, { wch: 10 }, { wch: 9 }, { wch: 7 }, { wch: 7 },
+            { wch: 7 }, { wch: 14 }, { wch: 11 }, { wch: 14 }, { wch: 13 },
+            { wch: 20 }, { wch: 12 },
+          ]
+        : params.reportMode === 'tds'
+          ? [
+              { wch: 8 }, { wch: 14 }, { wch: 13 }, { wch: 24 }, { wch: 20 },
+              { wch: 15 }, { wch: 13 }, { wch: 13 }, { wch: 22 }, { wch: 16 },
+              { wch: 12 },
+            ]
+          : [
+              { wch: 8 }, { wch: 14 }, { wch: 13 }, { wch: 16 }, { wch: 24 },
+              { wch: 24 }, { wch: 20 }, { wch: 14 }, { wch: 11 }, { wch: 14 },
+              { wch: 13 }, { wch: 13 }, { wch: 22 }, { wch: 16 }, { wch: 12 },
+            ];
+
+  const amountColIndices =
+    params.reportMode === 'summary'
+      ? [2, 3, 4, 5, 6]
+      : params.reportMode === 'doctor_pt'
+        ? [11, 12, 13]
+        : params.reportMode === 'tds'
+          ? [5]
+          : [7, 8, 9];
+
+  for (let r = headerRowIdx + 1; r < rows.length; r++) {
+    for (const c of amountColIndices) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      if (ws[addr] && typeof ws[addr].v === 'number') {
+        ws[addr].z = '#,##0.00';
+      }
+    }
+  }
+
+  ws['!autofilter'] = { ref: `A${headerRowIdx + 1}:${lastColLetter}${lastRowNum}` };
+  ws['!margins'] = { left: 0.35, right: 0.35, top: 0.5, bottom: 0.5, header: 0.25, footer: 0.25 };
+
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Office Bills');
   XLSX.writeFile(wb, `${params.fileName.replace(/[^a-zA-Z0-9_-]/g, '_')}.xlsx`);

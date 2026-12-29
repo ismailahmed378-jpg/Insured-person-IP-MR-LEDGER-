@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { FileSpreadsheet, Printer, RotateCcw } from 'lucide-react';
 import { useNudi } from '../contexts/NudiContext';
 import { exportOfficeBillsToExcel } from '../services/officeBillsService';
@@ -19,6 +19,7 @@ import {
   parseMonthKeysJson,
   parseSalaryRowsJson,
 } from '../types/officeBills';
+import { attachSafePrintCleanup, setTempPrintTitle } from '../utils/printLayout';
 import { OfficeLetterhead } from './OfficeLetterhead';
 
 interface OfficeBillsReportsSectionProps {
@@ -154,7 +155,14 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
   };
 
   useEffect(() => {
-    if (!printing) return;
+    return () => {
+      document.body.classList.remove('printing-office-report');
+      document.getElementById('dynamic-office-report-print-style')?.remove();
+    };
+  }, []);
+
+  const handlePrintReport = () => {
+    flushSync(() => setPrinting(true));
     const styleId = 'dynamic-office-report-print-style';
     let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
     if (!styleEl) {
@@ -164,20 +172,24 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
     }
     styleEl.textContent = `@media print { @page { size: A4 landscape; margin: 10mm 6mm 8mm 6mm; } }`;
     document.body.classList.add('printing-office-report');
-    const onAfter = () => {
+    const restoreTitle = setTempPrintTitle(
+      `Office-Bills-Report-${reportTab}-${selectedFyFilter || 'Recent'}`
+    );
+    attachSafePrintCleanup(() => {
+      restoreTitle();
       document.body.classList.remove('printing-office-report');
       styleEl?.remove();
       setPrinting(false);
-    };
-    window.addEventListener('afterprint', onAfter, { once: true });
-    const t = window.setTimeout(() => window.print(), 120);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener('afterprint', onAfter);
+    });
+    try {
+      window.print();
+    } catch {
+      restoreTitle();
       document.body.classList.remove('printing-office-report');
       styleEl?.remove();
-    };
-  }, [printing]);
+      setPrinting(false);
+    }
+  };
 
   const handleExportExcel = async () => {
     await exportOfficeBillsToExcel({
@@ -624,7 +636,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
           </button>
           <button
             type="button"
-            onClick={() => setPrinting(true)}
+            onClick={handlePrintReport}
             className="h-10 sm:h-9 px-3 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center justify-center gap-1.5"
           >
             <Printer className="w-4 h-4 shrink-0" />

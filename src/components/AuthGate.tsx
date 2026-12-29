@@ -418,6 +418,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     <h1 className="text-sm sm:text-base lg:text-xl font-bold tracking-tight leading-snug text-white font-display">
                       {bi(officeEn.dispensary, officeKn.dispensary)}
                     </h1>
+                    {uiLang === 'en' && (
+                      <p className="text-[11px] text-white/75 leading-snug">
+                        {officeKn.dispensary}
+                      </p>
+                    )}
                     <p className="text-xs text-white/80 leading-snug">
                       {bi(officeEn.title, officeKn.title)}
                     </p>
@@ -467,6 +472,17 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                         )}
                       </span>
                     </li>
+                    <li className="flex items-center gap-2.5">
+                      <span className="font-mono text-[11px] font-semibold text-white/90 tabular-nums w-5">
+                        04.
+                      </span>
+                      <span>
+                        {bi(
+                          'Office bills, attendance & statutory registers',
+                          'ಕಚೇರಿ ಬಿಲ್‌ಗಳು, ಹಾಜರಾತಿ ಮತ್ತು ರಿಜಿಸ್ಟರ್‌ಗಳು'
+                        )}
+                      </span>
+                    </li>
                   </ol>
                   <p className="pt-3 text-[11px] text-white/65 leading-relaxed">
                     {bi(officeEn.address, officeKn.address)}
@@ -497,10 +513,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     <ArrowRight className="w-4 h-4 shrink-0" />
                   </button>
                 ) : (
-                  <p className="text-xs text-amber-200 leading-snug">
+                  <p className="text-xs font-medium text-white/80 leading-snug">
                     {bi(
-                      'Online Bill Status is temporarily paused for maintenance.',
-                      'ಆನ್‌ಲೈನ್ ಬಿಲ್ ಸ್ಥಿತಿ ಸೇವೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿರ್ವಹಣೆಯಲ್ಲಿದೆ.'
+                      'Official Staff Workspace · Authorised Access Only',
+                      'ಅಧಿಕೃತ ಸಿಬ್ಬಂದಿ ಕಾರ್ಯಕ್ಷೇತ್ರ · ಅಧಿಕೃತ ಪ್ರವೇಶ ಮಾತ್ರ'
                     )}
                   </p>
                 )}
@@ -795,10 +811,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     </span>
                   </button>
                 ) : (
-                  <p className="text-center text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
+                  <p className="text-center text-xs font-medium text-slate-600 leading-snug">
                     {bi(
-                      'Online Bill Status is temporarily paused for maintenance.',
-                      'ಆನ್‌ಲೈನ್ ಬಿಲ್ ಸ್ಥಿತಿ ಸೇವೆ ನಿರ್ವಹಣೆಯಲ್ಲಿದೆ.'
+                      'Official Staff Workspace · Authorised Access Only',
+                      'ಅಧಿಕೃತ ಸಿಬ್ಬಂದಿ ಕಾರ್ಯಕ್ಷೇತ್ರ · ಅಧಿಕೃತ ಪ್ರವೇಶ ಮಾತ್ರ'
                     )}
                   </p>
                 )}

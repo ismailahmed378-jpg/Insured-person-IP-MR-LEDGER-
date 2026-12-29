@@ -33,7 +33,11 @@ import {
 import trainingPosterImg from '../assets/images/esis_training_chart_1798027262839.jpg';
 import { OFFICE_INFO } from '../types/claims';
 import { KANNADA_OFFICE_INFO } from '../utils/nudiKannada';
-import { buildPrintPageStyle } from '../utils/printLayout';
+import {
+  attachSafePrintCleanup,
+  buildPrintPageStyle,
+  setTempPrintTitle,
+} from '../utils/printLayout';
 import { useNudi } from '../contexts/NudiContext';
 import { HrPresentationBuilder } from './HrPresentationBuilder';
 import { HR_PPT_TOTAL_SLIDES } from '../utils/hrPresentationPpt';
@@ -182,6 +186,10 @@ const ROLE_CARDS = [
         kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗೆ Date of Registration ಖಾಲಿ ಇರುತ್ತದೆ (ddmmyy ಟೈಪ್ ಮಾಡಿದರೆ dd-mm-yyyy ಆಗುತ್ತದೆ); ERC File No. & Token No. ಐಚ್ಛಿಕ, ಉಳಿದ ಎಲ್ಲಾ ವಿವರಗಳು (MLC YES/NO ಸೇರಿ) ಕಡ್ಡಾಯ. ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ದಿನಾಂಕಗಳ ನಂತರವೇ VERIFICATION ಗೆ ಕಳುಹಿಸಿ.',
       },
       {
+        en: 'Hold in Bill Receive (Default) & Bulk Send: New bills stay inside Bill Receive with a sidebar count badge and are hidden from VERIFIER until sent. Tick multiple held bills and click "Send to VERIFIER" to forward together (unapproved Grievance Cell bills are skipped safely).',
+        kn: 'Hold in Bill Receive (ಪೂರ್ವನಿಯೋಜಿತ) & ಒಟ್ಟಿಗೆ ಕಳುಹಿಸಿ: ಹೊಸ ಬಿಲ್‌ಗಳು ಸೈಡ್‌ಬಾರ್ ಸಂಖ್ಯೆಯೊಂದಿಗೆ Bill Receive ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ; ಕಳುಹಿಸುವವರೆಗೆ VERIFIER ಪಟ್ಟಿಯಲ್ಲಿ ಕಾಣಿಸುವುದಿಲ್ಲ. ಹಲವು ಬಿಲ್‌ಗಳನ್ನು ಟಿಕ್ ಮಾಡಿ "Send to VERIFIER" ಒತ್ತಿ ಒಟ್ಟಿಗೆ ಕಳುಹಿಸಬಹುದು (ಅನುಮೋದನೆ ಇಲ್ಲದ ಗ್ರೀವೆನ್ಸ್ ಬಿಲ್ ಸುರಕ್ಷಿತವಾಗಿ ಬಿಡಲಾಗುತ್ತದೆ).',
+      },
+      {
         en: 'Manual Application Forms: Below ₹1,000 prints 1 single-side A4 page (no Undertaking); Above ₹1,000 prints 2 A4 pages in ALL languages incl. Both (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ). Use "Send to Bill Receive" or "Clear for Blank Form".',
         kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು: ₹1,000 ಒಳಗೆ = 1 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ); ₹1,000 ಮೇಲೆ = ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ (Both ಸೇರಿ) 2 A4 ಪುಟ (ಸ್ವಯಂ ಭರ್ತಿ ಮುಚ್ಚಳಿಕೆ). "Send to Bill Receive" ಅಥವಾ "Clear for Blank Form" ಬಳಸಿ.',
       },
@@ -197,8 +205,8 @@ const ROLE_CARDS = [
     color: 'border-l-emerald-600',
     items: [
       {
-        en: 'Open VERIFICATION tab: review queued bills, approve into ≤ ₹10,000 or > ₹10,000 slab, or raise Objections.',
-        kn: 'VERIFICATION (ಪರಿಶೀಲನೆ) ಟ್ಯಾಬ್ ತೆರೆದು ಬಿಲ್ ಪರಿಶೀಲಿಸಿ ≤ ₹10,000 / > ₹10,000 ಗುಂಪಿಗೆ ಕಳುಹಿಸಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ.',
+        en: 'Open VERIFICATION tab: review only bills sent from Bill Receive, filter quickly by Bill Type when multiple types wait, approve into ≤ ₹10,000 or > ₹10,000 slab, or raise Objections. Payment queue flags DC Bills waiting 15+ days (amber) / 30+ days (red).',
+        kn: 'VERIFICATION ಟ್ಯಾಬ್ ತೆರೆದು Bill Receive ನಿಂದ ಕಳುಹಿಸಿದ ಬಿಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಪರಿಶೀಲಿಸಿ, Bill Type ಮೂಲಕ ಫಿಲ್ಟರ್ ಮಾಡಿ, ≤ ₹10,000 / > ₹10,000 ಗುಂಪಿಗೆ ಕಳುಹಿಸಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ. Payment queue 15+ ದಿನ (ಹಳದಿ) / 30+ ದಿನ (ಕೆಂಪು) ಬಾಕಿ DC ಬಿಲ್‌ಗಳನ್ನು ತೋರಿಸುತ್ತದೆ.',
       },
       {
         en: 'Print DC Bill copy sets automatically: Above ₹10,000 prints 3 labeled copies (Sanction — MS ESI Hospital Mysore, Payment, Office); ≤ ₹10,000 prints 2 labeled copies (Payment, Office). Use Copy Set selector to reprint a single copy.',
@@ -345,12 +353,12 @@ const MIS_DEEP_DIVE_CARDS: Array<{
     accent: 'border-l-emerald-700 bg-emerald-50/50',
     points: [
       {
-        en: 'Works cleanly in Chrome across A4, Legal, A5, and Letter (Portrait / Landscape, 2-sided binding margins) with safe 5 mm side margins and repeating table headers.',
-        kn: 'ಕ್ರೋಮ್‌ನಲ್ಲಿ A4, Legal, A5, ಮತ್ತು Letter ಗಾತ್ರಗಳಲ್ಲಿ (5 mm ಸುರಕ್ಷಿತ ಅಂಚು & ಮರುಕಳಿಸುವ ಶೀರ್ಷಿಕೆಗಳು) ಕಟ್ ಆಗದಂತೆ ಮುದ್ರಿಸುತ್ತದೆ.',
+        en: 'Works cleanly in Chrome across A4, Legal, A5, and Letter (Portrait / Landscape, 2-sided binding margins) with safe 5 mm side margins, repeating table headers across all multi-page printouts (incl. Office Bill Print Pack), and a Hide/Open left-menu toggle on desktop, mobile & iOS.',
+        kn: 'ಕ್ರೋಮ್‌ನಲ್ಲಿ A4, Legal, A5, ಮತ್ತು Letter ಗಾತ್ರಗಳಲ್ಲಿ (5 mm ಸುರಕ್ಷಿತ ಅಂಚು & Office Bill Print Pack ಸೇರಿ ಎಲ್ಲಾ ಮಲ್ಟಿ-ಪೇಜ್ ಪ್ರಿಂಟ್‌ಗಳಲ್ಲೂ ಮರುಕಳಿಸುವ ಶೀರ್ಷಿಕೆಗಳು) ಮುದ್ರಿಸುತ್ತದೆ. ಡೆಸ್ಕ್‌ಟಾಪ್, ಮೊಬೈಲ್ & iOS ನಲ್ಲಿ ಎಡ ಮೆನು ಮುಚ್ಚಲು/ತೆರೆಯಲು Hide/Open ಬಟನ್ ಇದೆ.',
       },
       {
-        en: 'Excel exports include dedicated "Year-End Summary" and "Spectacles 5-Yr Register" sheets ready for audit and higher-office submission.',
-        kn: 'Excel ನಲ್ಲಿ ಆಡಿಟ್‌ಗೆ ಸಿದ್ಧವಾದ "Year-End Summary" ಮತ್ತು "Spectacles 5-Yr Register" ಶೀಟ್‌ಗಳು ಬರುತ್ತವೆ.',
+        en: 'Smart PDF Filenames, Instant iOS/Mobile Printing & Ready-to-Use Excel: Every print screen opens immediately on tap (works reliably on Windows Chrome, Android & iPhone/iPad Safari with safe print cleanup), Chrome "Save as PDF" auto-names every file, and Excel exports include auto-sized columns, ₹ number formatting (0.00), header Auto-Filter dropdowns, and clean margins.',
+        kn: 'ಸ್ಮಾರ್ಟ್ PDF ಹೆಸರುಗಳು, ತಕ್ಷಣದ iOS/ಮೊಬೈಲ್ ಪ್ರಿಂಟ್ & ಸಿದ್ಧ Excel: ಪ್ರತಿ ಪ್ರಿಂಟ್ ಬಟನ್ ತಕ್ಷಣ ತೆರೆಯುತ್ತದೆ (Windows Chrome, Android & iPhone/iPad Safari ನಲ್ಲಿ ಸುರಕ್ಷಿತವಾಗಿ ಕೆಲಸ ಮಾಡುತ್ತದೆ), Chrome "Save as PDF" ಸ್ವಯಂ ಹೆಸರು ನೀಡುತ್ತದೆ, ಮತ್ತು Excel ನಲ್ಲಿ ಸ್ವಯಂ ಅಗಲದ ಕಾಲಂಗಳು, ₹ ವಿನ್ಯಾಸ, Auto-Filter ಡ್ರಾಪ್‌ಡೌನ್ ಮತ್ತು ಸುರಕ್ಷಿತ ಅಂಚುಗಳು ಸೇರಿವೆ.',
       },
     ],
   },
@@ -773,8 +781,8 @@ const QUIZ_ITEMS = [
   {
     qEn: 'What happens to bill data when Admin switches Public Portal to Paused?',
     qKn: 'ಆಡಳಿತಾಧಿಕಾರಿ Public Portal: Paused ಮಾಡಿದರೆ ಬಿಲ್ ಡೇಟಾಗೆ ಏನಾಗುತ್ತದೆ?',
-    aEn: 'Nothing is deleted. Insured Persons simply see "Online Bill Status Under Maintenance" until switched back to Live.',
-    aKn: 'ಯಾವುದೇ ಡೇಟಾ ಅಳಿಸುವುದಿಲ್ಲ. ಮರಳಿ Live ಮಾಡುವವರೆಗೆ ನಿರ್ವಹಣಾ ಸೂಚನೆ ಮಾತ್ರ ಕಾಣಿಸುತ್ತದೆ.',
+    aEn: 'Nothing is deleted. The Login page stays clean ("Official Staff Workspace · Authorised Access Only" with no paused banner), while Insured Persons scanning a QR code see "Online Bill Status Under Maintenance" until switched back to Live.',
+    aKn: 'ಯಾವುದೇ ಡೇಟಾ ಅಳಿಸುವುದಿಲ್ಲ. ಲಾಗಿನ್ ಪುಟದಲ್ಲಿ ನಿರ್ವಹಣಾ ಸೂಚನೆ ಬದಲು "Official Staff Workspace · Authorised Access Only" ಕಾಣಿಸುತ್ತದೆ; QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ವಿಮಾದಾರರಿಗೆ ಮಾತ್ರ "Online Bill Status Under Maintenance" ಪುಟ ಕಾಣಿಸುತ್ತದೆ.',
   },
   {
     qEn: 'Why must "Name as per Bank Account" be entered separately in English in Bill Receive?',
@@ -1088,9 +1096,27 @@ export const TrainingGuideView: React.FC = () => {
     document.body.classList.add('printing-a4-training', modeClass);
 
     setPrintNotice(mode);
+    const guideFileLabel =
+      mode === 'poster'
+        ? 'ESIS-Training-Workflow-Poster'
+        : mode === 'ip_guide'
+          ? 'ESIS-IP-Bill-Status-Guide'
+          : 'ESIS-Training-Full-Pack';
+    const restoreTitle = setTempPrintTitle(guideFileLabel);
+    attachSafePrintCleanup(() => {
+      restoreTitle();
+      document.body.classList.remove(
+        'printing-a4-training',
+        'printing-training-poster',
+        'printing-training-full',
+        'printing-training-ip'
+      );
+      document.getElementById('dynamic-print-page-size')?.remove();
+    });
     try {
       window.print();
     } catch {
+      restoreTitle();
       // Preview iframe or WebView blocked window.print() — notice offers direct PDF download
     }
   };

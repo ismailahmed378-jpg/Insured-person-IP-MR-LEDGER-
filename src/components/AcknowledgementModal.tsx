@@ -27,6 +27,7 @@ import {
 import {
   buildPrintPageStyle,
   clearDynamicPrintPageStyle,
+  setTempPrintTitle,
 } from '../utils/printLayout';
 
 interface AcknowledgementModalProps {
@@ -947,9 +948,16 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 
     setPrintNotice(true);
     document.body.classList.add('printing-a7-ack');
+    const firstReceipt = receipts[0];
+    const ackLabel =
+      receipts.length > 1
+        ? `Acknowledgement-Slips-${receipts.length}-Bills`
+        : `Acknowledgement-${firstReceipt?.serialNumber || 'Slip'}-${firstReceipt?.insuredNumber || ''}`;
+    const restoreTitle = setTempPrintTitle(ackLabel);
     try {
       window.print();
     } catch {
+      restoreTitle();
       document.body.classList.remove('printing-a7-ack');
       clearDynamicPrintPageStyle();
     }

@@ -167,6 +167,24 @@ function extractSeqFromLetterNo(letterNo: string): number | null {
   return Number.isFinite(parsed) && parsed >= 1 ? parsed : null;
 }
 
+function getQueuedAgeDays(dateStr: string | undefined): number {
+  const raw = String(dateStr || '').trim();
+  if (!raw) return 0;
+  let parsed: Date | null = null;
+  const dmy = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(raw);
+  const ymd = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(raw);
+  if (dmy) {
+    parsed = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+  } else if (ymd) {
+    parsed = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+  }
+  if (!parsed || Number.isNaN(parsed.getTime())) return 0;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diffMs = today.getTime() - parsed.getTime();
+  return diffMs > 0 ? Math.floor(diffMs / 86400000) : 0;
+}
+
 function getRowSanctionAmount(
   row: DcBillRowState | undefined,
   claim: ReimbursementClaim | undefined
@@ -3266,13 +3284,20 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                 {paymentQueueBills.visibleItems.map((item) => {
                   const b = item.bill;
                   const checked = queueSelectedIds.has(b.id);
+                  const ageDays = !item.isPrinted ? getQueuedAgeDays(b.billDate) : 0;
+                  const isAgedCritical = ageDays >= 30;
+                  const isAgedWarn = ageDays >= 15 && ageDays < 30;
                   return (
                     <label
                       key={`q-${b.id}`}
                       className={`flex items-start gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
                         checked
                           ? 'bg-teal-50/70 border-teal-400 text-slate-900'
-                          : 'bg-white border-slate-200 hover:border-slate-300 text-slate-800'
+                          : isAgedCritical
+                            ? 'bg-rose-50/40 border-rose-300 hover:border-rose-400 text-slate-900'
+                            : isAgedWarn
+                              ? 'bg-amber-50/40 border-amber-300 hover:border-amber-400 text-slate-900'
+                              : 'bg-white border-slate-200 hover:border-slate-300 text-slate-800'
                       }`}
                     >
                       <input
@@ -3286,14 +3311,27 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                           <span className="font-mono font-bold text-slate-900">
                             {b.dcBillNumber}
                           </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold ${
-                              item.isPrinted
-                                ? 'bg-slate-100 text-slate-600'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {item.isPrinted ? 'Saved' : 'Queued'}
+                          <span className="inline-flex items-center gap-1">
+                            {ageDays >= 15 && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold font-mono ${
+                                  isAgedCritical
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                {ageDays}d waiting
+                              </span>
+                            )}
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold ${
+                                item.isPrinted
+                                  ? 'bg-slate-100 text-slate-600'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {item.isPrinted ? 'Saved' : 'Queued'}
+                            </span>
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono text-slate-600 mt-0.5">

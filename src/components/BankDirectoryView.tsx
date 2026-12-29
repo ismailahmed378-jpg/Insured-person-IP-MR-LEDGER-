@@ -50,6 +50,7 @@ import {
   DUPLEX_EDGE_OPTIONS,
   DuplexEdgeOption,
   PAPER_SIZE_OPTIONS,
+  setTempPrintTitle,
 } from '../utils/printLayout';
 import { BankDetailsModal } from './BankDetailsModal';
 import { BankSelectorFields } from './BankSelectorFields';
@@ -2465,9 +2466,11 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
                   );
                   document.body.classList.add('printing-a4-bank-directory');
                   setShowPrintModal(false);
+                  const restoreTitle = setTempPrintTitle('IP-Bank-Directory-Register');
                   try {
                     window.print();
                   } catch {
+                    restoreTitle();
                     document.body.classList.remove(
                       'printing-a4-bank-directory'
                     );

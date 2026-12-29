@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   AlertTriangle,
   Building2,
@@ -85,6 +86,7 @@ import {
   parseSalaryRowsJson,
 } from '../types/officeBills';
 import { UiLanguage } from '../utils/nudiKannada';
+import { attachSafePrintCleanup, setTempPrintTitle } from '../utils/printLayout';
 import { NudiInput } from './NudiInput';
 import { OfficeBillPrintPack, OfficePrintMode } from './OfficeBillPrintPack';
 import { OfficeBillsReportsSection } from './OfficeBillsReportsSection';
@@ -195,7 +197,41 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
     'two_copies' | 'copy_payment' | 'copy_office' | 'full_packet'
   >('two_copies');
   const [includeLetterhead, setIncludeLetterhead] = useState<boolean>(true);
-  const [printJob, setPrintJob] = useState<{ bill: OfficeBillRecord; mode: OfficePrintMode } | null>(null);
+  const [printJob, setPrintJob] = useState<{ bill: OfficeBillRecord; mode: OfficePrintMode; manualPrint?: boolean } | null>(null);
+
+  const startOfficePrint = (bill: OfficeBillRecord, mode: OfficePrintMode) => {
+    flushSync(() => setPrintJob({ bill, mode, manualPrint: true }));
+    const styleId = 'dynamic-office-print-page-size';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `@media print {
+      @page office-portrait { size: A4 portrait; margin: 10mm 10mm 10mm 10mm; @top-right { content: none !important; } }
+      @page office-landscape { size: A4 landscape; margin: 8mm 7mm 8mm 7mm; @top-right { content: none !important; } }
+      @page { size: A4 portrait; margin: 10mm 10mm 10mm 10mm; @top-right { content: none !important; } }
+    }`;
+    document.body.classList.add('printing-office-bill');
+    const restoreTitle = setTempPrintTitle(
+      `Office-Bill-${bill.category}-${bill.memoNumber}-${bill.payeeNameEn || ''}`
+    );
+    attachSafePrintCleanup(() => {
+      restoreTitle();
+      document.body.classList.remove('printing-office-bill');
+      styleEl?.remove();
+      setPrintJob(null);
+    });
+    try {
+      window.print();
+    } catch {
+      restoreTitle();
+      document.body.classList.remove('printing-office-bill');
+      styleEl?.remove();
+      setPrintJob(null);
+    }
+  };
   const [previewBill, setPreviewBill] = useState<OfficeBillRecord | null>(null);
 
   // --- Bill Entry Form State ---
@@ -2121,7 +2157,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                       <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
                         <button
                           type="button"
-                          onClick={() => setPrintJob({ bill: b, mode: printCopyMode })}
+                          onClick={() => startOfficePrint(b, printCopyMode)}
                           className="min-h-[38px] px-3 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-1"
                         >
                           <Printer className="w-3.5 h-3.5" />
@@ -2285,7 +2321,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                               <div className="inline-flex flex-wrap items-center justify-end gap-1">
                                 <button
                                   type="button"
-                                  onClick={() => setPrintJob({ bill: b, mode: printCopyMode })}
+                                  onClick={() => startOfficePrint(b, printCopyMode)}
                                   className="px-2 py-1 text-[11px] font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded inline-flex items-center gap-1"
                                   title={
                                     printCopyMode === 'two_copies'
@@ -2776,7 +2812,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setPrintJob({ bill: previewBill, mode: 'two_copies' })}
+                    onClick={() => startOfficePrint(previewBill, 'two_copies')}
                     className="h-9 px-2.5 sm:px-3 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
                   >
                     <Printer className="w-3.5 h-3.5" />
@@ -2796,7 +2832,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 {isDoctorSalaryCategory(previewBill.category) && (
                   <button
                     type="button"
-                    onClick={() => setPrintJob({ bill: previewBill, mode: 'single_attendance' })}
+                    onClick={() => startOfficePrint(previewBill, 'single_attendance')}
                     className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 whitespace-nowrap shrink-0"
                   >
                     {bi('Print Attendance', 'ಹಾಜರಾತಿ ಮುದ್ರಿಸಿ')}
@@ -2804,14 +2840,14 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 )}
                 <button
                   type="button"
-                  onClick={() => setPrintJob({ bill: previewBill, mode: 'single_memo' })}
+                  onClick={() => startOfficePrint(previewBill, 'single_memo')}
                   className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 whitespace-nowrap shrink-0"
                 >
                   {bi('Print Memo', 'ಜ್ಞಾಪನ ಮುದ್ರಿಸಿ')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPrintJob({ bill: previewBill, mode: 'single_annexure' })}
+                  onClick={() => startOfficePrint(previewBill, 'single_annexure')}
                   className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 whitespace-nowrap shrink-0"
                 >
                   {isDoctorSalaryCategory(previewBill.category)
@@ -2820,21 +2856,21 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPrintJob({ bill: previewBill, mode: 'copy_payment' })}
+                  onClick={() => startOfficePrint(previewBill, 'copy_payment')}
                   className="h-8 px-2.5 text-xs font-medium bg-white border border-teal-300 text-teal-900 rounded-lg hover:bg-teal-50 whitespace-nowrap shrink-0"
                 >
                   {bi('Payment Copy', 'ಪಾವತಿ ಪ್ರತಿ')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPrintJob({ bill: previewBill, mode: 'copy_office' })}
+                  onClick={() => startOfficePrint(previewBill, 'copy_office')}
                   className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-300 text-slate-800 rounded-lg hover:bg-slate-100 whitespace-nowrap shrink-0"
                 >
                   {bi('Office Copy', 'ಕಚೇರಿ ಪ್ರತಿ')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPrintJob({ bill: previewBill, mode: 'full_packet' })}
+                  onClick={() => startOfficePrint(previewBill, 'full_packet')}
                   className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-100 whitespace-nowrap shrink-0"
                 >
                   3+2 Sets
@@ -2965,6 +3001,7 @@ export const OfficeBillsView: React.FC<OfficeBillsViewProps> = ({ actor }) => {
           lang={printLang}
           mode={printJob.mode}
           includeLetterhead={includeLetterhead}
+          manualPrint={Boolean(printJob.manualPrint)}
           onClose={() => setPrintJob(null)}
         />
       )}

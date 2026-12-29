@@ -22,11 +22,13 @@ import {
   ReimbursementClaim,
 } from '../types/claims';
 import {
+  attachSafePrintCleanup,
   buildPrintPageStyle,
   clearDynamicPrintPageStyle,
   DUPLEX_EDGE_OPTIONS,
   DuplexEdgeOption,
   getDuplexEdgeLabel,
+  setTempPrintTitle,
 } from '../utils/printLayout';
 import { YearEndReconciliation } from '../utils/yearEndSummary';
 
@@ -1010,7 +1012,21 @@ export const ReportSheetModal: React.FC<ReportSheetModalProps> = ({
       duplexEdge
     );
     document.body.classList.add('printing-a4-report');
-    window.print();
+    const restoreTitle = setTempPrintTitle(
+      `${reportTitle || 'MIS-Bill-Report'}-${periodLabel || 'All'}`
+    );
+    attachSafePrintCleanup(() => {
+      restoreTitle();
+      document.body.classList.remove('printing-a4-report');
+      clearDynamicPrintPageStyle();
+    });
+    try {
+      window.print();
+    } catch {
+      restoreTitle();
+      document.body.classList.remove('printing-a4-report');
+      clearDynamicPrintPageStyle();
+    }
   }, [confirmAction, reportTitle, claims.length, periodLabel, paperSize, orientation, duplexEdge]);
 
   useEffect(() => {

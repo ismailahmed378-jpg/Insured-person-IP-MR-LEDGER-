@@ -37,19 +37,19 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Secure staff sign-in with public status shortcut',
     captureHint: 'Capture the full Login page before signing in.',
     setupSteps: [
-      'Staff sign in using Admin-issued 7-digit Username & Password.',
-      'Office Admin signs in using verified Google Email ID only.',
-      'Public visitors tap Check Bill Status without any login.',
+      'Staff sign in using Admin-issued 7-digit Username & Password (Show/Hide + Caps Lock alert).',
+      'Office Admin signs in using verified Google Email ID only (2-step Double Login).',
+      'Shows highlights 01–04 incl. Office Bills; when Public Portal is paused, displays "Official Staff Workspace · Authorised Access Only" (no paused banner on login).',
     ],
     exampleLabel: 'Example Login',
     exampleLines: [
       'Staff Username: @2480179',
       'Role Access: Auto-loaded per user',
-      'Public Lookup: Hidden when Status is OFF',
+      'When Paused: Clean Staff Workspace note',
     ],
     highlights: ['Verified Admin Google lock', 'Zero self-registration'],
     speakerNotes:
-      'Explain that only Admin-created 7-digit staff usernames can sign in. Admin uses verified Google Email ID. Insured Persons never need a login—they tap Check Bill Status directly.',
+      'Explain that only Admin-created 7-digit staff usernames can sign in, and Admin uses verified Google Email ID. The login card highlights all 4 areas (Bill Receive, Verification/DC Bills, Payment/MIS, Office Bills). When the Public Portal is paused, the login screen stays clean with "Official Staff Workspace · Authorised Access Only", while QR scans still show the maintenance page inside the status portal.',
   },
   {
     id: 'first_login',
@@ -102,7 +102,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Manual Forms: ≤ ₹1,000 = 1 single A4 pg (no Undertaking); > ₹1,000 = 2 A4 pgs in ALL languages incl. Both (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ).',
       'Use "Send to Bill Receive" or "Clear for Blank Form". Auto-generates locked S.No, FY & Received Date (up to 25 bills/batch).',
-      'Checks ALL staff & years for duplicates; Bank name in English only; Grievance Cell holds until MS approval date.',
+      'Checks ALL staff & years for duplicates; Bank name in English only; defaults to "Hold in Bill Receive" (hidden from VERIFIER until sent). Grievance Cell holds until MS approval date.',
     ],
     exampleLabel: 'Intake & Form Safeguards',
     exampleLines: [
@@ -144,7 +144,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Below ₹10,000: Group waiting bills up to ₹9,999 cap; auto-prints 2 labeled copies (Payment + Office) + red seal.',
       'Above ₹10,000: 1 claim per DC Bill (up to 30 vouchers); auto-prints 3 labeled copies (Sanction MS Mysore / Payment / Office).',
-      'Copy Set selector reprints any single copy; live "X / 30 vouchers", amber flags & MS approval gate before Payment.',
+      'Only bills sent from Bill Receive appear (supports bulk Send & Bill Type filter); Copy Set selector reprints any single copy & MS approval gates Payment.',
     ],
     exampleLabel: 'DC Bill Multi-Copy Sets',
     exampleLines: [
@@ -165,7 +165,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Process Payment Letters weekly once (up to 500 rows in a single letter/annexure).',
       'Overwrite warning protects existing saved Payment Letter numbers from accidental replacement.',
-      'Database-wide Duplicate UTR check warns before settling — saving UTR auto-updates Public Tracker.',
+      'Database-wide Duplicate UTR check warns before settling — 15+ day (amber) & 30+ day (red) aging flags spotlight queued DC Bills; instant Desktop/Android/iOS printing, smart PDF filenames & Excel auto-filters included.',
     ],
     exampleLabel: 'Payment & UTR Safety',
     exampleLines: [

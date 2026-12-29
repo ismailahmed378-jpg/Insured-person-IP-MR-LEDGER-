@@ -22,9 +22,11 @@ import {
   PendingStageKey,
 } from '../utils/pendingBudgetSummary';
 import {
+  attachSafePrintCleanup,
   buildPrintPageStyle,
   clearDynamicPrintPageStyle,
   PAPER_SIZE_OPTIONS,
+  setTempPrintTitle,
 } from '../utils/printLayout';
 import type { PaperSizeOption } from '../services/reportExportService';
 
@@ -153,7 +155,19 @@ export const PendingBudgetReportSection: React.FC<
       true
     );
     document.body.classList.add('printing-pending-budget');
-    setTimeout(() => window.print(), 120);
+    const restoreTitle = setTempPrintTitle(`Pending-Budget-Report-${periodLabel || 'All'}`);
+    attachSafePrintCleanup(() => {
+      restoreTitle();
+      document.body.classList.remove('printing-pending-budget');
+      clearDynamicPrintPageStyle();
+    });
+    try {
+      window.print();
+    } catch {
+      restoreTitle();
+      document.body.classList.remove('printing-pending-budget');
+      clearDynamicPrintPageStyle();
+    }
   };
 
   const handleExportExcel = async () => {

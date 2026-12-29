@@ -25,6 +25,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Users,
   X,
@@ -385,6 +387,43 @@ function WorkspaceApp() {
   const [activeTab, setActiveTab] = useState<NavTab>('queue');
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('ipmr_desktop_sidebar_open') !== '0';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'ipmr_desktop_sidebar_open',
+        desktopSidebarOpen ? '1' : '0'
+      );
+    } catch {
+      // Ignore storage errors in private browsing modes
+    }
+  }, [desktopSidebarOpen]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    const onResize = () => {
+      if (window.innerWidth >= 1024) setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [mobileMenuOpen]);
 
   const [liveClaims, setLiveClaims] = useState<ReimbursementClaim[]>([]);
   const [extraClaims, setExtraClaims] = useState<ReimbursementClaim[]>([]);
@@ -848,6 +887,19 @@ function WorkspaceApp() {
     return { received, toVerify, paymentReady, settled, objections };
   }, [claims]);
 
+  const heldInIntakeCount = useMemo(
+    () =>
+      claims.filter(
+        (c) =>
+          c.status === 'received' &&
+          !c.isObjected &&
+          !c.sentToCasework &&
+          !c.assignedCaseworkUsername &&
+          !c.pharmacistUsername
+      ).length,
+    [claims]
+  );
+
   if (statusLookup.open) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-600">Loading Bill Status...</div>}>
@@ -969,8 +1021,13 @@ function WorkspaceApp() {
     if (tab === 'payment' && pipelineCounts.paymentReady > 0) {
       return { count: pipelineCounts.paymentReady };
     }
-    if (tab === 'intake' && pipelineCounts.objections > 0) {
-      return { count: pipelineCounts.objections, warn: true };
+    if (tab === 'intake') {
+      if (pipelineCounts.objections > 0) {
+        return { count: pipelineCounts.objections, warn: true };
+      }
+      if (heldInIntakeCount > 0) {
+        return { count: heldInIntakeCount };
+      }
     }
     return null;
   };
@@ -1146,9 +1203,19 @@ function WorkspaceApp() {
         }`}
       >
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:sticky lg:top-0 lg:h-screen bg-white border-r border-slate-200 shrink-0">
-        <div className="px-4 py-3 min-h-16 border-b border-slate-200 flex items-center shrink-0">
-          {renderDispensaryBrand()}
+      {desktopSidebarOpen && (
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:sticky lg:top-0 lg:h-screen supports-[height:100dvh]:lg:h-[100dvh] bg-white border-r border-slate-200 shrink-0 pl-[env(safe-area-inset-left)]">
+        <div className="px-4 py-3 min-h-16 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0 flex-1">{renderDispensaryBrand()}</div>
+          <button
+            type="button"
+            onClick={() => setDesktopSidebarOpen(false)}
+            aria-label={uiLang === 'kn' ? 'ಮೆನು ಮುಚ್ಚಿ' : 'Close sidebar menu'}
+            title={uiLang === 'kn' ? 'ಮೆನು ಮುಚ್ಚಿ' : 'Hide menu'}
+            className="h-8 w-8 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg shrink-0 touch-manipulation transition-colors"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
         </div>
 
         <nav
@@ -1213,29 +1280,30 @@ function WorkspaceApp() {
           </div>
         </div>
       </aside>
+      )}
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="no-print fixed inset-0 z-40 lg:hidden flex">
+        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-900/30"
+            className="fixed inset-0 bg-slate-900/35 touch-none"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative w-72 max-w-[85vw] bg-white border-r border-slate-200 flex flex-col z-50 h-full">
+          <aside className="relative w-72 max-w-[85vw] bg-white border-r border-slate-200 flex flex-col z-50 h-full max-h-[100dvh] pl-[env(safe-area-inset-left)] shadow-xl">
             <div className="px-4 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2.5 min-h-14 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-              {renderDispensaryBrand()}
+              <div className="min-w-0 flex-1">{renderDispensaryBrand()}</div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close navigation menu"
-                className="p-2 text-slate-500 rounded-lg hover:bg-slate-100 shrink-0"
+                aria-label={uiLang === 'kn' ? 'ಮೆನು ಮುಚ್ಚಿ' : 'Close navigation menu'}
+                className="h-10 w-10 inline-flex items-center justify-center text-slate-500 rounded-lg hover:bg-slate-100 shrink-0 touch-manipulation"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <nav
               aria-label="Mobile drawer navigation"
-              className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+              className="flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] px-3 py-4 space-y-5"
             >
               {navGroups.map((group) => (
                 <div key={group.id} className="space-y-1">
@@ -1297,16 +1365,46 @@ function WorkspaceApp() {
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
         {/* Clean single-row header on every viewport (mobile, tablet, Chrome desktop) */}
-        <header className="no-print sticky top-0 z-20 lg:sticky bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 min-h-14 lg:min-h-16 lg:px-6 flex items-center gap-2 lg:gap-4">
-          {/* Left: Menu trigger (mobile) + Page Title */}
+        <header className="no-print sticky top-0 z-20 lg:sticky bg-white/95 backdrop-blur-sm border-b border-slate-200 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] lg:pl-[max(1.5rem,env(safe-area-inset-left))] lg:pr-[max(1.5rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 min-h-14 lg:min-h-16 flex items-center gap-2 lg:gap-4">
+          {/* Left: Menu trigger (mobile/iOS + desktop toggle) + Page Title */}
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden h-9 w-9 inline-flex items-center justify-center text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 shrink-0"
-              aria-label="Open navigation menu"
+              className="lg:hidden h-10 w-10 inline-flex items-center justify-center text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 shrink-0 touch-manipulation"
+              aria-label={uiLang === 'kn' ? 'ಮೆನು ತೆರೆಯಿರಿ' : 'Open navigation menu'}
             >
               <Menu className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDesktopSidebarOpen((prev) => !prev)}
+              className="hidden lg:inline-flex h-9 w-9 items-center justify-center text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-slate-900 shrink-0 touch-manipulation transition-colors"
+              aria-label={
+                desktopSidebarOpen
+                  ? uiLang === 'kn'
+                    ? 'ಮೆನು ಮುಚ್ಚಿ'
+                    : 'Close sidebar menu'
+                  : uiLang === 'kn'
+                    ? 'ಮೆನು ತೆರೆಯಿರಿ'
+                    : 'Open sidebar menu'
+              }
+              aria-expanded={desktopSidebarOpen}
+              title={
+                desktopSidebarOpen
+                  ? uiLang === 'kn'
+                    ? 'ಮೆನು ಮುಚ್ಚಿ'
+                    : 'Hide menu'
+                  : uiLang === 'kn'
+                    ? 'ಮೆನು ತೆರೆಯಿರಿ'
+                    : 'Show menu'
+              }
+            >
+              {desktopSidebarOpen ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" />
+              )}
             </button>
             <h1 className="text-sm lg:text-[15px] font-bold tracking-tight text-slate-900 font-display truncate">
               {selectedClaimId

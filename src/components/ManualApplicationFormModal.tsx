@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import {
   ArrowRightCircle,
   CheckSquare,
@@ -13,6 +13,7 @@ import { useNudi } from '../contexts/NudiContext';
 import { PatientRelation, PATIENT_RELATION_OPTIONS } from '../types/claims';
 import { amountToWordsEn, amountToWordsKn, formatRsOffice } from '../types/officeBills';
 import { UiLanguage } from '../utils/nudiKannada';
+import { attachSafePrintCleanup, setTempPrintTitle } from '../utils/printLayout';
 import { NudiInput } from './NudiInput';
 import { OfficeLetterhead } from './OfficeLetterhead';
 
@@ -976,8 +977,18 @@ export const ManualApplicationFormModal: React.FC<ManualApplicationFormModalProp
 
   // Isolated A4 print portal handler
   useEffect(() => {
-    if (!printing) return;
-    let cancelled = false;
+    // Preload Kannada fonts eagerly so synchronous iOS/mobile printing renders crisp text immediately.
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready;
+    }
+    return () => {
+      document.body.classList.remove('printing-manual-application');
+      document.getElementById('dynamic-manual-app-print-style')?.remove();
+    };
+  }, []);
+
+  const handlePrintNow = () => {
+    flushSync(() => setPrinting(true));
     const styleId = 'dynamic-manual-app-print-style';
     let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
     if (!styleEl) {
@@ -987,45 +998,24 @@ export const ManualApplicationFormModal: React.FC<ManualApplicationFormModalProp
     }
     styleEl.textContent = `@media print { @page { size: A4 portrait; margin: 6mm 7mm 6mm 7mm; @top-right { content: none !important; } } }`;
     document.body.classList.add('printing-manual-application');
-
-    const handleAfterPrint = () => {
+    const restoreTitle = setTempPrintTitle(
+      `Manual-Application-Form-${variant === 'above_1000' ? 'Above-1000' : 'Below-1000'}-${data.insuredNumber || 'Blank'}`
+    );
+    attachSafePrintCleanup(() => {
+      restoreTitle();
       document.body.classList.remove('printing-manual-application');
       styleEl?.remove();
       setPrinting(false);
-    };
-    window.addEventListener('afterprint', handleAfterPrint, { once: true });
-
-    // Wait for Kannada webfonts to finish loading (with 250ms fallback) before opening print dialog
-    let timer = 0;
-    let fallback = 0;
-    let triggered = false;
-    const triggerPrint = () => {
-      if (cancelled || triggered) return;
-      triggered = true;
-      timer = window.setTimeout(() => {
-        if (!cancelled) window.print();
-      }, 100);
-    };
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      fallback = window.setTimeout(triggerPrint, 250);
-      document.fonts.ready.then(() => {
-        window.clearTimeout(fallback);
-        triggerPrint();
-      });
-    } else {
-      triggerPrint();
-    }
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(fallback);
-      window.clearTimeout(timer);
-      window.removeEventListener('afterprint', handleAfterPrint);
+    });
+    try {
+      window.print();
+    } catch {
+      restoreTitle();
       document.body.classList.remove('printing-manual-application');
       styleEl?.remove();
-      document.getElementById('manual-application-print-portal')?.remove();
-    };
-  }, [printing]);
+      setPrinting(false);
+    }
+  };
 
   const handleClearBlank = () => {
     setData(
@@ -1605,7 +1595,7 @@ export const ManualApplicationFormModal: React.FC<ManualApplicationFormModalProp
             </button>
             <button
               type="button"
-              onClick={() => setPrinting(true)}
+              onClick={handlePrintNow}
               className="h-9 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-1.5"
             >
               <Printer className="w-4 h-4" />

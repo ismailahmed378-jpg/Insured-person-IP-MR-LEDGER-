@@ -19,6 +19,7 @@ import {
 import { useNudi } from '../contexts/NudiContext';
 import { getCatalogOverride } from '../utils/languageCatalog';
 import { UiLanguage } from '../utils/nudiKannada';
+import { attachSafePrintCleanup, setTempPrintTitle } from '../utils/printLayout';
 import { OfficeLetterhead } from './OfficeLetterhead';
 
 export type OfficePrintMode =
@@ -64,6 +65,7 @@ interface OfficeBillPrintPackProps {
   includeLetterhead: boolean;
   onClose?: () => void;
   previewOnly?: boolean;
+  manualPrint?: boolean;
 }
 
 const LetterheadSlot: React.FC<{ includeLetterhead: boolean; lang: UiLanguage }> = ({
@@ -1264,12 +1266,13 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
   mode,
   includeLetterhead,
   previewOnly = false,
+  manualPrint = false,
   onClose,
 }) => {
   const salaryRows = parseSalaryRowsJson(bill.salaryRowsJson);
 
   useEffect(() => {
-    if (previewOnly) return;
+    if (previewOnly || manualPrint) return;
     const styleId = 'dynamic-office-print-page-size';
     let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
     if (!styleEl) {
@@ -1283,24 +1286,36 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
       @page { size: A4 portrait; margin: 10mm 10mm 10mm 10mm; @top-right { content: none !important; } }
     }`;
     document.body.classList.add('printing-office-bill');
+    const restoreTitle = setTempPrintTitle(
+      `Office-Bill-${bill.category}-${bill.memoNumber}-${bill.payeeNameEn || ''}`
+    );
 
-    const handleAfterPrint = () => {
+    const cancelCleanup = attachSafePrintCleanup(() => {
+      restoreTitle();
       document.body.classList.remove('printing-office-bill');
       styleEl?.remove();
       onClose?.();
-    };
-    window.addEventListener('afterprint', handleAfterPrint, { once: true });
+    });
     const timer = window.setTimeout(() => {
-      window.print();
-    }, 150);
+      try {
+        window.print();
+      } catch {
+        cancelCleanup();
+        restoreTitle();
+        document.body.classList.remove('printing-office-bill');
+        styleEl?.remove();
+        onClose?.();
+      }
+    }, 100);
 
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener('afterprint', handleAfterPrint);
+      cancelCleanup();
+      restoreTitle();
       document.body.classList.remove('printing-office-bill');
       styleEl?.remove();
     };
-  }, [previewOnly, onClose]);
+  }, [previewOnly, manualPrint, onClose, bill.category, bill.memoNumber, bill.payeeNameEn]);
 
   const renderFullSet = (setKey: string, copyRole?: OfficeCopyRole) => (
     <React.Fragment key={setKey}>

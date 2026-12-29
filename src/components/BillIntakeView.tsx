@@ -234,10 +234,11 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
 
   // Pharmacist Case Work routing
   const [staffDirectory, setStaffDirectory] = useState<StaffPublic[]>([]);
-  const [caseworkRoute, setCaseworkRoute] = useState<string>('queue');
+  const [caseworkRoute, setCaseworkRoute] = useState<string>('none');
   const [sendingCaseworkId, setSendingCaseworkId] = useState<string | null>(
     null
   );
+  const [bulkSendingCasework, setBulkSendingCasework] = useState(false);
   const [listCaseworkTarget, setListCaseworkTarget] = useState<string>('queue');
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
   const [showReceivedPrintModal, setShowReceivedPrintModal] = useState(false);
@@ -488,7 +489,6 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   };
 
   const handleBillTypeChange = (nextType: BillType) => {
-    const prevType = billType;
     setBillType(nextType);
     if (nextType === 'Grievance Cell Bill') {
       const nextDraft = buildPrefilledGrievanceForm(grievanceFormData);
@@ -496,8 +496,6 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setCaseworkRoute('none');
       setGrievanceModalMode('edit');
       setShowGrievanceModal(true);
-    } else if (prevType === 'Grievance Cell Bill' && caseworkRoute === 'none') {
-      setCaseworkRoute('queue');
     }
   };
 
@@ -922,16 +920,16 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                 value: 'Objection Bills & MIS Report (Held)',
               },
             ]
-          : sentToCasework
-            ? [
-                {
-                  label: 'Send To',
-                  value: selectedStaff
+          : [
+              {
+                label: 'Send To',
+                value: sentToCasework
+                  ? selectedStaff
                     ? `@${selectedStaff.username}`
-                    : 'VERIFIER',
-                },
-              ]
-            : []),
+                    : 'VERIFIER'
+                  : 'Hold in Bill Receive',
+              },
+            ]),
       ],
       confirmLabel: effectiveSpectaclesAutoObjection
         ? 'Save to Objection Bills'
@@ -1029,7 +1027,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setAutoFilledIpKey(null);
       setGrievanceFormData(null);
       setShowGrievanceModal(false);
-      setCaseworkRoute('queue');
+      setCaseworkRoute('none');
       if (receipts[0]) {
         onClaimCreated(receipts[0].id);
       }
@@ -1243,6 +1241,129 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const openSelectedAcknowledgements = () => {
     if (selectedAckClaims.length === 0) return;
     setAckReceipts(selectedAckClaims.map(toClaimReceipt));
+  };
+
+  const selectedSendableClaims = useMemo(
+    () =>
+      selectedAckClaims.filter(
+        (c) =>
+          c.status === 'received' &&
+          !c.sentToCasework &&
+          (c.receivedByUid === actor.uid || isReviewerRole(actor.role))
+      ),
+    [selectedAckClaims, actor.uid, actor.role]
+  );
+
+  const handleBulkSendSelectedToCasework = async () => {
+    if (bulkSendingCasework || selectedSendableClaims.length === 0) return;
+    const readyToSend: ReimbursementClaim[] = [];
+    const skippedGrievance: ReimbursementClaim[] = [];
+    for (const c of selectedSendableClaims) {
+      if (
+        c.billType === 'Grievance Cell Bill' &&
+        !isGrievanceApprovedForVerifier(buildRowGrievanceBase(c))
+      ) {
+        skippedGrievance.push(c);
+      } else {
+        readyToSend.push(c);
+      }
+    }
+    if (readyToSend.length === 0) {
+      setError(
+        'Selected Grievance Cell bill(s) are still awaiting ESI Hospital, Mysore approval. Enter approval dates before sending to VERIFIER.'
+      );
+      return;
+    }
+
+    const targetStaff =
+      listCaseworkTarget !== 'queue'
+        ? caseworkLogins.find((s) => s.uid === listCaseworkTarget) || null
+        : null;
+    const readyTotal = readyToSend.reduce(
+      (sum, c) => sum + (Number(c.claimedAmount) || 0),
+      0
+    );
+    const ok = await confirmAction({
+      tone: 'forward',
+      title: `Send ${readyToSend.length} Bill${readyToSend.length === 1 ? '' : 's'} to VERIFIER?`,
+      message: targetStaff
+        ? `Confirm sending ${readyToSend.length} selected bill(s) to @${targetStaff.username}.`
+        : `Confirm sending ${readyToSend.length} selected bill(s) to the VERIFIER queue.`,
+      details: [
+        { label: 'Bills Ready', value: String(readyToSend.length) },
+        { label: 'Total Amount', value: `Rs. ${formatRs(readyTotal)}` },
+        ...(skippedGrievance.length > 0
+          ? [
+              {
+                label: 'Skipped (Unapproved Grievance)',
+                value: String(skippedGrievance.length),
+              },
+            ]
+          : []),
+      ],
+      confirmLabel: `Send ${readyToSend.length} to VERIFIER`,
+    });
+    if (!ok) return;
+
+    setError(null);
+    setRouteNotice(null);
+    setBulkSendingCasework(true);
+    let sentCount = 0;
+    const sentIds: string[] = [];
+    const failedSerials: string[] = [];
+    try {
+      for (const c of readyToSend) {
+        try {
+          await sendClaimToCasework({
+            claim: c,
+            actor,
+            targetCasework: targetStaff
+              ? {
+                  uid: targetStaff.uid,
+                  username: targetStaff.username,
+                  displayName: targetStaff.displayName,
+                }
+              : null,
+          });
+          sentCount += 1;
+          sentIds.push(c.id);
+        } catch {
+          failedSerials.push(c.serialNumber);
+        }
+      }
+      if (sentIds.length > 0) {
+        setJustSentIds((prev) => {
+          const next = new Set(prev);
+          sentIds.forEach((id) => next.add(id));
+          return next;
+        });
+        setSelectedAckIds((prev) => {
+          const next = new Set(prev);
+          sentIds.forEach((id) => next.delete(id));
+          return next;
+        });
+        onClaimDeleted();
+      }
+      const parts: string[] = [];
+      if (sentCount > 0) {
+        parts.push(
+          targetStaff
+            ? `Sent ${sentCount} bill${sentCount === 1 ? '' : 's'} to @${targetStaff.username}.`
+            : `Sent ${sentCount} bill${sentCount === 1 ? '' : 's'} to VERIFIER.`
+        );
+      }
+      if (skippedGrievance.length > 0) {
+        parts.push(
+          `Skipped ${skippedGrievance.length} unapproved Grievance Cell bill${skippedGrievance.length === 1 ? '' : 's'}.`
+        );
+      }
+      if (parts.length > 0) setRouteNotice(parts.join(' '));
+      if (failedSerials.length > 0) {
+        setError(`Could not send: ${failedSerials.join(', ')}. Please try again.`);
+      }
+    } finally {
+      setBulkSendingCasework(false);
+    }
   };
 
   return (
@@ -1982,13 +2103,15 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                   <option value="none">
                     {billType === 'Grievance Cell Bill'
                       ? 'Hold in Bill Receive (Pending ESI Hospital, Mysore)'
-                      : 'Case Worker'}
+                      : 'Hold in Bill Receive'}
                   </option>
                 </select>
                 <span className="text-[11px] text-slate-500">
                   {billType === 'Grievance Cell Bill'
                     ? 'Held in Bill Receive until Approved by ESI Hospital, Mysore.'
-                    : 'Sent bills appear immediately in VERIFIER.'}
+                    : caseworkRoute === 'none'
+                      ? 'Held in Bill Receive until you click Send to VERIFIER.'
+                      : 'Sent bills appear immediately in VERIFIER.'}
                 </span>
               </div>
             </div>
@@ -2432,22 +2555,39 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
+                disabled={bulkSendingCasework}
                 onClick={() => setSelectedAckIds(new Set())}
-                className="px-2.5 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50"
+                className="px-2.5 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 disabled:opacity-60"
               >
                 Clear
               </button>
               <button
                 type="button"
+                disabled={bulkSendingCasework}
                 onClick={openSelectedAcknowledgements}
-                className="px-3 py-1 text-[11px] font-semibold text-white bg-teal-700 rounded-md hover:bg-teal-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="px-3 py-1 text-[11px] font-semibold text-teal-800 bg-white border border-teal-300 rounded-md hover:bg-teal-50 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print Acknowledgements ({selectedAckClaims.length})</span>
               </button>
+              {selectedSendableClaims.length > 0 && (
+                <button
+                  type="button"
+                  disabled={bulkSendingCasework}
+                  onClick={() => void handleBulkSendSelectedToCasework()}
+                  className="px-3 py-1 text-[11px] font-semibold text-white bg-teal-700 rounded-md hover:bg-teal-800 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>
+                    {bulkSendingCasework
+                      ? 'Sending...'
+                      : `Send to VERIFIER (${selectedSendableClaims.length})`}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -2522,7 +2662,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                             ? `Forwarded @${c.assignedCaseworkUsername}`
                             : c.sentToCasework
                               ? 'VERIFIER'
-                              : 'Case Worker'}
+                              : 'Held in Bill Receive'}
                       </span>
                     </div>
 
@@ -2823,7 +2963,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                           </span>
                         ) : (
                           <span className="text-[11px] text-slate-500">
-                            Case Worker
+                            Held in Bill Receive
                           </span>
                         )}
                       </td>
