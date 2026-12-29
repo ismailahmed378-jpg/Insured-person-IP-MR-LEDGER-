@@ -107,12 +107,24 @@ function isDraftDirty(account: IpBankAccount, draft?: BankDraft): boolean {
 
 function timestampToMs(ts: unknown): number {
   if (!ts) return 0;
-  if (typeof ts === 'object' && ts !== null && 'toMillis' in ts) {
-    const fn = (ts as { toMillis?: () => number }).toMillis;
-    if (typeof fn === 'function') return fn();
+  if (typeof ts === 'object' && ts !== null) {
+    const obj = ts as { toMillis?: () => number; seconds?: number };
+    if (typeof obj.toMillis === 'function') {
+      try {
+        const ms = obj.toMillis();
+        return Number.isFinite(ms) ? ms : 0;
+      } catch {
+        // Fall through to seconds check
+      }
+    }
+    if (typeof obj.seconds === 'number' && Number.isFinite(obj.seconds)) {
+      return obj.seconds * 1000;
+    }
   }
-  if (typeof ts === 'object' && ts !== null && 'seconds' in ts) {
-    return Number((ts as { seconds?: number }).seconds || 0) * 1000;
+  if (typeof ts === 'number' && Number.isFinite(ts)) return ts;
+  if (typeof ts === 'string') {
+    const parsed = Date.parse(ts);
+    return Number.isNaN(parsed) ? 0 : parsed;
   }
   return 0;
 }

@@ -51,16 +51,21 @@ const PAGE_SIZE = 25;
 
 function toTimestampMs(raw: unknown): number {
   if (!raw) return 0;
-  if (typeof raw === 'object' && raw !== null && 'toDate' in raw) {
-    const fn = (raw as { toDate?: () => Date }).toDate;
-    if (typeof fn === 'function') {
+  if (typeof raw === 'object' && raw !== null) {
+    const obj = raw as { toDate?: () => Date; seconds?: number };
+    if (typeof obj.toDate === 'function') {
       try {
-        return fn().getTime();
+        const ms = obj.toDate().getTime();
+        return Number.isFinite(ms) ? ms : 0;
       } catch {
-        return 0;
+        // Fall through to seconds check
       }
     }
+    if (typeof obj.seconds === 'number' && Number.isFinite(obj.seconds)) {
+      return obj.seconds * 1000;
+    }
   }
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
   if (typeof raw === 'string') {
     const d = Date.parse(raw);
     return Number.isNaN(d) ? 0 : d;
