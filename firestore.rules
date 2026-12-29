@@ -1262,7 +1262,7 @@ service cloud.firestore {
         ]) &&
         isValidId(payeeId) &&
         data.payeeId == payeeId &&
-        data.category in ['doctor_salary', 'keb', 'rent', 'stationery', 'tds'] &&
+        data.category in ['doctor_salary', 'rural_doctor_salary', 'keb', 'rent', 'stationery', 'tds'] &&
         data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 140 &&
         data.nameKn is string && data.nameKn.size() <= 140 &&
         data.bankPayeeName is string && data.bankPayeeName.size() >= 1 && data.bankPayeeName.size() <= 140 &&
@@ -1334,7 +1334,7 @@ service cloud.firestore {
           'createdByUid', 'createdByUsername', 'updatedByUid', 'updatedByUsername',
           'createdAt', 'updatedAt'
         ]) &&
-        data.category in ['doctor_salary', 'keb', 'rent', 'stationery', 'tds'] &&
+        data.category in ['doctor_salary', 'rural_doctor_salary', 'keb', 'rent', 'stationery', 'tds'] &&
         data.memoNumber is string && data.memoNumber.size() >= 1 && data.memoNumber.size() <= 40 &&
         data.memoSeq is int && data.memoSeq >= 1 && data.memoSeq <= 99999 &&
         data.fyShort is string && data.fyShort.size() >= 7 && data.fyShort.size() <= 10 &&

@@ -14,7 +14,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useNudi } from '../contexts/NudiContext';
-import { clearSensitiveLocalData } from '../contexts/SecurityContext';
+import { clearSensitiveLocalData, useSecurity } from '../contexts/SecurityContext';
 import { auth, googleProvider } from '../lib/firebase';
 import {
   isBootstrappedAdmin,
@@ -115,6 +115,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   onProfileSaved,
 }) => {
   const { uiLang, setUiLang, bi, t, officeEn, officeKn } = useNudi();
+  const { logoutNotice, clearLogoutNotice } = useSecurity();
   const [loginTab, setLoginTab] = useState<LoginTab>('staff');
   const [signingIn, setSigningIn] = useState(false);
   const [signingInPassword, setSigningInPassword] = useState(false);
@@ -227,6 +228,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const handleGoogleSignIn = async () => {
     setSigningIn(true);
     setAuthError(null);
+    clearLogoutNotice();
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       const signedInUser = cred.user;
@@ -562,6 +564,33 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </button>
               </div>
 
+              {logoutNotice && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mt-4 p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-900 flex items-start justify-between gap-2"
+                >
+                  <p className="leading-relaxed">
+                    {logoutNotice === 'app_updated'
+                      ? bi(
+                          'App was updated. For security, Admin was signed out automatically — please sign in again with Double Verification.',
+                          'ಆ್ಯಪ್ ಅಪ್‌ಡೇಟ್ ಆಗಿದೆ. ಭದ್ರತೆಗಾಗಿ ಆಡಳಿತ ಖಾತೆಯನ್ನು ಸ್ವಯಂ ಲಾಗ್‌ಔಟ್ ಮಾಡಲಾಗಿದೆ — ದಯವಿಟ್ಟು ದ್ವಿ-ದೃಢೀಕರಣದೊಂದಿಗೆ ಮತ್ತೆ ಲಾಗಿನ್ ಆಗಿ.'
+                        )
+                      : bi(
+                          'Admin session logged out after 10 minutes of inactivity. Please sign in again with Double Verification.',
+                          '10 ನಿಮಿಷ ಬಳಸದ ಕಾರಣ ಆಡಳಿತ ಖಾತೆಯನ್ನು ಲಾಗ್‌ಔಟ್ ಮಾಡಲಾಗಿದೆ. ದಯವಿಟ್ಟು ದ್ವಿ-ದೃಢೀಕರಣದೊಂದಿಗೆ ಮತ್ತೆ ಲಾಗಿನ್ ಆಗಿ.'
+                        )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={clearLogoutNotice}
+                    className="shrink-0 text-[11px] font-semibold text-amber-800 hover:underline"
+                  >
+                    {bi('OK', 'ಸರಿ')}
+                  </button>
+                </div>
+              )}
+
               {authError && (
                 <div
                   role="alert"
@@ -713,6 +742,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       {bi(
                         'Use your authorized Google account. Other Google accounts cannot access this portal.',
                         'ನಿಮ್ಮ ಅಧಿಕೃತ ಗೂಗಲ್ ಖಾತೆಯನ್ನು ಬಳಸಿ. ಇತರ ಗೂಗಲ್ ಖಾತೆಗಳಿಗೆ ಪ್ರವೇಶವಿಲ್ಲ.'
+                      )}
+                    </p>
+                    <p className="pt-1 text-[11px] font-medium text-teal-800 leading-relaxed">
+                      {bi(
+                        '2-Step Double Login required every time · Auto-logout on app updates & after 10 min idle.',
+                        'ಪ್ರತಿ ಬಾರಿ 2-ಹಂತದ ದ್ವಿ-ಲಾಗಿನ್ ಕಡ್ಡಾಯ · ಆ್ಯಪ್ ಅಪ್‌ಡೇಟ್ ಮತ್ತು 10 ನಿಮಿಷ ಬಳಸದಿದ್ದಾಗ ಸ್ವಯಂ ಲಾಗ್‌ಔಟ್.'
                       )}
                     </p>
                   </div>

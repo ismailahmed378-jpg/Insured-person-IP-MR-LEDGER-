@@ -13,8 +13,16 @@ export type IdleLockMinutes = 0 | 5 | 10 | 15 | 30;
 
 export const DEFAULT_MPIN = '1234';
 export const DEFAULT_IDLE_LOCK_MINUTES: IdleLockMinutes = 10;
+export const ADMIN_IDLE_LOGOUT_MINUTES = 10;
+const ADMIN_IDLE_LOGOUT_MS = ADMIN_IDLE_LOGOUT_MINUTES * 60 * 1000;
 const MAX_MPIN_ATTEMPTS = 5;
 const MPIN_LOCKOUT_MS = 30 * 1000;
+
+export const ADMIN_UPDATE_LOGOUT_FLAG = 'ipmr_admin_update_logout';
+export const ADMIN_LOGOUT_REASON_KEY = 'ipmr_admin_logout_reason';
+const ADMIN_LAST_ACTIVE_PREFIX = 'ipmr_admin_last_active_';
+
+export type AdminLogoutReason = 'idle_10m' | 'app_updated';
 
 const IDLE_STORAGE_KEY = 'esi_security_idle_min_v2';
 const BLUR_STORAGE_KEY = 'esi_security_privacy_blur_v1';
@@ -136,6 +144,12 @@ interface SecurityContextValue {
   unlocking: boolean;
   failedAttempts: number;
   cooldownSeconds: number;
+  isAdminSession: boolean;
+  adminDoubleVerified: boolean;
+  logoutNotice: AdminLogoutReason | null;
+  setAdminSession: (uid: string | null, isAdmin: boolean) => void;
+  markAdminDoubleVerified: (uid: string) => void;
+  clearLogoutNotice: () => void;
   setIdleMinutes: (minutes: IdleLockMinutes) => void;
   setPrivacyBlur: (enabled: boolean) => void;
   hasCustomMpin: (uid?: string | null) => boolean;
@@ -147,7 +161,7 @@ interface SecurityContextValue {
   ) => Promise<{ ok: boolean; error?: string }>;
   lockNow: () => void;
   unlockWithGoogle: (user: User) => Promise<boolean>;
-  secureSignOut: () => Promise<void>;
+  secureSignOut: (reason?: AdminLogoutReason) => Promise<void>;
 }
 
 const SecurityContext = createContext<SecurityContextValue | null>(null);
@@ -180,6 +194,46 @@ function readStoredBlur(): boolean {
   return true;
 }
 
+function readLogoutReason(): AdminLogoutReason | null {
+  try {
+    const raw = sessionStorage.getItem(ADMIN_LOGOUT_REASON_KEY);
+    if (raw === 'idle_10m' || raw === 'app_updated') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
+function readAdminLastActive(uid: string): number | null {
+  try {
+    const raw = localStorage.getItem(`${ADMIN_LAST_ACTIVE_PREFIX}${uid}`);
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeAdminLastActive(uid: string, ts: number): void {
+  try {
+    localStorage.setItem(`${ADMIN_LAST_ACTIVE_PREFIX}${uid}`, String(ts));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function clearAdminLastActive(uid?: string | null): void {
+  if (!uid) return;
+  try {
+    localStorage.removeItem(`${ADMIN_LAST_ACTIVE_PREFIX}${uid}`);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -194,8 +248,18 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({
   const [lockoutUntil, setLockoutUntil] = useState<number>(0);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
+  // Admin-specific security policy state (strictly in-memory for Double Login)
+  const [adminUid, setAdminUid] = useState<string | null>(null);
+  const [isAdminSession, setIsAdminSession] = useState(false);
+  const [adminDoubleVerified, setAdminDoubleVerified] = useState(false);
+  const [logoutNotice, setLogoutNotice] = useState<AdminLogoutReason | null>(
+    readLogoutReason
+  );
+
   const lastActivityRef = useRef<number>(Date.now());
   const lastMoveBumpRef = useRef<number>(0);
+  const lastAdminPersistRef = useRef<number>(0);
+  const forcingLogoutRef = useRef<boolean>(false);
 
   // Update countdown ticker when MPIN attempts are temporarily locked out
   useEffect(() => {
@@ -240,22 +304,191 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsLocked(true);
   }, []);
 
-  // Track idle timeout cleanly across desktop web & mobile app interactions
+  const clearLogoutNotice = useCallback(() => {
+    setLogoutNotice(null);
+    try {
+      sessionStorage.removeItem(ADMIN_LOGOUT_REASON_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const secureSignOut = useCallback(
+    async (reason?: AdminLogoutReason) => {
+      const prevUid = adminUid || auth.currentUser?.uid || null;
+      clearAdminLastActive(prevUid);
+      try {
+        localStorage.removeItem(ADMIN_UPDATE_LOGOUT_FLAG);
+      } catch {
+        // Ignore storage errors
+      }
+      clearSensitiveLocalData();
+      setIsLocked(false);
+      setIsAppHidden(false);
+      setUnlockError(null);
+      setFailedAttempts(0);
+      setLockoutUntil(0);
+      setAdminDoubleVerified(false);
+      setIsAdminSession(false);
+      setAdminUid(null);
+      if (reason) {
+        setLogoutNotice(reason);
+        try {
+          sessionStorage.setItem(ADMIN_LOGOUT_REASON_KEY, reason);
+        } catch {
+          // Ignore storage errors
+        }
+      } else {
+        setLogoutNotice(null);
+      }
+      try {
+        await signOut(auth);
+      } finally {
+        forcingLogoutRef.current = false;
+      }
+    },
+    [adminUid]
+  );
+
+  const triggerAdminForcedLogout = useCallback(
+    (reason: AdminLogoutReason) => {
+      if (forcingLogoutRef.current) return;
+      forcingLogoutRef.current = true;
+      void secureSignOut(reason);
+    },
+    [secureSignOut]
+  );
+
+  const setAdminSession = useCallback(
+    (uid: string | null, isAdmin: boolean) => {
+      setAdminUid((prev) => {
+        if (prev !== uid) {
+          // Reset double-verification whenever the signed-in user changes
+          setAdminDoubleVerified(false);
+          if (!uid) {
+            clearAdminLastActive(prev);
+          }
+        }
+        return uid;
+      });
+      setIsAdminSession(Boolean(uid && isAdmin));
+
+      if (!uid) {
+        try {
+          localStorage.removeItem(ADMIN_UPDATE_LOGOUT_FLAG);
+        } catch {
+          // Ignore storage errors
+        }
+        return;
+      }
+
+      if (!isAdmin) {
+        setAdminDoubleVerified(false);
+        return;
+      }
+
+      // 1) App update logout check for active Admin sessions
+      try {
+        if (localStorage.getItem(ADMIN_UPDATE_LOGOUT_FLAG) === '1') {
+          localStorage.removeItem(ADMIN_UPDATE_LOGOUT_FLAG);
+          triggerAdminForcedLogout('app_updated');
+          return;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
+      // 2) Stale inactivity (> 10 minutes) check on boot/resume
+      const lastStored = readAdminLastActive(uid);
+      const now = Date.now();
+      if (lastStored && now - lastStored >= ADMIN_IDLE_LOGOUT_MS) {
+        triggerAdminForcedLogout('idle_10m');
+        return;
+      }
+      lastActivityRef.current = now;
+      lastAdminPersistRef.current = now;
+      writeAdminLastActive(uid, now);
+    },
+    [triggerAdminForcedLogout]
+  );
+
+  const markAdminDoubleVerified = useCallback((uid: string) => {
+    const now = Date.now();
+    lastActivityRef.current = now;
+    lastAdminPersistRef.current = now;
+    writeAdminLastActive(uid, now);
+    setAdminDoubleVerified(true);
+    setIsLocked(false);
+    setIsAppHidden(false);
+    setUnlockError(null);
+    clearLogoutNotice();
+  }, [clearLogoutNotice]);
+
+  // Listen for live app updates and force-logout active Admin sessions
   useEffect(() => {
-    if (idleMinutes === 0) return;
-    const timeoutMs = idleMinutes * 60 * 1000;
+    const onAppUpdated = () => {
+      if (isAdminSession && auth.currentUser) {
+        try {
+          localStorage.removeItem(ADMIN_UPDATE_LOGOUT_FLAG);
+        } catch {
+          // Ignore storage errors
+        }
+        triggerAdminForcedLogout('app_updated');
+      }
+    };
+    window.addEventListener('ipmr:app-updated', onAppUpdated);
+    return () => window.removeEventListener('ipmr:app-updated', onAppUpdated);
+  }, [isAdminSession, triggerAdminForcedLogout]);
+
+  // Track idle timeout cleanly:
+  // - Admin: strict 10-minute HARD logout (cannot be turned off)
+  // - Staff: configurable MPIN lock screen
+  useEffect(() => {
+    const isHardAdminLogout = isAdminSession;
+    if (!isHardAdminLogout && idleMinutes === 0) return;
+    const timeoutMs = isHardAdminLogout
+      ? ADMIN_IDLE_LOGOUT_MS
+      : idleMinutes * 60 * 1000;
 
     const bumpActivity = () => {
-      if (!isLocked) {
-        lastActivityRef.current = Date.now();
+      if (isLocked && !isHardAdminLogout) return;
+      const now = Date.now();
+      lastActivityRef.current = now;
+      if (
+        isHardAdminLogout &&
+        adminUid &&
+        now - lastAdminPersistRef.current >= 15000
+      ) {
+        lastAdminPersistRef.current = now;
+        writeAdminLastActive(adminUid, now);
       }
     };
 
     const bumpMouseMove = () => {
       const now = Date.now();
-      if (now - lastMoveBumpRef.current > 2000 && !isLocked) {
+      if (now - lastMoveBumpRef.current > 2000) {
         lastMoveBumpRef.current = now;
-        lastActivityRef.current = now;
+        bumpActivity();
+      }
+    };
+
+    const checkTimeoutNow = () => {
+      if (!auth.currentUser) return;
+      const now = Date.now();
+      const storedAdminTs =
+        isHardAdminLogout && adminUid ? readAdminLastActive(adminUid) : null;
+      const effectiveLast =
+        storedAdminTs && storedAdminTs > lastActivityRef.current
+          ? storedAdminTs
+          : lastActivityRef.current;
+
+      if (now - effectiveLast >= timeoutMs) {
+        if (isHardAdminLogout) {
+          triggerAdminForcedLogout('idle_10m');
+        } else {
+          setUnlockError(null);
+          setIsLocked(true);
+        }
       }
     };
 
@@ -270,22 +503,19 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({
       window.addEventListener(ev, bumpActivity, { passive: true });
     }
     window.addEventListener('mousemove', bumpMouseMove, { passive: true });
+    document.addEventListener('visibilitychange', checkTimeoutNow);
 
-    const interval = window.setInterval(() => {
-      if (auth.currentUser && Date.now() - lastActivityRef.current >= timeoutMs) {
-        setUnlockError(null);
-        setIsLocked(true);
-      }
-    }, 10000);
+    const interval = window.setInterval(checkTimeoutNow, 10000);
 
     return () => {
       for (const ev of events) {
         window.removeEventListener(ev, bumpActivity);
       }
       window.removeEventListener('mousemove', bumpMouseMove);
+      document.removeEventListener('visibilitychange', checkTimeoutNow);
       window.clearInterval(interval);
     };
-  }, [idleMinutes, isLocked]);
+  }, [idleMinutes, isLocked, isAdminSession, adminUid, triggerAdminForcedLogout]);
 
   // Privacy veil when switching browser tabs or minimizing installed PWA
   useEffect(() => {
@@ -438,16 +668,6 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const secureSignOut = useCallback(async () => {
-    clearSensitiveLocalData();
-    setIsLocked(false);
-    setIsAppHidden(false);
-    setUnlockError(null);
-    setFailedAttempts(0);
-    setLockoutUntil(0);
-    await signOut(auth);
-  }, []);
-
   return (
     <SecurityContext.Provider
       value={{
@@ -459,6 +679,12 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({
         unlocking,
         failedAttempts,
         cooldownSeconds,
+        isAdminSession,
+        adminDoubleVerified,
+        logoutNotice,
+        setAdminSession,
+        markAdminDoubleVerified,
+        clearLogoutNotice,
         setIdleMinutes,
         setPrivacyBlur,
         hasCustomMpin,

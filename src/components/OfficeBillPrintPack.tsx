@@ -10,6 +10,8 @@ import {
   formatRsOffice,
   getMonthLabelEn,
   getMonthLabelKn,
+  isDateRangePeriodText,
+  isDoctorSalaryCategory,
   OfficeBillRecord,
   parseMonthKeysJson,
   parseSalaryRowsJson,
@@ -438,8 +440,18 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
 
       {(isKn || isBoth) && (
         <p className="text-xs leading-relaxed text-justify indent-8 mb-2">
-          {bill.payeeNameKn || bill.payeeNameEn} ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು, ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿದ್ದು, ಇವರಿಗೆ{' '}
-          <span className="font-bold underline">{bill.referenceOrderKn}</span> ರಂತೆ ತಿಂಗಳಿಗೆ ರೂ.{' '}
+          {bill.payeeNameKn || bill.payeeNameEn}{' '}
+          {bill.category === 'rural_doctor_salary'
+            ? 'ಗ್ರಾಮೀಣ ವೈದ್ಯಾಧಿಕಾರಿಗಳು'
+            : 'ಗುತ್ತಿಗೆ ಆಧಾರದ ವೈದ್ಯಾಧಿಕಾರಿಗಳು'}
+          , ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು ಇಲ್ಲಿ{' '}
+          {bill.category === 'rural_doctor_salary' ? 'ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿದ್ದು, ಇವರಿಗೆ ' : 'ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿದ್ದು, ಇವರಿಗೆ '}
+          {bill.referenceOrderKn?.trim() ? (
+            <>
+              <span className="font-bold underline">{bill.referenceOrderKn.trim()}</span> ರಂತೆ{' '}
+            </>
+          ) : null}
+          ತಿಂಗಳಿಗೆ ರೂ.{' '}
           <span className="font-bold font-mono">{formatRsOffice(fixedMonthly)}</span>/- ಗಳ ಸಂಚಿತ ಮೊತ್ತದಂತೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗೆ ಅನ್ವಯಿಸುವ ವೇತನ. ಅದರಂತೆ ಇವರಿಗೆ{' '}
           <span className="font-semibold">{periodTextKn}</span> {salaryRows.length > 1 ? 'ತಿಂಗಳುಗಳಲ್ಲಿ' : 'ತಿಂಗಳಲ್ಲಿ'} ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗನುಗುಣವಾಗಿ ಒಟ್ಟು (Gross) ರೂ.{' '}
           <span className="font-bold font-mono">{formatRsOffice(bill.grossAmount)}</span>/- ({amountToWordsKn(bill.grossAmount)}) — ಕಡಿತಗೊಳಿಸಿದ ವೃತ್ತಿ ತೆರಿಗೆ (PT) ರೂ.{' '}
@@ -449,9 +461,18 @@ const CashReceiptCertificateAnnexurePage: React.FC<{
       )}
       {(!isKn || isBoth) && (
         <p className={`text-xs leading-relaxed text-justify indent-8 mb-2 ${isBoth ? 'text-slate-700' : ''}`}>
-          {bill.payeeNameEn}, Contract Medical Officer working on contract basis at ESI Dispensary, Belawadi, Mysuru, is eligible for consolidated remuneration of Rs.{' '}
-          <span className="font-bold font-mono">{formatRsOffice(fixedMonthly)}</span>/- per month as per{' '}
-          <span className="font-bold underline">{bill.referenceOrderEn || bill.referenceOrderKn}</span>. Accordingly, for duty performed during{' '}
+          {bill.payeeNameEn},{' '}
+          {bill.category === 'rural_doctor_salary'
+            ? 'Rural Medical Officer working at ESI Dispensary, Belawadi, Mysuru, is eligible for consolidated remuneration of Rs. '
+            : 'Contract Medical Officer working on contract basis at ESI Dispensary, Belawadi, Mysuru, is eligible for consolidated remuneration of Rs. '}
+          <span className="font-bold font-mono">{formatRsOffice(fixedMonthly)}</span>/- per month
+          {(bill.referenceOrderEn?.trim() || bill.referenceOrderKn?.trim()) ? (
+            <>
+              {' '}as per{' '}
+              <span className="font-bold underline">{bill.referenceOrderEn?.trim() || bill.referenceOrderKn?.trim()}</span>
+            </>
+          ) : null}
+          . Accordingly, for duty performed during{' '}
           <span className="font-semibold">{periodTextEn}</span>, Gross Amount Rs.{' '}
           <span className="font-bold font-mono">{formatRsOffice(bill.grossAmount)}</span>/- ({amountToWordsEn(bill.grossAmount)}), less Professional Tax (PT) Rs.{' '}
           <span className="font-bold font-mono">{formatRsOffice(bill.ptDeduction)}</span>/-, Net Payable Rs.{' '}
@@ -707,35 +728,54 @@ const OfficeMemoPage: React.FC<{
       <AddresseeBlock lang={lang} />
 
       {/* Category-specific Office Memorandum body matching uploaded PDFs */}
-      {bill.category === 'doctor_salary' && (
+      {isDoctorSalaryCategory(bill.category) && (() => {
+        const isRural = bill.category === 'rural_doctor_salary';
+        const refEn = (bill.referenceOrderEn || '').trim();
+        const refKn = (bill.referenceOrderKn || '').trim();
+        const hasRef = Boolean(refEn || refKn);
+        return (
         <>
           <div className="text-xs mb-2 space-y-1">
             <p className="font-bold text-center">
               {isKn
-                ? 'ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕಾರ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಗುತ್ತಿಗೆ ಆಧಾರಿತ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ ವೇತನವನ್ನು ಮಂಜೂರು ಮಾಡುವ ಬಗ್ಗೆ.'
-                : isBoth
-                  ? 'Subject: Sanction of salary to Contract Medical Officer working at this dispensary.'
+                ? isRural
+                  ? 'ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕಾರ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಗ್ರಾಮೀಣ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ ವೇತನವನ್ನು ಮಂಜೂರು ಮಾಡುವ ಬಗ್ಗೆ.'
+                  : 'ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕಾರ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಗುತ್ತಿಗೆ ಆಧಾರಿತ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ ವೇತನವನ್ನು ಮಂಜೂರು ಮಾಡುವ ಬಗ್ಗೆ.'
+                : isRural
+                  ? 'Subject: Sanction of salary to Rural Medical Officer working at this dispensary.'
                   : 'Subject: Sanction of salary to Contract Medical Officer working at this dispensary.'}
             </p>
             {isBoth && (
               <p className="font-bold text-center text-[11px] text-slate-800">
-                ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕಾರ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಗುತ್ತಿಗೆ ಆಧಾರಿತ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ ವೇತನವನ್ನು ಮಂಜೂರು ಮಾಡುವ ಬಗ್ಗೆ.
+                {isRural
+                  ? 'ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕಾರ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಗ್ರಾಮೀಣ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ ವೇತನವನ್ನು ಮಂಜೂರು ಮಾಡುವ ಬಗ್ಗೆ.'
+                  : 'ವಿಷಯ: ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಕಾರ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಗುತ್ತಿಗೆ ಆಧಾರಿತ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ ವೇತನವನ್ನು ಮಂಜೂರು ಮಾಡುವ ಬಗ್ಗೆ.'}
               </p>
             )}
-            <p className="pl-6">
-              <span className="font-semibold">{isKn ? 'ಉಲ್ಲೇಖ: ' : isBoth ? 'Ref / ಉಲ್ಲೇಖ: ' : 'Ref: '}</span>
-              {isKn ? bill.referenceOrderKn : isBoth ? `${bill.referenceOrderEn} / ${bill.referenceOrderKn}` : bill.referenceOrderEn || bill.referenceOrderKn}
-            </p>
+            {hasRef && (
+              <p className="pl-6">
+                <span className="font-semibold">{isKn ? 'ಉಲ್ಲೇಖ: ' : isBoth ? 'Ref / ಉಲ್ಲೇಖ: ' : 'Ref: '}</span>
+                {isKn
+                  ? refKn || refEn
+                  : isBoth
+                    ? [refEn, refKn].filter(Boolean).join(' / ')
+                    : refEn || refKn}
+              </p>
+            )}
             <p className="text-center tracking-widest text-slate-600">* * *</p>
           </div>
           {(!isKn || isBoth) && (
             <p className="text-[11px] leading-snug text-justify indent-8 mb-1.5">
-              With reference to the subject and Government notification cited above, it is requested to sanction the salary payable for duty performed during {periodEn} to the Contract Medical Officer working at this dispensary as detailed below.
+              {hasRef
+                ? `With reference to the subject and Government notification cited above, it is requested to sanction the salary payable for duty performed during ${periodEn} to the ${isRural ? 'Rural Medical Officer' : 'Contract Medical Officer'} working at this dispensary as detailed below.`
+                : `With reference to the subject cited above, it is requested to sanction the salary payable for duty performed during ${periodEn} to the ${isRural ? 'Rural Medical Officer' : 'Contract Medical Officer'} working at this dispensary as detailed below.`}
             </p>
           )}
           {(isKn || isBoth) && (
             <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[11px] text-slate-800' : 'text-xs'}`}>
-              ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಉಲ್ಲೇಖಿತ ಪತ್ರದ ಅಧಿಸೂಚನೆಯನ್ವಯ, ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಈ ಕೆಳಕಂಡ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ {periodKn} ತಿಂಗಳಲ್ಲಿ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗನುಗುಣವಾಗಿ ಅನ್ವಯಿಸುವ ವೇತನವನ್ನು ಈ ಕೆಳಕಂಡಂತೆ ಮಂಜೂರು ಮಾಡಿಕೊಡಬೇಕಾಗಿ ಕೋರಿದೆ.
+              {hasRef
+                ? `ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಉಲ್ಲೇಖಿತ ಪತ್ರದ ಅಧಿಸೂಚನೆಯನ್ವಯ, ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ${isRural ? 'ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಈ ಕೆಳಕಂಡ ಗ್ರಾಮೀಣ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ' : 'ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಈ ಕೆಳಕಂಡ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ'} ${periodKn} ${salaryRows.length > 1 ? 'ತಿಂಗಳುಗಳಲ್ಲಿ' : 'ತಿಂಗಳಲ್ಲಿ'} ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗನುಗುಣವಾಗಿ ಅನ್ವಯಿಸುವ ವೇತನವನ್ನು ಈ ಕೆಳಕಂಡಂತೆ ಮಂಜೂರು ಮಾಡಿಕೊಡಬೇಕಾಗಿ ಕೋರಿದೆ.`
+                : `ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಈ ಚಿಕಿತ್ಸಾಲಯದಲ್ಲಿ ${isRural ? 'ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಈ ಕೆಳಕಂಡ ಗ್ರಾಮೀಣ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ' : 'ಗುತ್ತಿಗೆ ಆಧಾರದ ಮೇರೆಗೆ ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸುತ್ತಿರುವ ಈ ಕೆಳಕಂಡ ವೈದ್ಯಾಧಿಕಾರಿಗಳಿಗೆ'} ${periodKn} ${salaryRows.length > 1 ? 'ತಿಂಗಳುಗಳಲ್ಲಿ' : 'ತಿಂಗಳಲ್ಲಿ'} ಕರ್ತವ್ಯ ನಿರ್ವಹಿಸಿದ ದಿನಗಳಿಗನುಗುಣವಾಗಿ ಅನ್ವಯಿಸುವ ವೇತನವನ್ನು ಈ ಕೆಳಕಂಡಂತೆ ಮಂಜೂರು ಮಾಡಿಕೊಡಬೇಕಾಗಿ ಕೋರಿದೆ.`}
             </p>
           )}
           <div className="overflow-x-auto print:overflow-visible">
@@ -746,7 +786,11 @@ const OfficeMemoPage: React.FC<{
                   {isKn ? 'ಕ್ರ.ಸಂ.' : isBoth ? 'Sl. / ಕ್ರ.ಸಂ.' : 'Sl.'}
                 </th>
                 <th className="border border-slate-900 px-1.5 py-1.5 text-left">
-                  {isKn ? 'ಗುತ್ತಿಗೆ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ಹೆಸರು' : isBoth ? 'Doctor Name / ವೈದ್ಯಾಧಿಕಾರಿ ಹೆಸರು' : 'Contract Doctor Name'}
+                  {isKn
+                    ? isRural ? 'ಗ್ರಾಮೀಣ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ಹೆಸರು' : 'ಗುತ್ತಿಗೆ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ಹೆಸರು'
+                    : isBoth
+                      ? 'Doctor Name / ವೈದ್ಯಾಧಿಕಾರಿ ಹೆಸರು'
+                      : isRural ? 'Rural Doctor Name' : 'Contract Doctor Name'}
                 </th>
                 <th className="border border-slate-900 px-1.5 py-1.5 text-center">
                   {isKn ? 'ತಿಂಗಳು' : isBoth ? 'Month / ತಿಂಗಳು' : 'Month'}
@@ -840,7 +884,8 @@ const OfficeMemoPage: React.FC<{
                 : `Net Amount in words: ${amtWordsEn}`}
           </p>
         </>
-      )}
+        );
+      })()}
 
       {bill.category === 'keb' && (
         <>
@@ -869,7 +914,8 @@ const OfficeMemoPage: React.FC<{
           )}
           {(isKn || isBoth) && (
             <p className={`leading-snug text-justify indent-8 mb-2.5 ${isBoth ? 'text-[11px] text-slate-800' : 'text-xs'}`}>
-              ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಮತ್ತು ಉಲ್ಲೇಖಿತ ಪತ್ರದಂತೆ ಈ ಚಿಕಿತ್ಸಾಲಯದ {periodKn} ತಿಂಗಳ ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು {bill.bankPayeeName} ಇವರಿಗೆ ಪಾವತಿಸುವ ಸಲುವಾಗಿ ಬಿಲ್ಲಿನ ಒಟ್ಟು ಮೊತ್ತ ರೂ. {formatRsOffice(bill.netAmount)}/- ({amtWordsKn}) ಗಳನ್ನು ಪಾವತಿಸಬೇಕಾಗಿದೆ ಎಂದು ಕೋರಿದೆ.
+              ಮೇಲ್ಕಂಡ ವಿಷಯಕ್ಕೆ ಮತ್ತು ಉಲ್ಲೇಖಿತ ಪತ್ರದಂತೆ ಈ ಚಿಕಿತ್ಸಾಲಯದ {periodKn}{' '}
+              {isDateRangePeriodText(periodKn) ? 'ಅವಧಿಯ' : 'ತಿಂಗಳ'} ವಿದ್ಯುತ್ ವೆಚ್ಚದ ಬಿಲ್ಲನ್ನು {bill.bankPayeeName} ಇವರಿಗೆ ಪಾವತಿಸುವ ಸಲುವಾಗಿ ಬಿಲ್ಲಿನ ಒಟ್ಟು ಮೊತ್ತ ರೂ. {formatRsOffice(bill.netAmount)}/- ({amtWordsKn}) ಗಳನ್ನು ಪಾವತಿಸಬೇಕಾಗಿದೆ ಎಂದು ಕೋರಿದೆ.
             </p>
           )}
           <div className="overflow-x-auto print:overflow-visible">
@@ -1258,7 +1304,7 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
 
   const renderFullSet = (setKey: string, copyRole?: OfficeCopyRole) => (
     <React.Fragment key={setKey}>
-      {bill.category === 'doctor_salary' &&
+      {isDoctorSalaryCategory(bill.category) &&
         salaryRows.map((row) => (
           <AttendanceSheetPage
             key={`${setKey}_att_${row.monthKey}`}
@@ -1277,7 +1323,7 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
         includeLetterhead={includeLetterhead}
         copyRole={copyRole}
       />
-      {bill.category === 'doctor_salary' ? (
+      {isDoctorSalaryCategory(bill.category) ? (
         <CashReceiptCertificateAnnexurePage
           key={`${setKey}_cash`}
           bill={bill}
@@ -1337,7 +1383,7 @@ export const OfficeBillPrintPack: React.FC<OfficeBillPrintPackProps> = ({
         />
       )}
       {mode === 'single_annexure' &&
-        (bill.category === 'doctor_salary' ? (
+        (isDoctorSalaryCategory(bill.category) ? (
           <CashReceiptCertificateAnnexurePage
             bill={bill}
             salaryRows={salaryRows}

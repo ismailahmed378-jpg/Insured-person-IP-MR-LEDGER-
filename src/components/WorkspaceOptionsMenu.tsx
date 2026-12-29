@@ -203,6 +203,7 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
               {activeTab === 'security' && (
                 <SecurityToolbarControl
                   userUid={userUid}
+                  isAdmin={isAdmin}
                   embedded
                   onActionClose={() => setOpen(false)}
                 />

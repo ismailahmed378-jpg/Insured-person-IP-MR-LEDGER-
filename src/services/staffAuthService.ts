@@ -18,6 +18,7 @@ import {
   getDoc,
   getDocs,
   getFirestore,
+  initializeFirestore,
   limit,
   query,
   serverTimestamp,
@@ -176,7 +177,19 @@ function getSecondaryAuth() {
 }
 
 function getSecondaryDb() {
-  return getFirestore(getSecondaryApp(), firebaseConfig.firestoreDatabaseId);
+  const secondaryApp = getSecondaryApp();
+  try {
+    return initializeFirestore(
+      secondaryApp,
+      {
+        experimentalForceLongPolling: true,
+        experimentalLongPollingOptions: { timeoutSeconds: 20 },
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(secondaryApp, firebaseConfig.firestoreDatabaseId);
+  }
 }
 
 export interface CreateStaffAccountInput {

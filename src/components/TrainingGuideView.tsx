@@ -400,29 +400,37 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         en: 'Bilingual Stacked Sidebar, Mobile Bar & Windows Chrome App Icons: Navigation stacks English + Kannada cleanly with zero truncation in Both mode and phone safe-area padding. App icons are borderless and safe-padded for Windows Chrome / mobile — if an old cropped icon is cached, uninstall & reinstall once after publishing.',
         kn: 'ದ್ವಿಭಾಷಾ ಸೈಡ್‌ಬಾರ್, ಮೊಬೈಲ್ ಬಾರ್ & ವಿಂಡೋಸ್ ಕ್ರೋಮ್ ಆ್ಯಪ್ ಐಕಾನ್‌ಗಳು: Both ಮೋಡ್‌ನಲ್ಲಿ ಇಂಗ್ಲಿಷ್ + ಕನ್ನಡ ಕಟ್ ಆಗದಂತೆ ಜೋಡಣೆಗೊಂಡಿದೆ. ಹೊಸ ಅಂಚು-ರಹಿತ ಐಕಾನ್‌ಗಳು Windows Chrome ಗೆ ಸಿದ್ಧವಾಗಿವೆ (ಹಳೆಯ ಐಕಾನ್ ಕಾಣಿಸಿದರೆ ಒಮ್ಮೆ Uninstall & Reinstall ಮಾಡಿ).',
       },
+      {
+        en: 'Admin Login Security (Double Login & Auto-Logout): Every Admin sign-in requires Step 2 verification — 4-digit Admin Security MPIN (default 1234; change in Security → Change 4-Digit MPIN) or Google account re-verification. Admin accounts automatically log out on app updates and after 10 minutes of inactivity (strict logout, not just lock). Staff keep configurable idle MPIN lock.',
+        kn: 'ಅಡ್ಮಿನ್ ಲಾಗಿನ್ ಭದ್ರತೆ (ಡಬಲ್ ಲಾಗಿನ್ & ಸ್ವಯಂ ಲಾಗ್‌ಔಟ್): ಪ್ರತಿ ಅಡ್ಮಿನ್ ಲಾಗಿನ್‌ಗೂ 2ನೇ ಹಂತದ ಪರಿಶೀಲನೆ ಕಡ್ಡಾಯ — 4-ಅಂಕಿಯ MPIN (ಡೀಫಾಲ್ಟ್ 1234; Security → Change 4-Digit MPIN ನಲ್ಲಿ ಬದಲಾಯಿಸಿ) ಅಥವಾ Google ಮರು-ಪರಿಶೀಲನೆ. ಆ್ಯಪ್ ಅಪ್‌ಡೇಟ್ ಆದಾಗ ಮತ್ತು 10 ನಿಮಿಷ ನಿಷ್ಕ್ರಿಯವಾದಾಗ ಅಡ್ಮಿನ್ ಸ್ವಯಂ ಲಾಗ್‌ಔಟ್ ಆಗುತ್ತಾರೆ.',
+      },
     ],
   },
   {
     badge: '09 · OFFICE BILLS & RECURRING PAYMENTS',
-    titleEn: 'Office Bills (5 Categories), 2-Copy Print Default (Option B), Month Picker & Cash Receipt',
-    titleKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು (5 ವಿಭಾಗಗಳು), 2-ಪ್ರತಿ ಪ್ರಿಂಟ್ (ಐಚ್ಛಿಕ 3+2), ತಿಂಗಳ ಆಯ್ಕೆ & ನಗದು ರಸೀದಿ',
+    titleEn: 'Office Bills (6 Categories), Rural Doctor, KEB Period & Compact Dates',
+    titleKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು (6 ವಿಭಾಗಗಳು), ಗ್ರಾಮೀಣ ವೈದ್ಯರು, KEB ಅವಧಿ & ದಿನಾಂಕ ಫಾರ್ಮ್ಯಾಟ್',
     accent: 'border-l-amber-600 bg-amber-50/50',
     points: [
       {
-        en: '5 Approved Categories & Required Manual Memo No.: Contract Doctor Salary, KEB (HHCL901), Building Rent (₹49,000/mo), Stationery, and TDS e-Filing. Every new or edited bill requires a manual Memo Number — blanks and duplicate Memo Numbers in the same FY are blocked, with live EN/KN header preview.',
-        kn: '5 ಅನುಮೋದಿತ ವಿಭಾಗಗಳು & ಕಡ್ಡಾಯ ಕೈಯಿಂದ Memo No.: ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ, KEB (HHCL901), ಕಟ್ಟಡ ಬಾಡಿಗೆ (₹49,000/ತಿಂ), ಸ್ಟೇಷನರಿ, TDS ಇ-ಫೈಲಿಂಗ್. ಪ್ರತಿ ಬಿಲ್‌ಗೂ ಜ್ಞಾಪನ ಸಂಖ್ಯೆಯನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸುವುದು ಕಡ್ಡಾಯ (ಖಾಲಿ ಅಥವಾ ಅದೇ FY ನಕಲಿ ಸಂಖ್ಯೆಗೆ ನಿರ್ಬಂಧ) ಹಾಗೂ ಲೈವ್ EN/KN ಶೀರ್ಷಿಕೆ ಪೂರ್ವವೀಕ್ಷಣೆ ಇದೆ.',
+        en: '6 Approved Categories & Required Manual Memo No.: Contract Doctor Salary, Rural Doctor Salary (same attendance/PT/print rules; Govt. Notification/Order starts blank & editable in Payee Directory), KEB (HHCL901), Building Rent (₹49,000/mo), Stationery, and TDS e-Filing. Every bill requires a unique manual Memo Number per FY (blanks/duplicates blocked).',
+        kn: '6 ಅನುಮೋದಿತ ವಿಭಾಗಗಳು & ಕಡ್ಡಾಯ Memo No.: ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ, ಗ್ರಾಮೀಣ ವೈದ್ಯರ ವೇತನ (ಅದೇ ಹಾಜರಾತಿ/PT/ಪ್ರಿಂಟ್ ನಿಯಮ; ಸರ್ಕಾರಿ ಆದೇಶವನ್ನು Payee Directory ನಲ್ಲಿ ನಂತರ ಸೇರಿಸಬಹುದು), KEB (HHCL901), ಕಟ್ಟಡ ಬಾಡಿಗೆ (₹49,000/ತಿಂ), ಸ್ಟೇಷನರಿ, TDS ಇ-ಫೈಲಿಂಗ್. ಪ್ರತಿ ಬಿಲ್‌ಗೂ ಪ್ರತ್ಯೇಕ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ ಕಡ್ಡಾಯ.',
       },
       {
-        en: 'Doctor Attendance, Salary & Month/Year Dropdown Picker: Cross-browser Month + Year picker across all 5 categories (Billing Month saved & printed on Annexures/Memos; TDS updates YYYY-YY automatically). Doctor Salary supports inline month edit, auto-advances next unused month, uses ತಿಂಗಳುಗಳಲ್ಲಿ for multi-month receipts, deducts only ಗೈ.ಹಾ. (Absent), applies PT ₹200 strictly when Gross > ₹15,000, and rounds .49/.50.',
-        kn: 'ವೈದ್ಯರ ಹಾಜರಾತಿ & ತಿಂಗಳ/ವರ್ಷದ ಆಯ್ಕೆ: ಎಲ್ಲಾ 5 ವಿಭಾಗಗಳಲ್ಲೂ Month + Year ಡ್ರಾಪ್‌ಡೌನ್ ಇದೆ (Annexure/Memo ಮೇಲೆ ಮುದ್ರಿತವಾಗುತ್ತದೆ). ವೈದ್ಯರ ವೇತನದಲ್ಲಿ inline ತಿಂಗಳ ತಿದ್ದುಪಡಿ, ಮುಂದಿನ ಖಾಲಿ ತಿಂಗಳು ಸ್ವಯಂ ಆಯ್ಕೆ, ಬಹು-ತಿಂಗಳಿಗೆ "ತಿಂಗಳುಗಳಲ್ಲಿ", ಗೈ.ಹಾ. ದಿನಕ್ಕೆ ಮಾತ್ರ ಕಡಿತ, Gross > ₹15,000 ಇದ್ದಾಗ ಮಾತ್ರ PT ₹200.',
+        en: 'KEB Date-to-Date Period & Universal Compact Dates (05112026 → 05-11-2026): KEB bills use Period From & Period To (e.g., 05-11-2026 to 04-12-2026 / ಅವಧಿಯ) instead of a single month, matching both covered months in Reports filters. Typing 05112026, 051126, or 05/11/2026 auto-formats to 05-11-2026 in ALL Office Bills date fields (Memo, Invoice, KEB Period, Sent, Payment, Lease Start & End).',
+        kn: 'KEB ದಿನಾಂಕ ಅವಧಿ & ಸ್ವಯಂ ದಿನಾಂಕ ಫಾರ್ಮ್ಯಾಟ್ (05112026 → 05-11-2026): KEB ಬಿಲ್‌ಗಳು ತಿಂಗಳ ಬದಲು ಅವಧಿ ಪ್ರಾರಂಭ–ಅಂತ್ಯ (ಉದಾ: 05-11-2026 ರಿಂದ 04-12-2026) ಬಳಸುತ್ತವೆ; Reports ತಿಂಗಳ ಫಿಲ್ಟರ್‌ನಲ್ಲಿ ಎರಡೂ ತಿಂಗಳುಗಳಲ್ಲೂ ಕಾಣಿಸುತ್ತವೆ. ಎಲ್ಲಾ Office Bills ದಿನಾಂಕ ಫೀಲ್ಡ್‌ಗಳಲ್ಲೂ (Memo, Invoice, KEB Period, Sent, Payment, Lease) 05112026 ಟೈಪ್ ಮಾಡಿದರೆ 05-11-2026 ಆಗಿ ಸ್ವಯಂ ಬದಲಾಗುತ್ತದೆ.',
       },
       {
-        en: 'Send to MS / Add Bank UTR & Month Filter in Reports: Use "Send / UTR" / "Add UTR" on Saved Bills to track Draft → Sent → Paid (duplicate UTRs blocked). Saved Bills and all 5 Office Reports include a Month filter (PT register respects selected month).',
-        kn: 'MS ಗೆ ಕಳುಹಿಸಿ / UTR ಟ್ರ್ಯಾಕಿಂಗ್ & ತಿಂಗಳ ಫಿಲ್ಟರ್: Saved Bills ನಲ್ಲಿ Draft → Sent → Paid (ನಕಲಿ UTR ನಿರ್ಬಂಧಿತ) ದಾಖಲಿಸಿ. Saved Bills ಮತ್ತು ಎಲ್ಲಾ 5 Office Reports ನಲ್ಲೂ Month ಫಿಲ್ಟರ್ ಇದೆ (PT ವರದಿ ಆಯ್ದ ತಿಂಗಳನ್ನೇ ತೋರಿಸುತ್ತದೆ).',
+        en: 'Doctor Attendance, Salary & PT Register: Cross-browser Month+Year picker for Rent/Stationery/TDS; both Contract & Rural Doctors support inline month edit, "Add Month" for 2–3+ months (budget shortage), ಗೈ.ಹಾ. deduction only, PT ₹200 strictly when Gross > ₹15,000, and .49/.50 rounding. Doctor Salary & PT Register lists BOTH Contract + Rural doctors with a Type badge & filter (All Doctors / Contract / Rural).',
+        kn: 'ವೈದ್ಯರ ಹಾಜರಾತಿ & PT ರಿಜಿಸ್ಟರ್: ಬಾಡಿಗೆ/ಸ್ಟೇಷನರಿ/TDS ಗೆ Month+Year ಪಿಕರ್ ಇದೆ. ಗುತ್ತಿಗೆ & ಗ್ರಾಮೀಣ ವೈದ್ಯರಿಬ್ಬರಿಗೂ inline ತಿಂಗಳ ತಿದ್ದುಪಡಿ, 2–3+ ತಿಂಗಳಿಗೆ "Add Month", ಗೈ.ಹಾ. ಕಡಿತ ಮಾತ್ರ, Gross > ₹15,000 ಇದ್ದಾಗ PT ₹200. PT ರಿಜಿಸ್ಟರ್‌ನಲ್ಲಿ ಗುತ್ತಿಗೆ + ಗ್ರಾಮೀಣ ಇಬ್ಬರೂ ವಿಧದ ಫಿಲ್ಟರ್ (All / Contract / Rural) ಸಹಿತ ಕಾಣಿಸುತ್ತಾರೆ.',
       },
       {
-        en: '2 Labeled Copies Default (Option B) & No-Header Cash Receipt: Default print outputs 2 labeled copies across all 5 categories — Copy 1/2 PAYMENT COPY (ಪಾವತಿ ಪ್ರತಿ) & Copy 2/2 OFFICE COPY (ಕಚೇರಿ ಪ್ರತಿ). Switch copy selector anytime to reprint Payment only, Office only, or optional 3 Full Sets + 2 Extra Memos. Doctor Salary Cash Receipt intentionally prints WITHOUT the office letterhead header (all other pages keep it).',
-        kn: '2 ಲೇಬಲ್ ಪ್ರತಿಗಳು (ಡೀಫಾಲ್ಟ್) & ಶೀರ್ಷಿಕೆ-ರಹಿತ ನಗದು ರಸೀದಿ: ಎಲ್ಲಾ 5 ವಿಭಾಗಗಳಲ್ಲೂ ಡೀಫಾಲ್ಟ್ ಆಗಿ Copy 1/2 ಪಾವತಿ ಪ್ರತಿ + Copy 2/2 ಕಚೇರಿ ಪ್ರತಿ ಮುದ್ರಿತವಾಗುತ್ತದೆ (ಐಚ್ಛಿಕವಾಗಿ 3 ಪೂರ್ಣ ಸೆಟ್ + 2 ಜ್ಞಾಪನ ಅಥವಾ ಒಂದೇ ಪ್ರತಿ ಆಯ್ಕೆ ಲಭ್ಯ). ವೈದ್ಯರ ವೇತನದ Cash Receipt ನಲ್ಲಿ ಕಚೇರಿ ಲೆಟರ್‌ಹೆಡ್ ಶೀರ್ಷಿಕೆ ಬರುವುದಿಲ್ಲ (ಉಳಿದ ಎಲ್ಲಾ ಪುಟಗಳಲ್ಲೂ ಇರುತ್ತದೆ).',
+        en: 'Send to MS / Add Bank UTR & 2 Labeled Copies Default (Option B): Use "Send / UTR" / "Add UTR" on Saved Bills to track Draft → Sent → Paid (duplicate UTRs blocked). Default print outputs 2 labeled copies across all 6 categories — Copy 1/2 PAYMENT COPY (ಪಾವತಿ ಪ್ರತಿ) & Copy 2/2 OFFICE COPY (ಕಚೇರಿ ಪ್ರತಿ); 3 Full Sets + 2 Extra Memos remains optional. Both Doctor Salary Cash Receipts print WITHOUT the office letterhead header.',
+        kn: 'MS ಗೆ ಕಳುಹಿಸಿ / UTR ಟ್ರ್ಯಾಕಿಂಗ್ & 2 ಲೇಬಲ್ ಪ್ರತಿ (ಡೀಫಾಲ್ಟ್): Saved Bills ನಲ್ಲಿ Draft → Sent → Paid (ನಕಲಿ UTR ನಿರ್ಬಂಧಿತ) ದಾಖಲಿಸಿ. ಎಲ್ಲಾ 6 ವಿಭಾಗಗಳಲ್ಲೂ ಡೀಫಾಲ್ಟ್ ಆಗಿ Copy 1/2 ಪಾವತಿ ಪ್ರತಿ + Copy 2/2 ಕಚೇರಿ ಪ್ರತಿ ಮುದ್ರಿತವಾಗುತ್ತದೆ (3+2 ಐಚ್ಛಿಕ). ಗುತ್ತಿಗೆ & ಗ್ರಾಮೀಣ ವೈದ್ಯರ Cash Receipt ನಲ್ಲಿ ಲೆಟರ್‌ಹೆಡ್ ಇರುವುದಿಲ್ಲ.',
+      },
+      {
+        en: 'Pre-Save Confirmation Warning & Mobile/Desktop Fit: All 6 categories show a confirmation summary (Memo, Date, Payee, Bank A/C, Period, Net Payable & any duplicate alert) before saving. For Rent/KEB/Stationery budget-shortage multi-month payments, file separate memos with the same UTR or note extra bill numbers in Remarks. Saved Bills show cards on mobile, full table on desktop Chrome, Both (EN+KN) labels, and Esc popup close.',
+        kn: 'ಉಳಿಸುವ ಮುನ್ನ ದೃಢೀಕರಣ ಎಚ್ಚರಿಕೆ & ಮೊಬೈಲ್/ಡೆಸ್ಕ್‌ಟಾಪ್: ಎಲ್ಲಾ 6 ವಿಭಾಗಗಳಲ್ಲೂ ಉಳಿಸುವ ಮೊದಲು ಸಂಪೂರ್ಣ ಸಾರಾಂಶ ಎಚ್ಚರಿಕೆ ಬರುತ್ತದೆ. ಬಾಡಿಗೆ/KEB/ಸ್ಟೇಷನರಿಯಲ್ಲಿ 2–3 ತಿಂಗಳು ಒಟ್ಟಿಗೆ ಪಾವತಿಸುವಾಗ ಪ್ರತ್ಯೇಕ Memo ಮಾಡಿ ಒಂದೇ UTR ದಾಖಲಿಸಿ ಅಥವಾ Remarks ನಲ್ಲಿ ವಿವರ ಬರೆಯಿರಿ. ಮೊಬೈಲ್ ಕಾರ್ಡ್ ವೀಕ್ಷಣೆ, Chrome ಪೂರ್ಣ ಟೇಬಲ್, Both (EN+KN) & Esc ಮುಚ್ಚುವಿಕೆ ಲಭ್ಯ.',
       },
     ],
   },
@@ -511,8 +519,8 @@ const REPORTS_MASTER_GUIDE: Array<{
   {
     moduleEn: 'OFFICE BILLS — Packets',
     moduleKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳು — ಪ್ಯಾಕೆಟ್',
-    reportEn: 'Bill Print Packet (All 5 Categories)',
-    reportKn: 'ಬಿಲ್ ಪ್ರಿಂಟ್ ಪ್ಯಾಕೆಟ್ (ಎಲ್ಲಾ 5 ವಿಭಾಗ)',
+    reportEn: 'Bill Print Packet (All 6 Categories)',
+    reportKn: 'ಬಿಲ್ ಪ್ರಿಂಟ್ ಪ್ಯಾಕೆಟ್ (ಎಲ್ಲಾ 6 ವಿಭಾಗ)',
     howEn: 'Pick Copy Set (2 Copies default / Payment only / Office only / 3+2 legacy), Language (KN/EN/Both) & Letterhead toggle → Save & Print or Preview.',
     howKn: 'Copy Set (2 ಪ್ರತಿ ಡೀಫಾಲ್ಟ್ / ಪಾವತಿ / ಕಚೇರಿ / 3+2), ಭಾಷೆ ಮತ್ತು ಲೆಟರ್‌ಹೆಡ್ ಆಯ್ಕೆಮಾಡಿ → Save & Print.',
     outputEn: 'A4 Portrait (Attendance Landscape) · 2 labeled copies default · Optional 3+2 · Cash Receipt: NO letterhead',
@@ -655,12 +663,12 @@ const DOS_LIST = [
     kn: '10 ವರ್ಷದ ಹಳೆಯ ದಾಖಲೆಗಳನ್ನು ನೋಡಲು "Load Full Year" ಮತ್ತು Payment Section → Saved / Reports ನಲ್ಲಿನ "Year" ಆಯ್ಕೆ ಬಳಸಿ; DC ಬಿಲ್ ಪ್ರಿಂಟ್ ಮಾಡುವ ಮೊದಲು ಹಳದಿ (Amber) ಅಪೂರ್ಣ ವೋಚರ್ ಗುರುತುಗಳನ್ನು ಸರಿಪಡಿಸಿ.',
   },
   {
-    en: 'In Office Bills, enter a unique manual Memo No., pick the Billing Month/Year dropdown, print default 2 labeled copies (Payment + Office; 3+2 stays optional), leave Doctor Salary Cash Receipt letterhead-free, and record Bank UTR via "Send / UTR".',
-    kn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ ಪ್ರತ್ಯೇಕ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ, ತಿಂಗಳು/ವರ್ಷ ಆಯ್ಕೆಮಾಡಿ, 2 ಲೇಬಲ್ ಪ್ರತಿ (ಪಾವತಿ + ಕಚೇರಿ; ಐಚ್ಛಿಕ 3+2) ಮುದ್ರಿಸಿ (Cash Receipt ಗೆ ಲೆಟರ್‌ಹೆಡ್ ಇರುವುದಿಲ್ಲ), ಮತ್ತು "Send / UTR" ನಲ್ಲಿ UTR ದಾಖಲಿಸಿ.',
+    en: 'In Office Bills (all 6 categories incl. Rural Doctor Salary), verify the pre-save confirmation warning, enter a unique manual Memo No., type dates compactly (e.g. 05112026 → 05-11-2026), enter KEB Period From/To dates, print default 2 labeled copies (Payment + Office; 3+2 optional; Doctor Cash Receipts have NO letterhead), and record Bank UTR via "Send / UTR".',
+    kn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ (ಗ್ರಾಮೀಣ ವೈದ್ಯರ ವೇತನ ಸೇರಿ ಎಲ್ಲಾ 6 ವಿಭಾಗ), ಉಳಿಸುವ ಮುನ್ನ ಎಚ್ಚರಿಕೆ ಪರಿಶೀಲಿಸಿ, ಪ್ರತ್ಯೇಕ Memo No. ನಮೂದಿಸಿ, 05112026 ರೀತಿ ದಿನಾಂಕ ನಮೂದಿಸಿ (05-11-2026 ಸ್ವಯಂ ಆಗುತ್ತದೆ), KEB ಅವಧಿ ಪ್ರಾರಂಭ/ಅಂತ್ಯ ಹಾಕಿ, 2 ಲೇಬಲ್ ಪ್ರತಿ ಮುದ್ರಿಸಿ (Cash Receipt ಗೆ ಲೆಟರ್‌ಹೆಡ್ ಇರುವುದಿಲ್ಲ), ಮತ್ತು "Send / UTR" ನಲ್ಲಿ UTR ದಾಖಲಿಸಿ.',
   },
   {
-    en: 'Admins: take a periodic Full JSON Backup (includes Bill Book prints, Office Bills & Payees) from USERS & ROLES → Tools, check Audit Log (CSV export), and uninstall/reinstall the Windows Chrome app once if an old cropped icon is cached.',
-    kn: 'ಆಡಳಿತಾಧಿಕಾರಿಗಳು USERS & ROLES → Tools ನಲ್ಲಿ ನಿಯಮಿತವಾಗಿ Full JSON Backup ತೆಗೆದುಕೊಳ್ಳಿ, Audit Log (CSV) ಪರಿಶೀಲಿಸಿ, ಮತ್ತು ಹಳೆಯ ಕ್ರಾಪ್ ಐಕಾನ್ ಕಾಣಿಸಿದರೆ Windows Chrome ಆ್ಯಪ್ ಒಮ್ಮೆ Uninstall/Reinstall ಮಾಡಿ.',
+    en: 'Admins: complete Step 2 Double Login (4-digit MPIN or Google re-verify; default 1234 — change in Security), note auto-logout on app updates or 10 min idle, take periodic Full JSON Backups from USERS & ROLES → Tools, check Audit Log (CSV), and uninstall/reinstall Windows Chrome app once if an old cropped icon is cached.',
+    kn: 'ಆಡಳಿತಾಧಿಕಾರಿಗಳು: ಪ್ರತಿ ಲಾಗಿನ್‌ಗೂ 2ನೇ ಹಂತದ ಡಬಲ್ ಲಾಗಿನ್ (4-ಅಂಕಿ MPIN ಅಥವಾ Google; ಡೀಫಾಲ್ಟ್ 1234 — Security ನಲ್ಲಿ ಬದಲಾಯಿಸಿ) ಪೂರ್ಣಗೊಳಿಸಿ. ಆ್ಯಪ್ ಅಪ್‌ಡೇಟ್ / 10 ನಿಮಿಷ ನಿಷ್ಕ್ರಿಯತೆಗೆ ಸ್ವಯಂ ಲಾಗ್‌ಔಟ್ ಆಗುತ್ತದೆ. USERS & ROLES → Tools ನಲ್ಲಿ Full JSON Backup & Audit Log (CSV) ಪರಿಶೀಲಿಸಿ.',
   },
 ];
 
@@ -777,14 +785,26 @@ const QUIZ_ITEMS = [
   {
     qEn: 'In Office Bills, how many copies print by default and which page has no letterhead?',
     qKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ ಡೀಫಾಲ್ಟ್ ಆಗಿ ಎಷ್ಟು ಪ್ರತಿಗಳು ಮುದ್ರಿತವಾಗುತ್ತವೆ ಮತ್ತು ಯಾವ ಪುಟದಲ್ಲಿ ಲೆಟರ್‌ಹೆಡ್ ಇರುವುದಿಲ್ಲ?',
-    aEn: 'Default prints 2 labeled copies (Copy 1/2 Payment Copy + Copy 2/2 Office Copy) across all 5 categories; 3+2 remains optional. Doctor Salary Cash Receipt has NO office letterhead header.',
-    aKn: 'ಎಲ್ಲಾ 5 ವಿಭಾಗಗಳಲ್ಲೂ ಡೀಫಾಲ್ಟ್ 2 ಲೇಬಲ್ ಪ್ರತಿಗಳು (ಪಾವತಿ + ಕಚೇರಿ); 3+2 ಐಚ್ಛಿಕವಾಗಿರುತ್ತದೆ. ವೈದ್ಯರ ವೇತನದ Cash Receipt ನಲ್ಲಿ ಲೆಟರ್‌ಹೆಡ್ ಇರುವುದಿಲ್ಲ.',
+    aEn: 'Default prints 2 labeled copies (Copy 1/2 Payment Copy + Copy 2/2 Office Copy) across all 6 categories; 3+2 remains optional. Both Contract & Rural Doctor Salary Cash Receipts have NO office letterhead header.',
+    aKn: 'ಎಲ್ಲಾ 6 ವಿಭಾಗಗಳಲ್ಲೂ ಡೀಫಾಲ್ಟ್ 2 ಲೇಬಲ್ ಪ್ರತಿಗಳು (ಪಾವತಿ + ಕಚೇರಿ); 3+2 ಐಚ್ಛಿಕವಾಗಿರುತ್ತದೆ. ಗುತ್ತಿಗೆ & ಗ್ರಾಮೀಣ ವೈದ್ಯರ ವೇತನದ Cash Receipt ನಲ್ಲಿ ಲೆಟರ್‌ಹೆಡ್ ಇರುವುದಿಲ್ಲ.',
   },
   {
     qEn: 'How are Memo Numbers and salary deductions handled in Office Bills?',
     qKn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ ಜ್ಞಾಪನ ಸಂಖ್ಯೆ (Memo Number) ಮತ್ತು ವೇತನ ಕಡಿತವನ್ನು ಹೇಗೆ ನಿರ್ವಹಿಸಲಾಗುತ್ತದೆ?',
-    aEn: 'Memo Number must be entered manually on every bill (duplicates in the same FY are blocked, and Copy clears it). Only ಗೈ.ಹಾ. (Absent) deducts salary, and PT ₹200 applies strictly when Gross > ₹15,000.',
-    aKn: 'ಪ್ರತಿ ಬಿಲ್‌ಗೂ ಜ್ಞಾಪನ ಸಂಖ್ಯೆಯನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಬೇಕು (ಅದೇ FY ನಕಲಿ ಸಂಖ್ಯೆಗೆ ನಿರ್ಬಂಧವಿದೆ; Copy ಮಾಡಿದಾಗ ಖಾಲಿಯಾಗುತ್ತದೆ). ಗೈ.ಹಾ. ದಿನಕ್ಕೆ ಮಾತ್ರ ವೇತನ ಕಡಿತ ಮತ್ತು Gross > ₹15,000 ಇದ್ದಾಗ ಮಾತ್ರ PT ₹200 ಕಡಿತ.',
+    aEn: 'Memo Number must be entered manually on every bill (duplicates in the same FY are blocked, and Copy clears it). Only ಗೈ.ಹಾ. (Absent) deducts salary, and PT ₹200 applies strictly when Gross > ₹15,000 for both Contract & Rural Doctor Salary.',
+    aKn: 'ಪ್ರತಿ ಬಿಲ್‌ಗೂ ಜ್ಞಾಪನ ಸಂಖ್ಯೆಯನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಬೇಕು (ಅದೇ FY ನಕಲಿ ಸಂಖ್ಯೆಗೆ ನಿರ್ಬಂಧವಿದೆ; Copy ಮಾಡಿದಾಗ ಖಾಲಿಯಾಗುತ್ತದೆ). ಗೈ.ಹಾ. ದಿನಕ್ಕೆ ಮಾತ್ರ ವೇತನ ಕಡಿತ ಮತ್ತು Gross > ₹15,000 ಇದ್ದಾಗ ಮಾತ್ರ PT ₹200 ಕಡಿತ (ಗುತ್ತಿಗೆ & ಗ್ರಾಮೀಣ ಇಬ್ಬರಿಗೂ).',
+  },
+  {
+    qEn: 'How do Rural Doctor Salary orders, KEB Period dates, and compact dates work?',
+    qKn: 'ಗ್ರಾಮೀಣ ವೈದ್ಯರ ಆದೇಶ, KEB ಅವಧಿ ದಿನಾಂಕಗಳು ಮತ್ತು ಸಂಕ್ಷಿಪ್ತ ದಿನಾಂಕ (05112026) ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತವೆ?',
+    aEn: 'Rural Doctor Salary keeps the Govt. Notification/Order blank & editable in Payee Directory (empty Ref text stays hidden on prints until filled). KEB uses Period From & To dates (e.g. 05-11-2026 to 04-12-2026 / ಅವಧಿಯ) instead of a single month. Typing 05112026 auto-formats to 05-11-2026 in ALL Office Bills date fields.',
+    aKn: 'ಗ್ರಾಮೀಣ ವೈದ್ಯರ ಸರ್ಕಾರಿ ಆದೇಶವನ್ನು Payee Directory ನಲ್ಲಿ ನಂತರ ಸೇರಿಸಬಹುದು (ಖಾಲಿ ಇದ್ದಾಗ ಪ್ರಿಂಟ್‌ನಲ್ಲಿ ಉಲ್ಲೇಖ ಕಾಣಿಸುವುದಿಲ್ಲ). KEB ತಿಂಗಳ ಬದಲು ಅವಧಿ ಪ್ರಾರಂಭ–ಅಂತ್ಯ (05-11-2026 ರಿಂದ 04-12-2026) ಬಳಸುತ್ತದೆ. ಎಲ್ಲಾ Office Bills ದಿನಾಂಕ ಫೀಲ್ಡ್‌ಗಳಲ್ಲಿ 05112026 ಟೈಪ್ ಮಾಡಿದರೆ 05-11-2026 ಆಗಿ ಸ್ವಯಂ ಬದಲಾಗುತ್ತದೆ.',
+  },
+  {
+    qEn: 'How do we handle 2 or 3 months paid together in Office Bills due to budget shortage?',
+    qKn: 'ಬಜೆಟ್ ಕೊರತೆಯಿಂದ ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ 2–3 ತಿಂಗಳು ಒಟ್ಟಿಗೆ ಪಾವತಿಸುವಾಗ ಹೇಗೆ ದಾಖಲಿಸಬೇಕು?',
+    aEn: 'Doctor Salary already supports adding 2–3+ months inside one Memo via "Add Month" (each month tracks its own attendance, PT & appears separately in the PT Register). Rent, KEB & Stationery are currently single-month entries — either create separate monthly memos with the same UTR once paid, or enter the combined amount with extra bill numbers noted in Remarks.',
+    aKn: 'ವೈದ್ಯರ ವೇತನದಲ್ಲಿ "Add Month" ಮೂಲಕ ಒಂದೇ Memo ನಲ್ಲಿ 2–3+ ತಿಂಗಳು ಸೇರಿಸಬಹುದು (ಪ್ರತಿ ತಿಂಗಳ ಹಾಜರಾತಿ & PT ವರದಿ ಪ್ರತ್ಯೇಕವಾಗಿರುತ್ತದೆ). ಬಾಡಿಗೆ, KEB, ಸ್ಟೇಷನರಿ ಪ್ರಸ್ತುತ ಏಕ-ತಿಂಗಳ ನಮೂನೆ — ಪ್ರತ್ಯೇಕ Memo ಮಾಡಿ ಒಂದೇ UTR ದಾಖಲಿಸಿ, ಅಥವಾ Remarks ನಲ್ಲಿ ಇತರ ಬಿಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.',
   },
   {
     qEn: 'Where can Admins check office-wide bill edits and restore missing records from a backup?',

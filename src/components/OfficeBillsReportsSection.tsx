@@ -11,6 +11,7 @@ import {
   getCategoryMeta,
   getMonthLabelEn,
   getMonthLabelKn,
+  isDoctorSalaryCategory,
   OFFICE_BILL_CATEGORIES,
   OfficeBillCategory,
   OfficeBillRecord,
@@ -34,11 +35,18 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
   onChangeFyFilter,
 }) => {
   const { uiLang, bi } = useNudi();
-  const isKn = uiLang === 'kn';
   const fyOptions = useMemo(() => buildRecentFyShortOptions(10), []);
+
+  const renderMonthLabel = (mk: string) =>
+    uiLang === 'kn'
+      ? getMonthLabelKn(mk)
+      : uiLang === 'both'
+        ? `${getMonthLabelEn(mk)} / ${getMonthLabelKn(mk)}`
+        : getMonthLabelEn(mk);
 
   const [reportTab, setReportTab] = useState<ReportSubTab>('register');
   const [catFilter, setCatFilter] = useState<'all' | OfficeBillCategory>('all');
+  const [doctorTypeFilter, setDoctorTypeFilter] = useState<'all' | 'doctor_salary' | 'rural_doctor_salary'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | OfficeBillStatus>('all');
   const [monthFilter, setMonthFilter] = useState<string>('');
   const [printing, setPrinting] = useState(false);
@@ -49,7 +57,10 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
       if (selectedFyFilter && b.fyShort !== selectedFyFilter) return false;
       if (reportTab === 'pending' && b.status !== 'sent') return false;
       if (reportTab === 'tds' && b.category !== 'tds') return false;
-      if (reportTab === 'doctor_pt' && b.category !== 'doctor_salary') return false;
+      if (reportTab === 'doctor_pt') {
+        if (!isDoctorSalaryCategory(b.category)) return false;
+        if (doctorTypeFilter !== 'all' && b.category !== doctorTypeFilter) return false;
+      }
       if (reportTab === 'register' || reportTab === 'summary') {
         if (catFilter !== 'all' && b.category !== catFilter) return false;
         if (statusFilter !== 'all' && b.status !== statusFilter) return false;
@@ -62,7 +73,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
       }
       return true;
     });
-  }, [bills, selectedFyFilter, reportTab, catFilter, statusFilter, monthFilter]);
+  }, [bills, selectedFyFilter, reportTab, catFilter, doctorTypeFilter, statusFilter, monthFilter]);
 
   const totals = useMemo(() => {
     const gross = filteredBills.reduce((s, b) => s + (b.grossAmount || 0), 0);
@@ -90,6 +101,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
   const doctorPtRows = useMemo(() => {
     const rows: Array<{
       key: string;
+      category: OfficeBillCategory;
       memoNumber: string;
       doctorName: string;
       monthKey: string;
@@ -106,13 +118,14 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
       utr: string;
       status: OfficeBillStatus;
     }> = [];
-    for (const b of filteredBills.filter((x) => x.category === 'doctor_salary')) {
+    for (const b of filteredBills.filter((x) => isDoctorSalaryCategory(x.category))) {
       for (const r of parseSalaryRowsJson(b.salaryRowsJson)) {
         if (monthFilter && r.monthKey !== monthFilter) continue;
         rows.push({
           key: `${b.id}_${r.monthKey}`,
+          category: b.category,
           memoNumber: b.memoNumber,
-          doctorName: isKn ? b.payeeNameKn || b.payeeNameEn : b.payeeNameEn,
+          doctorName: b.payeeNameKn ? bi(b.payeeNameEn, b.payeeNameKn) : b.payeeNameEn,
           monthKey: r.monthKey,
           daysInMonth: r.daysInMonth,
           paidDays: r.paidDays,
@@ -130,12 +143,12 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
       }
     }
     return rows.sort((a, b) => b.monthKey.localeCompare(a.monthKey));
-  }, [filteredBills, isKn, monthFilter]);
+  }, [filteredBills, uiLang, monthFilter]);
 
   const reportTitles: Record<ReportSubTab, { en: string; kn: string }> = {
     register: { en: 'Main Office Bills Register', kn: 'ಮುಖ್ಯ ಕಚೇರಿ ಬಿಲ್‌ಗಳ ರಿಜಿಸ್ಟರ್' },
     summary: { en: 'Category-Wise Summary', kn: 'ವರ್ಗವಾರು ಸಾರಾಂಶ' },
-    doctor_pt: { en: 'Contract Doctor Salary & PT Register', kn: 'ಗುತ್ತಿಗೆ ವೈದ್ಯರ ವೇತನ & PT ರಿಜಿಸ್ಟರ್' },
+    doctor_pt: { en: 'Doctor Salary & PT Register (Contract + Rural)', kn: 'ವೈದ್ಯರ ವೇತನ & PT ರಿಜಿಸ್ಟರ್ (ಗುತ್ತಿಗೆ + ಗ್ರಾಮೀಣ)' },
     pending: { en: 'Pending Payment (Sent — Awaiting UTR)', kn: 'ಬಾಕಿ ಪಾವತಿ (UTR ಬಾಕಿ)' },
     tds: { en: 'TDS e-Filing Register', kn: 'ಇ-ಟಿಡಿಎಸ್ ಫೈಲಿಂಗ್ ರಿಜಿಸ್ಟರ್' },
   };
@@ -178,21 +191,21 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
   const renderStatusBadge = (st: OfficeBillStatus) => {
     if (st === 'paid') {
       return (
-        <span className="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded">
-          {isKn ? 'ಪಾವತಿ' : 'Paid'}
+        <span className="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded whitespace-nowrap">
+          {bi('Paid', 'ಪಾವತಿ')}
         </span>
       );
     }
     if (st === 'sent') {
       return (
-        <span className="px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded">
-          {isKn ? 'ಕಳುಹಿಸಿದೆ' : 'Sent'}
+        <span className="px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded whitespace-nowrap">
+          {bi('Sent', 'ಕಳುಹಿಸಿದೆ')}
         </span>
       );
     }
     return (
-      <span className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded">
-        {isKn ? 'ಕರಡು' : 'Draft'}
+      <span className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded whitespace-nowrap">
+        {bi('Draft', 'ಕರಡು')}
       </span>
     );
   };
@@ -222,7 +235,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
           <tbody>
             {categorySummary.map((row) => (
               <tr key={row.meta.id}>
-                <td className={`${cellCls} font-medium`}>{isKn ? row.meta.labelKn : row.meta.labelEn}</td>
+                <td className={`${cellCls} font-medium`}>{bi(row.meta.labelEn, row.meta.labelKn)}</td>
                 <td className={`${cellCls} text-center font-mono`}>{row.count}</td>
                 <td className={`${cellCls} text-right font-mono`}>{formatRsOffice(row.gross)}</td>
                 <td className={`${cellCls} text-right font-mono`}>{formatRsOffice(row.pt)}</td>
@@ -257,6 +270,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
             <tr>
               <th className={`${headCls} text-center`}>#</th>
               <th className={`${headCls} text-left`}>{bi('Memo No.', 'ಜ್ಞಾಪನ ಸಂ.')}</th>
+              <th className={`${headCls} text-left`}>{bi('Type', 'ವಿಧ')}</th>
               <th className={`${headCls} text-left`}>{bi('Doctor', 'ವೈದ್ಯರು')}</th>
               <th className={`${headCls} text-center`}>{bi('Month', 'ತಿಂಗಳು')}</th>
               <th className={`${headCls} text-center`}>{bi('Paid/Days', 'ದಿನಗಳು')}</th>
@@ -271,17 +285,24 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
           <tbody>
             {doctorPtRows.length === 0 ? (
               <tr>
-                <td colSpan={11} className={`${cellCls} text-center text-slate-500 py-6`}>
-                  {bi('No Contract Doctor salary records in this filter.', 'ಈ ಆಯ್ಕೆಯಲ್ಲಿ ವೈದ್ಯರ ವೇತನ ದಾಖಲೆಗಳಿಲ್ಲ.')}
+                <td colSpan={12} className={`${cellCls} text-center text-slate-500 py-6`}>
+                  {bi('No Doctor salary records in this filter.', 'ಈ ಆಯ್ಕೆಯಲ್ಲಿ ವೈದ್ಯರ ವೇತನ ದಾಖಲೆಗಳಿಲ್ಲ.')}
                 </td>
               </tr>
             ) : (
-              doctorPtRows.map((r, i) => (
+              doctorPtRows.map((r, i) => {
+                const catMeta = getCategoryMeta(r.category);
+                return (
                 <tr key={r.key}>
                   <td className={`${cellCls} text-center font-mono`}>{i + 1}</td>
                   <td className={`${cellCls} font-mono`}>{r.memoNumber}</td>
+                  <td className={`${cellCls} whitespace-nowrap`}>
+                    <span className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border ${r.category === 'rural_doctor_salary' ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-teal-50 text-teal-800 border-teal-200'}`}>
+                      {bi(catMeta.shortEn, catMeta.shortKn)}
+                    </span>
+                  </td>
                   <td className={`${cellCls} font-medium`}>{r.doctorName}</td>
-                  <td className={`${cellCls} text-center`}>{isKn ? getMonthLabelKn(r.monthKey) : getMonthLabelEn(r.monthKey)}</td>
+                  <td className={`${cellCls} text-center whitespace-nowrap`}>{renderMonthLabel(r.monthKey)}</td>
                   <td className={`${cellCls} text-center font-mono`}>{r.paidDays}/{r.daysInMonth}</td>
                   <td className={`${cellCls} text-center font-mono text-[11px]`}>
                     {r.absentCount} / {r.mlCount} / {r.clCount} / {r.permCount}
@@ -295,12 +316,13 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                   </td>
                   <td className={`${cellCls} text-center`}>{forPrint ? r.status.toUpperCase() : renderStatusBadge(r.status)}</td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
           <tfoot>
             <tr className="bg-slate-50 font-bold">
-              <td colSpan={6} className={`${cellCls} text-right`}>{bi('TOTAL', 'ಒಟ್ಟು')}</td>
+              <td colSpan={7} className={`${cellCls} text-right`}>{bi('TOTAL', 'ಒಟ್ಟು')}</td>
               <td className={`${cellCls} text-right font-mono`}>{formatRsOffice(sumG)}</td>
               <td className={`${cellCls} text-right font-mono`}>{formatRsOffice(sumP)}</td>
               <td className={`${cellCls} text-right font-mono`}>{formatRsOffice(sumN)}</td>
@@ -341,7 +363,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                   <td className={`${cellCls} text-center font-mono`}>{i + 1}</td>
                   <td className={`${cellCls} font-mono`}>{b.memoNumber}</td>
                   <td className={`${cellCls} text-center font-mono`}>{b.billDate}</td>
-                  <td className={`${cellCls} font-medium`}>{isKn ? b.payeeNameKn || b.payeeNameEn : b.payeeNameEn}</td>
+                  <td className={`${cellCls} font-medium`}>{b.payeeNameKn ? bi(b.payeeNameEn, b.payeeNameKn) : b.payeeNameEn}</td>
                   <td className={cellCls}>{b.quarterFormRef || b.periodLabelEn || '—'}</td>
                   <td className={`${cellCls} text-right font-mono font-semibold`}>{formatRsOffice(b.netAmount)}</td>
                   <td className={`${cellCls} text-center font-mono`}>{b.sentDate || '—'}</td>
@@ -394,10 +416,14 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                 <tr key={b.id}>
                   <td className={`${cellCls} text-center font-mono`}>{i + 1}</td>
                   <td className={`${cellCls} font-mono font-semibold`}>{b.memoNumber}</td>
-                  <td className={cellCls}>{isKn ? cat.shortKn : cat.shortEn}</td>
-                  <td className={`${cellCls} font-medium`}>{isKn ? b.payeeNameKn || b.payeeNameEn : b.payeeNameEn}</td>
+                  <td className={cellCls}>{bi(cat.shortEn, cat.shortKn)}</td>
+                  <td className={`${cellCls} font-medium`}>{b.payeeNameKn ? bi(b.payeeNameEn, b.payeeNameKn) : b.payeeNameEn}</td>
                   <td className={cellCls}>
-                    <div>{isKn ? b.periodLabelKn || b.periodLabelEn : b.periodLabelEn || b.quarterFormRef || '—'}</div>
+                    <div>
+                      {b.periodLabelKn
+                        ? bi(b.periodLabelEn || b.quarterFormRef || '—', b.periodLabelKn)
+                        : b.periodLabelEn || b.quarterFormRef || '—'}
+                    </div>
                     {(b.invoiceNumber || b.rrNumber) && (
                       <div className="text-[11px] text-slate-500 font-mono">
                         {[b.rrNumber ? `RR: ${b.rrNumber}` : '', b.invoiceNumber ? `Bill: ${b.invoiceNumber}` : ''].filter(Boolean).join(' · ')}
@@ -467,34 +493,34 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
   return (
     <div className="space-y-4">
       {/* Sub-tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 bg-white border border-slate-200 rounded-xl p-1.5">
+      <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap bg-white border border-slate-200 rounded-xl p-1.5">
         {(['register', 'summary', 'doctor_pt', 'pending', 'tds'] as ReportSubTab[]).map((tab) => (
           <button
             key={tab}
             type="button"
             onClick={() => setReportTab(tab)}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+            className={`min-h-[38px] sm:min-h-[34px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
               reportTab === tab
                 ? 'bg-teal-700 text-white'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
-            {isKn ? reportTitles[tab].kn : reportTitles[tab].en}
+            {bi(reportTitles[tab].en, reportTitles[tab].kn)}
           </button>
         ))}
       </div>
 
       {/* Filters & Export bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-end gap-2.5">
-          <div>
+      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-2.5">
+          <div className="min-w-0">
             <label className="block text-xs font-medium text-slate-700 mb-1">
               {bi('Financial Year (10 Yrs)', 'ಆರ್ಥಿಕ ವರ್ಷ (10 ವರ್ಷ)')}
             </label>
             <select
               value={selectedFyFilter}
               onChange={(e) => onChangeFyFilter(e.target.value)}
-              className="h-10 sm:h-9 px-2.5 text-xs bg-white border border-slate-300 rounded-lg"
+              className="w-full sm:w-auto h-10 sm:h-9 px-2.5 text-base sm:text-xs bg-white border border-slate-300 rounded-lg"
             >
               <option value="">{bi('Recent 2 FYs', 'ಕಳೆದ 2 ವರ್ಷಗಳು')}</option>
               {fyOptions.map((fy) => (
@@ -504,50 +530,66 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
               ))}
             </select>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-medium text-slate-700 mb-1">
               {bi('Month', 'ತಿಂಗಳು')}
             </label>
             <select
               value={monthFilter}
               onChange={(e) => setMonthFilter(e.target.value)}
-              className="h-10 sm:h-9 px-2.5 text-xs bg-white border border-slate-300 rounded-lg"
+              className="w-full sm:w-auto h-10 sm:h-9 px-2.5 text-base sm:text-xs bg-white border border-slate-300 rounded-lg"
             >
               <option value="">{bi('All Months', 'ಎಲ್ಲಾ ತಿಂಗಳುಗಳು')}</option>
               {monthOptions.map((mk) => (
                 <option key={mk} value={mk}>
-                  {isKn ? getMonthLabelKn(mk) : getMonthLabelEn(mk)}
+                  {renderMonthLabel(mk)}
                 </option>
               ))}
             </select>
           </div>
+          {reportTab === 'doctor_pt' && (
+            <div className="min-w-0">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {bi('Doctor Type', 'ವೈದ್ಯರ ವಿಧ')}
+              </label>
+              <select
+                value={doctorTypeFilter}
+                onChange={(e) => setDoctorTypeFilter(e.target.value as 'all' | 'doctor_salary' | 'rural_doctor_salary')}
+                className="w-full sm:w-auto h-10 sm:h-9 px-2.5 text-base sm:text-xs bg-white border border-slate-300 rounded-lg"
+              >
+                <option value="all">{bi('All Doctors', 'ಎಲ್ಲಾ ವೈದ್ಯರು')}</option>
+                <option value="doctor_salary">{bi('Contract Doctor', 'ಗುತ್ತಿಗೆ ವೈದ್ಯರು')}</option>
+                <option value="rural_doctor_salary">{bi('Rural Doctor', 'ಗ್ರಾಮೀಣ ವೈದ್ಯರು')}</option>
+              </select>
+            </div>
+          )}
           {(reportTab === 'register' || reportTab === 'summary') && (
             <>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   {bi('Category', 'ವರ್ಗ')}
                 </label>
                 <select
                   value={catFilter}
                   onChange={(e) => setCatFilter(e.target.value as 'all' | OfficeBillCategory)}
-                  className="h-10 sm:h-9 px-2.5 text-xs bg-white border border-slate-300 rounded-lg"
+                  className="w-full sm:w-auto h-10 sm:h-9 px-2.5 text-base sm:text-xs bg-white border border-slate-300 rounded-lg"
                 >
-                  <option value="all">{bi('All 5 Categories', 'ಎಲ್ಲಾ 5 ವರ್ಗಗಳು')}</option>
+                  <option value="all">{bi('All 6 Categories', 'ಎಲ್ಲಾ 6 ವರ್ಗಗಳು')}</option>
                   {OFFICE_BILL_CATEGORIES.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {isKn ? c.labelKn : c.labelEn}
+                      {bi(c.labelEn, c.labelKn)}
                     </option>
                   ))}
                 </select>
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   {bi('Status', 'ಸ್ಥಿತಿ')}
                 </label>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as 'all' | OfficeBillStatus)}
-                  className="h-10 sm:h-9 px-2.5 text-xs bg-white border border-slate-300 rounded-lg"
+                  className="w-full sm:w-auto h-10 sm:h-9 px-2.5 text-base sm:text-xs bg-white border border-slate-300 rounded-lg"
                 >
                   <option value="all">{bi('All Status', 'ಎಲ್ಲಾ ಸ್ಥಿತಿ')}</option>
                   <option value="draft">{bi('Draft', 'ಕರಡು')}</option>
@@ -564,35 +606,35 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
               setStatusFilter('all');
               setMonthFilter('');
             }}
-            className="h-9 px-2.5 text-xs font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 inline-flex items-center gap-1"
+            className="col-span-2 sm:col-span-1 h-10 sm:h-9 px-3 text-xs font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 inline-flex items-center justify-center gap-1"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>{bi('Reset', 'ಮರುಹೊಂದಿಸಿ')}</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => void handleExportExcel()}
-            className="h-9 px-3 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 inline-flex items-center gap-1.5"
+            className="h-10 sm:h-9 px-3 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 inline-flex items-center justify-center gap-1.5"
           >
-            <FileSpreadsheet className="w-4 h-4" />
+            <FileSpreadsheet className="w-4 h-4 shrink-0" />
             <span>{bi('Excel', 'ಎಕ್ಸೆಲ್')}</span>
           </button>
           <button
             type="button"
             onClick={() => setPrinting(true)}
-            className="h-9 px-3 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center gap-1.5"
+            className="h-10 sm:h-9 px-3 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg inline-flex items-center justify-center gap-1.5"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-4 h-4 shrink-0" />
             <span>{bi('Print A4', 'ಮುದ್ರಿಸಿ')}</span>
           </button>
         </div>
       </div>
 
       {/* Summary KPI strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
         {[
           { label: bi('Total Bills', 'ಒಟ್ಟು ಬಿಲ್‌ಗಳು'), value: String(totals.count), cls: 'text-slate-900' },
           { label: bi('Total Gross', 'ಒಟ್ಟು ಮೊತ್ತ (Gross)'), value: `₹${formatRsOffice(totals.gross)}`, cls: 'text-slate-900' },
@@ -602,14 +644,17 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
           { label: bi('Pending Payment', 'ಬಾಕಿ ಪಾವತಿ'), value: `₹${formatRsOffice(totals.pending)}`, cls: 'text-amber-700' },
         ].map((k) => (
           <div key={k.label} className="bg-white border border-slate-200 rounded-xl p-3">
-            <p className="text-xs text-slate-600 truncate">{k.label}</p>
-            <p className={`mt-1 text-sm font-bold font-mono tabular-nums ${k.cls}`}>{k.value}</p>
+            <p className="text-xs text-slate-600 leading-snug">{k.label}</p>
+            <p className={`mt-1 text-sm font-bold font-mono tabular-nums break-all leading-tight ${k.cls}`}>{k.value}</p>
           </div>
         ))}
       </div>
 
       {/* Table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <p className="md:hidden px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+          {bi('Swipe left/right on the table to view all columns.', 'ಎಲ್ಲಾ ಕಾಲಮ್‌ಗಳನ್ನು ನೋಡಲು ಎಡ/ಬಲ ಸ್ಕ್ರೋಲ್ ಮಾಡಿ.')}
+        </p>
         <div className="overflow-x-auto">{renderTable(false)}</div>
       </div>
 

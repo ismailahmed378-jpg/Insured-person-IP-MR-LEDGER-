@@ -103,6 +103,12 @@ if ('serviceWorker' in navigator) {
     let hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (hadController) {
+        try {
+          localStorage.setItem('ipmr_admin_update_logout', '1');
+        } catch {
+          // Ignore storage access errors
+        }
+        window.dispatchEvent(new CustomEvent('ipmr:app-updated'));
         attemptOneTimeChunkReload();
       }
       hadController = true;
@@ -124,11 +130,17 @@ if ('serviceWorker' in navigator) {
 }
 
 // One-time cleanup of stale browser caches when app version advances
-const APP_CACHE_VERSION = 'ipmr-2026-12-22-v3';
+const APP_CACHE_VERSION = 'ipmr-2026-12-28-v4';
 const APP_CACHE_VERSION_KEY = 'ipmr_cache_version';
 try {
-  if (localStorage.getItem(APP_CACHE_VERSION_KEY) !== APP_CACHE_VERSION) {
+  const prevVersion = localStorage.getItem(APP_CACHE_VERSION_KEY);
+  if (prevVersion !== APP_CACHE_VERSION) {
     localStorage.setItem(APP_CACHE_VERSION_KEY, APP_CACHE_VERSION);
+    if (prevVersion) {
+      // Flag active Admin sessions to sign out cleanly after an app update
+      localStorage.setItem('ipmr_admin_update_logout', '1');
+      window.dispatchEvent(new CustomEvent('ipmr:app-updated'));
+    }
     localStorage.removeItem(LEGACY_CACHE_VERSION_KEY);
     // Remove obsolete reload guards or stale temp keys while preserving user settings & drafts
     sessionStorage.removeItem(RELOAD_GUARD_KEY);

@@ -8,12 +8,14 @@ import {
 
 interface SecurityToolbarControlProps {
   userUid: string;
+  isAdmin?: boolean;
   embedded?: boolean;
   onActionClose?: () => void;
 }
 
 export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
   userUid,
+  isAdmin = false,
   embedded = false,
   onActionClose,
 }) => {
@@ -86,28 +88,39 @@ export const SecurityToolbarControl: React.FC<SecurityToolbarControlProps> = ({
         </div>
       )}
 
-          <div>
-            <label
-              htmlFor="security-idle-select"
-              className="block font-medium text-slate-700 mb-1"
-            >
-              Auto-Lock When Idle
-            </label>
-            <select
-              id="security-idle-select"
-              value={idleMinutes}
-              onChange={(e) =>
-                setIdleMinutes(Number(e.target.value) as IdleLockMinutes)
-              }
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:border-teal-700"
-            >
-              <option value={5}>After 5 minutes</option>
-              <option value={10}>After 10 minutes (Default)</option>
-              <option value={15}>After 15 minutes</option>
-              <option value={30}>After 30 minutes</option>
-              <option value={0}>Off</option>
-            </select>
-          </div>
+          {isAdmin ? (
+            <div className="p-2.5 bg-teal-50 border border-teal-200 rounded-lg space-y-1">
+              <p className="font-semibold text-teal-900">
+                Admin Security Policy (Enforced)
+              </p>
+              <p className="text-[11px] text-teal-800 leading-relaxed">
+                Auto-logout after <strong>10 minutes</strong> of inactivity and whenever the app updates. <strong>Double Login</strong> (Step 2 MPIN / Google verify) is required on every sign-in.
+              </p>
+            </div>
+          ) : (
+            <div>
+              <label
+                htmlFor="security-idle-select"
+                className="block font-medium text-slate-700 mb-1"
+              >
+                Auto-Lock When Idle
+              </label>
+              <select
+                id="security-idle-select"
+                value={idleMinutes}
+                onChange={(e) =>
+                  setIdleMinutes(Number(e.target.value) as IdleLockMinutes)
+                }
+                className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:border-teal-700"
+              >
+                <option value={5}>After 5 minutes</option>
+                <option value={10}>After 10 minutes (Default)</option>
+                <option value={15}>After 15 minutes</option>
+                <option value={30}>After 30 minutes</option>
+                <option value={0}>Off</option>
+              </select>
+            </div>
+          )}
 
           <label className="flex items-start gap-2.5 cursor-pointer select-none">
             <input

@@ -41,6 +41,9 @@ export function writeCachedLanguageOverrides(
 
 /** Public-readable fetch of admin-managed Kannada/English wording overrides. */
 export async function fetchLanguageOverrides(): Promise<LanguageOverridesDoc> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { ...readCachedLanguageOverrides() };
+  }
   const snap = await getDoc(
     doc(db, APP_SETTINGS_COLLECTION, LANGUAGE_SETTING_ID)
   );

@@ -19,6 +19,7 @@ import {
   formatOfficeMemoDisplay,
   formatRsOffice,
   getCategoryMeta,
+  isDoctorSalaryCategory,
   OfficeBillCategory,
   OfficeBillRecord,
   OfficeBillStatus,
@@ -77,10 +78,11 @@ export async function fetchOfficePayees(forceRefresh = false): Promise<OfficePay
   });
   const catOrder: Record<OfficeBillCategory, number> = {
     doctor_salary: 0,
-    keb: 1,
-    rent: 2,
-    stationery: 3,
-    tds: 4,
+    rural_doctor_salary: 1,
+    keb: 2,
+    rent: 3,
+    stationery: 4,
+    tds: 5,
   };
   rows.sort((a, b) => {
     const cDiff = (catOrder[a.category] ?? 9) - (catOrder[b.category] ?? 9);
@@ -518,20 +520,30 @@ export function findDuplicateOfficeBill(params: {
   category: OfficeBillCategory;
   payeeId: string;
   monthKeys: string[];
+  periodLabelEn?: string;
   invoiceNumber?: string;
   quarterFormRef?: string;
 }): OfficeBillRecord | null {
   const monthSet = new Set(params.monthKeys);
+  const periodClean = (params.periodLabelEn || '').trim().toUpperCase();
   const invClean = (params.invoiceNumber || '').trim().toUpperCase();
   const qClean = (params.quarterFormRef || '').trim().toUpperCase();
 
   for (const b of params.allBills) {
     if (params.excludeId && b.id === params.excludeId) continue;
     if (b.category !== params.category) continue;
-    if (params.category === 'doctor_salary' || params.category === 'rent' || params.category === 'keb') {
+    if (isDoctorSalaryCategory(params.category) || params.category === 'rent') {
       if (b.payeeId === params.payeeId && monthSet.size > 0) {
         const bMonths = parseMonthKeysJson(b.monthKeysJson);
         if (bMonths.some((m) => monthSet.has(m))) return b;
+      }
+    }
+    if (params.category === 'keb' && b.payeeId === params.payeeId) {
+      if (periodClean && (b.periodLabelEn || '').trim().toUpperCase() === periodClean) {
+        return b;
+      }
+      if (invClean && (b.invoiceNumber || '').trim().toUpperCase() === invClean) {
+        return b;
       }
     }
     if (params.category === 'stationery' && invClean) {
@@ -580,7 +592,7 @@ export async function exportOfficeBillsToExcel(params: {
 
   if (params.reportMode === 'summary') {
     rows.push(['Category', 'Bills', 'Gross (Rs.)', 'PT Deducted (Rs.)', 'Net Sanctioned (Rs.)', 'Paid (Rs.)', 'Pending (Rs.)']);
-    const cats: OfficeBillCategory[] = ['doctor_salary', 'keb', 'rent', 'stationery', 'tds'];
+    const cats: OfficeBillCategory[] = ['doctor_salary', 'rural_doctor_salary', 'keb', 'rent', 'stationery', 'tds'];
     let totCount = 0;
     let totGross = 0;
     let totPt = 0;
@@ -621,17 +633,18 @@ export async function exportOfficeBillsToExcel(params: {
     ]);
   } else if (params.reportMode === 'doctor_pt') {
     rows.push([
-      'Sl. No.', 'Memo No.', 'Doctor Name', 'Month', 'Days in Month',
+      'Sl. No.', 'Memo No.', 'Category', 'Doctor Name', 'Month', 'Days in Month',
       'Paid Days', 'Absent', 'ML', 'CL', 'Perm', 'Gross (Rs.)', 'PT (Rs.)',
       'Net (Rs.)', 'Payment Date', 'Bank UTR', 'Status',
     ]);
     let idx = 1;
-    for (const b of params.bills.filter((x) => x.category === 'doctor_salary')) {
+    for (const b of params.bills.filter((x) => isDoctorSalaryCategory(x.category))) {
       const sRows = parseSalaryRowsJson(b.salaryRowsJson);
       for (const r of sRows) {
         rows.push([
           idx++,
           safeCell(b.memoNumber),
+          safeCell(getCategoryMeta(b.category).shortEn),
           safeCell(b.payeeNameEn),
           safeCell(r.monthKey),
           r.daysInMonth,

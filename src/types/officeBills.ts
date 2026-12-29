@@ -2,6 +2,7 @@ import { Timestamp } from 'firebase/firestore';
 
 export type OfficeBillCategory =
   | 'doctor_salary'
+  | 'rural_doctor_salary'
   | 'keb'
   | 'rent'
   | 'stationery'
@@ -84,6 +85,13 @@ export const OFFICE_BILL_CATEGORIES: Array<{
     shortKn: 'ವೈದ್ಯರ ವೇತನ',
   },
   {
+    id: 'rural_doctor_salary',
+    labelEn: 'Rural Doctor Salary',
+    labelKn: 'ಗ್ರಾಮೀಣ ವೈದ್ಯಾಧಿಕಾರಿ ವೇತನ',
+    shortEn: 'Rural Doctor Salary',
+    shortKn: 'ಗ್ರಾಮೀಣ ವೈದ್ಯರ ವೇತನ',
+  },
+  {
     id: 'keb',
     labelEn: 'KEB / Electricity Bill',
     labelKn: 'ವಿದ್ಯುತ್ (KEB) ಬಿಲ್',
@@ -112,6 +120,10 @@ export const OFFICE_BILL_CATEGORIES: Array<{
     shortKn: 'ಇ-ಟಿಡಿಎಸ್ ಬಿಲ್',
   },
 ];
+
+export function isDoctorSalaryCategory(cat: OfficeBillCategory): boolean {
+  return cat === 'doctor_salary' || cat === 'rural_doctor_salary';
+}
 
 export function getCategoryMeta(cat: OfficeBillCategory) {
   return (
@@ -545,6 +557,74 @@ export function formatPeriodSummary(monthKeys: string[]): { en: string; kn: stri
     en: `${getMonthLabelEn(first)} to ${getMonthLabelEn(last)}`,
     kn: `${getMonthLabelKn(first)} ರಿಂದ ${getMonthLabelKn(last)}`,
   };
+}
+
+/** Auto-formats pure 8-digit compact date input (e.g. 05112026 -> 05-11-2026) as typed. */
+export function formatCompactDateLive(raw: string): string {
+  if (/^\d{8}$/.test(raw)) {
+    return `${raw.slice(0, 2)}-${raw.slice(2, 4)}-${raw.slice(4, 8)}`;
+  }
+  return raw;
+}
+
+function parseDdMmYyyyParts(raw?: string | null): Date | null {
+  const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec((raw || '').trim());
+  if (!m) return null;
+  const dd = Number(m[1]);
+  const mm = Number(m[2]);
+  const yyyy = Number(m[3]);
+  if (mm < 1 || mm > 12 || dd < 1 || dd > 31 || yyyy < 1980 || yyyy > 2100) return null;
+  const dt = new Date(yyyy, mm - 1, dd);
+  if (dt.getFullYear() !== yyyy || dt.getMonth() !== mm - 1 || dt.getDate() !== dd) return null;
+  return dt;
+}
+
+/** Builds covered YYYY-MM keys from a dd-mm-yyyy date range (inclusive, max 24 months). */
+export function getMonthKeysFromDateRange(fromDdMmYyyy: string, toDdMmYyyy: string): string[] {
+  const start = parseDdMmYyyyParts(fromDdMmYyyy);
+  const end = parseDdMmYyyyParts(toDdMmYyyy);
+  if (start && end) {
+    const a = start <= end ? start : end;
+    const b = start <= end ? end : start;
+    const keys: string[] = [];
+    const cur = new Date(a.getFullYear(), a.getMonth(), 1);
+    const endMonth = new Date(b.getFullYear(), b.getMonth(), 1);
+    let safety = 0;
+    while (cur <= endMonth && safety < 24) {
+      keys.push(formatMonthKey(cur.getFullYear(), cur.getMonth()));
+      cur.setMonth(cur.getMonth() + 1);
+      safety += 1;
+    }
+    if (keys.length > 0) return keys;
+  }
+  const single = start || end;
+  if (single) return [formatMonthKey(single.getFullYear(), single.getMonth())];
+  return [];
+}
+
+/** Formats a KEB billing period as "05-11-2026 to 04-12-2026" / "05-11-2026 ರಿಂದ 04-12-2026". */
+export function formatDateRangePeriod(fromDdMmYyyy: string, toDdMmYyyy: string): { en: string; kn: string } {
+  const from = (fromDdMmYyyy || '').trim();
+  const to = (toDdMmYyyy || '').trim();
+  if (from && to) {
+    return { en: `${from} to ${to}`, kn: `${from} ರಿಂದ ${to}` };
+  }
+  const only = from || to;
+  return { en: only, kn: only };
+}
+
+/** Extracts { from, to } dd-mm-yyyy strings from a saved period label. */
+export function parseDateRangeFromPeriod(label?: string | null): { from: string; to: string } {
+  const txt = (label || '').trim();
+  const m = /(\d{2}-\d{2}-\d{4})\s*(?:to|ರಿಂದ|-)\s*(\d{2}-\d{2}-\d{4})/i.exec(txt);
+  if (m) return { from: m[1], to: m[2] };
+  const single = /^(\d{2}-\d{2}-\d{4})$/.exec(txt);
+  if (single) return { from: single[1], to: '' };
+  return { from: '', to: '' };
+}
+
+export function isDateRangePeriodText(label?: string | null): boolean {
+  return /\d{2}-\d{2}-\d{4}/.test((label || '').trim());
 }
 
 export function formatRsOffice(amount: number): string {

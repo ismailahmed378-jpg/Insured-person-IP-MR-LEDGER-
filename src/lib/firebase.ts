@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import {
+  enableNetwork,
   Firestore,
   getFirestore,
   initializeFirestore,
@@ -11,12 +12,17 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
+const FIRESTORE_TRANSPORT_SETTINGS = {
+  experimentalForceLongPolling: true,
+  experimentalLongPollingOptions: { timeoutSeconds: 20 },
+} as const;
+
 let dbInstance: Firestore;
 try {
   dbInstance = initializeFirestore(
     app,
     {
-      experimentalAutoDetectLongPolling: true,
+      ...FIRESTORE_TRANSPORT_SETTINGS,
       localCache: persistentLocalCache({
         tabManager: persistentMultipleTabManager(),
       }),
@@ -28,7 +34,7 @@ try {
     dbInstance = initializeFirestore(
       app,
       {
-        experimentalAutoDetectLongPolling: true,
+        ...FIRESTORE_TRANSPORT_SETTINGS,
       },
       firebaseConfig.firestoreDatabaseId
     );
@@ -38,6 +44,23 @@ try {
 }
 
 export const db = dbInstance;
+
+// Automatically restore Firestore connectivity after transient drops or tab sleep.
+if (typeof window !== 'undefined') {
+  const tryReconnect = () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    void enableNetwork(db).catch(() => {
+      // Ignore transient reconnect failures; SDK will retry automatically.
+    });
+  };
+  window.addEventListener('online', tryReconnect);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      tryReconnect();
+    }
+  });
+}
+
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

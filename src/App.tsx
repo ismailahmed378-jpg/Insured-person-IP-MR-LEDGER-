@@ -29,6 +29,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { AdminDoubleVerifyScreen } from './components/AdminDoubleVerifyScreen';
 import { AuthGate } from './components/AuthGate';
 import { ClaimsQueueView } from './components/ClaimsQueueView';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -345,7 +346,12 @@ function getDefaultTabForProfile(
 function WorkspaceApp() {
   const { uiLang, labels, officeEn, officeKn, t } = useNudi();
   const { setActiveRole } = useTheme();
-  const { isLocked, secureSignOut } = useSecurity();
+  const {
+    isLocked,
+    secureSignOut,
+    adminDoubleVerified,
+    setAdminSession,
+  } = useSecurity();
   const languageNavLabel =
     uiLang === 'kn'
       ? 'ಭಾಷಾ ಸಂಪಾದಕ'
@@ -538,6 +544,21 @@ function WorkspaceApp() {
     profile && (hasVerifierAccess(profile) || hasMisReportAccess(profile))
   );
 
+  const isAdminAccount = Boolean(
+    profile ? hasAdminAccess(profile) : isBootstrappedAdmin(user?.email)
+  );
+
+  // Sync Admin security policy (app-update logout + strict 10-min idle hard logout)
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user) {
+      setAdminSession(null, false);
+      return;
+    }
+    if (!profileLoaded) return;
+    setAdminSession(user.uid, isAdminAccount);
+  }, [authReady, user?.uid, profileLoaded, isAdminAccount, setAdminSession]);
+
   useEffect(() => {
     if (userRole && profile) {
       setActiveRole(userRole);
@@ -547,6 +568,16 @@ function WorkspaceApp() {
       });
     }
   }, [userRole, rolesKey, setActiveRole]);
+
+  // Auto-retry live listeners when the browser regains network connectivity
+  useEffect(() => {
+    const handleOnline = () => {
+      setDataSyncError((prev) => (prev ? null : prev));
+      setListenerRetryTick((t) => t + 1);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, []);
 
   // Keep secondary tabs strictly lazy-loaded on demand so first open stays fast on mobile networks
 
@@ -872,6 +903,10 @@ function WorkspaceApp() {
         }}
       />
     );
+  }
+
+  if (isAdminAccount && !adminDoubleVerified) {
+    return <AdminDoubleVerifyScreen user={user} profile={profile} />;
   }
 
   if (profile.mustChangeCredentials && isStaffAliasEmail(user.email)) {
