@@ -333,6 +333,7 @@ export function setTempPrintTitle(rawTitle: string): () => void {
 export function attachSafePrintCleanup(onCleanup: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
   let done = false;
+  let sawBlur = false;
   let focusTimer = 0;
 
   const finish = () => {
@@ -340,6 +341,7 @@ export function attachSafePrintCleanup(onCleanup: () => void): () => void {
     done = true;
     window.clearTimeout(focusTimer);
     window.removeEventListener('afterprint', finish);
+    window.removeEventListener('blur', onBlur);
     window.removeEventListener('focus', onFocus);
     if (mql) {
       try {
@@ -351,7 +353,12 @@ export function attachSafePrintCleanup(onCleanup: () => void): () => void {
     onCleanup();
   };
 
+  const onBlur = () => {
+    sawBlur = true;
+  };
+
   const onFocus = () => {
+    if (!sawBlur) return;
     window.clearTimeout(focusTimer);
     focusTimer = window.setTimeout(finish, 450);
   };
@@ -362,6 +369,7 @@ export function attachSafePrintCleanup(onCleanup: () => void): () => void {
   };
 
   window.addEventListener('afterprint', finish, { once: true });
+  window.addEventListener('blur', onBlur);
   window.addEventListener('focus', onFocus);
   try {
     mql = window.matchMedia('print');
@@ -374,6 +382,7 @@ export function attachSafePrintCleanup(onCleanup: () => void): () => void {
     done = true;
     window.clearTimeout(focusTimer);
     window.removeEventListener('afterprint', finish);
+    window.removeEventListener('blur', onBlur);
     window.removeEventListener('focus', onFocus);
     if (mql) {
       try {

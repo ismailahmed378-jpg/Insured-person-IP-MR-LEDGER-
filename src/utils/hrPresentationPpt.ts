@@ -39,7 +39,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Staff sign in using Admin-issued 7-digit Username & Password (Show/Hide + Caps Lock alert).',
       'Office Admin signs in using verified Google Email ID only (2-step Double Login).',
-      'Shows highlights 01–04 incl. Office Bills; when Public Portal is paused, displays "Official Staff Workspace · Authorised Access Only" (no paused banner on login).',
+      'Clean login card with dispensary header & address; when Public Portal is paused, displays "Official Staff Workspace · Authorised Access Only" (no paused banner on login).',
     ],
     exampleLabel: 'Example Login',
     exampleLines: [
@@ -49,7 +49,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     ],
     highlights: ['Verified Admin Google lock', 'Zero self-registration'],
     speakerNotes:
-      'Explain that only Admin-created 7-digit staff usernames can sign in, and Admin uses verified Google Email ID. The login card highlights all 4 areas (Bill Receive, Verification/DC Bills, Payment/MIS, Office Bills). When the Public Portal is paused, the login screen stays clean with "Official Staff Workspace · Authorised Access Only", while QR scans still show the maintenance page inside the status portal.',
+      'Explain that only Admin-created 7-digit staff usernames can sign in, and Admin uses verified Google Email ID. When the Public Portal is paused, the login screen stays clean with "Official Staff Workspace · Authorised Access Only", while QR scans still show the maintenance page inside the status portal.',
   },
   {
     id: 'first_login',

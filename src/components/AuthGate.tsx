@@ -429,62 +429,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   </div>
                 </div>
 
-                {/* Desktop workflow overview & office address */}
-                <div className="hidden lg:block mt-7 pt-6 border-t border-white/15 space-y-3">
-                  <p className="text-xs font-semibold text-white/95">
-                    {t(
-                      'auth.portalTitle',
-                      'Medical Reimbursement Portal',
-                      'ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಪೋರ್ಟಲ್'
-                    )}
-                  </p>
-                  <ol className="space-y-2 text-xs text-white/80">
-                    <li className="flex items-center gap-2.5">
-                      <span className="font-mono text-[11px] font-semibold text-white/90 tabular-nums w-5">
-                        01.
-                      </span>
-                      <span>
-                        {bi(
-                          'Receive bills & print IP acknowledgement',
-                          'ಬಿಲ್ ಸ್ವೀಕಾರ ಮತ್ತು ಸ್ವೀಕೃತಿ ಚೀಟಿ ಮುದ್ರಣ'
-                        )}
-                      </span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <span className="font-mono text-[11px] font-semibold text-white/90 tabular-nums w-5">
-                        02.
-                      </span>
-                      <span>
-                        {bi(
-                          'Verify claims & prepare DC Bill statements',
-                          'ಪರಿಶೀಲನೆ ಮತ್ತು ಡಿ.ಸಿ ಬಿಲ್ ತಯಾರಿಕೆ'
-                        )}
-                      </span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <span className="font-mono text-[11px] font-semibold text-white/90 tabular-nums w-5">
-                        03.
-                      </span>
-                      <span>
-                        {bi(
-                          'Payment annexure, UTR tracking & MIS reports',
-                          'ಪಾವತಿ ಅನುಬಂಧ, UTR ಟ್ರ್ಯಾಕಿಂಗ್ ಮತ್ತು MIS ವರದಿ'
-                        )}
-                      </span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <span className="font-mono text-[11px] font-semibold text-white/90 tabular-nums w-5">
-                        04.
-                      </span>
-                      <span>
-                        {bi(
-                          'Office bills, attendance & statutory registers',
-                          'ಕಚೇರಿ ಬಿಲ್‌ಗಳು, ಹಾಜರಾತಿ ಮತ್ತು ರಿಜಿಸ್ಟರ್‌ಗಳು'
-                        )}
-                      </span>
-                    </li>
-                  </ol>
-                  <p className="pt-3 text-[11px] text-white/65 leading-relaxed">
+                {/* Desktop office address */}
+                <div className="hidden lg:block mt-7 pt-5 border-t border-white/15">
+                  <p className="text-[11px] text-white/70 leading-relaxed">
                     {bi(officeEn.address, officeKn.address)}
                   </p>
                 </div>
