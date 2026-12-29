@@ -1443,7 +1443,7 @@ export async function generateHrPresentationPptx(
     ['VERIFICATION', 'DC Bill Statement (Copy Set selector)', '>₹10k: 3 Copies (Sanction MS / Payment / Office) · ≤₹10k: 2 Copies + Red Seal'],
     ['PAYMENT SECTION', 'Payment Letter & Official Annexure (Saved FY Archive)', 'Print A4 / Legal / A5 / Letter · Download Excel · Year filter'],
     ['IP BANK DETAILS', 'IP Bank Details Register', 'Print Register (A4 / Legal / A5 / Letter) · Excel · CSV'],
-    ['MIS REPORT (11 Tabs)', 'Summary (Year-End), Received, Bill Book, Printed, DC Bills, Grievance, Objections, Spectacles 5-Yr, MS >10k, Pending & Budget, All', 'Date / Month / Quarter / FY filters · Print / PDF · Multi-sheet Excel'],
+    ['MIS REPORT (11 Tabs)', 'Summary (Year-End), Received, Bill Book, Printed, DC Bills, Grievance, Objections, Spectacles 5-Yr, MS >10k, Pending & Budget, All', 'Date / Month / Quarter / FY · Unified ESIS letterhead + logo PDF/Print · Multi-sheet Excel'],
     ['OFFICE BILLS (Packets)', 'All 6 Categories (incl. Rural Doctor, KEB Period, EN/KN/Both)', 'Default: 2 Copies (Payment + Office) · Optional 3+2 · Cash Receipt: NO header'],
     ['OFFICE BILLS (5 Reports)', 'Main Register · Category Summary · Doctor PT · Pending UTR · TDS', '10-Yr FY + Month filter · Print A4 Landscape · Excel workbook'],
     ['USERS & ROLES / GUIDE', 'Audit Log CSV · Full JSON Backup · Training PDFs & HR PPT', 'CSV · JSON Backup · Poster PDF · Full Pack PDF · IP Poster · .pptx'],
@@ -1465,7 +1465,7 @@ export async function generateHrPresentationPptx(
 
   sRep.addShape('roundRect', { x: 0.45, y: 6.52, w: 12.43, h: 0.45, fill: { color: 'FEF3C7' }, line: { color: 'F59E0B', width: 0.8 }, rectRadius: 0.08 });
   sRep.addText(
-    'Chrome Print Tip:  Background graphics ON  ·  Margins: Default  ·  Portrait: Forms, Letters & Office Bill Packets  ·  Landscape: MIS Registers, Attendance & 5 Office Reports  ·  Shortcut: F2 / Ctrl+K',
+    'Chrome Print Tip:  Background graphics ON  ·  Margins: Default  ·  Unified bilingual ESIS letterhead + logo on reports & Bill Book PDF (Ack Slip, Grievance Form & Cash Receipt keep special formats)  ·  Shortcut: F2 / Ctrl+K',
     { x: 0.6, y: 6.59, w: 12.13, h: 0.3, fontFace: FONT, fontSize: 8.9, bold: true, color: '78350F', align: 'center', valign: 'middle' }
   );
 

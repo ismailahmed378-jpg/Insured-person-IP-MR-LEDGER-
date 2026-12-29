@@ -521,8 +521,8 @@ const REPORTS_MASTER_GUIDE: Array<{
     reportKn: 'MIS REPORT (ವರ್ಷಾಂತ್ಯ), Received List, IP Bill Book, Printed Book, DC Bills, Grievance, Objections, Spectacles (5-Yr), MS Sanction (>10k), Pending & Budget, All',
     howEn: 'Choose tab → pick Date / Month / Quarter / Year (FY or Calendar) → Filter Bill Type / Slab → click Print / PDF, Print Year-End, or Excel.',
     howKn: 'ಟ್ಯಾಬ್ ಆಯ್ಕೆ → ದಿನಾಂಕ / ತಿಂಗಳು / ತ್ರೈಮಾಸಿಕ / ವರ್ಷ (FY/Calendar) → Print / PDF, Print Year-End ಅಥವಾ Excel ಒತ್ತಿ.',
-    outputEn: 'Print / PDF (multi-size) · Excel ("Year-End Summary", "Spectacles 5-Yr", "Budget Summary" + Lists)',
-    outputKn: 'Print / PDF · Excel ("Year-End Summary", "Spectacles 5-Yr", "Budget Summary" + ಪಟ್ಟಿಗಳು)',
+    outputEn: 'Print / PDF (unified bilingual ESIS letterhead + logo) · Excel ("Year-End Summary", "Spectacles 5-Yr", "Budget Summary" + Lists)',
+    outputKn: 'Print / PDF (ಏಕರೂಪ ದ್ವಿಭಾಷಾ ESIS ಲೆಟರ್‌ಹೆಡ್ + ಲೋಗೋ) · Excel ("Year-End Summary", "Spectacles 5-Yr", "Budget Summary" + ಪಟ್ಟಿಗಳು)',
   },
   {
     moduleEn: 'OFFICE BILLS — Packets',
@@ -663,8 +663,8 @@ const DOS_LIST = [
     kn: 'ಯಾವುದೇ ಪುಟದಿಂದ F2 (ಅಥವಾ Ctrl+K) ಒತ್ತಿ ಸ್ವೀಕೃತಿ ಕ್ರ.ಸಂ., IP, ಹೆಸರು, UTR ಅಥವಾ ಕಚೇರಿ ಬಿಲ್ ತಕ್ಷಣ ಹುಡುಕಿ (F5 Chrome ರಿಫ್ರೆಶ್ ಆಗಿರುತ್ತದೆ).',
   },
   {
-    en: 'In Google Chrome printing, enable "Background graphics" with Margins: "Default" (5 mm safe margins). On phones, Verification queues show tap-friendly cards, inputs prevent auto-zoom, and popups support Esc to close.',
-    kn: 'Google Chrome ಪ್ರಿಂಟ್ ಮಾಡುವಾಗ "Background graphics" ಆನ್ ಮಾಡಿ ಮತ್ತು Margins: "Default" (5 mm ಸುರಕ್ಷಿತ ಅಂಚು) ಇಡಿ. ಮೊಬೈಲ್‌ನಲ್ಲಿ ಪರಿಶೀಲನೆ ಕಾರ್ಡ್ ವೀಕ್ಷಣೆ, ಆಟೋ-ಝೂಮ್ ರಹಿತ ಇನ್‌ಪುಟ್ ಮತ್ತು Esc ಮೂಲಕ ಪಾಪ್‌ಅಪ್ ಮುಚ್ಚುವ ಸೌಲಭ್ಯವಿದೆ.',
+    en: 'In Google Chrome printing, enable "Background graphics" with Margins: "Default" (5 mm safe margins). All reports, registers & MR IP Bill Book PDF share the unified bilingual ESIS letterhead with logo, FY & address (Ack Slips, Grievance Cell Form & Doctor Cash Receipt keep their special formats). On phones, Verification queues show tap-friendly cards, inputs prevent auto-zoom, and popups support Esc to close.',
+    kn: 'Google Chrome ಪ್ರಿಂಟ್ ಮಾಡುವಾಗ "Background graphics" ಆನ್ ಮಾಡಿ ಮತ್ತು Margins: "Default" (5 mm ಸುರಕ್ಷಿತ ಅಂಚು) ಇಡಿ. ಎಲ್ಲಾ ವರದಿಗಳು, ರಿಜಿಸ್ಟರ್‌ಗಳು ಮತ್ತು MR IP Bill Book PDF ಒಂದೇ ದ್ವಿಭಾಷಾ ESIS ಲೆಟರ್‌ಹೆಡ್ (ಲೋಗೋ, FY, ವಿಳಾಸ) ಬಳಸುತ್ತವೆ (Ack Slip, Grievance Cell Form & Cash Receipt ತಮ್ಮ ವಿಶೇಷ ವಿನ್ಯಾಸದಲ್ಲೇ ಇರುತ್ತವೆ).',
   },
   {
     en: 'Use "Load Full Year" (bills) and the "Year" dropdown (Payment Section → Saved / Reports) to find older records across 10 years, and clear amber incomplete-voucher highlights before printing a DC Bill.',

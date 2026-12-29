@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useNudi } from '../contexts/NudiContext';
+import { OfficeLetterhead } from './OfficeLetterhead';
 import { formatFriendlyError } from '../lib/firebase';
 import { syncClaimsSettlementFromDcBill } from '../services/claimsService';
 import {
@@ -916,34 +917,8 @@ export const SavedDcBillReportsSection: React.FC<
         <div
           className={`flex items-start justify-between gap-2 border-b-2 border-slate-900 ${scale.headerPad}`}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <img
-              src={OFFICE_INFO.logoPath}
-              alt="ESIS Logo"
-              className={`${scale.logoSize} object-contain shrink-0`}
-            />
-            <div className="min-w-0">
-              <p
-                className={`${scale.govText} font-semibold text-slate-700 leading-tight`}
-              >
-                {OFFICE_INFO.government}
-              </p>
-              <p
-                className={`${scale.titleText} font-bold text-slate-900 uppercase leading-tight`}
-              >
-                {OFFICE_INFO.title}
-              </p>
-              <p
-                className={`${scale.subTitleText} font-semibold text-slate-800 uppercase leading-tight`}
-              >
-                {OFFICE_INFO.dispensary}
-              </p>
-              <p
-                className={`${scale.metaText} text-slate-600 uppercase leading-tight`}
-              >
-                {OFFICE_INFO.address}
-              </p>
-            </div>
+          <div className="min-w-0 flex-1">
+            <OfficeLetterhead compact lang="both" printCompact />
           </div>
           <div className={`text-right shrink-0 leading-tight ${scale.metaText}`}>
             <p className={`font-bold text-slate-900 uppercase ${scale.subTitleText}`}>

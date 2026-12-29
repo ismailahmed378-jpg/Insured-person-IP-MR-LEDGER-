@@ -29,9 +29,11 @@ import {
 } from '../services/ipBillBookPrintService';
 import { fetchPaymentPrints } from '../services/paymentPrintService';
 import {
+  loadImageAsDataUrl,
   OrientationOption,
   PaperSizeOption,
 } from '../services/reportExportService';
+import { OfficeLetterhead } from './OfficeLetterhead';
 import {
   DcBillRecord,
   DcBillRowState,
@@ -939,29 +941,50 @@ export const MrIpBillBookReportSection: React.FC<
       });
 
       const pageW = doc.internal.pageSize.getWidth();
+      const logoDataUrl = await loadImageAsDataUrl(OFFICE_INFO.logoPath);
+      const marginX = 8;
+
+      if (logoDataUrl) {
+        doc.addImage(logoDataUrl, 'PNG', marginX, 5, 13, 13);
+      }
+
+      const textStartX = logoDataUrl ? marginX + 16 : marginX;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(15, 118, 110);
+      doc.text(OFFICE_INFO.government, textStartX, 8);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text(OFFICE_INFO.title, textStartX, 11.6);
+
+      doc.setFontSize(8.2);
+      doc.text(OFFICE_INFO.dispensary, textStartX, 14.9);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(71, 85, 105);
+      doc.text(OFFICE_INFO.address, textStartX, 18);
+
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.35);
+      doc.line(marginX, 20, pageW - marginX, 20);
+
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
-      doc.text(OFFICE_INFO.government, pageW / 2, 9, { align: 'center' });
-      doc.setFontSize(10);
-      doc.text(OFFICE_INFO.title, pageW / 2, 13.5, { align: 'center' });
+      doc.setTextColor(15, 23, 42);
+      doc.text('MR Insured person (IP) bill book', marginX, 24.4);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);
-      doc.text(`${OFFICE_INFO.dispensary} ${OFFICE_INFO.address}`, pageW / 2, 17.5, {
-        align: 'center',
-      });
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.text('MR Insured person (IP) bill book', pageW / 2, 22.5, {
-        align: 'center',
-      });
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
+      doc.setTextColor(51, 65, 85);
       doc.text(
         `${getHeaderFyLabel(targetGroups, false)} | DC Bills: ${targetTotals.dcBillCount} | Bills: ${targetTotals.billCount}`,
-        pageW / 2,
-        26.5,
-        { align: 'center' }
+        pageW - marginX,
+        24.4,
+        { align: 'right' }
       );
+      doc.setTextColor(15, 23, 42);
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const bodyRows: any[] = [];
@@ -2376,27 +2399,12 @@ export const MrIpBillBookReportSection: React.FC<
                 }}
                 className="mx-auto bg-white shadow-xl border border-slate-300 p-3 box-border"
               >
-                {/* Printable Official Kannada Letterhead */}
+                {/* Printable Official Bilingual Letterhead */}
                 <div
-                  className={`flex items-center justify-between border-b-2 border-slate-900 ${scale.headerPad}`}
+                  className={`flex items-start justify-between gap-2 border-b-2 border-slate-900 ${scale.headerPad}`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <img
-                      src={OFFICE_INFO.logoPath}
-                      alt="ESIS Logo"
-                      className={`${scale.logoSize} object-contain shrink-0`}
-                    />
-                    <div>
-                      <p className={`${scale.govText} font-semibold text-slate-800`}>
-                        {KANNADA_OFFICE_INFO.government}
-                      </p>
-                      <p className={`${scale.titleText} font-bold text-slate-950`}>
-                        {KANNADA_OFFICE_INFO.title}
-                      </p>
-                      <p className={`${scale.subTitleText} font-semibold text-slate-900`}>
-                        {KANNADA_OFFICE_INFO.dispensary} {KANNADA_OFFICE_INFO.address}
-                      </p>
-                    </div>
+                  <div className="min-w-0 flex-1">
+                    <OfficeLetterhead compact lang="both" printCompact />
                   </div>
                   <div className="text-right shrink-0">
                     <p className={`${scale.titleText} font-bold text-slate-950 uppercase`}>
@@ -2489,25 +2497,10 @@ export const MrIpBillBookReportSection: React.FC<
         createPortal(
           <div id="a4-ip-bill-book-print-portal" className="hidden print:block bg-white text-slate-950">
             <div
-              className={`flex items-center justify-between border-b-2 border-slate-900 ${scale.headerPad}`}
+              className={`flex items-start justify-between gap-2 border-b-2 border-slate-900 ${scale.headerPad}`}
             >
-              <div className="flex items-center gap-2.5">
-                <img
-                  src={OFFICE_INFO.logoPath}
-                  alt="ESIS Logo"
-                  className={`${scale.logoSize} object-contain shrink-0`}
-                />
-                <div>
-                  <p className={`${scale.govText} font-semibold text-slate-800`}>
-                    {KANNADA_OFFICE_INFO.government}
-                  </p>
-                  <p className={`${scale.titleText} font-bold text-slate-950`}>
-                    {KANNADA_OFFICE_INFO.title}
-                  </p>
-                  <p className={`${scale.subTitleText} font-semibold text-slate-900`}>
-                    {KANNADA_OFFICE_INFO.dispensary} {KANNADA_OFFICE_INFO.address}
-                  </p>
-                </div>
+              <div className="min-w-0 flex-1">
+                <OfficeLetterhead compact lang="both" printCompact />
               </div>
               <div className="text-right shrink-0">
                 <p className={`${scale.titleText} font-bold text-slate-950 uppercase`}>

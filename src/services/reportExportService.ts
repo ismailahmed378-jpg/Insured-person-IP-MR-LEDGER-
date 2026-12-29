@@ -493,7 +493,7 @@ export async function exportBillReportToExcel(
   XLSX.writeFile(wb, `esi-belawadi-bill-report-${safeSlug || 'all'}.xlsx`);
 }
 
-function loadImageAsDataUrl(src: string): Promise<string | null> {
+export function loadImageAsDataUrl(src: string): Promise<string | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';

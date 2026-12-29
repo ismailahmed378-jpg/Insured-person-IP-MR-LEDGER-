@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { FileSpreadsheet, FileText, Printer, X } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
+import { OfficeLetterhead } from './OfficeLetterhead';
 import {
   DEFAULT_REPORT_SECTIONS,
   exportBillReportToExcel,
@@ -210,45 +211,8 @@ const CompressedReportSheet: React.FC<{
       <div className="space-y-2.5">
         {/* Compact Official Letterhead */}
         <div className="flex items-start justify-between gap-2 pb-1.5 border-b-2 border-slate-900">
-          <div className="flex items-center gap-2 min-w-0">
-            <img
-              src={OFFICE_INFO.logoPath}
-              alt="ESIS Logo"
-              referrerPolicy="no-referrer"
-              className={`${
-                isPortrait ? 'w-9 h-9' : 'w-10 h-10'
-              } object-contain shrink-0`}
-            />
-            <div className="min-w-0">
-              <p
-                className={`${
-                  isPortrait ? 'text-[8px]' : 'text-[9.5px]'
-                } font-semibold text-slate-700 leading-tight`}
-              >
-                {OFFICE_INFO.government}
-              </p>
-              <p
-                className={`${
-                  isPortrait ? 'text-[9px]' : 'text-[10.5px]'
-                } font-bold tracking-wide text-slate-900 uppercase leading-tight`}
-              >
-                {OFFICE_INFO.title}
-              </p>
-              <p
-                className={`${
-                  isPortrait ? 'text-[8px]' : 'text-[9.5px]'
-                } font-bold text-slate-800 uppercase leading-tight`}
-              >
-                {OFFICE_INFO.dispensary}
-              </p>
-              <p
-                className={`${
-                  isPortrait ? 'text-[7px]' : 'text-[8px]'
-                } text-slate-600 uppercase leading-tight`}
-              >
-                {OFFICE_INFO.address}
-              </p>
-            </div>
+          <div className="min-w-0 flex-1">
+            <OfficeLetterhead compact lang="both" printCompact />
           </div>
 
           <div

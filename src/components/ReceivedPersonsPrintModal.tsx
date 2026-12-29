@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FileSpreadsheet, Printer, X } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
+import { OfficeLetterhead } from './OfficeLetterhead';
 import {
   OrientationOption,
   PaperSizeOption,
@@ -286,27 +287,8 @@ export const ReceivedPersonsPrintModal: React.FC<
       <div
         className={`flex items-start justify-between gap-2 border-b-2 border-slate-900 ${scale.headerPad}`}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <img
-            src={OFFICE_INFO.logoPath}
-            alt="ESIS Logo"
-            referrerPolicy="no-referrer"
-            className={`${scale.logoSize} object-contain shrink-0`}
-          />
-          <div className="min-w-0">
-            <p className={`${scale.govText} font-semibold text-slate-700 leading-tight`}>
-              {OFFICE_INFO.government}
-            </p>
-            <p className={`${scale.titleText} font-bold text-slate-900 uppercase leading-tight`}>
-              {OFFICE_INFO.title}
-            </p>
-            <p className={`${scale.subTitleText} font-semibold text-slate-800 uppercase leading-tight`}>
-              {OFFICE_INFO.dispensary}
-            </p>
-            <p className={`${scale.metaText} text-slate-600 uppercase leading-tight`}>
-              {OFFICE_INFO.address}
-            </p>
-          </div>
+        <div className="min-w-0 flex-1">
+          <OfficeLetterhead compact lang="both" printCompact />
         </div>
         <div className={`text-right shrink-0 max-w-[38%] leading-tight ${scale.metaText}`}>
           <p className={`${scale.subTitleText} font-bold text-slate-900 uppercase`}>

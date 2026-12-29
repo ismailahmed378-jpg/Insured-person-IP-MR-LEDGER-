@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNudi } from '../contexts/NudiContext';
 import { createPortal } from 'react-dom';
+import { OfficeLetterhead } from './OfficeLetterhead';
 import {
   Building2,
   Download,
@@ -562,15 +563,20 @@ export const MsSanctionReportSection: React.FC<MsSanctionReportSectionProps> = (
       {showPrintModal &&
         createPortal(
           <div id="ms-sanction-print-portal" className="hidden print:block p-1 text-slate-900">
-            <div className="text-center border-b border-slate-800 pb-2 mb-2">
-              <div className="text-[11px] font-bold uppercase">
-                {OFFICE_INFO.government} — {OFFICE_INFO.dispensary}
+            <div className="flex items-start justify-between gap-2 border-b-2 border-slate-900 pb-1.5 mb-2">
+              <div className="min-w-0 flex-1">
+                <OfficeLetterhead compact lang="both" printCompact />
               </div>
-              <div className="text-xs font-bold uppercase mt-0.5">
-                MS Sanction Tracking Register (Above Rs. 10,000) — ESI Hospital, Mysore
-              </div>
-              <div className="text-[10px] text-slate-600 mt-0.5">
-                Total: {filteredRows.length} · Pending: {summary.pendingCount} · Approved: {summary.approvedCount} (Rs. {formatRs(summary.totalApprovedAmount)}) · Objection: {summary.objectionCount}
+              <div className="text-right shrink-0 max-w-[42%] leading-tight">
+                <div className="text-[10px] font-bold uppercase text-slate-900">
+                  MS Sanction Tracking Register (&gt; Rs. 10,000)
+                </div>
+                <div className="text-[8.5px] font-semibold text-slate-700">
+                  ESI Hospital, Mysore
+                </div>
+                <div className="text-[8px] text-slate-600 mt-0.5">
+                  Total: {filteredRows.length} · Pending: {summary.pendingCount} · Approved: {summary.approvedCount} (Rs. {formatRs(summary.totalApprovedAmount)}) · Objection: {summary.objectionCount}
+                </div>
               </div>
             </div>
             <table className="w-full border-collapse text-[8.5px]">

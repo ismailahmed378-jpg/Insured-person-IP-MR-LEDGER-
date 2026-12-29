@@ -8,11 +8,13 @@ import { UiLanguage } from '../utils/nudiKannada';
 interface OfficeLetterheadProps {
   compact?: boolean;
   lang?: UiLanguage;
+  printCompact?: boolean;
 }
 
 export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
   compact = false,
   lang,
+  printCompact = false,
 }) => {
   const { uiLang, officeEn, officeKn } = useNudi();
   const { currentFyShort } = useLiveCalendar();
@@ -33,47 +35,81 @@ export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
   return (
     <div
       className={
-        compact
-          ? 'py-1.5 sm:py-2 flex items-center gap-2.5 sm:gap-3'
-          : 'px-3 py-2.5 sm:px-4 sm:py-3 bg-white border border-slate-200 rounded-xl print:p-2 print:border-slate-300'
+        printCompact
+          ? 'py-0.5 flex items-center gap-2 min-w-0'
+          : compact
+            ? 'py-1.5 sm:py-2 flex items-center gap-2.5 sm:gap-3'
+            : 'px-3 py-2.5 sm:px-4 sm:py-3 bg-white border border-slate-200 rounded-xl print:p-2 print:border-slate-300'
       }
     >
-      <div className="flex items-center justify-between gap-2.5 sm:gap-4 w-full">
-        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+      <div className={`flex items-center justify-between ${printCompact ? 'gap-2' : 'gap-2.5 sm:gap-4'} w-full min-w-0`}>
+        <div className={`flex items-center ${printCompact ? 'gap-2' : 'gap-2.5 sm:gap-3.5'} min-w-0`}>
           <img
             src={OFFICE_INFO.logoPath}
             alt="ESIS Medical Services Karnataka Logo"
             referrerPolicy="no-referrer"
             className={`${
-              compact
-                ? 'w-9 h-9 sm:w-10 sm:h-10'
-                : 'w-9 h-9 sm:w-12 sm:h-12'
+              printCompact
+                ? 'w-8 h-8 sm:w-9 sm:h-9'
+                : compact
+                  ? 'w-9 h-9 sm:w-10 sm:h-10'
+                  : 'w-9 h-9 sm:w-12 sm:h-12'
             } object-contain shrink-0`}
           />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <p className="text-[11px] font-semibold text-[#B45309] leading-tight truncate">
+              <p
+                className={`${
+                  printCompact ? 'text-[8.5px]' : 'text-[11px]'
+                } font-semibold text-[#B45309] leading-tight truncate print:whitespace-normal print:overflow-visible`}
+              >
                 {govText}
               </p>
-              <span className="text-[11px] font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+              <span
+                className={`${
+                  printCompact ? 'text-[8px]' : 'text-[11px]'
+                } font-semibold text-slate-500 tabular-nums whitespace-nowrap`}
+              >
                 FY {currentFyShort}
               </span>
             </div>
-            <p className="text-xs sm:text-sm font-bold text-teal-700 leading-snug truncate sm:whitespace-normal">
+            <p
+              className={`${
+                printCompact ? 'text-[10px]' : 'text-xs sm:text-sm'
+              } font-bold text-teal-700 leading-snug truncate sm:whitespace-normal print:whitespace-normal print:overflow-visible`}
+            >
               {dispText}
             </p>
             {isBoth && (
-              <p className="text-[11px] font-semibold text-slate-700 leading-snug truncate sm:whitespace-normal">
+              <p
+                className={`${
+                  printCompact ? 'text-[9px]' : 'text-[11px]'
+                } font-semibold text-slate-700 leading-snug truncate sm:whitespace-normal print:whitespace-normal print:overflow-visible`}
+              >
                 {officeKn.dispensary}
               </p>
             )}
             {/* Full title & address always visible on compact/preview, tablet/desktop & print */}
-            <div className={compact ? 'block mt-0.5 space-y-0.5' : 'hidden sm:block print:block mt-0.5 space-y-0.5'}>
-              <p className="text-[11px] font-medium text-slate-700 leading-snug">
+            <div
+              className={
+                compact || printCompact
+                  ? `block ${printCompact ? 'mt-0 space-y-0' : 'mt-0.5 space-y-0.5'}`
+                  : 'hidden sm:block print:block mt-0.5 space-y-0.5'
+              }
+            >
+              <p
+                className={`${
+                  printCompact ? 'text-[8.5px]' : 'text-[11px]'
+                } font-medium text-slate-700 leading-snug`}
+              >
                 {titleText}
                 {isBoth ? ` · ${officeKn.title}` : ''}
               </p>
-              <p className="text-[11px] text-slate-500 leading-snug">
+              <p
+                className={`${
+                  printCompact ? 'text-[8px]' : 'text-[11px]'
+                } text-slate-500 leading-snug`}
+              >
                 {addrText}
                 {isBoth ? ` · ${officeKn.address}` : ''}
               </p>

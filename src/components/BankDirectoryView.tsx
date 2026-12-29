@@ -2492,9 +2492,9 @@ export const BankDirectoryView: React.FC<BankDirectoryViewProps> = ({
           id="a4-bank-directory-print-portal"
           className="hidden bg-white text-slate-900"
         >
-          <div className="pb-2 mb-2 border-b border-slate-400">
-            <OfficeLetterhead />
-            <h2 className="mt-1.5 text-center text-[10px] font-bold uppercase tracking-wide text-slate-900">
+          <div className="pb-1.5 mb-2 border-b-2 border-slate-900">
+            <OfficeLetterhead compact lang="both" printCompact />
+            <h2 className="mt-1 text-center text-[10px] font-bold uppercase tracking-wide text-slate-900">
               Insured Person (IP) Bank Details Register ({filtered.length}{' '}
               Records)
             </h2>

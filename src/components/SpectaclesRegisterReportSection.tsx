@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNudi } from '../contexts/NudiContext';
 import { createPortal } from 'react-dom';
+import { OfficeLetterhead } from './OfficeLetterhead';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -693,15 +694,20 @@ export const SpectaclesRegisterReportSection: React.FC<
       {showPrintModal &&
         createPortal(
           <div id="spectacles-register-print-portal" className="hidden print:block p-1 text-slate-900">
-            <div className="text-center border-b border-slate-800 pb-2 mb-2">
-              <div className="text-[11px] font-bold uppercase tracking-wide">
-                {OFFICE_INFO.government} — {OFFICE_INFO.dispensary}
+            <div className="flex items-start justify-between gap-2 border-b-2 border-slate-900 pb-1.5 mb-2">
+              <div className="min-w-0 flex-1">
+                <OfficeLetterhead compact lang="both" printCompact />
               </div>
-              <div className="text-xs font-bold uppercase mt-0.5">
-                Spectacles 5-Year Eligibility Register
-              </div>
-              <div className="text-[10px] text-slate-600 mt-0.5">
-                Rule: Once every 5 years per IP &amp; family member · Total: {filteredRows.length} · Repeat Flags: {register.repeatFlagCount} · Settled: Rs. {formatRs(register.totalSettled)}
+              <div className="text-right shrink-0 max-w-[42%] leading-tight">
+                <div className="text-[10px] font-bold uppercase text-slate-900">
+                  Spectacles 5-Year Eligibility Register
+                </div>
+                <div className="text-[8px] text-slate-600 mt-0.5">
+                  Rule: Once every 5 years per IP &amp; family member
+                </div>
+                <div className="text-[8px] text-slate-700 mt-0.5">
+                  Total: {filteredRows.length} · Repeat Flags: {register.repeatFlagCount} · Settled: Rs. {formatRs(register.totalSettled)}
+                </div>
               </div>
             </div>
             <table className="w-full border-collapse text-[9px]">
