@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   Building2,
@@ -17,6 +18,7 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Search,
   Send,
   Table2,
   Trash2,
@@ -879,6 +881,8 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
   );
   const [incomingBillTypeFilter, setIncomingBillTypeFilter] =
     useState<string>('all');
+  const [incomingSearchQuery, setIncomingSearchQuery] = useState<string>('');
+  const lastIncompleteJumpRef = useRef<string | null>(null);
   const [justSentToVerifyIds, setJustSentToVerifyIds] = useState<Set<string>>(
     new Set()
   );
@@ -1337,11 +1341,81 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
   }, [currentSlabIncoming]);
 
   const filteredSlabIncoming = useMemo(() => {
-    if (incomingBillTypeFilter === 'all') return currentSlabIncoming;
-    return currentSlabIncoming.filter(
-      (c) => (c.billType || 'Medicine') === incomingBillTypeFilter
-    );
-  }, [currentSlabIncoming, incomingBillTypeFilter]);
+    const q = incomingSearchQuery.trim().toLowerCase();
+    return currentSlabIncoming.filter((c) => {
+      if (
+        incomingBillTypeFilter !== 'all' &&
+        (c.billType || 'Medicine') !== incomingBillTypeFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = [
+        c.serialNumber,
+        c.insuredNumber,
+        c.insuredFullName,
+        c.patientRelation,
+        c.mobileNumber,
+        c.billType,
+        c.receivedDate,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [currentSlabIncoming, incomingBillTypeFilter, incomingSearchQuery]);
+
+  const handleSelectIncomingBatchUpTo10k = () => {
+    const candidates = filteredSlabIncoming
+      .filter((c) => isEligibleForDcBill(c))
+      .slice()
+      .sort((a, b) => {
+        const fyA = String(a?.financialYear || '');
+        const fyB = String(b?.financialYear || '');
+        if (fyA !== fyB) return fyA.localeCompare(fyB);
+        return (a.serialSeq || 0) - (b.serialSeq || 0);
+      });
+    const picked = new Set<string>();
+    let total = 0;
+    for (const c of candidates) {
+      const amt = Number(c.claimedAmount) || 0;
+      if (picked.size > 0 && total + amt > 10000) break;
+      if (amt <= 10000) {
+        picked.add(c.id);
+        total += amt;
+      }
+    }
+    if (picked.size > 0) {
+      setIncomingSelectedIds(picked);
+    }
+  };
+
+  const verifyQueueLiveCount = useMemo(() => {
+    return claims.filter((c) => {
+      const isForwardedToPayment =
+        c.status === 'settled' ||
+        c.status === 'rejected' ||
+        Boolean(c.forwardedToPayment) ||
+        justForwardedToPaymentIds.has(c.id) ||
+        savedDcBillClaimIds.has(c.id);
+      if (isForwardedToPayment || Boolean(c.isObjected) || justObjectedIds.has(c.id)) {
+        return false;
+      }
+      return (
+        (Boolean(c.sentToVerify) || justSentToVerifyIds.has(c.id)) &&
+        !Boolean(c.sentToDcBill) &&
+        !justForwardedToDcIds.has(c.id)
+      );
+    }).length;
+  }, [
+    claims,
+    justForwardedToPaymentIds,
+    savedDcBillClaimIds,
+    justObjectedIds,
+    justSentToVerifyIds,
+    justForwardedToDcIds,
+  ]);
 
   const visibleIncomingSelected = useMemo(
     () => filteredSlabIncoming.filter((c) => incomingSelectedIds.has(c.id)),
@@ -1955,6 +2029,23 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     },
     [activeClaims, entryCompletion.allComplete, scrollToAutoFormat]
   );
+
+  const handleJumpToNextIncomplete = useCallback(() => {
+    const incomplete = activeClaims.filter(
+      (c) => !entryCompletion.byId[c.id]?.complete
+    );
+    if (incomplete.length === 0) return;
+    const prevIdx = lastIncompleteJumpRef.current
+      ? incomplete.findIndex((c) => c.id === lastIncompleteJumpRef.current)
+      : -1;
+    const target = incomplete[(prevIdx + 1) % incomplete.length];
+    lastIncompleteJumpRef.current = target.id;
+    setCollapsedClaimIds((prev) => prev.filter((id) => id !== target.id));
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(`dc-entry-card-${target.id}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [activeClaims, entryCompletion.byId]);
 
   const getClaimSanctionSum = useCallback(
     (c: ReimbursementClaim, rowMap: Record<string, DcBillRowState>): number => {
@@ -3099,6 +3190,18 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                         : 'Collapse All'}
                     </button>
                   )}
+
+                  {!entryCompletion.allComplete &&
+                    entryCompletion.completedCount < entryCompletion.total && (
+                      <button
+                        type="button"
+                        onClick={handleJumpToNextIncomplete}
+                        className="px-2.5 py-1 text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg hover:bg-amber-100 inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <ArrowDown className="w-3 h-3" />
+                        <span>Next Incomplete</span>
+                      </button>
+                    )}
 
                   {entryCompletion.allComplete && (
                     <button
@@ -4971,14 +5074,29 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     <div className="w-full max-w-full mx-auto space-y-2.5 sm:space-y-4">
       {!isSingleFocus && (
         <div
-          aria-label="Claim verification stepper"
-          className="no-print bg-white border border-slate-200 rounded-xl px-3 py-2.5 sm:px-4 sm:py-3"
+          aria-label="Verifier 3-step workflow bar"
+          className="no-print bg-white border border-slate-200 rounded-xl p-2 sm:p-2.5"
         >
-          <ol className="grid grid-cols-3 gap-2 sm:gap-4 text-xs">
-            <li className="flex items-center gap-2 min-w-0">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setDcBillSourceFilter('incoming');
+                window.requestAnimationFrame(() => {
+                  document
+                    .getElementById('verifier-dc-bill-section')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+              }}
+              className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
+                dcBillSourceFilter === 'incoming'
+                  ? 'bg-teal-50 border-teal-300'
+                  : 'bg-white border-slate-200 hover:bg-slate-50'
+              }`}
+            >
               <span
                 className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
-                  claims.length > 0
+                  currentSlabIncoming.length > 0
                     ? 'bg-teal-700 text-white'
                     : 'bg-slate-100 text-slate-500'
                 }`}
@@ -4987,31 +5105,74 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               </span>
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900 truncate">
-                  IP &amp; Bill
+                  Incoming ({currentSlabIncoming.length})
                 </p>
-                <p className="text-[10.5px] text-slate-500 tabular-nums truncate">
-                  {claims.length} claim{claims.length === 1 ? '' : 's'}
+                <p className="text-[10.5px] text-slate-500 truncate">
+                  Select &amp; Send to Verify
                 </p>
               </div>
-            </li>
-            <li className="flex items-center gap-2 min-w-0">
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                document
+                  .getElementById('verifier-verify-queue-section')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-left transition-colors"
+            >
               <span
                 className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
-                  bankCheckStats.missingCount === 0 && claims.length > 0
-                    ? 'bg-emerald-600 text-white'
-                    : bankCheckStats.missingCount > 0
-                      ? 'bg-amber-600 text-white'
-                      : 'bg-slate-100 text-slate-500'
+                  verifyQueueLiveCount > 0
+                    ? 'bg-amber-600 text-white'
+                    : 'bg-slate-100 text-slate-500'
                 }`}
               >
                 2
               </span>
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900 truncate">
-                  Bank Check
+                  Verify Queue ({verifyQueueLiveCount})
+                </p>
+                <p className="text-[10.5px] text-slate-500 truncate">
+                  Verify &amp; Forward
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDcBillSourceFilter('all');
+                setIncomingSelectedIds(new Set());
+                window.requestAnimationFrame(() => {
+                  document
+                    .getElementById('verifier-dc-bill-section')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+              }}
+              className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
+                dcBillSourceFilter === 'all'
+                  ? 'bg-slate-100 border-slate-400'
+                  : 'bg-white border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <span
+                className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
+                  currentSlabDcBillClaims.length > 0
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                3
+              </span>
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-900 truncate">
+                  DC Bill ({currentSlabDcBillClaims.length})
                 </p>
                 <p
-                  className={`text-[10.5px] tabular-nums truncate ${
+                  className={`text-[10.5px] truncate ${
                     bankCheckStats.missingCount > 0
                       ? 'text-amber-800 font-medium'
                       : 'text-slate-500'
@@ -5019,36 +5180,13 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                 >
                   {bankCheckStats.missingCount > 0
                     ? `${bankCheckStats.missingCount} missing IFSC/Acc`
-                    : `${bankCheckStats.validCount} verified`}
+                    : activeDcBillId
+                      ? 'Saved DC Bill'
+                      : 'Entry & Print'}
                 </p>
               </div>
-            </li>
-            <li className="flex items-center gap-2 min-w-0">
-              <span
-                className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
-                  activeDcBillId
-                    ? 'bg-emerald-600 text-white'
-                    : canVerifyOrForward
-                      ? 'bg-teal-100 text-teal-800'
-                      : 'bg-slate-100 text-slate-400'
-                }`}
-              >
-                3
-              </span>
-              <div className="min-w-0">
-                <p className="font-semibold text-slate-900 truncate">
-                  Verify &amp; DC Bill
-                </p>
-                <p className="text-[10.5px] text-slate-500 truncate">
-                  {activeDcBillId
-                    ? 'Saved DC Bill'
-                    : canVerifyOrForward
-                      ? 'Ready to verify'
-                      : 'VERIFIER role only'}
-                </p>
-              </div>
-            </li>
-          </ol>
+            </button>
+          </div>
         </div>
       )}
       {!isSingleFocus && (
@@ -5103,6 +5241,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
       {/* Unified DC Bill Section: Rs. 10,000 & Below / Above Rs. 10,000 + Incoming Selection & Send to DC Bill */}
       {!isSingleFocus && (
         <section
+          id="verifier-dc-bill-section"
           aria-label="DC Bill Section"
           className="no-print bg-white border border-slate-200 rounded-xl overflow-hidden"
         >
@@ -5248,12 +5387,42 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                 </div>
               )}
 
-              <div className="px-3.5 py-2 sm:px-4 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                <span>
-                  Select bills below to reveal the <strong>Send to Verify</strong>{' '}
-                  button. Sent bills move into the <strong>Verify Queue</strong>{' '}
-                  in the VERIFIER dashboard above.
-                </span>
+              <div className="px-3.5 py-2 sm:px-4 bg-slate-50/70 border-b border-slate-200 space-y-2 text-[11px] text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={incomingSearchQuery}
+                      onChange={(e) => setIncomingSearchQuery(e.target.value)}
+                      placeholder="Search S.No., IP No., Name..."
+                      aria-label="Search Incoming Queue"
+                      className="w-full h-9 sm:h-8 pl-8 pr-7 text-base sm:text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-600 focus:border-teal-600"
+                    />
+                    {incomingSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setIncomingSearchQuery('')}
+                        aria-label="Clear search"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {dcSlabMode === 'below_10000' && filteredSlabIncoming.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleSelectIncomingBatchUpTo10k}
+                      className="h-9 sm:h-8 px-2.5 text-[11px] font-semibold text-teal-800 bg-white border border-teal-300 rounded-lg hover:bg-teal-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                    >
+                      <Zap className="w-3.5 h-3.5 shrink-0" />
+                      <span>Select Batch ≤ ₹10,000</span>
+                    </button>
+                  )}
+                </div>
+
                 {(incomingBillTypeCounts.length > 1 ||
                   incomingBillTypeFilter !== 'all') && (
                   <div className="flex flex-wrap items-center gap-1">
@@ -5293,14 +5462,19 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               ) : filteredSlabIncoming.length === 0 ? (
                 <div className="p-6 text-center text-xs text-slate-500 space-y-2.5">
                   <p>
-                    {incomingBillTypeFilter !== 'all'
-                      ? `No ${incomingBillTypeFilter} bills waiting in this incoming queue.`
-                      : `No sent ${isAboveSlabMode ? 'Above Rs. 10,000' : 'Rs. 10,000 & Below'} bills from Bill Receive waiting to be sent to Verify Queue.`}
+                    {incomingSearchQuery.trim()
+                      ? 'No incoming bills match your search.'
+                      : incomingBillTypeFilter !== 'all'
+                        ? `No ${incomingBillTypeFilter} bills waiting in this incoming queue.`
+                        : `No sent ${isAboveSlabMode ? 'Above Rs. 10,000' : 'Rs. 10,000 & Below'} bills from Bill Receive waiting to be sent to Verify Queue.`}
                   </p>
-                  {incomingBillTypeFilter !== 'all' && (
+                  {(incomingBillTypeFilter !== 'all' || incomingSearchQuery.trim()) && (
                     <button
                       type="button"
-                      onClick={() => setIncomingBillTypeFilter('all')}
+                      onClick={() => {
+                        setIncomingBillTypeFilter('all');
+                        setIncomingSearchQuery('');
+                      }}
                       className="px-2.5 py-1 text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100"
                     >
                       Show All Bill Types

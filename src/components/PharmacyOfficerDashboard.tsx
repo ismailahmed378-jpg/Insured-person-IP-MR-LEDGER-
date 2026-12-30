@@ -6,7 +6,10 @@ import {
   ChevronDown,
   ChevronUp,
   FileCheck2,
+  Search,
   Send,
+  X,
+  Zap,
 } from 'lucide-react';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useNudi } from '../contexts/NudiContext';
@@ -102,6 +105,7 @@ export const PharmacyOfficerDashboard: React.FC<
   const { bi } = useNudi();
   const [showPendingList, setShowPendingList] = useState(false);
   const [verifyFilter, setVerifyFilter] = useState<VerifyFilter>('all');
+  const [verifySearchQuery, setVerifySearchQuery] = useState<string>('');
   const [selectedVerifyIds, setSelectedVerifyIds] = useState<Set<string>>(
     new Set()
   );
@@ -247,9 +251,29 @@ export const PharmacyOfficerDashboard: React.FC<
         ? stats.verifyBelow
         : stats.verifyAll;
 
+  const filteredVerifyList = useMemo(() => {
+    const q = verifySearchQuery.trim().toLowerCase();
+    if (!q) return activeVerifyList;
+    return activeVerifyList.filter((c) => {
+      const haystack = [
+        c.serialNumber,
+        c.insuredNumber,
+        c.insuredFullName,
+        c.patientRelation,
+        c.mobileNumber,
+        c.billType,
+        c.receivedDate,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [activeVerifyList, verifySearchQuery]);
+
   const visibleSelectedVerify = useMemo(
-    () => activeVerifyList.filter((c) => selectedVerifyIds.has(c.id)),
-    [activeVerifyList, selectedVerifyIds]
+    () => filteredVerifyList.filter((c) => selectedVerifyIds.has(c.id)),
+    [filteredVerifyList, selectedVerifyIds]
   );
 
   const selectedVerifyTotal = useMemo(
@@ -262,8 +286,38 @@ export const PharmacyOfficerDashboard: React.FC<
   );
 
   const allVerifySelected =
-    activeVerifyList.length > 0 &&
-    visibleSelectedVerify.length === activeVerifyList.length;
+    filteredVerifyList.length > 0 &&
+    visibleSelectedVerify.length === filteredVerifyList.length;
+
+  const hasBelow10kInFilteredVerify = useMemo(
+    () => filteredVerifyList.some((c) => !isAbove10kClaim(c)),
+    [filteredVerifyList]
+  );
+
+  const handleSelectVerifyBatchUpTo10k = () => {
+    const candidates = filteredVerifyList
+      .filter((c) => !isAbove10kClaim(c))
+      .slice()
+      .sort((a, b) => {
+        const fyA = String(a?.financialYear || '');
+        const fyB = String(b?.financialYear || '');
+        if (fyA !== fyB) return fyA.localeCompare(fyB);
+        return (a.serialSeq || 0) - (b.serialSeq || 0);
+      });
+    const picked = new Set<string>();
+    let total = 0;
+    for (const c of candidates) {
+      const amt = Number(c.claimedAmount) || 0;
+      if (picked.size > 0 && total + amt > 10000) break;
+      if (amt <= 10000) {
+        picked.add(c.id);
+        total += amt;
+      }
+    }
+    if (picked.size > 0) {
+      setSelectedVerifyIds(picked);
+    }
+  };
 
   const toggleVerifyRow = (id: string) => {
     setSelectedVerifyIds((prev) => {
@@ -278,7 +332,7 @@ export const PharmacyOfficerDashboard: React.FC<
     if (allVerifySelected) {
       setSelectedVerifyIds(new Set());
     } else {
-      setSelectedVerifyIds(new Set(activeVerifyList.map((c) => c.id)));
+      setSelectedVerifyIds(new Set(filteredVerifyList.map((c) => c.id)));
     }
   };
 
@@ -632,7 +686,7 @@ export const PharmacyOfficerDashboard: React.FC<
       )}
 
       {/* Separate Verify Queue List with Selection & Forward to DC Bill */}
-      <div className="border-t border-slate-200">
+      <div id="verifier-verify-queue-section" className="border-t border-slate-200">
         <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-teal-50/50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
             <h3 className="text-xs sm:text-sm font-semibold text-slate-900">
@@ -701,6 +755,47 @@ export const PharmacyOfficerDashboard: React.FC<
             </button>
           </div>
         </div>
+
+        {/* Quick Search & ≤ ₹10,000 Batch Selection Bar */}
+        {activeVerifyList.length > 0 && (
+          <div className="px-3.5 py-2 sm:px-5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="relative flex-1 min-w-[200px] max-w-sm">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={verifySearchQuery}
+                onChange={(e) => setVerifySearchQuery(e.target.value)}
+                placeholder={bi(
+                  'Search S.No., IP No., Name...',
+                  'ಕ್ರ.ಸಂ., IP ಸಂ., ಹೆಸರು ಹುಡುಕಿ...'
+                )}
+                aria-label="Search Verify Queue"
+                className="w-full h-9 sm:h-8 pl-8 pr-7 text-base sm:text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-600 focus:border-teal-600"
+              />
+              {verifySearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setVerifySearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {verifyFilter !== 'above_10000' && hasBelow10kInFilteredVerify && (
+              <button
+                type="button"
+                onClick={handleSelectVerifyBatchUpTo10k}
+                className="h-9 sm:h-8 px-2.5 text-[11px] font-semibold text-teal-800 bg-white border border-teal-300 rounded-lg hover:bg-teal-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <Zap className="w-3.5 h-3.5 shrink-0" />
+                <span>{bi('Select Batch ≤ ₹10,000', '₹10,000 ವರೆಗೆ ಆಯ್ಕೆ')}</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Selection Action Bar — shown after selecting 1 or more bills in Verify Queue */}
         {visibleSelectedVerify.length > 0 && (
@@ -777,15 +872,21 @@ export const PharmacyOfficerDashboard: React.FC<
           <div className="p-6 text-center text-xs text-slate-500">
             Loading verify queue...
           </div>
-        ) : activeVerifyList.length === 0 ? (
+        ) : filteredVerifyList.length === 0 ? (
           <div className="p-5 text-center text-xs text-slate-500">
-            No bills in Verify Queue. Select bills in the Incoming list below
-            and click <strong>Send to Verify</strong>.
+            {verifySearchQuery.trim() ? (
+              'No Verify Queue bills match your search.'
+            ) : (
+              <>
+                No bills in Verify Queue. Select bills in the Incoming list below
+                and click <strong>Send to Verify</strong>.
+              </>
+            )}
           </div>
         ) : (
           <>
           <div className="md:hidden divide-y divide-slate-200 max-h-96 overflow-y-auto">
-            {activeVerifyList.map((c) => {
+            {filteredVerifyList.map((c) => {
               const isChecked = selectedVerifyIds.has(c.id);
               const above = isAbove10kClaim(c);
               const sentVerifyDate = c.sentToVerifyAtIso
@@ -931,7 +1032,7 @@ export const PharmacyOfficerDashboard: React.FC<
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {activeVerifyList.map((c) => {
+                {filteredVerifyList.map((c) => {
                   const isChecked = selectedVerifyIds.has(c.id);
                   const above = isAbove10kClaim(c);
                   const sentVerifyDate = c.sentToVerifyAtIso

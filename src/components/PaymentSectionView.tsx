@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   CheckSquare,
   ChevronDown,
   ChevronUp,
+  Clock,
   Eye,
   FileSpreadsheet,
   FileText,
@@ -18,6 +20,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Search,
   Send,
   Table2,
   Trash2,
@@ -418,6 +421,8 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
   const [hideTestOrZero, setHideTestOrZero] = useState(false);
   const [entryLayout, setEntryLayout] = useState<'cards' | 'table' | 'format'>('cards');
   const [queueFilter, setQueueFilter] = useState<'pending' | 'all'>('pending');
+  const [queueSearchQuery, setQueueSearchQuery] = useState('');
+  const [savedPrintsSearchQuery, setSavedPrintsSearchQuery] = useState('');
   const [queueSelectedIds, setQueueSelectedIds] = useState<Set<string>>(
     () => new Set()
   );
@@ -431,6 +436,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
   const [collapsedRowKeys, setCollapsedRowKeys] = useState<string[]>([]);
   const autoFormatSectionRef = useRef<HTMLDivElement | null>(null);
   const entrySectionRef = useRef<HTMLDivElement | null>(null);
+  const lastMissingJumpRef = useRef<string | null>(null);
   const prevAllCompleteRef = useRef(false);
   const confirmAction = useConfirm();
   const [showPrintPreview, setShowPrintPreview] = useState(false);
@@ -987,6 +993,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
   }, [includedRows]);
 
   const paymentQueueBills = useMemo(() => {
+    const q = queueSearchQuery.trim().toLowerCase();
     const allItems = sortedDcBills.map((b) => {
       const claimIds = parseIncludedClaimIds(b.includedClaimIdsJson) || [];
       const isAbove =
@@ -995,14 +1002,40 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       const allClaimsSaved =
         claimIds.length > 0 && claimIds.every((id) => printedClaimIds.has(id));
       const isPrinted = printedDcBillIds.has(b.id) || allClaimsSaved;
+      const ageDays = !isPrinted ? getQueuedAgeDays(b.billDate) : 0;
+      const searchTokens: string[] = [
+        b.dcBillNumber,
+        b.billDate,
+        String(b.grossSanctionTotal || ''),
+      ];
+      if (q) {
+        for (const cid of claimIds) {
+          const cl = claimById.get(cid);
+          if (cl) {
+            searchTokens.push(
+              cl.serialNumber,
+              cl.insuredNumber,
+              cl.insuredFullName,
+              cl.mobileNumber || ''
+            );
+          }
+        }
+      }
       return {
         bill: b,
         claimCount: claimIds.length,
         isAbove,
         isPrinted,
+        ageDays,
+        matchesQuery: !q || searchTokens.join(' ').toLowerCase().includes(q),
       };
     });
     const pendingItems = allItems.filter((item) => !item.isPrinted);
+    const baseVisible = queueFilter === 'pending' ? pendingItems : allItems;
+    const visibleItems = q ? baseVisible.filter((i) => i.matchesQuery) : baseVisible;
+    const overdue15Ids = visibleItems
+      .filter((i) => !i.isPrinted && i.ageDays >= 15)
+      .map((i) => i.bill.id);
     const pendingTotal = pendingItems.reduce(
       (acc, item) => acc + (Number(item.bill.grossSanctionTotal) || 0),
       0
@@ -1014,11 +1047,33 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     return {
       allItems,
       pendingItems,
-      visibleItems: queueFilter === 'pending' ? pendingItems : allItems,
+      visibleItems,
+      overdue15Ids,
       pendingTotal: Math.round(pendingTotal * 100) / 100,
       printedTotal: Math.round(printedTotal * 100) / 100,
     };
-  }, [sortedDcBills, printedDcBillIds, printedClaimIds, savedPrints, queueFilter]);
+  }, [sortedDcBills, printedDcBillIds, printedClaimIds, savedPrints, queueFilter, queueSearchQuery, claimById]);
+
+  const filteredSavedPrints = useMemo(() => {
+    const q = savedPrintsSearchQuery.trim().toLowerCase();
+    if (!q) return savedPrints;
+    return savedPrints.filter((rec) => {
+      const savedDate = rec.printedAtIso
+        ? formatIsoTimestampDdMmYyyy(rec.printedAtIso)
+        : rec.letterDate;
+      return [
+        rec.letterNumber,
+        rec.letterDate,
+        savedDate,
+        rec.paperSize,
+        String(rec.totalAmount || ''),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [savedPrints, savedPrintsSearchQuery]);
 
   const visibleQueueSelected = useMemo(
     () =>
@@ -1057,6 +1112,11 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     } else {
       setQueueSelectedIds(new Set(visibleIds));
     }
+  };
+
+  const handleSelectOverdue15QueueBills = () => {
+    if (paymentQueueBills.overdue15Ids.length === 0) return;
+    setQueueSelectedIds(new Set(paymentQueueBills.overdue15Ids));
   };
 
   const handleLoadQueueSelectionToEntry = () => {
@@ -1117,6 +1177,28 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       percent,
     };
   }, [includedRows, letterNumber, letterDate]);
+
+  const handleJumpToNextMissingBank = useCallback(() => {
+    const missingRows = includedRows.filter(
+      (r) => !entryCompletion.byKey[r.key]?.complete
+    );
+    if (missingRows.length === 0) {
+      setEntryLayout('cards');
+      entrySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    setEntryLayout('cards');
+    const prevIdx = lastMissingJumpRef.current
+      ? missingRows.findIndex((r) => r.key === lastMissingJumpRef.current)
+      : -1;
+    const target = missingRows[(prevIdx + 1) % missingRows.length];
+    lastMissingJumpRef.current = target.key;
+    setCollapsedRowKeys((prev) => prev.filter((k) => k !== target.key));
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(`pay-entry-card-${target.key}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [includedRows, entryCompletion.byKey]);
 
   useEffect(() => {
     const justCompleted =
@@ -2403,9 +2485,21 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                       Include All ({includedRows.length}/{displayRows.length})
                     </span>
                   </label>
-                  <span className="text-xs font-mono font-semibold text-teal-800">
-                    Total: Rs. {formatRs(totalAmount)}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {entryCompletion.missingCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleJumpToNextMissingBank}
+                        className="px-2.5 py-1 text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg hover:bg-amber-100 inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <ArrowDown className="w-3 h-3" />
+                        <span>Next Missing ({entryCompletion.missingCount})</span>
+                      </button>
+                    )}
+                    <span className="text-xs font-mono font-semibold text-teal-800">
+                      Total: Rs. {formatRs(totalAmount)}
+                    </span>
+                  </div>
                 </div>
 
                 {displayRows.map((row, idx) => {
@@ -3130,10 +3224,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
 
         <button
           type="button"
-          onClick={() => {
-            setEntryLayout('cards');
-            entrySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
+          onClick={handleJumpToNextMissingBank}
           className={`text-left border rounded-xl px-3 py-2.5 transition-colors ${
             entryCompletion.missingCount > 0
               ? 'bg-amber-50 border-amber-200'
@@ -3242,6 +3333,42 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
 
         {showQueuePanel && (
           <>
+            {(paymentQueueBills.allItems.length > 0 || queueSearchQuery) && (
+              <div className="px-3 py-2 sm:px-4 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="relative flex-1 min-w-[200px] max-w-sm">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={queueSearchQuery}
+                    onChange={(e) => setQueueSearchQuery(e.target.value)}
+                    placeholder="Search DC Bill No., IP No., Name..."
+                    aria-label="Search IP Payment Queue"
+                    className="w-full h-9 sm:h-8 pl-8 pr-7 text-base sm:text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-600 focus:border-teal-600"
+                  />
+                  {queueSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setQueueSearchQuery('')}
+                      aria-label="Clear queue search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {paymentQueueBills.overdue15Ids.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleSelectOverdue15QueueBills}
+                    className="h-9 sm:h-8 px-2.5 text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg hover:bg-amber-100 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  >
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    <span>Select 15+d Waiting ({paymentQueueBills.overdue15Ids.length})</span>
+                  </button>
+                )}
+              </div>
+            )}
             {visibleQueueSelected.length > 0 && (
               <div className="px-3 py-2 sm:px-4 bg-teal-50 border-b border-teal-200 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-teal-950">
@@ -3275,9 +3402,11 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
               </p>
             ) : paymentQueueBills.visibleItems.length === 0 ? (
               <p className="px-4 py-5 text-center text-xs text-slate-500">
-                {queueFilter === 'pending'
-                  ? 'All saved DC Bills have already been saved in an Annexure. Switch to "All DC Bills" to view or reprint.'
-                  : 'No saved DC Bills found yet. Forward DC Bills from Pharmacy Officer to see them in the queue.'}
+                {queueSearchQuery.trim()
+                  ? 'No queued DC Bills match your search.'
+                  : queueFilter === 'pending'
+                    ? 'All saved DC Bills have already been saved in an Annexure. Switch to "All DC Bills" to view or reprint.'
+                    : 'No saved DC Bills found yet. Forward DC Bills from Pharmacy Officer to see them in the queue.'}
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 p-2.5 sm:p-3 max-h-56 overflow-y-auto">
@@ -3551,7 +3680,28 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                 Every time you print a Payment Annexure, it saves automatically here so you can reopen or reprint it anytime.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[180px] sm:w-52">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={savedPrintsSearchQuery}
+                  onChange={(e) => setSavedPrintsSearchQuery(e.target.value)}
+                  placeholder="Search Letter No., Date..."
+                  aria-label="Search saved payment annexures"
+                  className="w-full h-8 sm:h-7 pl-7 pr-6 text-base sm:text-[11px] bg-white border border-slate-300 rounded text-slate-800 focus:outline-none focus:border-teal-600"
+                />
+                {savedPrintsSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSavedPrintsSearchQuery('')}
+                    aria-label="Clear saved prints search"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
               <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
                 <span>Year:</span>
                 <select
@@ -3580,9 +3730,11 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           </div>
           {savedPrintsLoading ? (
             <p className="text-xs text-slate-500 py-2">Loading saved prints...</p>
-          ) : savedPrints.length === 0 ? (
+          ) : filteredSavedPrints.length === 0 ? (
             <p className="text-xs text-slate-500 py-2">
-              No payment annexures printed &amp; saved yet. Click Print {paperSpec.label} to auto-save and print.
+              {savedPrintsSearchQuery.trim()
+                ? 'No saved payment annexures match your search.'
+                : `No payment annexures printed & saved yet. Click Print ${paperSpec.label} to auto-save and print.`}
             </p>
           ) : (
             <div className="overflow-x-auto max-h-60">
@@ -3599,7 +3751,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {savedPrints.map((rec) => (
+                  {filteredSavedPrints.map((rec) => (
                     <tr key={rec.id} className="hover:bg-slate-50">
                       <td className="py-1.5 px-2.5 font-mono font-semibold text-teal-800 whitespace-nowrap">
                         {rec.letterNumber}

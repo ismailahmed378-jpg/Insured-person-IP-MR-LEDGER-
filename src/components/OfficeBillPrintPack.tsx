@@ -931,7 +931,17 @@ const OfficeMemoPage: React.FC<{
                   {isKn ? 'ಬಿಲ್ಲಿನ ಸಂಖ್ಯೆ ಮತ್ತು ಆರ್.ಆರ್. ಸಂಖ್ಯೆ, ದಿನಾಂಕ' : isBoth ? 'RR No., Bill No. & Date / ಬಿಲ್ಲಿನ ವಿವರ' : 'RR No., Bill No. & Date'}
                 </th>
                 <th className="border border-slate-900 px-2 py-2 text-center">
-                  {isKn ? 'ತಿಂಗಳು' : isBoth ? 'Month / ತಿಂಗಳು' : 'Month'}
+                  {isDateRangePeriodText(periodEn || periodKn)
+                    ? isKn
+                      ? 'ಅವಧಿ'
+                      : isBoth
+                        ? 'Period / ಅವಧಿ'
+                        : 'Period'
+                    : isKn
+                      ? 'ತಿಂಗಳು'
+                      : isBoth
+                        ? 'Month / ತಿಂಗಳು'
+                        : 'Month'}
                 </th>
                 <th className="border border-slate-900 px-2 py-2 text-right">
                   {isKn ? 'ಬಿಲ್‌ನ ಮೊತ್ತ' : isBoth ? 'Amount / ಮೊತ್ತ ರೂ.' : 'Bill Amount (Rs.)'}
@@ -942,7 +952,9 @@ const OfficeMemoPage: React.FC<{
               <tr>
                 <td className="border border-slate-900 px-2 py-2.5 text-center font-semibold">01</td>
                 <td className="border border-slate-900 px-2 py-2.5">
-                  <div className="font-mono font-semibold">{bill.rrNumber}, {bill.invoiceNumber}</div>
+                  <div className="font-mono font-semibold">
+                    {[bill.rrNumber, bill.invoiceNumber].filter(Boolean).join(', ') || '—'}
+                  </div>
                   <div className="text-[11px] text-slate-600">{bill.invoiceDate || bill.billDate}</div>
                 </td>
                 <td className="border border-slate-900 px-2 py-2.5 text-center">

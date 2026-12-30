@@ -11,6 +11,7 @@ import {
   getCategoryMeta,
   getMonthLabelEn,
   getMonthLabelKn,
+  getPrimaryKebMonthKey,
   isDoctorSalaryCategory,
   OFFICE_BILL_CATEGORIES,
   OfficeBillCategory,
@@ -28,7 +29,7 @@ interface OfficeBillsReportsSectionProps {
   onChangeFyFilter: (fy: string) => void;
 }
 
-type ReportSubTab = 'register' | 'summary' | 'doctor_pt' | 'pending' | 'tds';
+type ReportSubTab = 'register' | 'summary' | 'doctor_pt' | 'keb' | 'pending' | 'tds';
 
 export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps> = ({
   bills,
@@ -57,6 +58,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
     return bills.filter((b) => {
       if (selectedFyFilter && b.fyShort !== selectedFyFilter) return false;
       if (reportTab === 'pending' && b.status !== 'sent') return false;
+      if (reportTab === 'keb' && b.category !== 'keb') return false;
       if (reportTab === 'tds' && b.category !== 'tds') return false;
       if (reportTab === 'doctor_pt') {
         if (!isDoctorSalaryCategory(b.category)) return false;
@@ -67,9 +69,13 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
         if (statusFilter !== 'all' && b.status !== statusFilter) return false;
       }
       if (monthFilter) {
-        const months = parseMonthKeysJson(b.monthKeysJson);
-        if (!months.includes(monthFilter) && !b.billDate.includes(monthFilter.slice(5, 7) + '-' + monthFilter.slice(0, 4))) {
-          return false;
+        if (b.category === 'keb') {
+          if (getPrimaryKebMonthKey(b) !== monthFilter) return false;
+        } else {
+          const months = parseMonthKeysJson(b.monthKeysJson);
+          if (!months.includes(monthFilter) && !b.billDate.includes(monthFilter.slice(5, 7) + '-' + monthFilter.slice(0, 4))) {
+            return false;
+          }
         }
       }
       return true;
@@ -150,6 +156,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
     register: { en: 'Main Office Bills Register', kn: 'ಮುಖ್ಯ ಕಚೇರಿ ಬಿಲ್‌ಗಳ ರಿಜಿಸ್ಟರ್' },
     summary: { en: 'Category-Wise Summary', kn: 'ವರ್ಗವಾರು ಸಾರಾಂಶ' },
     doctor_pt: { en: 'Doctor Salary & PT Register (Contract + Rural)', kn: 'ವೈದ್ಯರ ವೇತನ & PT ರಿಜಿಸ್ಟರ್ (ಗುತ್ತಿಗೆ + ಗ್ರಾಮೀಣ)' },
+    keb: { en: 'KEB / Electricity Register', kn: 'ವಿದ್ಯುತ್ (KEB) ರಿಜಿಸ್ಟರ್' },
     pending: { en: 'Pending Payment (Sent — Awaiting UTR)', kn: 'ಬಾಕಿ ಪಾವತಿ (UTR ಬಾಕಿ)' },
     tds: { en: 'TDS e-Filing Register', kn: 'ಇ-ಟಿಡಿಎಸ್ ಫೈಲಿಂಗ್ ರಿಜಿಸ್ಟರ್' },
   };
@@ -192,10 +199,21 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
   };
 
   const handleExportExcel = async () => {
+    const scopeParts = [selectedFyFilter || 'Recent 2 FYs'];
+    if ((reportTab === 'register' || reportTab === 'summary') && catFilter !== 'all') {
+      scopeParts.push(getCategoryMeta(catFilter).shortEn);
+    }
+    if (monthFilter) scopeParts.push(getMonthLabelEn(monthFilter));
+    const slugParts = [
+      'Office_Bills',
+      reportTab,
+      selectedFyFilter || 'Recent',
+      monthFilter || '',
+    ].filter(Boolean);
     await exportOfficeBillsToExcel({
       bills: filteredBills,
-      title: `${reportTitles[reportTab].en} — ${selectedFyFilter || 'Recent 2 FYs'}`,
-      fileName: `Office_Bills_${reportTab}_${selectedFyFilter || 'Recent'}`,
+      title: `${reportTitles[reportTab].en} — ${scopeParts.join(' · ')}`,
+      fileName: slugParts.join('_'),
       reportMode: reportTab,
     });
   };
@@ -345,6 +363,80 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
       );
     }
 
+    if (reportTab === 'keb') {
+      const sumKeb = filteredBills.reduce((s, b) => s + (b.netAmount || 0), 0);
+      return (
+        <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              <th className={`${headCls} text-center`}>#</th>
+              <th className={`${headCls} text-left`}>{bi('Memo No. & Date', 'ಜ್ಞಾಪನ ಸಂ. & ದಿನಾಂಕ')}</th>
+              <th className={`${headCls} text-left`}>{bi('Payee / Board', 'ಪಾವತಿದಾರರು / ಮಂಡಳಿ')}</th>
+              <th className={`${headCls} text-left`}>{bi('Billing Period (From–To)', 'ಬಿಲ್ ಅವಧಿ')}</th>
+              <th className={`${headCls} text-left`}>RR No.</th>
+              <th className={`${headCls} text-left`}>{bi('KEB Bill No. & Date', 'ಬಿಲ್ ಸಂ. & ದಿನಾಂಕ')}</th>
+              <th className={`${headCls} text-right`}>{bi('Amount (Rs.)', 'ಮೊತ್ತ (ರೂ.)')}</th>
+              <th className={`${headCls} text-center`}>{bi('Sent Date', 'ಕಳುಹಿಸಿದ ದಿನ')}</th>
+              <th className={`${headCls} text-center`}>{bi('Pay Date / UTR', 'ಪಾವತಿ / UTR')}</th>
+              <th className={`${headCls} text-center`}>{bi('Status', 'ಸ್ಥಿತಿ')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredBills.length === 0 ? (
+              <tr>
+                <td colSpan={10} className={`${cellCls} text-center text-slate-500 py-6`}>
+                  {bi('No KEB / Electricity bills in this filter.', 'ಈ ಆಯ್ಕೆಯಲ್ಲಿ ವಿದ್ಯುತ್ (KEB) ಬಿಲ್‌ಗಳಿಲ್ಲ.')}
+                </td>
+              </tr>
+            ) : (
+              filteredBills.map((b, i) => (
+                <tr key={b.id}>
+                  <td className={`${cellCls} text-center font-mono`}>{i + 1}</td>
+                  <td className={`${cellCls} font-mono`}>
+                    <div className="font-semibold">{b.memoNumber}</div>
+                    <div className="text-[11px] text-slate-500">{b.billDate || '—'}</div>
+                  </td>
+                  <td className={`${cellCls} font-medium`}>
+                    {b.payeeNameKn ? bi(b.payeeNameEn, b.payeeNameKn) : b.payeeNameEn}
+                  </td>
+                  <td className={cellCls}>
+                    {b.periodLabelKn
+                      ? bi(b.periodLabelEn || '—', b.periodLabelKn)
+                      : b.periodLabelEn || '—'}
+                  </td>
+                  <td className={`${cellCls} font-mono`}>{b.rrNumber || '—'}</td>
+                  <td className={`${cellCls} font-mono`}>
+                    <div>{b.invoiceNumber || '—'}</div>
+                    {b.invoiceDate && (
+                      <div className="text-[11px] text-slate-500">{b.invoiceDate}</div>
+                    )}
+                  </td>
+                  <td className={`${cellCls} text-right font-mono font-semibold`}>
+                    {formatRsOffice(b.netAmount)}
+                  </td>
+                  <td className={`${cellCls} text-center font-mono`}>{b.sentDate || '—'}</td>
+                  <td className={`${cellCls} text-center font-mono`}>
+                    <div>{b.paymentDate || '—'}</div>
+                    {b.bankUtrNumber && <div className="text-[11px] text-slate-500">{b.bankUtrNumber}</div>}
+                  </td>
+                  <td className={`${cellCls} text-center`}>
+                    {forPrint ? b.status.toUpperCase() : renderStatusBadge(b.status)}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+          <tfoot>
+            <tr className="bg-slate-50 font-bold">
+              <td colSpan={6} className={`${cellCls} text-right`}>{bi('TOTAL', 'ಒಟ್ಟು')}</td>
+              <td className={`${cellCls} text-right font-mono`}>{formatRsOffice(sumKeb)}</td>
+              <td colSpan={3} className={cellCls} />
+            </tr>
+          </tfoot>
+        </table>
+      );
+    }
+
     if (reportTab === 'tds') {
       return (
         <table className="w-full border-collapse">
@@ -436,9 +528,20 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
                         ? bi(b.periodLabelEn || b.quarterFormRef || '—', b.periodLabelKn)
                         : b.periodLabelEn || b.quarterFormRef || '—'}
                     </div>
-                    {(b.invoiceNumber || b.rrNumber) && (
+                    {(b.invoiceNumber || b.rrNumber || (b.category === 'keb' && b.invoiceDate)) && (
                       <div className="text-[11px] text-slate-500 font-mono">
-                        {[b.rrNumber ? `RR: ${b.rrNumber}` : '', b.invoiceNumber ? `Bill: ${b.invoiceNumber}` : ''].filter(Boolean).join(' · ')}
+                        {[
+                          b.rrNumber ? `RR: ${b.rrNumber}` : '',
+                          b.invoiceNumber
+                            ? b.invoiceDate
+                              ? `Bill: ${b.invoiceNumber} (${b.invoiceDate})`
+                              : `Bill: ${b.invoiceNumber}`
+                            : b.category === 'keb' && b.invoiceDate
+                              ? `Date: ${b.invoiceDate}`
+                              : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </div>
                     )}
                   </td>
@@ -493,8 +596,11 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
           {`${reportTitles[reportTab].en} — ${reportTitles[reportTab].kn}`}
         </h2>
         <p className="text-center text-[11px] text-slate-600 mb-3">
-          FY: {selectedFyFilter || 'Recent 2 FYs'} · {monthFilter ? `Month: ${monthFilter} · ` : ''}
-          Bills: {totals.count} · Gross: ₹{formatRsOffice(totals.gross)} · PT: ₹{formatRsOffice(totals.pt)} · Net: ₹{formatRsOffice(totals.net)}
+          FY: {selectedFyFilter || 'Recent 2 FYs'}
+          {(reportTab === 'register' || reportTab === 'summary') && catFilter !== 'all'
+            ? ` · Category: ${getCategoryMeta(catFilter).shortEn}`
+            : ''}
+          {monthFilter ? ` · Month: ${getMonthLabelEn(monthFilter)}` : ''} · Bills: {totals.count} · Gross: ₹{formatRsOffice(totals.gross)} · PT: ₹{formatRsOffice(totals.pt)} · Net: ₹{formatRsOffice(totals.net)}
         </p>
         {renderTable(true)}
       </div>,
@@ -506,7 +612,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
     <div className="space-y-4">
       {/* Sub-tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap bg-white border border-slate-200 rounded-xl p-1.5">
-        {(['register', 'summary', 'doctor_pt', 'pending', 'tds'] as ReportSubTab[]).map((tab) => (
+        {(['register', 'summary', 'doctor_pt', 'keb', 'pending', 'tds'] as ReportSubTab[]).map((tab) => (
           <button
             key={tab}
             type="button"
@@ -615,6 +721,7 @@ export const OfficeBillsReportsSection: React.FC<OfficeBillsReportsSectionProps>
             type="button"
             onClick={() => {
               setCatFilter('all');
+              setDoctorTypeFilter('all');
               setStatusFilter('all');
               setMonthFilter('');
             }}

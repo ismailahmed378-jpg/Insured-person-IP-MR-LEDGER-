@@ -627,6 +627,32 @@ export function isDateRangePeriodText(label?: string | null): boolean {
   return /\d{2}-\d{2}-\d{4}/.test((label || '').trim());
 }
 
+/**
+ * Returns the single primary YYYY-MM reporting month for a KEB bill:
+ * Period End month (e.g. "05-11-2026 to 04-12-2026" -> "2026-12"),
+ * falling back to Period Start, last monthKey, or Invoice/Bill date.
+ */
+export function getPrimaryKebMonthKey(bill: {
+  periodLabelEn?: string | null;
+  periodLabelKn?: string | null;
+  monthKeysJson?: string | null;
+  invoiceDate?: string | null;
+  billDate?: string | null;
+}): string {
+  const range = parseDateRangeFromPeriod(bill.periodLabelEn || bill.periodLabelKn);
+  const toParsed = parseDdMmYyyyParts(range.to);
+  if (toParsed) return formatMonthKey(toParsed.getFullYear(), toParsed.getMonth());
+  const fromParsed = parseDdMmYyyyParts(range.from);
+  if (fromParsed) return formatMonthKey(fromParsed.getFullYear(), fromParsed.getMonth());
+
+  const keys = parseMonthKeysJson(bill.monthKeysJson);
+  if (keys.length > 0) return keys[keys.length - 1];
+
+  const invParsed = parseDdMmYyyyParts(bill.invoiceDate || bill.billDate || '');
+  if (invParsed) return formatMonthKey(invParsed.getFullYear(), invParsed.getMonth());
+  return '';
+}
+
 export function formatRsOffice(amount: number): string {
   return new Intl.NumberFormat('en-IN', {
     minimumFractionDigits: 2,

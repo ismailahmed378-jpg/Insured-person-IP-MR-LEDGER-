@@ -579,7 +579,7 @@ export async function exportOfficeBillsToExcel(params: {
   bills: OfficeBillRecord[];
   title: string;
   fileName: string;
-  reportMode: 'register' | 'summary' | 'doctor_pt' | 'pending' | 'tds';
+  reportMode: 'register' | 'summary' | 'doctor_pt' | 'keb' | 'pending' | 'tds';
 }): Promise<void> {
   const XLSX = await import('xlsx');
   const rows: Array<Array<string | number>> = [
@@ -684,6 +684,35 @@ export async function exportOfficeBillsToExcel(params: {
           safeCell(b.status.toUpperCase()),
         ]);
       });
+  } else if (params.reportMode === 'keb') {
+    rows.push([
+      'Sl. No.', 'Memo No.', 'Memo Date', 'Payee / Board', 'Billing Period',
+      'RR No.', 'KEB Bill No.', 'KEB Bill Date', 'Amount (Rs.)',
+      'Sent Date', 'Payment Date', 'Bank UTR', 'Status',
+    ]);
+    const kebList = params.bills.filter((x) => x.category === 'keb');
+    kebList.forEach((b, i) => {
+      rows.push([
+        i + 1,
+        safeCell(b.memoNumber),
+        safeCell(b.billDate),
+        safeCell(b.payeeNameEn),
+        safeCell(b.periodLabelEn || ''),
+        safeCell(b.rrNumber || ''),
+        safeCell(b.invoiceNumber || ''),
+        safeCell(b.invoiceDate || ''),
+        Number((b.netAmount || 0).toFixed(2)),
+        safeCell(b.sentDate || ''),
+        safeCell(b.paymentDate || ''),
+        safeCell(b.bankUtrNumber || ''),
+        safeCell(b.status.toUpperCase()),
+      ]);
+    });
+    const totKeb = kebList.reduce((s, b) => s + (b.netAmount || 0), 0);
+    rows.push([
+      '', '', '', '', '', '', '', 'TOTAL',
+      Number(totKeb.toFixed(2)), '', '', '', '',
+    ]);
   } else {
     rows.push([
       'Sl. No.', 'Memo No.', 'Bill Date', 'Category', 'Payee', 'Period / Details',
@@ -691,6 +720,18 @@ export async function exportOfficeBillsToExcel(params: {
       'Sent Date', 'Payment Date', 'Bank UTR', 'Challan No.', 'Status',
     ]);
     params.bills.forEach((b, i) => {
+      const refParts: string[] = [];
+      if (b.rrNumber) refParts.push(`RR: ${b.rrNumber}`);
+      if (b.invoiceNumber) {
+        refParts.push(
+          b.invoiceDate ? `Bill: ${b.invoiceNumber} (${b.invoiceDate})` : `Bill: ${b.invoiceNumber}`
+        );
+      } else if (b.invoiceDate && b.category === 'keb') {
+        refParts.push(`Date: ${b.invoiceDate}`);
+      }
+      if (refParts.length === 0 && b.quarterFormRef) {
+        refParts.push(b.quarterFormRef);
+      }
       rows.push([
         i + 1,
         safeCell(b.memoNumber),
@@ -698,7 +739,7 @@ export async function exportOfficeBillsToExcel(params: {
         safeCell(getCategoryMeta(b.category).shortEn),
         safeCell(b.payeeNameEn),
         safeCell(b.periodLabelEn || b.quarterFormRef || ''),
-        safeCell(b.invoiceNumber || b.rrNumber || b.quarterFormRef || ''),
+        safeCell(refParts.join(' · ')),
         Number((b.grossAmount || 0).toFixed(2)),
         Number((b.ptDeduction || 0).toFixed(2)),
         Number((b.netAmount || 0).toFixed(2)),
@@ -727,9 +768,11 @@ export async function exportOfficeBillsToExcel(params: {
       ? 'G'
       : params.reportMode === 'doctor_pt'
         ? 'Q'
-        : params.reportMode === 'tds'
-          ? 'K'
-          : 'O';
+        : params.reportMode === 'keb'
+          ? 'M'
+          : params.reportMode === 'tds'
+            ? 'K'
+            : 'O';
 
   ws['!cols'] =
     params.reportMode === 'summary'
@@ -749,26 +792,34 @@ export async function exportOfficeBillsToExcel(params: {
             { wch: 7 }, { wch: 14 }, { wch: 11 }, { wch: 14 }, { wch: 13 },
             { wch: 20 }, { wch: 12 },
           ]
-        : params.reportMode === 'tds'
+        : params.reportMode === 'keb'
           ? [
-              { wch: 8 }, { wch: 14 }, { wch: 13 }, { wch: 24 }, { wch: 20 },
-              { wch: 15 }, { wch: 13 }, { wch: 13 }, { wch: 22 }, { wch: 16 },
-              { wch: 12 },
+              { wch: 8 }, { wch: 14 }, { wch: 13 }, { wch: 24 }, { wch: 26 },
+              { wch: 14 }, { wch: 16 }, { wch: 13 }, { wch: 15 }, { wch: 13 },
+              { wch: 13 }, { wch: 22 }, { wch: 12 },
             ]
-          : [
-              { wch: 8 }, { wch: 14 }, { wch: 13 }, { wch: 16 }, { wch: 24 },
-              { wch: 24 }, { wch: 20 }, { wch: 14 }, { wch: 11 }, { wch: 14 },
-              { wch: 13 }, { wch: 13 }, { wch: 22 }, { wch: 16 }, { wch: 12 },
-            ];
+          : params.reportMode === 'tds'
+            ? [
+                { wch: 8 }, { wch: 14 }, { wch: 13 }, { wch: 24 }, { wch: 20 },
+                { wch: 15 }, { wch: 13 }, { wch: 13 }, { wch: 22 }, { wch: 16 },
+                { wch: 12 },
+              ]
+            : [
+                { wch: 8 }, { wch: 14 }, { wch: 13 }, { wch: 16 }, { wch: 24 },
+                { wch: 26 }, { wch: 30 }, { wch: 14 }, { wch: 11 }, { wch: 14 },
+                { wch: 13 }, { wch: 13 }, { wch: 22 }, { wch: 16 }, { wch: 12 },
+              ];
 
   const amountColIndices =
     params.reportMode === 'summary'
       ? [2, 3, 4, 5, 6]
       : params.reportMode === 'doctor_pt'
         ? [11, 12, 13]
-        : params.reportMode === 'tds'
-          ? [5]
-          : [7, 8, 9];
+        : params.reportMode === 'keb'
+          ? [8]
+          : params.reportMode === 'tds'
+            ? [5]
+            : [7, 8, 9];
 
   for (let r = headerRowIdx + 1; r < rows.length; r++) {
     for (const c of amountColIndices) {
