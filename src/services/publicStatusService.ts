@@ -1,12 +1,17 @@
 import {
   collection,
   doc,
+  DocumentData,
   getDoc,
   getDocs,
   limit,
+  Query,
   query,
+  QueryDocumentSnapshot,
+  QuerySnapshot,
   serverTimestamp,
   setDoc,
+  startAfter,
   Timestamp,
   where,
 } from 'firebase/firestore';
@@ -38,6 +43,72 @@ export const PUBLIC_STATUS_LABELS: Record<PublicPortalStatus, string> = {
   returned: 'Returned for Correction / Query',
   rejected: 'Rejected',
 };
+
+export interface PublicPortalStatusRecord {
+  referenceNo: string;
+  maskedName: string;
+  insuredNumberMasked: string;
+  formVariant: ManualFormVariant;
+  claimedAmount: number;
+  status: PublicPortalStatus;
+  statusLabel: string;
+  serialNumber: string;
+  dcBillNumber: string;
+  publicRemark: string;
+  submittedAtIso: string;
+  updatedAtIso: string;
+}
+
+function timestampToIso(raw: unknown): string {
+  if (!raw) return '';
+  if (typeof raw === 'object') {
+    const obj = raw as { toDate?: () => Date; seconds?: number };
+    if (typeof obj.toDate === 'function') {
+      try {
+        return obj.toDate().toISOString();
+      } catch {
+        // Fallback below
+      }
+    }
+    if (typeof obj.seconds === 'number' && Number.isFinite(obj.seconds)) {
+      return new Date(obj.seconds * 1000).toISOString();
+    }
+  }
+  return '';
+}
+
+/** Unauthenticated exact getDoc lookup by uppercase Reference No. (e.g. PRE-20261230-XXXXXX). */
+export async function lookupPublicStatusByReference(
+  rawRefNo: string
+): Promise<PublicPortalStatusRecord | null> {
+  const refId = normalizePublicRefId(rawRefNo);
+  if (!refId || refId.length < 4) {
+    throw new Error(
+      'Please enter a valid Application Reference Number (e.g. PRE-20261230-XXXXXX).'
+    );
+  }
+  const snap = await getDoc(doc(db, PUBLIC_STATUS_BY_REF_COLLECTION, refId));
+  if (!snap.exists()) return null;
+  const d = snap.data() as Record<string, unknown>;
+  const rawStatus = String(d.status || 'pending') as PublicPortalStatus;
+  const status: PublicPortalStatus =
+    rawStatus in PUBLIC_STATUS_LABELS ? rawStatus : 'pending';
+  const rawAmt = Number(d.claimedAmount || 0);
+  return {
+    referenceNo: String(d.referenceNo || refId),
+    maskedName: String(d.maskedName || ''),
+    insuredNumberMasked: String(d.insuredNumberMasked || ''),
+    formVariant: d.formVariant === 'above_1000' ? 'above_1000' : 'below_1000',
+    claimedAmount: Number.isFinite(rawAmt) ? rawAmt : 0,
+    status,
+    statusLabel: String(d.statusLabel || PUBLIC_STATUS_LABELS[status]),
+    serialNumber: String(d.serialNumber || ''),
+    dcBillNumber: String(d.dcBillNumber || ''),
+    publicRemark: String(d.publicRemark || ''),
+    submittedAtIso: timestampToIso(d.submittedAt),
+    updatedAtIso: timestampToIso(d.updatedAt),
+  };
+}
 
 export function normalizePublicRefId(raw: string): string {
   const cleaned = String(raw || '')
@@ -413,7 +484,7 @@ export async function syncPublicStatusOnView(
 }
 
 /**
- * One-time staff backfill: scans preApplications (and any linked claims / DC bill numbers)
+ * One-time staff backfill: scans ALL preApplications in cursor pages (and any linked claims / DC bill numbers)
  * and creates/refreshes privacy-safe `publicStatus/{referenceNo}` records.
  */
 export async function backfillAllPublicStatus(): Promise<{
@@ -421,34 +492,38 @@ export async function backfillAllPublicStatus(): Promise<{
   skipped: number;
   failed: number;
 }> {
-  const snap = await getDocs(query(collection(db, PRE_APPLICATIONS_COLLECTION), limit(500)));
-  if (snap.empty) {
-    return { synced: 0, skipped: 0, failed: 0 };
-  }
-
   // Optional DC Bill lookup map (claimId -> dcBillNumber)
   const dcByClaimId = new Map<string, string>();
   try {
-    const dcSnap = await getDocs(query(collection(db, 'dcBills'), limit(500)));
-    for (const d of dcSnap.docs) {
-      const dcData = d.data() as {
-        dcBillNumber?: string;
-        includedClaimIdsJson?: string;
-      };
-      const dcNo = String(dcData.dcBillNumber || '').trim();
-      if (!dcNo || !dcData.includedClaimIdsJson) continue;
-      try {
-        const ids = JSON.parse(dcData.includedClaimIdsJson) as unknown;
-        if (Array.isArray(ids)) {
-          for (const cid of ids) {
-            if (typeof cid === 'string' && cid) {
-              dcByClaimId.set(cid, dcNo);
+    let dcCursor: QueryDocumentSnapshot<DocumentData> | null = null;
+    for (let page = 0; page < 10; page += 1) {
+      const dcQ: Query<DocumentData> = dcCursor
+        ? query(collection(db, 'dcBills'), startAfter(dcCursor), limit(200))
+        : query(collection(db, 'dcBills'), limit(200));
+      const dcSnap: QuerySnapshot<DocumentData> = await getDocs(dcQ);
+      if (dcSnap.empty) break;
+      for (const d of dcSnap.docs) {
+        const dcData = d.data() as {
+          dcBillNumber?: string;
+          includedClaimIdsJson?: string;
+        };
+        const dcNo = String(dcData.dcBillNumber || '').trim();
+        if (!dcNo || !dcData.includedClaimIdsJson) continue;
+        try {
+          const ids = JSON.parse(dcData.includedClaimIdsJson) as unknown;
+          if (Array.isArray(ids)) {
+            for (const cid of ids) {
+              if (typeof cid === 'string' && cid) {
+                dcByClaimId.set(cid, dcNo);
+              }
             }
           }
+        } catch {
+          // ignore bad json
         }
-      } catch {
-        // ignore bad json
       }
+      if (dcSnap.docs.length < 200) break;
+      dcCursor = dcSnap.docs[dcSnap.docs.length - 1];
     }
   } catch {
     // Staff without dcBills read access still backfill preApplications safely
@@ -457,59 +532,75 @@ export async function backfillAllPublicStatus(): Promise<{
   let synced = 0;
   let skipped = 0;
   let failed = 0;
+  let appCursor: QueryDocumentSnapshot<DocumentData> | null = null;
 
-  for (const d of snap.docs) {
-    const app = { id: d.id, ...(d.data() as Omit<PreApplicationRecord, 'id'>) };
-    if (!normalizePublicRefId(app.referenceNo)) {
-      skipped += 1;
-      continue;
-    }
+  for (let page = 0; page < 25; page += 1) {
+    const appQ: Query<DocumentData> = appCursor
+      ? query(
+          collection(db, PRE_APPLICATIONS_COLLECTION),
+          startAfter(appCursor),
+          limit(200)
+        )
+      : query(collection(db, PRE_APPLICATIONS_COLLECTION), limit(200));
+    const snap: QuerySnapshot<DocumentData> = await getDocs(appQ);
+    if (snap.empty) break;
 
-    try {
-      if (app.linkedClaimId) {
-        const claimSnap = await getDoc(doc(db, 'claims', app.linkedClaimId));
-        if (claimSnap.exists()) {
-          const claim = {
-            id: claimSnap.id,
-            ...(claimSnap.data() as Omit<ReimbursementClaim, 'id'>),
-          };
-          const mapped = mapClaimToPublicPortalStatus(claim);
-          const dcBillNumber = dcByClaimId.get(claim.id) || '';
-          const publicRemark = claim.isObjected
-            ? sanitizePublicRemark(claim.objectionReason || 'Returned for clarification')
-            : mapped.status === 'paid'
-              ? 'Bill payment settled.'
-              : mapped.status === 'forwarded'
-                ? 'Forwarded to payment section.'
-                : mapped.status === 'approved'
-                  ? dcBillNumber
-                    ? `Approved under DC Bill ${dcBillNumber}.`
-                    : 'Approved / DC Bill prepared.'
-                  : mapped.status === 'under_verification'
-                    ? 'Under verification at dispensary.'
-                    : mapped.status === 'rejected'
-                      ? 'Claim rejected.'
-                      : `Received at dispensary as S.No ${claim.serialNumber}.`;
-          const ok = await syncPublicStatusFromPreApp(app, {
-            status: mapped.status,
-            statusLabel: mapped.statusLabel,
-            serialNumber: claim.serialNumber || app.linkedSerialNumber || '',
-            dcBillNumber,
-            publicRemark,
-            claimedAmount: Number(claim.claimedAmount ?? app.claimedAmount ?? 0),
-          });
-          if (ok) synced += 1;
-          else skipped += 1;
-          continue;
-        }
+    for (const d of snap.docs) {
+      const app = { id: d.id, ...(d.data() as Omit<PreApplicationRecord, 'id'>) };
+      if (!normalizePublicRefId(app.referenceNo)) {
+        skipped += 1;
+        continue;
       }
 
-      const ok = await syncPublicStatusFromPreApp(app);
-      if (ok) synced += 1;
-      else skipped += 1;
-    } catch {
-      failed += 1;
+      try {
+        if (app.linkedClaimId) {
+          const claimSnap = await getDoc(doc(db, 'claims', app.linkedClaimId));
+          if (claimSnap.exists()) {
+            const claim = {
+              id: claimSnap.id,
+              ...(claimSnap.data() as Omit<ReimbursementClaim, 'id'>),
+            };
+            const mapped = mapClaimToPublicPortalStatus(claim);
+            const dcBillNumber = dcByClaimId.get(claim.id) || '';
+            const publicRemark = claim.isObjected
+              ? sanitizePublicRemark(claim.objectionReason || 'Returned for clarification')
+              : mapped.status === 'paid'
+                ? 'Bill payment settled.'
+                : mapped.status === 'forwarded'
+                  ? 'Forwarded to payment section.'
+                  : mapped.status === 'approved'
+                    ? dcBillNumber
+                      ? `Approved under DC Bill ${dcBillNumber}.`
+                      : 'Approved / DC Bill prepared.'
+                    : mapped.status === 'under_verification'
+                      ? 'Under verification at dispensary.'
+                      : mapped.status === 'rejected'
+                        ? 'Claim rejected.'
+                        : `Received at dispensary as S.No ${claim.serialNumber}.`;
+            const ok = await syncPublicStatusFromPreApp(app, {
+              status: mapped.status,
+              statusLabel: mapped.statusLabel,
+              serialNumber: claim.serialNumber || app.linkedSerialNumber || '',
+              dcBillNumber,
+              publicRemark,
+              claimedAmount: Number(claim.claimedAmount ?? app.claimedAmount ?? 0),
+            });
+            if (ok) synced += 1;
+            else skipped += 1;
+            continue;
+          }
+        }
+
+        const ok = await syncPublicStatusFromPreApp(app);
+        if (ok) synced += 1;
+        else skipped += 1;
+      } catch {
+        failed += 1;
+      }
     }
+
+    if (snap.docs.length < 200) break;
+    appCursor = snap.docs[snap.docs.length - 1];
   }
 
   return { synced, skipped, failed };

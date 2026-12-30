@@ -271,6 +271,9 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
 
   useEffect(() => {
     refreshOnlineAppsCount();
+    const onFocus = () => refreshOnlineAppsCount();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, []);
 
   const applyPreApplicationToForm = (app: PreApplicationRecord) => {
@@ -1525,7 +1528,10 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setShowOnlineAppsModal(true)}
+            onClick={() => {
+              refreshOnlineAppsCount();
+              setShowOnlineAppsModal(true);
+            }}
             className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <Inbox className="w-3.5 h-3.5" />
@@ -3651,8 +3657,17 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       {showOnlineAppsModal && (
         <OnlineApplicationsModal
           actor={actor}
-          onClose={() => setShowOnlineAppsModal(false)}
+          bankMap={bankMap}
+          existingClaims={existingClaims}
+          onClose={() => {
+            setShowOnlineAppsModal(false);
+            refreshOnlineAppsCount();
+          }}
           onLoadIntoForm={applyPreApplicationToForm}
+          onOpenClaim={(claimId) => {
+            setShowOnlineAppsModal(false);
+            onOpenClaim(claimId);
+          }}
           onPrintForm={(app) => {
             const built = buildManualFormFromPreApp(app);
             setManualFormState({

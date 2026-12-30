@@ -2,11 +2,14 @@ import {
   collection,
   deleteDoc,
   doc,
+  DocumentData,
   getDoc,
   getDocs,
   limit,
   query,
+  QueryDocumentSnapshot,
   serverTimestamp,
+  startAfter,
   updateDoc,
   where,
 } from 'firebase/firestore';
@@ -41,28 +44,68 @@ function toTimestampMs(val: unknown): number {
   return 0;
 }
 
-export async function fetchPreApplications(
-  statusFilter: PreApplicationStatus | 'all' = 'pending'
-): Promise<PreApplicationRecord[]> {
+export type PreApplicationTab = PreApplicationStatus | 'returned' | 'all';
+
+export function isReturnedPreApplication(
+  app: Pick<PreApplicationRecord, 'status' | 'staffNote'>
+): boolean {
+  return (
+    app.status === 'rejected' &&
+    String(app.staffNote || '').trim().toLowerCase().startsWith('returned:')
+  );
+}
+
+export async function fetchPreApplicationsPage(params: {
+  statusFilter?: PreApplicationTab;
+  pageSize?: number;
+  cursor?: QueryDocumentSnapshot<DocumentData> | null;
+}): Promise<{
+  rows: PreApplicationRecord[];
+  lastDoc: QueryDocumentSnapshot<DocumentData> | null;
+  hasMore: boolean;
+}> {
+  const statusFilter = params.statusFilter ?? 'pending';
+  const fetchSize = Math.min(Math.max(params.pageSize ?? 100, 10), 250);
   try {
-    const q =
+    const base = collection(db, COLLECTION_NAME);
+    const constraints =
       statusFilter === 'all'
-        ? query(collection(db, COLLECTION_NAME), limit(100))
-        : query(
-            collection(db, COLLECTION_NAME),
-            where('status', '==', statusFilter),
-            limit(100)
-          );
+        ? []
+        : statusFilter === 'returned' || statusFilter === 'rejected'
+          ? [where('status', '==', 'rejected')]
+          : [where('status', '==', statusFilter)];
+
+    const q = params.cursor
+      ? query(base, ...constraints, startAfter(params.cursor), limit(fetchSize))
+      : query(base, ...constraints, limit(fetchSize));
+
     const snap = await getDocs(q);
-    const rows = snap.docs.map((d) => {
+    let rows = snap.docs.map((d) => {
       const data = d.data() as Omit<PreApplicationRecord, 'id'>;
       return { id: d.id, ...data };
     });
+    if (statusFilter === 'returned') {
+      rows = rows.filter((r) => isReturnedPreApplication(r));
+    } else if (statusFilter === 'rejected') {
+      rows = rows.filter((r) => !isReturnedPreApplication(r));
+    }
     rows.sort((a, b) => toTimestampMs(b.submittedAt) - toTimestampMs(a.submittedAt));
-    return rows;
+    const lastDoc = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+    return {
+      rows,
+      lastDoc,
+      hasMore: snap.docs.length === fetchSize,
+    };
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, COLLECTION_NAME);
   }
+}
+
+export async function fetchPreApplications(
+  statusFilter: PreApplicationTab = 'pending'
+): Promise<PreApplicationRecord[]> {
+  const page = await fetchPreApplicationsPage({ statusFilter, pageSize: 100 });
+  return page.rows;
 }
 
 export async function fetchPendingPreApplicationCount(): Promise<number> {
@@ -185,6 +228,43 @@ export async function markPreApplicationReturned(
           status: 'returned',
           publicRemark: cleanReason,
         });
+      }
+    } catch {
+      // Non-blocking mirror sync
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function reopenPreApplication(
+  appId: string,
+  actor: StaffPublic,
+  appRecord?: PreApplicationRecord
+): Promise<void> {
+  const path = `${COLLECTION_NAME}/${appId}`;
+  try {
+    await updateDoc(doc(db, COLLECTION_NAME, appId), {
+      status: 'pending',
+      staffNote: '',
+      processedByUid: actor.uid,
+      processedByUsername: actor.username.slice(0, 40),
+      updatedAt: serverTimestamp(),
+    });
+    try {
+      const resolved =
+        appRecord ??
+        ((await getDoc(doc(db, COLLECTION_NAME, appId))).data() as
+          | PreApplicationRecord
+          | undefined);
+      if (resolved) {
+        await syncPublicStatusFromPreApp(
+          { ...resolved, status: 'pending', staffNote: '' },
+          {
+            status: 'pending',
+            publicRemark: 'Re-opened by dispensary staff. Pending intake verification.',
+          }
+        );
       }
     } catch {
       // Non-blocking mirror sync

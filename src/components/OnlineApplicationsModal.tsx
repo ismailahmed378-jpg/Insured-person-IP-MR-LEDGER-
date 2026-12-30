@@ -1,9 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
+  AlertTriangle,
   ArrowRightCircle,
   CheckCircle2,
+  Download,
+  ExternalLink,
   FileJson,
   Inbox,
+  Landmark,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -13,39 +18,104 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useNudi } from '../contexts/NudiContext';
 import { formatFriendlyError } from '../lib/firebase';
 import {
   deletePreApplication,
-  fetchPreApplications,
+  fetchPreApplicationsPage,
+  isReturnedPreApplication,
   markPreApplicationRejected,
   markPreApplicationReturned,
   parsePreApplicationJsonFile,
+  PreApplicationTab,
+  reopenPreApplication,
 } from '../services/preApplicationsService';
 import {
   backfillAllPublicStatus,
   syncPublicStatusOnView,
 } from '../services/publicStatusService';
-import { hasAdminAccess, StaffPublic } from '../types/claims';
 import {
-  PreApplicationRecord,
-  PreApplicationStatus,
-} from '../types/preApplications';
+  hasAdminAccess,
+  IpBankAccount,
+  normalizeIpKey,
+  ReimbursementClaim,
+  StaffPublic,
+} from '../types/claims';
+import { PreApplicationRecord } from '../types/preApplications';
 
 interface OnlineApplicationsModalProps {
   actor: StaffPublic;
+  bankMap?: Record<string, IpBankAccount>;
+  existingClaims?: ReimbursementClaim[];
   onClose: () => void;
   onLoadIntoForm: (app: PreApplicationRecord) => void;
   onPrintForm: (app: PreApplicationRecord) => void;
+  onOpenClaim?: (claimId: string) => void;
   onCountChanged: () => void;
+}
+
+type DateFilter = 'all' | 'today' | '7d' | 'month';
+
+function toRecordMs(app: PreApplicationRecord): number {
+  const ts = app.submittedAt;
+  if (ts && typeof ts === 'object') {
+    try {
+      if (typeof ts.toMillis === 'function') {
+        const ms = ts.toMillis();
+        if (Number.isFinite(ms) && ms > 0) return ms;
+      }
+      if (typeof (ts as { seconds?: number }).seconds === 'number') {
+        return (ts as { seconds: number }).seconds * 1000;
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+  if (app.applicationDate) {
+    const ddmmyyyy = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(app.applicationDate.trim());
+    if (ddmmyyyy) {
+      const dt = new Date(Number(ddmmyyyy[3]), Number(ddmmyyyy[2]) - 1, Number(ddmmyyyy[1]));
+      if (!Number.isNaN(dt.getTime())) return dt.getTime();
+    }
+    const parsed = Date.parse(app.applicationDate);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return 0;
+}
+
+function summarizeChecklist(rawJson: string): string | null {
+  if (!rawJson) return null;
+  try {
+    const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    let total = 0;
+    let checked = 0;
+    for (const value of Object.values(parsed)) {
+      if (typeof value === 'boolean') {
+        total += 1;
+        if (value) checked += 1;
+      } else if (value && typeof value === 'object' && 'checked' in value) {
+        total += 1;
+        if (Boolean((value as { checked?: unknown }).checked)) checked += 1;
+      }
+    }
+    if (total === 0) return null;
+    return `${checked}/${total} items checked`;
+  } catch {
+    return null;
+  }
 }
 
 export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = ({
   actor,
+  bankMap,
+  existingClaims,
   onClose,
   onLoadIntoForm,
   onPrintForm,
+  onOpenClaim,
   onCountChanged,
 }) => {
   const { bi } = useNudi();
@@ -53,9 +123,13 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
   const isAdmin = hasAdminAccess(actor);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [statusTab, setStatusTab] = useState<PreApplicationStatus | 'all'>('pending');
+  const [statusTab, setStatusTab] = useState<PreApplicationTab>('pending');
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [rows, setRows] = useState<PreApplicationRecord[]>([]);
+  const [cursor, setCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -67,26 +141,35 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
   const syncedOnViewRef = useRef<Set<string>>(new Set());
   const syncRunIdRef = useRef(0);
 
+  const runSequentialViewSync = useCallback((list: PreApplicationRecord[], runId: number) => {
+    void (async () => {
+      for (const item of list) {
+        if (syncRunIdRef.current !== runId) break;
+        if (item.fromJsonImport || !item.referenceNo) continue;
+        const key = `${item.id}:${item.status}:${item.linkedSerialNumber || ''}:${item.staffNote || ''}`;
+        if (syncedOnViewRef.current.has(key)) continue;
+        syncedOnViewRef.current.add(key);
+        await syncPublicStatusOnView(item);
+      }
+    })();
+  }, []);
+
   const loadRows = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setCursor(null);
+    setHasMore(false);
     const runId = ++syncRunIdRef.current;
     try {
-      const list = await fetchPreApplications(statusTab);
+      const page = await fetchPreApplicationsPage({
+        statusFilter: statusTab,
+        pageSize: statusTab === 'returned' || statusTab === 'rejected' ? 200 : 100,
+      });
       if (syncRunIdRef.current !== runId) return;
-      setRows(list);
-      // Ensure viewed preApplications have a privacy-safe publicStatus/{referenceNo} record,
-      // running sequentially so we never burst dozens of concurrent Firestore watch targets.
-      void (async () => {
-        for (const item of list) {
-          if (syncRunIdRef.current !== runId) break;
-          if (item.fromJsonImport || !item.referenceNo) continue;
-          const key = `${item.id}:${item.status}:${item.linkedSerialNumber || ''}:${item.staffNote || ''}`;
-          if (syncedOnViewRef.current.has(key)) continue;
-          syncedOnViewRef.current.add(key);
-          await syncPublicStatusOnView(item);
-        }
-      })();
+      setRows(page.rows);
+      setCursor(page.lastDoc);
+      setHasMore(page.hasMore);
+      runSequentialViewSync(page.rows, runId);
     } catch (err) {
       if (syncRunIdRef.current !== runId) return;
       setError(formatFriendlyError(err, 'Unable to load online applications.'));
@@ -95,7 +178,33 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
         setLoading(false);
       }
     }
-  }, [statusTab]);
+  }, [statusTab, runSequentialViewSync]);
+
+  const handleLoadMore = async () => {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
+    setError(null);
+    const runId = syncRunIdRef.current;
+    try {
+      const page = await fetchPreApplicationsPage({
+        statusFilter: statusTab,
+        pageSize: statusTab === 'returned' || statusTab === 'rejected' ? 200 : 100,
+        cursor,
+      });
+      if (syncRunIdRef.current !== runId) return;
+      setRows((prev) => {
+        const seen = new Set(prev.map((r) => r.id));
+        return [...prev, ...page.rows.filter((r) => !seen.has(r.id))];
+      });
+      setCursor(page.lastDoc);
+      setHasMore(page.hasMore);
+      runSequentialViewSync(page.rows, runId);
+    } catch (err) {
+      setError(formatFriendlyError(err, 'Unable to load more applications.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     void loadRows();
@@ -104,23 +213,64 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     };
   }, [loadRows]);
 
+  // Index existing ledger claims by normalized IP + rounded claimed amount for quick duplicate checks
+  const ledgerDuplicateIndex = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of existingClaims || []) {
+      const key = `${normalizeIpKey(c.insuredNumber)}|${Math.round(Number(c.claimedAmount || 0))}`;
+      if (c.insuredNumber && !map.has(key)) {
+        map.set(key, c.serialNumber);
+      }
+    }
+    return map;
+  }, [existingClaims]);
+
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) =>
-      [
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOf7d = startOfToday - 6 * 24 * 60 * 60 * 1000;
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+    return rows.filter((r) => {
+      if (dateFilter !== 'all') {
+        const ms = toRecordMs(r);
+        if (dateFilter === 'today' && ms < startOfToday) return false;
+        if (dateFilter === '7d' && ms < startOf7d) return false;
+        if (dateFilter === 'month' && ms < startOfMonth) return false;
+      }
+      if (!q) return true;
+      return [
         r.referenceNo,
         r.insuredNumber,
         r.insuredFullName,
         r.mobileNumber,
         r.linkedSerialNumber,
+        r.staffNote,
         r.formVariant === 'above_1000' ? 'above 1000' : 'below 1000',
       ]
         .join(' ')
         .toLowerCase()
-        .includes(q)
-    );
-  }, [rows, searchQuery]);
+        .includes(q);
+    });
+  }, [rows, searchQuery, dateFilter]);
+
+  const formatDate = (ts: PreApplicationRecord['submittedAt'], fallback: string) => {
+    if (ts && typeof ts === 'object') {
+      try {
+        const ms =
+          typeof ts.toMillis === 'function'
+            ? ts.toMillis()
+            : typeof (ts as { seconds?: number }).seconds === 'number'
+              ? (ts as { seconds: number }).seconds * 1000
+              : 0;
+        if (ms > 0) return new Date(ms).toLocaleDateString('en-GB');
+      } catch {
+        // Fallback below
+      }
+    }
+    return fallback || '—';
+  };
 
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -144,13 +294,52 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     try {
       const res = await backfillAllPublicStatus();
       setNotice(
-        `Public status backfill complete: ${res.synced} synced, ${res.skipped} skipped, ${res.failed} failed.`
+        `Public status sync complete: ${res.synced} synced, ${res.skipped} skipped, ${res.failed} failed.`
       );
     } catch (err) {
-      setError(formatFriendlyError(err, 'Unable to backfill public status records.'));
+      setError(formatFriendlyError(err, 'Unable to sync public status records.'));
     } finally {
       setBackfilling(false);
     }
+  };
+
+  const handleExportExcel = () => {
+    if (filteredRows.length === 0) {
+      setError('No applications to export.');
+      return;
+    }
+    const exportData = filteredRows.map((app, i) => {
+      const returned = isReturnedPreApplication(app);
+      const displayStatus =
+        app.status === 'received'
+          ? 'Received'
+          : returned
+            ? 'Returned'
+            : app.status === 'rejected'
+              ? 'Rejected'
+              : 'Pending';
+      return {
+        'S.No': i + 1,
+        'Reference No.': app.referenceNo || '',
+        'Submitted Date': formatDate(app.submittedAt, app.applicationDate),
+        Status: displayStatus,
+        'IP Number': app.insuredNumber,
+        'IP Name': app.insuredFullName,
+        Mobile: app.mobileNumber || '',
+        Relation: app.patientRelations || 'Self',
+        'Claimed Amount': Number(app.claimedAmount || 0),
+        'Form Type': app.formVariant === 'above_1000' ? 'Above ₹1,000' : 'Up to ₹1,000',
+        'Rx Slips': app.prescriptionCount || '',
+        'Cash Bills': app.cashBillCount || '',
+        'Ledger Serial No.': app.linkedSerialNumber || '',
+        'Staff Note': app.staffNote || '',
+      };
+    });
+    const ws = XLSX.utils.json_to_sheet(exportData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Online Applications');
+    const stamp = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `ESIS_Online_Applications_${statusTab}_${stamp}.xlsx`);
   };
 
   const handleRejectOrReturn = async (app: PreApplicationRecord) => {
@@ -196,6 +385,30 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     }
   };
 
+  const handleReopen = async (app: PreApplicationRecord) => {
+    if (!isAdmin) return;
+    const ok = await confirmAction({
+      tone: 'forward',
+      title: 'Re-open Application?',
+      message: `Move ${app.insuredFullName} (${app.insuredNumber}) back to Pending and reset public status to pending?`,
+      confirmLabel: 'Re-open to Pending',
+    });
+    if (!ok) return;
+    setBusyId(app.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await reopenPreApplication(app.id, actor, app);
+      setNotice(`Re-opened ${app.insuredFullName} (${app.insuredNumber}) to Pending.`);
+      await loadRows();
+      onCountChanged();
+    } catch (err) {
+      setError(formatFriendlyError(err, 'Unable to re-open application.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleDelete = async (app: PreApplicationRecord) => {
     if (!isAdmin) return;
     const ok = await confirmAction({
@@ -220,23 +433,6 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     }
   };
 
-  const formatDate = (ts: PreApplicationRecord['submittedAt'], fallback: string) => {
-    if (ts && typeof ts === 'object') {
-      try {
-        const ms =
-          typeof ts.toMillis === 'function'
-            ? ts.toMillis()
-            : typeof (ts as { seconds?: number }).seconds === 'number'
-              ? (ts as { seconds: number }).seconds * 1000
-              : 0;
-        if (ms > 0) return new Date(ms).toLocaleDateString('en-GB');
-      } catch {
-        // Fallback below
-      }
-    }
-    return fallback || '—';
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-2 sm:p-4"
@@ -244,7 +440,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
       aria-modal="true"
       aria-label="Online IP Applications Inbox"
     >
-      <div className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
           <div className="flex items-center gap-2 min-w-0">
@@ -255,13 +451,13 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
               </h2>
               <p className="text-[11px] text-slate-500">
                 {bi(
-                  'Review submitted IP applications or import a downloaded JSON file directly into BILL RECEIVE.',
-                  'ಸಲ್ಲಿಸಿದ IP ಅರ್ಜಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಅಥವಾ JSON ಫೈಲ್ ಅನ್ನು ನೇರವಾಗಿ BILL RECEIVE ಗೆ ಲೋಡ್ ಮಾಡಿ.'
+                  'Click "Accept & Load to Bill Receive" to create a Serial No. and move the application to Received.',
+                  'ಸೀರಿಯಲ್ ಸಂಖ್ಯೆ ರಚಿಸಲು ಮತ್ತು ಅರ್ಜಿಯನ್ನು ಸ್ವೀಕರಿಸಿದಕ್ಕೆ ಸರಿಸಲು "Accept & Load to Bill Receive" ಕ್ಲಿಕ್ ಮಾಡಿ.'
                 )}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <input
               ref={fileInputRef}
               type="file"
@@ -269,6 +465,16 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
               className="hidden"
               onChange={(e) => void handleImportJson(e)}
             />
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={filteredRows.length === 0}
+              className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+              title="Export filtered online applications to Excel"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{bi('Export', 'ಎಕ್ಸ್‌ಪೋರ್ಟ್')}</span>
+            </button>
             <button
               type="button"
               onClick={() => void handleBackfillPublicStatus()}
@@ -314,6 +520,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
               [
                 { id: 'pending', label: bi('Pending', 'ಬಾಕಿ') },
                 { id: 'received', label: bi('Received', 'ಸ್ವೀಕರಿಸಿದ') },
+                { id: 'returned', label: bi('Returned', 'ಹಿಂತಿರುಗಿಸಿದ') },
                 { id: 'rejected', label: bi('Rejected', 'ತಿರಸ್ಕರಿಸಿದ') },
                 { id: 'all', label: bi('All', 'ಎಲ್ಲಾ') },
               ] as const
@@ -332,15 +539,28 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
               </button>
             ))}
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search IP No., Name, Ref, Mobile..."
-              className="w-full pl-8 pr-3 py-1.5 text-base sm:text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-            />
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <select
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value as DateFilter)}
+              aria-label="Filter by date"
+              className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
+            >
+              <option value="all">All Dates</option>
+              <option value="today">Today</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="month">This Month</option>
+            </select>
+            <div className="relative flex-1 sm:flex-none sm:w-60">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search IP No., Name, Ref..."
+                className="w-full pl-8 pr-3 py-1.5 text-base sm:text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
+              />
+            </div>
           </div>
         </div>
 
@@ -365,8 +585,8 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
             <div className="py-12 text-center space-y-2">
               <Inbox className="w-8 h-8 text-slate-300 mx-auto" />
               <p className="text-sm font-medium text-slate-700">
-                {searchQuery.trim()
-                  ? 'No applications match your search.'
+                {searchQuery.trim() || dateFilter !== 'all'
+                  ? 'No applications match your current filter.'
                   : `No ${statusTab === 'all' ? '' : statusTab} online applications yet.`}
               </p>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
@@ -377,18 +597,26 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
             <div className="space-y-2.5">
               {filteredRows.map((app) => {
                 const isActionOpen = actionId === app.id;
-                const isReturnedNote = String(app.staffNote || '')
-                  .toLowerCase()
-                  .startsWith('returned:');
+                const isReturnedNote = isReturnedPreApplication(app);
                 const isBusy = busyId === app.id;
+                const ipKey = normalizeIpKey(app.insuredNumber);
+                const hasBankOnFile = Boolean(bankMap && ipKey && bankMap[ipKey]);
+                const dupSerial =
+                  app.status === 'pending' && ipKey
+                    ? ledgerDuplicateIndex.get(
+                        `${ipKey}|${Math.round(Number(app.claimedAmount || 0))}`
+                      )
+                    : undefined;
+                const checklistSummary = summarizeChecklist(app.checklistJson);
+
                 return (
                   <div
                     key={app.id}
                     className="border border-slate-200 rounded-lg p-3.5 bg-white hover:border-slate-300 transition-colors space-y-2.5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-sm font-bold text-slate-900">
                             {app.insuredFullName}
                           </span>
@@ -406,6 +634,24 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                               ? 'Above ₹1,000 (23-item)'
                               : 'Up to ₹1,000'}
                           </span>
+                          {bankMap && (
+                            <span
+                              className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded border ${
+                                hasBankOnFile
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-slate-50 text-slate-500 border-slate-200'
+                              }`}
+                            >
+                              <Landmark className="w-3 h-3" />
+                              {hasBankOnFile ? 'Bank Saved' : 'No Bank'}
+                            </span>
+                          )}
+                          {dupSerial && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-300">
+                              <AlertTriangle className="w-3 h-3" />
+                              Possible Duplicate ({dupSerial})
+                            </span>
+                          )}
                           {app.status === 'received' && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                               <CheckCircle2 className="w-3 h-3" />
@@ -448,10 +694,23 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                             </span>
                           )}
                         </div>
-                        {(app.address || app.prescriptionCount || app.cashBillCount || app.moRemarks) && (
+                        {(app.address ||
+                          app.prescriptionCount ||
+                          app.cashBillCount ||
+                          app.familyDetails ||
+                          app.referredDetails ||
+                          app.moRemarks ||
+                          checklistSummary) && (
                           <div className="mt-1 text-[11px] text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5">
+                            {checklistSummary && (
+                              <span className="font-semibold text-teal-800">
+                                Checklist: {checklistSummary}
+                              </span>
+                            )}
                             {app.prescriptionCount && <span>Rx Slips: {app.prescriptionCount}</span>}
                             {app.cashBillCount && <span>Cash Bills: {app.cashBillCount}</span>}
+                            {app.familyDetails && <span>Family: {app.familyDetails}</span>}
+                            {app.referredDetails && <span>Referral: {app.referredDetails}</span>}
                             {app.address && <span>Address: {app.address}</span>}
                             {app.moRemarks && <span>MO Remarks: {app.moRemarks}</span>}
                           </div>
@@ -475,7 +734,18 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                             className="px-2.5 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1 disabled:opacity-50 whitespace-nowrap"
                           >
                             <ArrowRightCircle className="w-3.5 h-3.5" />
-                            <span>Load to Bill Receive</span>
+                            <span>Accept &amp; Load to Bill Receive</span>
+                          </button>
+                        )}
+                        {app.status === 'received' && app.linkedClaimId && onOpenClaim && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => onOpenClaim(app.linkedClaimId)}
+                            className="px-2.5 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1 disabled:opacity-50 whitespace-nowrap"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Open Bill</span>
                           </button>
                         )}
                         <button
@@ -523,6 +793,17 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                               Reject
                             </button>
                           </>
+                        )}
+                        {app.status === 'rejected' && isAdmin && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleReopen(app)}
+                            className="px-2.5 py-1.5 text-xs font-medium text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 inline-flex items-center gap-1 disabled:opacity-50 whitespace-nowrap"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Re-open</span>
+                          </button>
                         )}
                         {isAdmin && (
                           <button
@@ -575,6 +856,19 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                   </div>
                 );
               })}
+
+              {hasMore && (
+                <div className="pt-2 flex justify-center">
+                  <button
+                    type="button"
+                    disabled={loadingMore}
+                    onClick={() => void handleLoadMore()}
+                    className="px-4 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {loadingMore ? 'Loading more...' : 'Load More Applications'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
