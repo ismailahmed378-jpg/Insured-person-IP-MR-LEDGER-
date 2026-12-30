@@ -22,6 +22,7 @@ import {
   StaffPublic,
 } from '../types/claims';
 import { allocateNextSequence } from './sequenceAndDuplicateService';
+import { syncPublicStatusDcBillForClaims } from './publicStatusService';
 
 function sanitizeStr(val: string, max: number): string {
   return (val ?? '').trim().slice(0, max);
@@ -479,6 +480,7 @@ export async function saveDcBill(
         updatedAt: serverTimestamp(),
       });
       invalidateDcBillsCache();
+      void syncPublicStatusDcBillForClaims(uniqueClaimIds, safeNumber);
       return input.existingId;
     } catch (error) {
       handleFirestoreError(
@@ -509,6 +511,7 @@ export async function saveDcBill(
         updatedAt: serverTimestamp(),
       });
       invalidateDcBillsCache();
+      void syncPublicStatusDcBillForClaims(uniqueClaimIds, safeNumber);
       return ref.id;
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `dcBills/${ref.id}`);

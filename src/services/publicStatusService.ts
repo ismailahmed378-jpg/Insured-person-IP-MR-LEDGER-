@@ -73,10 +73,12 @@ export function maskInsuredNumber(ipNumber: string): string {
   return `••••${digits.slice(-4)}`.slice(0, 32);
 }
 
-/** Sanitizes a public-facing remark to remove phone numbers and stay under 300 chars. */
+/** Sanitizes a public-facing remark to remove phone numbers/emails and stay under 300 chars. */
 export function sanitizePublicRemark(raw: string): string {
   const cleaned = String(raw || '')
-    .replace(/\b\d{7,14}\b/g, '[redacted]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]')
+    .replace(/(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/g, '[redacted]')
+    .replace(/\b\d{10,14}\b/g, '[redacted]')
     .replace(/\s+/g, ' ')
     .trim();
   return cleaned.slice(0, 300);
@@ -287,6 +289,72 @@ export async function syncPublicStatusForLinkedClaim(
         claimedAmount: Number(claim.claimedAmount ?? app.claimedAmount ?? 0),
         formVariant: app.formVariant,
       });
+    }
+  } catch {
+    // Non-blocking mirror sync
+  }
+}
+
+/**
+ * Sequential non-blocking sync invoked when staff create or update a DC Bill.
+ * Updates dcBillNumber (and status to 'approved' if still in early stage) on linked publicStatus records.
+ */
+export async function syncPublicStatusDcBillForClaims(
+  claimIds: string[],
+  dcBillNumber: string
+): Promise<void> {
+  const cleanDcNo = String(dcBillNumber || '').trim().slice(0, 40);
+  if (!cleanDcNo || claimIds.length === 0) return;
+  try {
+    const uniqueIds = Array.from(new Set(claimIds.filter(Boolean)));
+    for (const claimId of uniqueIds) {
+      const q = query(
+        collection(db, PRE_APPLICATIONS_COLLECTION),
+        where('linkedClaimId', '==', claimId),
+        limit(5)
+      );
+      const snap = await getDocs(q);
+      if (snap.empty) continue;
+
+      const claimSnap = await getDoc(doc(db, 'claims', claimId));
+      const claimData = claimSnap.exists()
+        ? ({ id: claimSnap.id, ...(claimSnap.data() as Omit<ReimbursementClaim, 'id'>) })
+        : null;
+
+      for (const d of snap.docs) {
+        const app = { id: d.id, ...(d.data() as Omit<PreApplicationRecord, 'id'>) };
+        let status: PublicPortalStatus = 'approved';
+        let statusLabel = PUBLIC_STATUS_LABELS.approved;
+        let serialNumber = app.linkedSerialNumber || '';
+        let claimedAmount = Number(app.claimedAmount || 0);
+        let publicRemark = `Approved under DC Bill ${cleanDcNo}.`;
+
+        if (claimData) {
+          const mapped = mapClaimToPublicPortalStatus(claimData);
+          if (mapped.status === 'paid' || mapped.status === 'forwarded' || mapped.status === 'rejected' || mapped.status === 'returned') {
+            status = mapped.status;
+            statusLabel = mapped.statusLabel;
+            publicRemark = claimData.isObjected
+              ? sanitizePublicRemark(claimData.objectionReason || 'Returned for clarification')
+              : mapped.status === 'paid'
+                ? `Bill payment settled (DC Bill ${cleanDcNo}).`
+                : mapped.status === 'forwarded'
+                  ? `Forwarded to payment section (DC Bill ${cleanDcNo}).`
+                  : 'Claim rejected.';
+          }
+          serialNumber = claimData.serialNumber || serialNumber;
+          claimedAmount = Number(claimData.claimedAmount ?? claimedAmount);
+        }
+
+        await syncPublicStatusFromPreApp(app, {
+          status,
+          statusLabel,
+          serialNumber,
+          dcBillNumber: cleanDcNo,
+          publicRemark,
+          claimedAmount,
+        });
+      }
     }
   } catch {
     // Non-blocking mirror sync
