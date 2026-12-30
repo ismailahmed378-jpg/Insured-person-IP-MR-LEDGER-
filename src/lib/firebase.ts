@@ -6,30 +6,16 @@ import {
   getFirestore,
   initializeFirestore,
   memoryLocalCache,
-  persistentLocalCache,
-  persistentMultipleTabManager,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
 const FIRESTORE_TRANSPORT_SETTINGS = {
-  experimentalForceLongPolling: true,
-  experimentalLongPollingOptions: { timeoutSeconds: 20 },
+  experimentalAutoDetectLongPolling: true,
 } as const;
 
 const FIRESTORE_MEM_FALLBACK_KEY = 'esi_firestore_mem_cache_fallback';
-
-function shouldUseMemoryCacheFallback(): boolean {
-  try {
-    return (
-      typeof window !== 'undefined' &&
-      window.sessionStorage.getItem(FIRESTORE_MEM_FALLBACK_KEY) === '1'
-    );
-  } catch {
-    return false;
-  }
-}
 
 export function markFirestoreAssertionFallback(): void {
   try {
@@ -42,33 +28,19 @@ export function markFirestoreAssertionFallback(): void {
 }
 
 let dbInstance: Firestore;
-const useMemoryFallback = shouldUseMemoryCacheFallback();
 try {
+  // Always use memoryLocalCache() to prevent persisted IndexedDB watch-target
+  // desync (ca9 / b815 internal assertion failures) across reloads and tabs.
   dbInstance = initializeFirestore(
     app,
     {
       ...FIRESTORE_TRANSPORT_SETTINGS,
-      localCache: useMemoryFallback
-        ? memoryLocalCache()
-        : persistentLocalCache({
-            tabManager: persistentMultipleTabManager(),
-          }),
+      localCache: memoryLocalCache(),
     },
     firebaseConfig.firestoreDatabaseId
   );
 } catch {
-  try {
-    dbInstance = initializeFirestore(
-      app,
-      {
-        ...FIRESTORE_TRANSPORT_SETTINGS,
-        localCache: memoryLocalCache(),
-      },
-      firebaseConfig.firestoreDatabaseId
-    );
-  } catch {
-    dbInstance = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-  }
+  dbInstance = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 }
 
 export const db = dbInstance;
@@ -81,24 +53,35 @@ export function setFirestoreAutoReconnectPaused(paused: boolean): void {
   autoReconnectPaused = paused;
 }
 
-// Automatically restore Firestore connectivity after transient drops or tab sleep,
-// paused during bulk deletes and debounced so active streams aren't disrupted.
+function handleFatalAssertionSignal(raw: unknown): void {
+  if (firestoreFatalAssertionHit) return;
+  if (!isFirestoreInternalAssertionError(raw)) return;
+  firestoreFatalAssertionHit = true;
+  markFirestoreAssertionFallback();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('ipmr:firestore-fatal'));
+  }
+}
+
+// Automatically restore Firestore connectivity only after browser 'online' events,
+// paused during bulk deletes and debounced so active watch streams aren't disrupted.
 if (typeof window !== 'undefined') {
-  const tryReconnect = (force = false) => {
+  const tryReconnect = () => {
     if (autoReconnectPaused || firestoreFatalAssertionHit) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     const now = Date.now();
-    if (!force && now - lastReconnectAttemptAt < 15000) return;
+    if (now - lastReconnectAttemptAt < 15000) return;
     lastReconnectAttemptAt = now;
     void enableNetwork(db).catch(() => {
       // Ignore transient reconnect failures; SDK will retry automatically.
     });
   };
-  window.addEventListener('online', () => tryReconnect(true));
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      tryReconnect(false);
-    }
+  window.addEventListener('online', tryReconnect);
+  window.addEventListener('unhandledrejection', (event) => {
+    handleFatalAssertionSignal(event.reason);
+  });
+  window.addEventListener('error', (event) => {
+    handleFatalAssertionSignal(event.error ?? event.message);
   });
 }
 

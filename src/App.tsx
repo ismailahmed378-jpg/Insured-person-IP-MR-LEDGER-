@@ -46,6 +46,7 @@ import { NudiProvider, useNudi } from './contexts/NudiContext';
 import { SecurityProvider, useSecurity } from './contexts/SecurityContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { auth, db, formatFriendlyError } from './lib/firebase';
+import { resetLocalDatabaseCacheAndReload } from './services/appHealthService';
 import {
   buildRecentFyLongOptions,
   getCurrentFyLong,
@@ -442,6 +443,16 @@ function WorkspaceApp() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [listenerRetryTick, setListenerRetryTick] = useState(0);
   const [bulkCleanupActive, setBulkCleanupActive] = useState(false);
+
+  useEffect(() => {
+    const onFatal = () => {
+      setDataSyncError(
+        'Sync cache hit a temporary conflict. Please click "Reset Cache & Reload" to restore live sync.'
+      );
+    };
+    window.addEventListener('ipmr:firestore-fatal', onFatal);
+    return () => window.removeEventListener('ipmr:firestore-fatal', onFatal);
+  }, []);
   const [pendingDcBillId, setPendingDcBillId] = useState<string | null>(null);
   const [statusLookup, setStatusLookup] = useState<{
     open: boolean;
@@ -1526,18 +1537,29 @@ function WorkspaceApp() {
               </div>
             )}
           {dataSyncError && (
-            <div className="no-print mb-4 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center justify-between gap-3">
+            <div className="no-print mb-4 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex flex-wrap items-center justify-between gap-2">
               <span>{dataSyncError}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setDataSyncError(null);
-                  setListenerRetryTick((t) => t + 1);
-                }}
-                className="px-2.5 py-1 text-[11px] font-medium text-red-800 bg-white border border-red-200 rounded hover:bg-red-50 whitespace-nowrap"
-              >
-                Retry
-              </button>
+              <div className="flex items-center gap-2">
+                {dataSyncError.includes('Reset Cache & Reload') && (
+                  <button
+                    type="button"
+                    onClick={() => void resetLocalDatabaseCacheAndReload()}
+                    className="px-2.5 py-1 text-[11px] font-semibold text-white bg-red-700 rounded hover:bg-red-800 whitespace-nowrap"
+                  >
+                    Reset Cache &amp; Reload
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDataSyncError(null);
+                    setListenerRetryTick((t) => t + 1);
+                  }}
+                  className="px-2.5 py-1 text-[11px] font-medium text-red-800 bg-white border border-red-200 rounded hover:bg-red-50 whitespace-nowrap"
+                >
+                  Retry
+                </button>
+              </div>
             </div>
           )}
           <Suspense

@@ -1573,6 +1573,33 @@
         "staffNote", "processedByUid", "processedByUsername",
         "submittedAt", "updatedAt"
       ]
+    },
+    "PublicStatus": {
+      "title": "PublicStatus",
+      "description": "Privacy-safe public bill status tracker keyed by uppercase referenceNo (e.g. PRE-YYYYMMDD-XXXXXX). Contains NO full name, phone, address, bank details, or medical info.",
+      "type": "object",
+      "properties": {
+        "referenceNo": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_-]{1,128}$" },
+        "maskedName": { "type": "string", "maxLength": 120 },
+        "insuredNumberMasked": { "type": "string", "maxLength": 32 },
+        "formVariant": { "type": "string", "enum": ["below_1000", "above_1000"] },
+        "claimedAmount": { "type": "number", "minimum": 0, "maximum": 10000000 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "received", "under_verification", "forwarded", "approved", "paid", "returned", "rejected"]
+        },
+        "statusLabel": { "type": "string", "maxLength": 80 },
+        "serialNumber": { "type": "string", "maxLength": 40 },
+        "dcBillNumber": { "type": "string", "maxLength": 40 },
+        "publicRemark": { "type": "string", "maxLength": 300 },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "referenceNo", "maskedName", "insuredNumberMasked", "formVariant",
+        "claimedAmount", "status", "statusLabel", "serialNumber",
+        "dcBillNumber", "publicRemark", "submittedAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1651,6 +1678,10 @@
     "/preApplications/{appId}": {
       "schema": { "$ref": "#/entities/PreApplication" },
       "description": "Create-only public/front-desk intake queue for IP reimbursement applications reviewed and imported into BILL RECEIVE by verified dispensary staff."
+    },
+    "/publicStatus/{refId}": {
+      "schema": { "$ref": "#/entities/PublicStatus" },
+      "description": "Privacy-safe public status mirror keyed by uppercase referenceNo (get-only by exact ID, no listing, staff-only writes)."
     }
   }
 }

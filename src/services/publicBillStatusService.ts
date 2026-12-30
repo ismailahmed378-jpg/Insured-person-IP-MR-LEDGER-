@@ -8,6 +8,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { ReimbursementClaim } from '../types/claims';
+import { syncPublicStatusForLinkedClaim } from './publicStatusService';
 
 export type PublicBillStage =
   | 'received'
@@ -437,6 +438,11 @@ export async function syncPublicBillStatusForClaim(
       claim.serialNumber
     );
     await deleteDoc(doc(db, PUBLIC_STATUS_COLLECTION, legacyId)).catch(() => {});
+
+    // Keep privacy-safe publicStatus/{referenceNo} in sync even when mobileLast4 is absent
+    void syncPublicStatusForLinkedClaim(claim, {
+      dcBillNumber: extra?.dcBillNumber,
+    });
 
     const mobileLast4 = extractMobileLast4(claim.mobileNumber || '');
     if (mobileLast4.length !== 4) {

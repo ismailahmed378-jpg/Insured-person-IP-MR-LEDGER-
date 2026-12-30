@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   query,
@@ -16,6 +17,7 @@ import {
   PreApplicationStatus,
 } from '../types/preApplications';
 import { ManualFormVariant } from '../components/ManualApplicationFormModal';
+import { syncPublicStatusFromPreApp } from './publicStatusService';
 
 const COLLECTION_NAME = 'preApplications';
 
@@ -81,19 +83,38 @@ export async function markPreApplicationReceived(
   appId: string,
   claimId: string,
   serialNumber: string,
-  actor: StaffPublic
+  actor: StaffPublic,
+  appRecord?: PreApplicationRecord
 ): Promise<void> {
   const path = `${COLLECTION_NAME}/${appId}`;
+  const cleanSerial = String(serialNumber || '').slice(0, 40);
+  const note = `Received as S.No ${cleanSerial}`.slice(0, 300);
   try {
     await updateDoc(doc(db, COLLECTION_NAME, appId), {
       status: 'received',
       linkedClaimId: String(claimId || '').slice(0, 128),
-      linkedSerialNumber: String(serialNumber || '').slice(0, 40),
-      staffNote: `Received as S.No ${serialNumber}`.slice(0, 300),
+      linkedSerialNumber: cleanSerial,
+      staffNote: note,
       processedByUid: actor.uid,
       processedByUsername: actor.username.slice(0, 40),
       updatedAt: serverTimestamp(),
     });
+    try {
+      const resolved =
+        appRecord ??
+        ((await getDoc(doc(db, COLLECTION_NAME, appId))).data() as
+          | PreApplicationRecord
+          | undefined);
+      if (resolved) {
+        await syncPublicStatusFromPreApp(resolved, {
+          status: 'received',
+          serialNumber: cleanSerial,
+          publicRemark: note,
+        });
+      }
+    } catch {
+      // Non-blocking mirror sync
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -102,17 +123,72 @@ export async function markPreApplicationReceived(
 export async function markPreApplicationRejected(
   appId: string,
   reason: string,
-  actor: StaffPublic
+  actor: StaffPublic,
+  appRecord?: PreApplicationRecord
 ): Promise<void> {
   const path = `${COLLECTION_NAME}/${appId}`;
+  const cleanReason = String(reason || 'Rejected by staff').trim().slice(0, 300);
   try {
     await updateDoc(doc(db, COLLECTION_NAME, appId), {
       status: 'rejected',
-      staffNote: String(reason || 'Rejected by staff').trim().slice(0, 300),
+      staffNote: cleanReason,
       processedByUid: actor.uid,
       processedByUsername: actor.username.slice(0, 40),
       updatedAt: serverTimestamp(),
     });
+    try {
+      const resolved =
+        appRecord ??
+        ((await getDoc(doc(db, COLLECTION_NAME, appId))).data() as
+          | PreApplicationRecord
+          | undefined);
+      if (resolved) {
+        await syncPublicStatusFromPreApp(resolved, {
+          status: 'rejected',
+          publicRemark: cleanReason,
+        });
+      }
+    } catch {
+      // Non-blocking mirror sync
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function markPreApplicationReturned(
+  appId: string,
+  reason: string,
+  actor: StaffPublic,
+  appRecord?: PreApplicationRecord
+): Promise<void> {
+  const path = `${COLLECTION_NAME}/${appId}`;
+  const cleanReason = String(reason || 'Returned for correction').trim().slice(0, 290);
+  const note = `Returned: ${cleanReason}`.slice(0, 300);
+  try {
+    // Keep preApplications status rule unchanged ('rejected') and tag staffNote with 'Returned:'.
+    await updateDoc(doc(db, COLLECTION_NAME, appId), {
+      status: 'rejected',
+      staffNote: note,
+      processedByUid: actor.uid,
+      processedByUsername: actor.username.slice(0, 40),
+      updatedAt: serverTimestamp(),
+    });
+    try {
+      const resolved =
+        appRecord ??
+        ((await getDoc(doc(db, COLLECTION_NAME, appId))).data() as
+          | PreApplicationRecord
+          | undefined);
+      if (resolved) {
+        await syncPublicStatusFromPreApp(resolved, {
+          status: 'returned',
+          publicRemark: cleanReason,
+        });
+      }
+    } catch {
+      // Non-blocking mirror sync
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }

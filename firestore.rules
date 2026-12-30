@@ -1534,6 +1534,54 @@ service cloud.firestore {
         ]);
       allow delete: if isVerified() && isValidId(appId) && isAdmin();
     }
+
+    // 15. Privacy-Safe Public Bill Status Mirror (keyed by uppercase referenceNo e.g. PRE-YYYYMMDD-XXXXXX)
+    // Public may ONLY get by exact valid refId (no list/querying). Only verified staff may write; Admin may delete.
+    function isValidPublicStatus(data, refId) {
+      return data.keys().hasAll([
+          'referenceNo', 'maskedName', 'insuredNumberMasked', 'formVariant',
+          'claimedAmount', 'status', 'statusLabel', 'serialNumber',
+          'dcBillNumber', 'publicRemark', 'submittedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'referenceNo', 'maskedName', 'insuredNumberMasked', 'formVariant',
+          'claimedAmount', 'status', 'statusLabel', 'serialNumber',
+          'dcBillNumber', 'publicRemark', 'submittedAt', 'updatedAt'
+        ]) &&
+        data.referenceNo is string &&
+        data.referenceNo == refId &&
+        data.referenceNo.matches('^[A-Za-z0-9_-]{1,128}$') &&
+        data.maskedName is string && data.maskedName.size() <= 120 &&
+        data.insuredNumberMasked is string && data.insuredNumberMasked.size() <= 32 &&
+        data.formVariant in ['below_1000', 'above_1000'] &&
+        (data.claimedAmount is int || data.claimedAmount is float) &&
+        data.claimedAmount >= 0 && data.claimedAmount <= 10000000 &&
+        data.status in [
+          'pending', 'received', 'under_verification', 'forwarded',
+          'approved', 'paid', 'returned', 'rejected'
+        ] &&
+        data.statusLabel is string && data.statusLabel.size() <= 80 &&
+        data.serialNumber is string && data.serialNumber.size() <= 40 &&
+        data.dcBillNumber is string && data.dcBillNumber.size() <= 40 &&
+        data.publicRemark is string && data.publicRemark.size() <= 300 &&
+        data.submittedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /publicStatus/{refId} {
+      allow get: if refId.matches('^[A-Za-z0-9_-]{1,128}$');
+      allow list: if false;
+      allow create: if isVerified() && isValidId(refId) &&
+        isValidPublicStatus(incoming(), refId) &&
+        (isAdmin() || isIntake() || isReviewer()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(refId) &&
+        isValidPublicStatus(incoming(), refId) &&
+        (isAdmin() || isIntake() || isReviewer()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isVerified() && isValidId(refId) && isAdmin();
+    }
   }
 }
+
 

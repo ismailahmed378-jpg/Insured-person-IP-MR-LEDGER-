@@ -6,8 +6,10 @@ import {
   Inbox,
   Printer,
   RefreshCw,
+  RotateCcw,
   Search,
   Trash2,
+  UploadCloud,
   X,
   XCircle,
 } from 'lucide-react';
@@ -18,8 +20,13 @@ import {
   deletePreApplication,
   fetchPreApplications,
   markPreApplicationRejected,
+  markPreApplicationReturned,
   parsePreApplicationJsonFile,
 } from '../services/preApplicationsService';
+import {
+  backfillAllPublicStatus,
+  syncPublicStatusOnView,
+} from '../services/publicStatusService';
 import { hasAdminAccess, StaffPublic } from '../types/claims';
 import {
   PreApplicationRecord,
@@ -53,24 +60,48 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
   const [notice, setNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [rejectingId, setRejectingId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
+  const [backfilling, setBackfilling] = useState(false);
+  const [actionId, setActionId] = useState<string | null>(null);
+  const [actionMode, setActionMode] = useState<'reject' | 'return'>('reject');
+  const [actionReason, setActionReason] = useState('');
+  const syncedOnViewRef = useRef<Set<string>>(new Set());
+  const syncRunIdRef = useRef(0);
 
   const loadRows = useCallback(async () => {
     setLoading(true);
     setError(null);
+    const runId = ++syncRunIdRef.current;
     try {
       const list = await fetchPreApplications(statusTab);
+      if (syncRunIdRef.current !== runId) return;
       setRows(list);
+      // Ensure viewed preApplications have a privacy-safe publicStatus/{referenceNo} record,
+      // running sequentially so we never burst dozens of concurrent Firestore watch targets.
+      void (async () => {
+        for (const item of list) {
+          if (syncRunIdRef.current !== runId) break;
+          if (item.fromJsonImport || !item.referenceNo) continue;
+          const key = `${item.id}:${item.status}:${item.linkedSerialNumber || ''}:${item.staffNote || ''}`;
+          if (syncedOnViewRef.current.has(key)) continue;
+          syncedOnViewRef.current.add(key);
+          await syncPublicStatusOnView(item);
+        }
+      })();
     } catch (err) {
+      if (syncRunIdRef.current !== runId) return;
       setError(formatFriendlyError(err, 'Unable to load online applications.'));
     } finally {
-      setLoading(false);
+      if (syncRunIdRef.current === runId) {
+        setLoading(false);
+      }
     }
   }, [statusTab]);
 
   useEffect(() => {
     void loadRows();
+    return () => {
+      syncRunIdRef.current += 1;
+    };
   }, [loadRows]);
 
   const filteredRows = useMemo(() => {
@@ -106,24 +137,60 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     }
   };
 
-  const handleReject = async (app: PreApplicationRecord) => {
-    const reason = rejectReason.trim();
+  const handleBackfillPublicStatus = async () => {
+    setBackfilling(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await backfillAllPublicStatus();
+      setNotice(
+        `Public status backfill complete: ${res.synced} synced, ${res.skipped} skipped, ${res.failed} failed.`
+      );
+    } catch (err) {
+      setError(formatFriendlyError(err, 'Unable to backfill public status records.'));
+    } finally {
+      setBackfilling(false);
+    }
+  };
+
+  const handleRejectOrReturn = async (app: PreApplicationRecord) => {
+    const reason = actionReason.trim();
     if (!reason) {
-      setError('Please enter a short reason before rejecting.');
+      setError(
+        actionMode === 'return'
+          ? 'Please enter a short reason before returning.'
+          : 'Please enter a short reason before rejecting.'
+      );
       return;
     }
     setBusyId(app.id);
     setError(null);
     setNotice(null);
     try {
-      await markPreApplicationRejected(app.id, reason, actor);
-      setRejectingId(null);
-      setRejectReason('');
-      setNotice(`Marked ${app.insuredFullName} (${app.insuredNumber}) as rejected.`);
+      if (actionMode === 'return') {
+        await markPreApplicationReturned(app.id, reason, actor, app);
+        setNotice(
+          `Returned ${app.insuredFullName} (${app.insuredNumber}) and updated public status.`
+        );
+      } else {
+        await markPreApplicationRejected(app.id, reason, actor, app);
+        setNotice(
+          `Marked ${app.insuredFullName} (${app.insuredNumber}) as rejected.`
+        );
+      }
+      setActionId(null);
+      setActionReason('');
       await loadRows();
       onCountChanged();
     } catch (err) {
-      setError(formatFriendlyError(err, 'Unable to reject application.'));
+      setError(
+        formatFriendlyError(
+          err,
+          actionMode === 'return'
+            ? 'Unable to return application.'
+            : 'Unable to reject application.'
+        )
+      );
     } finally {
       setBusyId(null);
     }
@@ -202,6 +269,16 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
               className="hidden"
               onChange={(e) => void handleImportJson(e)}
             />
+            <button
+              type="button"
+              onClick={() => void handleBackfillPublicStatus()}
+              disabled={backfilling || loading}
+              className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+              title="Backfill privacy-safe publicStatus records for all existing online applications and linked claims"
+            >
+              <UploadCloud className={`w-3.5 h-3.5 ${backfilling ? 'animate-pulse' : ''}`} />
+              <span>{backfilling ? 'Syncing...' : bi('Sync Status', 'ಸ್ಥಿತಿ ಸಿಂಕ್')}</span>
+            </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -299,7 +376,10 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
           ) : (
             <div className="space-y-2.5">
               {filteredRows.map((app) => {
-                const isRejecting = rejectingId === app.id;
+                const isActionOpen = actionId === app.id;
+                const isReturnedNote = String(app.staffNote || '')
+                  .toLowerCase()
+                  .startsWith('returned:');
                 const isBusy = busyId === app.id;
                 return (
                   <div
@@ -333,9 +413,22 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                             </span>
                           )}
                           {app.status === 'rejected' && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700">
-                              <XCircle className="w-3 h-3" />
-                              Rejected
+                            <span
+                              className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                                isReturnedNote ? 'text-amber-700' : 'text-red-700'
+                              }`}
+                            >
+                              {isReturnedNote ? (
+                                <>
+                                  <RotateCcw className="w-3 h-3" />
+                                  Returned
+                                </>
+                              ) : (
+                                <>
+                                  <XCircle className="w-3 h-3" />
+                                  Rejected
+                                </>
+                              )}
                             </span>
                           )}
                         </div>
@@ -395,17 +488,41 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                           <span>Print Form</span>
                         </button>
                         {app.status === 'pending' && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => {
-                              setRejectingId(isRejecting ? null : app.id);
-                              setRejectReason('');
-                            }}
-                            className="px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap"
-                          >
-                            Reject
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => {
+                                if (isActionOpen && actionMode === 'return') {
+                                  setActionId(null);
+                                } else {
+                                  setActionId(app.id);
+                                  setActionMode('return');
+                                  setActionReason('');
+                                }
+                              }}
+                              className="px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 inline-flex items-center gap-1 disabled:opacity-50 whitespace-nowrap"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Return</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => {
+                                if (isActionOpen && actionMode === 'reject') {
+                                  setActionId(null);
+                                } else {
+                                  setActionId(app.id);
+                                  setActionMode('reject');
+                                  setActionReason('');
+                                }
+                              }}
+                              className="px-2.5 py-1.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 disabled:opacity-50 whitespace-nowrap"
+                            >
+                              Reject
+                            </button>
+                          </>
                         )}
                         {isAdmin && (
                           <button
@@ -421,26 +538,34 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                       </div>
                     </div>
 
-                    {isRejecting && (
+                    {isActionOpen && (
                       <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
                         <input
                           type="text"
-                          value={rejectReason}
-                          onChange={(e) => setRejectReason(e.target.value)}
-                          placeholder="Reason for rejecting (e.g., Missing e-Pehchan card)"
+                          value={actionReason}
+                          onChange={(e) => setActionReason(e.target.value)}
+                          placeholder={
+                            actionMode === 'return'
+                              ? 'Short non-sensitive reason for returning (no phone/address/medical info)'
+                              : 'Short non-sensitive reason for rejecting (e.g., Missing e-Pehchan card)'
+                          }
                           className="flex-1 min-w-[200px] px-2.5 py-1.5 text-base sm:text-xs border border-slate-200 rounded-lg"
                         />
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => void handleReject(app)}
-                          className="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
+                          onClick={() => void handleRejectOrReturn(app)}
+                          className={`px-3 py-1.5 text-xs font-semibold text-white rounded-lg disabled:opacity-50 ${
+                            actionMode === 'return'
+                              ? 'bg-amber-600 hover:bg-amber-700'
+                              : 'bg-red-600 hover:bg-red-700'
+                          }`}
                         >
-                          Confirm Reject
+                          {actionMode === 'return' ? 'Confirm Return' : 'Confirm Reject'}
                         </button>
                         <button
                           type="button"
-                          onClick={() => setRejectingId(null)}
+                          onClick={() => setActionId(null)}
                           className="px-2.5 py-1.5 text-xs text-slate-600 hover:text-slate-900"
                         >
                           Cancel

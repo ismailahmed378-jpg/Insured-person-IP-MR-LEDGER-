@@ -1112,7 +1112,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
             activePreApp.id,
             receipts[0].id,
             receipts[0].serialNumber,
-            actor
+            actor,
+            activePreApp
           )
             .then(() => refreshOnlineAppsCount())
             .catch(() => {
