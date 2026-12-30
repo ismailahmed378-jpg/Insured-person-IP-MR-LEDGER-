@@ -1644,6 +1644,7 @@ function WorkspaceApp() {
                   setProfile(updated);
                 }}
                 onDataCleared={() => {
+                  setBulkCleanupActive(false);
                   setRefreshTick((t) => t + 1);
                   setListenerRetryTick((t) => t + 1);
                 }}

@@ -1,0 +1,227 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { StaffPublic } from '../types/claims';
+import {
+  PreApplicationRecord,
+  PreApplicationStatus,
+} from '../types/preApplications';
+import { ManualFormVariant } from '../components/ManualApplicationFormModal';
+
+const COLLECTION_NAME = 'preApplications';
+
+function toTimestampMs(val: unknown): number {
+  if (!val) return 0;
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'object') {
+    const obj = val as { toMillis?: () => number; seconds?: number };
+    if (typeof obj.toMillis === 'function') {
+      try {
+        const ms = obj.toMillis();
+        if (Number.isFinite(ms)) return ms;
+      } catch {
+        // Fallback below
+      }
+    }
+    if (typeof obj.seconds === 'number' && Number.isFinite(obj.seconds)) {
+      return obj.seconds * 1000;
+    }
+  }
+  return 0;
+}
+
+export async function fetchPreApplications(
+  statusFilter: PreApplicationStatus | 'all' = 'pending'
+): Promise<PreApplicationRecord[]> {
+  try {
+    const q =
+      statusFilter === 'all'
+        ? query(collection(db, COLLECTION_NAME), limit(100))
+        : query(
+            collection(db, COLLECTION_NAME),
+            where('status', '==', statusFilter),
+            limit(100)
+          );
+    const snap = await getDocs(q);
+    const rows = snap.docs.map((d) => {
+      const data = d.data() as Omit<PreApplicationRecord, 'id'>;
+      return { id: d.id, ...data };
+    });
+    rows.sort((a, b) => toTimestampMs(b.submittedAt) - toTimestampMs(a.submittedAt));
+    return rows;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, COLLECTION_NAME);
+  }
+}
+
+export async function fetchPendingPreApplicationCount(): Promise<number> {
+  try {
+    const q = query(
+      collection(db, COLLECTION_NAME),
+      where('status', '==', 'pending'),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.size;
+  } catch {
+    return 0;
+  }
+}
+
+export async function markPreApplicationReceived(
+  appId: string,
+  claimId: string,
+  serialNumber: string,
+  actor: StaffPublic
+): Promise<void> {
+  const path = `${COLLECTION_NAME}/${appId}`;
+  try {
+    await updateDoc(doc(db, COLLECTION_NAME, appId), {
+      status: 'received',
+      linkedClaimId: String(claimId || '').slice(0, 128),
+      linkedSerialNumber: String(serialNumber || '').slice(0, 40),
+      staffNote: `Received as S.No ${serialNumber}`.slice(0, 300),
+      processedByUid: actor.uid,
+      processedByUsername: actor.username.slice(0, 40),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function markPreApplicationRejected(
+  appId: string,
+  reason: string,
+  actor: StaffPublic
+): Promise<void> {
+  const path = `${COLLECTION_NAME}/${appId}`;
+  try {
+    await updateDoc(doc(db, COLLECTION_NAME, appId), {
+      status: 'rejected',
+      staffNote: String(reason || 'Rejected by staff').trim().slice(0, 300),
+      processedByUid: actor.uid,
+      processedByUsername: actor.username.slice(0, 40),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function deletePreApplication(appId: string): Promise<void> {
+  const path = `${COLLECTION_NAME}/${appId}`;
+  try {
+    await deleteDoc(doc(db, COLLECTION_NAME, appId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+function asStr(val: unknown, maxLen: number): string {
+  if (val === null || val === undefined) return '';
+  return String(val).trim().slice(0, maxLen);
+}
+
+export async function parsePreApplicationJsonFile(
+  file: File
+): Promise<PreApplicationRecord> {
+  const text = await file.text();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('Selected file is not a valid JSON file.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid application JSON format.');
+  }
+  const obj = parsed as Record<string, unknown>;
+  const data =
+    obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)
+      ? (obj.data as Record<string, unknown>)
+      : obj.application &&
+          typeof obj.application === 'object' &&
+          !Array.isArray(obj.application)
+        ? (obj.application as Record<string, unknown>)
+        : obj;
+
+  const insuredFullName = asStr(
+    data.insuredFullName ?? data.ipName ?? data.fullName ?? data.name,
+    120
+  );
+  const insuredNumber = asStr(
+    data.insuredNumber ?? data.ipNumber ?? data.ipNo ?? data.insuranceNumber,
+    60
+  );
+  if (!insuredFullName && !insuredNumber) {
+    throw new Error(
+      'This JSON does not contain Insured Person Name or IP Number.'
+    );
+  }
+
+  const rawAmt = String(data.claimedAmount ?? data.amount ?? '0').replace(/,/g, '');
+  const parsedAmt = Number(rawAmt);
+  const claimedAmount = Number.isFinite(parsedAmt) && parsedAmt >= 0 ? parsedAmt : 0;
+
+  const rawVariant = String(data.formVariant ?? data.variant ?? data.slab ?? '').toLowerCase();
+  const formVariant: ManualFormVariant =
+    rawVariant.includes('above') || (!rawVariant.includes('below') && claimedAmount > 1000)
+      ? 'above_1000'
+      : 'below_1000';
+
+  const relRaw = data.patientRelations ?? data.patientRelation ?? data.relation;
+  const patientRelations = Array.isArray(relRaw)
+    ? relRaw.map((x) => String(x || '').trim()).filter(Boolean).join(', ') || 'Self'
+    : asStr(relRaw, 120) || 'Self';
+
+  let checklistJson = '';
+  if (typeof data.checklistJson === 'string') {
+    checklistJson = data.checklistJson.slice(0, 12000);
+  } else if (data.checklist && typeof data.checklist === 'object') {
+    try {
+      checklistJson = JSON.stringify(data.checklist).slice(0, 12000);
+    } catch {
+      checklistJson = '';
+    }
+  }
+
+  return {
+    id: `json-${Date.now()}`,
+    referenceNo: asStr(data.referenceNo ?? data.refNo ?? data.reference, 40) || 'JSON Import',
+    formVariant,
+    insuredFullName: insuredFullName || 'Insured Person',
+    insuredNumber,
+    mobileNumber: asStr(data.mobileNumber ?? data.mobile ?? data.phone, 20),
+    claimedAmount,
+    patientRelations,
+    familyDetails: asStr(data.familyDetails, 200),
+    prescriptionCount: asStr(data.prescriptionCount ?? data.prescriptions, 20),
+    cashBillCount: asStr(data.cashBillCount ?? data.billCount ?? data.cashBills, 20),
+    address: asStr(data.address, 400),
+    place: asStr(data.place, 80),
+    applicationDate: asStr(data.applicationDate ?? data.date, 20),
+    moRemarks: asStr(data.moRemarks ?? data.remarks, 500),
+    referredDetails: asStr(data.referredDetails, 300),
+    checklistJson,
+    sourceApp: asStr(data.sourceApp, 60) || 'json_import',
+    status: 'pending',
+    linkedClaimId: '',
+    linkedSerialNumber: '',
+    staffNote: '',
+    processedByUid: '',
+    processedByUsername: '',
+    submittedAt: null,
+    updatedAt: null,
+    fromJsonImport: true,
+  };
+}

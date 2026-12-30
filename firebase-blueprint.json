@@ -1532,6 +1532,47 @@
         "createdByUid", "createdByUsername", "updatedByUid", "updatedByUsername",
         "createdAt", "updatedAt"
       ]
+    },
+    "PreApplication": {
+      "title": "PreApplication",
+      "description": "Online or front-desk IP reimbursement pre-application submitted from the companion IP Application app (Below/Up to Rs. 1,000 or Above Rs. 1,000 with 23-item checklist) awaiting staff intake into official claims.",
+      "type": "object",
+      "properties": {
+        "referenceNo": { "type": "string", "maxLength": 40 },
+        "formVariant": { "type": "string", "enum": ["below_1000", "above_1000"] },
+        "insuredFullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "insuredNumber": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "mobileNumber": { "type": "string", "maxLength": 20 },
+        "claimedAmount": { "type": "number", "minimum": 0, "maximum": 10000000 },
+        "patientRelations": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "familyDetails": { "type": "string", "maxLength": 200 },
+        "prescriptionCount": { "type": "string", "maxLength": 20 },
+        "cashBillCount": { "type": "string", "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 400 },
+        "place": { "type": "string", "maxLength": 80 },
+        "applicationDate": { "type": "string", "maxLength": 20 },
+        "moRemarks": { "type": "string", "maxLength": 500 },
+        "referredDetails": { "type": "string", "maxLength": 300 },
+        "checklistJson": { "type": "string", "maxLength": 12000 },
+        "sourceApp": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "received", "rejected"] },
+        "linkedClaimId": { "type": "string", "maxLength": 128 },
+        "linkedSerialNumber": { "type": "string", "maxLength": 40 },
+        "staffNote": { "type": "string", "maxLength": 300 },
+        "processedByUid": { "type": "string", "maxLength": 128 },
+        "processedByUsername": { "type": "string", "maxLength": 40 },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "referenceNo", "formVariant", "insuredFullName", "insuredNumber",
+        "mobileNumber", "claimedAmount", "patientRelations", "familyDetails",
+        "prescriptionCount", "cashBillCount", "address", "place",
+        "applicationDate", "moRemarks", "referredDetails", "checklistJson",
+        "sourceApp", "status", "linkedClaimId", "linkedSerialNumber",
+        "staffNote", "processedByUid", "processedByUsername",
+        "submittedAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1606,6 +1647,10 @@
     "/officeBills/{billId}": {
       "schema": { "$ref": "#/entities/OfficeBill" },
       "description": "Dispensary office bill packets with memos, attendance, annexures, UTR and Challan tracking."
+    },
+    "/preApplications/{appId}": {
+      "schema": { "$ref": "#/entities/PreApplication" },
+      "description": "Create-only public/front-desk intake queue for IP reimbursement applications reviewed and imported into BILL RECEIVE by verified dispensary staff."
     }
   }
 }

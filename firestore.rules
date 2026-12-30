@@ -1457,5 +1457,83 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+
+    // 14. Online / Companion IP Application Intake Queue
+    // Public/front-desk app may ONLY create validated 'pending' records (no read/list/update/delete).
+    // Verified dispensary staff read, review, and mark received/rejected; only Admin may delete.
+    function isValidPreApplication(data) {
+      return data.keys().hasAll([
+          'referenceNo', 'formVariant', 'insuredFullName', 'insuredNumber',
+          'mobileNumber', 'claimedAmount', 'patientRelations', 'familyDetails',
+          'prescriptionCount', 'cashBillCount', 'address', 'place',
+          'applicationDate', 'moRemarks', 'referredDetails', 'checklistJson',
+          'sourceApp', 'status', 'linkedClaimId', 'linkedSerialNumber',
+          'staffNote', 'processedByUid', 'processedByUsername',
+          'submittedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'referenceNo', 'formVariant', 'insuredFullName', 'insuredNumber',
+          'mobileNumber', 'claimedAmount', 'patientRelations', 'familyDetails',
+          'prescriptionCount', 'cashBillCount', 'address', 'place',
+          'applicationDate', 'moRemarks', 'referredDetails', 'checklistJson',
+          'sourceApp', 'status', 'linkedClaimId', 'linkedSerialNumber',
+          'staffNote', 'processedByUid', 'processedByUsername',
+          'submittedAt', 'updatedAt'
+        ]) &&
+        data.referenceNo is string && data.referenceNo.size() <= 40 &&
+        data.formVariant in ['below_1000', 'above_1000'] &&
+        data.insuredFullName is string && data.insuredFullName.size() >= 2 && data.insuredFullName.size() <= 120 &&
+        data.insuredNumber is string && data.insuredNumber.size() >= 1 && data.insuredNumber.size() <= 60 &&
+        data.mobileNumber is string && data.mobileNumber.size() <= 20 &&
+        (data.claimedAmount is int || data.claimedAmount is float) &&
+        data.claimedAmount >= 0 && data.claimedAmount <= 10000000 &&
+        data.patientRelations is string && data.patientRelations.size() >= 1 && data.patientRelations.size() <= 120 &&
+        data.familyDetails is string && data.familyDetails.size() <= 200 &&
+        data.prescriptionCount is string && data.prescriptionCount.size() <= 20 &&
+        data.cashBillCount is string && data.cashBillCount.size() <= 20 &&
+        data.address is string && data.address.size() <= 400 &&
+        data.place is string && data.place.size() <= 80 &&
+        data.applicationDate is string && data.applicationDate.size() <= 20 &&
+        data.moRemarks is string && data.moRemarks.size() <= 500 &&
+        data.referredDetails is string && data.referredDetails.size() <= 300 &&
+        data.checklistJson is string && data.checklistJson.size() <= 12000 &&
+        data.sourceApp is string && data.sourceApp.size() <= 60 &&
+        data.status in ['pending', 'received', 'rejected'] &&
+        data.linkedClaimId is string && data.linkedClaimId.size() <= 128 &&
+        data.linkedSerialNumber is string && data.linkedSerialNumber.size() <= 40 &&
+        data.staffNote is string && data.staffNote.size() <= 300 &&
+        data.processedByUid is string && data.processedByUid.size() <= 128 &&
+        data.processedByUsername is string && data.processedByUsername.size() <= 40 &&
+        data.submittedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /preApplications/{appId} {
+      allow get: if isVerified() && isValidId(appId) && (isAdmin() || isIntake() || isReviewer());
+      allow list: if isVerified() && (isAdmin() || isIntake() || isReviewer());
+      allow create: if isValidId(appId) &&
+        isValidPreApplication(incoming()) &&
+        incoming().status == 'pending' &&
+        incoming().linkedClaimId == '' &&
+        incoming().linkedSerialNumber == '' &&
+        incoming().staffNote == '' &&
+        incoming().processedByUid == '' &&
+        incoming().processedByUsername == '' &&
+        incoming().submittedAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(appId) &&
+        isValidPreApplication(incoming()) &&
+        (isAdmin() || isIntake() || isReviewer()) &&
+        (existing().status == 'pending' || isAdmin()) &&
+        incoming().submittedAt == existing().submittedAt &&
+        incoming().processedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'linkedClaimId', 'linkedSerialNumber',
+          'staffNote', 'processedByUid', 'processedByUsername', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(appId) && isAdmin();
+    }
   }
 }
+

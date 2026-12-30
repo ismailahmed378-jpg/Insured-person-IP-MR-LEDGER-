@@ -5,6 +5,7 @@ import {
   Check,
   Eye,
   FileText,
+  Inbox,
   Landmark,
   Lock,
   Printer,
@@ -27,6 +28,14 @@ import {
   updateClaimGrievanceForm,
 } from '../services/claimsService';
 import { fetchDcBills } from '../services/dcBillService';
+import {
+  fetchPendingPreApplicationCount,
+  markPreApplicationReceived,
+} from '../services/preApplicationsService';
+import {
+  parseRelationsList,
+  PreApplicationRecord,
+} from '../types/preApplications';
 import { fetchClaimsByIpForChecks } from '../services/sequenceAndDuplicateService';
 import {
   BILL_TYPE_OPTIONS,
@@ -82,6 +91,7 @@ import {
 } from './ManualApplicationFormModal';
 import { NudiInput } from './NudiInput';
 import { OfficeLetterhead } from './OfficeLetterhead';
+import { OnlineApplicationsModal } from './OnlineApplicationsModal';
 import { ReceivedPersonsPrintModal } from './ReceivedPersonsPrintModal';
 
 interface BillIntakeViewProps {
@@ -247,6 +257,74 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     data: ManualApplicationFormData;
     allowSendBack: boolean;
   } | null>(null);
+  const [showOnlineAppsModal, setShowOnlineAppsModal] = useState(false);
+  const [pendingOnlineAppsCount, setPendingOnlineAppsCount] = useState(0);
+  const [activePreApp, setActivePreApp] = useState<PreApplicationRecord | null>(
+    null
+  );
+
+  const refreshOnlineAppsCount = () => {
+    void fetchPendingPreApplicationCount().then((n) => {
+      setPendingOnlineAppsCount(n);
+    });
+  };
+
+  useEffect(() => {
+    refreshOnlineAppsCount();
+  }, []);
+
+  const applyPreApplicationToForm = (app: PreApplicationRecord) => {
+    if (app.insuredNumber) setInsuredNumber(app.insuredNumber);
+    if (app.insuredFullName) setInsuredFullName(app.insuredFullName);
+    if (app.mobileNumber) setMobileNumber(app.mobileNumber);
+    if (app.claimedAmount > 0) {
+      setClaimedAmountStr(String(app.claimedAmount));
+    }
+    const rels = parseRelationsList(app.patientRelations);
+    if (rels.length > 0) setPatientRelations(rels);
+    setActivePreApp(app);
+    setIpLocked(false);
+    setError(null);
+    setRouteNotice(
+      `Loaded ${app.fromJsonImport ? 'JSON application' : 'online application'} for ${app.insuredFullName} (${app.insuredNumber}). Verify Bill Type & Bank Details before saving.`
+    );
+  };
+
+  const buildManualFormFromPreApp = (
+    app: PreApplicationRecord
+  ): { variant: ManualFormVariant; data: ManualApplicationFormData } => {
+    const rels = parseRelationsList(app.patientRelations);
+    const isFam = rels.some((r) => r !== 'Self');
+    let parsedChecklist: ManualApplicationFormData['checklist'] | undefined;
+    if (app.checklistJson) {
+      try {
+        const raw = JSON.parse(app.checklistJson) as ManualApplicationFormData['checklist'];
+        if (raw && typeof raw === 'object') parsedChecklist = raw;
+      } catch {
+        parsedChecklist = undefined;
+      }
+    }
+    const base = createInitialManualFormData({
+      insuredFullName: app.insuredFullName,
+      insuredNumber: app.insuredNumber,
+      mobileNumber: app.mobileNumber,
+      claimedAmount: app.claimedAmount > 0 ? String(app.claimedAmount) : '',
+      patientRelations: rels,
+      isFamilyMember: isFam,
+      familyDetails: app.familyDetails,
+      prescriptionCount: app.prescriptionCount,
+      cashBillCount: app.cashBillCount,
+      address: app.address,
+      place: app.place || undefined,
+      date: app.applicationDate || autoDate,
+      moRemarks: app.moRemarks,
+      referredDetails: app.referredDetails,
+    });
+    return {
+      variant: app.formVariant,
+      data: parsedChecklist ? { ...base, checklist: { ...base.checklist, ...parsedChecklist } } : base,
+    };
+  };
   const [justSentIds, setJustSentIds] = useState<Set<string>>(() => new Set());
   const [objectionSlabFilter, setObjectionSlabFilter] = useState<
     'all' | 'below_10000' | 'above_10000'
@@ -1029,6 +1107,19 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setShowGrievanceModal(false);
       setCaseworkRoute('none');
       if (receipts[0]) {
+        if (activePreApp && !activePreApp.fromJsonImport) {
+          void markPreApplicationReceived(
+            activePreApp.id,
+            receipts[0].id,
+            receipts[0].serialNumber,
+            actor
+          )
+            .then(() => refreshOnlineAppsCount())
+            .catch(() => {
+              // Claim is already safely created; staff can update status in Online Applications modal.
+            });
+        }
+        setActivePreApp(null);
         onClaimCreated(receipts[0].id);
       }
     } catch (err) {
@@ -1433,6 +1524,17 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setShowOnlineAppsModal(true)}
+            className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Inbox className="w-3.5 h-3.5" />
+            <span>
+              {bi('Online Applications', 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳು')}
+              {pendingOnlineAppsCount > 0 ? ` (${pendingOnlineAppsCount})` : ''}
+            </span>
+          </button>
+          <button
+            type="button"
             onClick={onCancel}
             className="px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap"
           >
@@ -1440,6 +1542,27 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           </button>
         </div>
       </div>
+
+      {activePreApp && (
+        <div className="bg-indigo-50 border border-indigo-200 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
+          <span>
+            Loaded from{' '}
+            <strong>
+              {activePreApp.fromJsonImport ? 'JSON Import' : 'Online Application'}
+            </strong>
+            : <strong>{activePreApp.insuredFullName}</strong> ({activePreApp.insuredNumber})
+            {activePreApp.referenceNo ? ` · Ref: ${activePreApp.referenceNo}` : ''}
+            . Save this bill to auto-link and generate S.No.
+          </span>
+          <button
+            type="button"
+            onClick={() => setActivePreApp(null)}
+            className="px-2 py-1 text-[11px] font-semibold text-indigo-800 bg-white border border-indigo-200 rounded hover:bg-indigo-100 whitespace-nowrap"
+          >
+            Unlink
+          </button>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-3.5 sm:space-y-6">
         {/* Section 1: Automated Date, IP Details & Live Linked Bank Display */}
@@ -3521,6 +3644,23 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           bankMap={bankMap}
           title="Received Persons & Bills List"
           onClose={() => setShowReceivedPrintModal(false)}
+        />
+      )}
+
+      {showOnlineAppsModal && (
+        <OnlineApplicationsModal
+          actor={actor}
+          onClose={() => setShowOnlineAppsModal(false)}
+          onLoadIntoForm={applyPreApplicationToForm}
+          onPrintForm={(app) => {
+            const built = buildManualFormFromPreApp(app);
+            setManualFormState({
+              variant: built.variant,
+              data: built.data,
+              allowSendBack: false,
+            });
+          }}
+          onCountChanged={refreshOnlineAppsCount}
         />
       )}
 

@@ -37,6 +37,8 @@ import {
 import {
   formatFriendlyError,
   isFirestoreInternalAssertionError,
+  markFirestoreAssertionFallback,
+  setFirestoreAutoReconnectPaused,
 } from '../lib/firebase';
 import {
   clearAdminData,
@@ -214,6 +216,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [restoringBackup, setRestoringBackup] = useState(false);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
+  const clearingLockRef = useRef(false);
 
   const loadDirectory = useCallback(async () => {
     setLoading(true);
@@ -269,13 +272,14 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     label: string,
     count: number | null
   ) => {
-    if (!isStrictAdmin || clearingTarget) return;
+    if (!isStrictAdmin || clearingTarget || clearingLockRef.current) return;
 
     if (target === 'all' && clearAllConfirmText.trim().toUpperCase() !== 'CLEAR ALL') {
       setClearError('Please type CLEAR ALL in the confirmation box first.');
       return;
     }
 
+    clearingLockRef.current = true;
     const ok = await confirmAction({
       tone: 'danger',
       title: target === 'all' ? 'Clear ALL Application Data?' : `Clear ${label}?`,
@@ -290,7 +294,10 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       ],
       confirmLabel: target === 'all' ? 'Delete All Data' : `Clear ${label}`,
     });
-    if (!ok) return;
+    if (!ok) {
+      clearingLockRef.current = false;
+      return;
+    }
 
     setClearingTarget(target);
     setClearError(null);
@@ -298,6 +305,8 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
     setClearSuccess(null);
     setClearProgress('Pausing live sync and starting cleanup...');
     let hitAssertion = false;
+    let notifiedCleared = false;
+    setFirestoreAutoReconnectPaused(true);
     onBulkCleanupChange?.(true);
     try {
       // Allow active onSnapshot listeners to unsubscribe before bulk deletes
@@ -324,15 +333,23 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
         setClearAllConfirmText('');
       }
       await loadDataCounts();
+      notifiedCleared = true;
       onDataCleared?.();
     } catch (err) {
       hitAssertion = isFirestoreInternalAssertionError(err);
+      if (hitAssertion) {
+        markFirestoreAssertionFallback();
+      }
       setClearErrorNeedsReset(hitAssertion);
       setClearError(formatFriendlyError(err, `Unable to clear ${label}.`));
     } finally {
       if (!hitAssertion) {
-        onBulkCleanupChange?.(false);
+        setFirestoreAutoReconnectPaused(false);
+        if (!notifiedCleared) {
+          onBulkCleanupChange?.(false);
+        }
       }
+      clearingLockRef.current = false;
       setClearingTarget(null);
       setClearProgress(null);
     }
