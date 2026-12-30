@@ -119,6 +119,34 @@
       },
       "required": ["uid", "grantedBy", "createdAt"]
     },
+    "StatusPortalSetting": {
+      "title": "StatusPortalSetting",
+      "description": "Shared public settings document controlling the Bill Status ON/OFF toggle and optional custom pause messages.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "messageEn": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "messageKn": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["enabled", "messageEn", "messageKn", "updatedBy", "updatedAt"]
+    },
     "StaffMigration": {
       "title": "StaffMigration",
       "description": "One-time credential migration ticket created when a staff member changes their temporary default username on first login.",
@@ -1576,10 +1604,12 @@
     },
     "PublicStatus": {
       "title": "PublicStatus",
-      "description": "Privacy-safe public bill status tracker keyed by uppercase referenceNo (e.g. PRE-YYYYMMDD-XXXXXX). Contains NO full name, phone, address, bank details, or medical info.",
+      "description": "Privacy-safe public bill status tracker keyed by uppercase referenceNo (e.g. PRE-YYYYMMDD-XXXXXX) and/or official FY serialNumber (e.g. 01202627). Contains NO full name, phone, address, bank details, or medical info.",
       "type": "object",
       "properties": {
-        "referenceNo": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_-]{1,128}$" },
+        "referenceNo": { "type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9_-]{0,128}$" },
+        "serialNumber": { "type": "string", "maxLength": 40 },
+        "acceptedDate": { "type": "string", "maxLength": 20 },
         "maskedName": { "type": "string", "maxLength": 120 },
         "insuredNumberMasked": { "type": "string", "maxLength": 32 },
         "formVariant": { "type": "string", "enum": ["below_1000", "above_1000"] },
@@ -1589,16 +1619,15 @@
           "enum": ["pending", "received", "under_verification", "forwarded", "approved", "paid", "returned", "rejected"]
         },
         "statusLabel": { "type": "string", "maxLength": 80 },
-        "serialNumber": { "type": "string", "maxLength": 40 },
         "dcBillNumber": { "type": "string", "maxLength": 40 },
         "publicRemark": { "type": "string", "maxLength": 300 },
         "submittedAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "referenceNo", "maskedName", "insuredNumberMasked", "formVariant",
-        "claimedAmount", "status", "statusLabel", "serialNumber",
-        "dcBillNumber", "publicRemark", "submittedAt", "updatedAt"
+        "referenceNo", "serialNumber", "acceptedDate", "maskedName",
+        "insuredNumberMasked", "formVariant", "claimedAmount", "status",
+        "statusLabel", "dcBillNumber", "publicRemark", "submittedAt", "updatedAt"
       ]
     }
   },
@@ -1679,9 +1708,13 @@
       "schema": { "$ref": "#/entities/PreApplication" },
       "description": "Create-only public/front-desk intake queue for IP reimbursement applications reviewed and imported into BILL RECEIVE by verified dispensary staff."
     },
+    "/publicSettings/statusPortal": {
+      "schema": { "$ref": "#/entities/StatusPortalSetting" },
+      "description": "Shared public status portal ON/OFF setting with optional EN/KN pause messages and staff audit metadata."
+    },
     "/publicStatus/{refId}": {
       "schema": { "$ref": "#/entities/PublicStatus" },
-      "description": "Privacy-safe public status mirror keyed by uppercase referenceNo (get-only by exact ID, no listing, staff-only writes)."
+      "description": "Privacy-safe public status mirror keyed by uppercase referenceNo or serialNumber (get-only by exact ID while /publicSettings/statusPortal.enabled is true or unset, no listing, staff-only writes)."
     }
   }
 }

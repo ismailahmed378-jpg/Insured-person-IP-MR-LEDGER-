@@ -86,8 +86,8 @@ const FLOW_ROW_1: FlowStep[] = [
     icon: Scissors,
     enTitle: 'ACK SLIP & QR CODE',
     knTitle: 'ಸ್ವೀಕೃತಿ ರಸೀದಿ ಮತ್ತು QR',
-    enDesc: 'Print single or combined multi-bill Ack Slip with Scan All QR (Row 1–8). Find any bill fast with F2 / Ctrl+K.',
-    knDesc: 'ಒಂದು ಅಥವಾ ಒಟ್ಟಿಗೆ ಹಲವು ಬಿಲ್‌ಗಳ Ack Slip (Scan All QR, ಸಾಲು 1–8). F2 / Ctrl+K ಒತ್ತಿ ತಕ್ಷಣ ಹುಡುಕಿ.',
+    enDesc: 'Official FY S.No (e.g. 01202627, no slash) auto-generates & resets every 01 April. Print Ack Slip with live tracking QR (?track=01202627).',
+    knDesc: 'ಅಧಿಕೃತ FY ಕ್ರ.ಸಂ. (ಉದಾ: 01202627, ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲ) ಪ್ರತಿ ಏಪ್ರಿಲ್ 1ಕ್ಕೆ 01 ರಿಂದ ಮರುಪ್ರಾರಂಭ. ಲೈವ್ ಟ್ರ್ಯಾಕ್ QR ಸಹಿತ Ack Slip ಮುದ್ರಿಸಿ.',
     roleEn: 'Case Worker',
     roleKn: 'ಕೇಸ್ ವರ್ಕರ್',
     accent: 'border-t-cyan-600 bg-cyan-50/50',
@@ -167,8 +167,8 @@ const ROLE_CARDS = [
         kn: 'ಸಂಪೂರ್ಣ JSON ಬ್ಯಾಕಪ್ (Bill Book, Office Bills & Payees ಸಹಿತ) ಮತ್ತು Safe Restore ಬಳಸಿ; Language Editor (DC Bill & Office Bills) ನಲ್ಲಿ ಪದಗಳನ್ನು ತಿದ್ದುಪಡಿ ಮಾಡಿ.',
       },
       {
-        en: 'Set live web address once via QR Link, Sync IP Status, and toggle Public Portal: Live / Paused (maintenance notice, no data deleted).',
-        kn: 'QR Link ನಲ್ಲಿ ಲೈವ್ ವಿಳಾಸ ಸೆಟ್ ಮಾಡಿ, Sync IP Status ಒತ್ತಿ ಮತ್ತು Public Portal: Live / Paused ನಿಯಂತ್ರಿಸಿ.',
+        en: 'Use Sync Public Status (Online Applications) to backfill both online PRE-... apps and paper-submitted S.No FY bills (e.g. 01202627), and toggle Public Portal: Live / Paused (no data deleted).',
+        kn: 'Sync Public Status ಮೂಲಕ ಆನ್‌ಲೈನ್ PRE-... ಮತ್ತು ಕಾಗದದ S.No FY (01202627) ಬಿಲ್‌ಗಳನ್ನು ಸಿಂಕ್ ಮಾಡಿ; Public Portal: Live / Paused ನಿಯಂತ್ರಿಸಿ.',
       },
     ],
   },
@@ -178,8 +178,12 @@ const ROLE_CARDS = [
     color: 'border-l-teal-600',
     items: [
       {
-        en: 'Receive bills with IP mobile number (for Last-4 Mobile QR check) and enter Name as per Bank Account in English only (auto-fetches into Payment Annexure).',
-        kn: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (ಕೊನೆಯ 4 ಅಂಕಿಗಳ QR ಸುರಕ್ಷತೆಗೆ) ಮತ್ತು ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ (ಪಾವತಿ ಅನುಬಂಧಕ್ಕೆ ಸ್ವಯಂ ಸೇರುತ್ತದೆ).',
+        en: 'Receive bills with IP mobile number and enter Name as per Bank Account in English only. Official FY serial number (01202627, no slash) auto-generates and resets to 01 on 01 April with Accepted Date recorded.',
+        kn: 'IP ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ. ಅಧಿಕೃತ FY ಕ್ರ.ಸಂ. (01202627, ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲ) ಸ್ವಯಂ ರಚನೆಯಾಗಿ ಪ್ರತಿ ಏಪ್ರಿಲ್ 1ಕ್ಕೆ 01 ರಿಂದ ಮರುಪ್ರಾರಂಭವಾಗುತ್ತದೆ.',
+      },
+      {
+        en: 'Online Applications Queue (Pending / Received / Returned / Rejected): Use "Accept & Load to Bill Receive", view Bank Saved / Possible Duplicate badges, filter by date, Load More, Export Excel, Open Bill, or Admin Re-open.',
+        kn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳ ಪಟ್ಟಿ (Pending / Received / Returned / Rejected): "Accept & Load to Bill Receive", Bank Saved / Duplicate ಬ್ಯಾಡ್ಜ್, ದಿನಾಂಕ ಫಿಲ್ಟರ್, Load More, Excel ರಫ್ತು, Open Bill, ಮತ್ತು Re-open ಬಳಸಿ.',
       },
       {
         en: 'For Grievance Cell Bills: Date of Registration starts empty (type ddmmyy → auto dd-mm-yyyy); ERC File No. & Token No. are optional and all other Section 02 & 03 fields (incl. MLC YES/NO) are mandatory. Enter ESI Hospital, Mysore dates before sending to VERIFICATION.',
@@ -190,12 +194,12 @@ const ROLE_CARDS = [
         kn: 'Hold in Bill Receive (ಪೂರ್ವನಿಯೋಜಿತ) & ಒಟ್ಟಿಗೆ ಕಳುಹಿಸಿ: ಹೊಸ ಬಿಲ್‌ಗಳು ಸೈಡ್‌ಬಾರ್ ಸಂಖ್ಯೆಯೊಂದಿಗೆ Bill Receive ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ; ಕಳುಹಿಸುವವರೆಗೆ VERIFIER ಪಟ್ಟಿಯಲ್ಲಿ ಕಾಣಿಸುವುದಿಲ್ಲ. ಹಲವು ಬಿಲ್‌ಗಳನ್ನು ಟಿಕ್ ಮಾಡಿ "Send to VERIFIER" ಒತ್ತಿ ಒಟ್ಟಿಗೆ ಕಳುಹಿಸಬಹುದು (ಅನುಮೋದನೆ ಇಲ್ಲದ ಗ್ರೀವೆನ್ಸ್ ಬಿಲ್ ಸುರಕ್ಷಿತವಾಗಿ ಬಿಡಲಾಗುತ್ತದೆ).',
       },
       {
-        en: 'Manual Application Forms: Below ₹1,000 prints 1 single-side A4 page (no Undertaking); Above ₹1,000 prints 2 A4 pages in ALL languages incl. Both (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ). Use "Send to Bill Receive" or "Clear for Blank Form".',
-        kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು: ₹1,000 ಒಳಗೆ = 1 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ); ₹1,000 ಮೇಲೆ = ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ (Both ಸೇರಿ) 2 A4 ಪುಟ (ಸ್ವಯಂ ಭರ್ತಿ ಮುಚ್ಚಳಿಕೆ). "Send to Bill Receive" ಅಥವಾ "Clear for Blank Form" ಬಳಸಿ.',
+        en: 'Manual Application Forms: Below ₹1,000 prints A5 landscape front & back; Above ₹1,000 prints 2 A4 pages (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ). Application QR links directly to the public status portal (?track=<S.No || Ref>).',
+        kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು: ₹1,000 ಒಳಗೆ = A5 ಮುಂಭಾಗ ಮತ್ತು ಹಿಂಭಾಗ; ₹1,000 ಮೇಲೆ = 2 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಸಹಿತ). ಅರ್ಜಿ QR ನೇರವಾಗಿ ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಪೋರ್ಟಲ್‌ಗೆ (?track=<S.No || Ref>) ತೆರೆಯುತ್ತದೆ.',
       },
       {
-        en: 'Print single or combined Ack Slips (Scan All QR), reprint via Ack Printed, and press F2 / Ctrl+K anytime to look up a bill by S.No.',
-        kn: 'ಒಂದು ಅಥವಾ ಒಟ್ಟಿಗೆ Ack Slip (Scan All QR) ಮುದ್ರಿಸಿ, ಮರುಮುದ್ರಿಸಿ; ಯಾವುದೇ ಪುಟದಿಂದ F2 / Ctrl+K ಒತ್ತಿ ಕ್ರ.ಸಂ. ಮೂಲಕ ಬಿಲ್ ಹುಡುಕಿ.',
+        en: 'Print Ack Slips (live tracking QR ?track=01202627 + "Scan to track live status · ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ"), reprint via Ack Printed, and press F2 / Ctrl+K anytime to find a bill.',
+        kn: 'ಲೈವ್ ಟ್ರ್ಯಾಕ್ QR (?track=01202627) ಸಹಿತ Ack Slip ಮುದ್ರಿಸಿ, ಮರುಮುದ್ರಿಸಿ; ಯಾವುದೇ ಪುಟದಿಂದ F2 / Ctrl+K ಒತ್ತಿ ಕ್ರ.ಸಂ. ಮೂಲಕ ಬಿಲ್ ಹುಡುಕಿ.',
       },
     ],
   },
@@ -397,12 +401,12 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         kn: '10 ವರ್ಷದ ದಾಖಲೆ ವೀಕ್ಷಣೆ: ಆ್ಯಪ್ ವೇಗವಾಗಿಯೂ ಉಚಿತವಾಗಿಯೂ ಇರಲು ಇತ್ತೀಚಿನ ದಾಖಲೆಗಳು ಮೊದಲು ತೆರೆಯುತ್ತವೆ. ಹಳೆಯ ಬಿಲ್‌ಗಳಿಗಾಗಿ "Load Older" / "Load Full Year" (10 ವರ್ಷದವರೆಗೆ) ಮತ್ತು Payment Section → Saved / Reports ನಲ್ಲಿ Year ಆಯ್ಕೆಯನ್ನು ಬಳಸಿ.',
       },
       {
-        en: 'Admin Tools, Audit Log & Backup/Restore: Under USERS & ROLES → Tools, Admins set starting Bill S.No., DC Bill No., and Payment Letter No. (Office Bill Memo No. is manual). Use Audit Log to review all claim changes (with CSV export), Download Full Backup (.json) / Restore missing records safely, and edit EN/KN text in Language Editor (incl. DC Bill Format & Office Bills).',
-        kn: 'ಅಡ್ಮಿನ್ ಟೂಲ್ಸ್, Audit Log & ಬ್ಯಾಕಪ್/ರಿಸ್ಟೋರ್: USERS & ROLES → Tools ನಲ್ಲಿ ಆರಂಭಿಕ ಬಿಲ್/DC/ಪಾವತಿ ಸಂಖ್ಯೆ ಸೆಟ್ ಮಾಡಿ (Office Bill Memo ಸಂಖ್ಯೆ ಕೈಯಿಂದ ನಮೂದಿಸಬೇಕು). Audit Log (CSV ಸಹಿತ), ಪೂರ್ಣ JSON ಬ್ಯಾಕಪ್ / Safe Restore, ಮತ್ತು Language Editor (DC Bill & Office Bills ಸಹಿತ) ಬಳಸಿ.',
+        en: 'Admin Tools, Public Portal Toggle, Audit Log & Backup/Restore: Under USERS & ROLES → Tools, use the Public Bill Status Portal (ON / OFF) card (shared publicSettings/statusPortal) to pause/resume public lookups live, set optional 300-char EN/KN pause messages, and see "Last changed by <staff> on <date/time>". Also set starting Bill S.No., DC Bill No., and Payment Letter No. (Office Bill Memo No. is manual), check Audit Log (CSV), run Full JSON Backup / Safe Restore, and edit EN/KN text in Language Editor.',
+        kn: 'ಅಡ್ಮಿನ್ ಟೂಲ್ಸ್, ಪೋರ್ಟಲ್ ON/OFF, Audit Log & ಬ್ಯಾಕಪ್: USERS & ROLES → Tools ನಲ್ಲಿ Public Bill Status Portal (ON / OFF) ಕಾರ್ಡ್ (publicSettings/statusPortal) ಮೂಲಕ ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಸೇವೆ ವಿರಾಮ/ಚಾಲನೆ ಮಾಡಿ, 300 ಅಕ್ಷರಗಳ ಐಚ್ಛಿಕ EN/KN ವಿರಾಮ ಸಂದೇಶ ಸೇರಿಸಿ ಮತ್ತು "Last changed by <staff> on <date/time>" ನೋಡಿ. ಆರಂಭಿಕ ಬಿಲ್/DC/ಪಾವತಿ ಸಂಖ್ಯೆ, Audit Log (CSV), JSON ಬ್ಯಾಕಪ್/ರಿಸ್ಟೋರ್ ಮತ್ತು Language Editor ಬಳಸಿ.',
       },
       {
-        en: 'F2 / Ctrl+K Quick Search Shortcut (F5 stays Chrome refresh): Press F2 (or Ctrl+K / Cmd+K) on any screen to jump straight to a claim by receiving S.No. (e.g., 42, 042, 042/26-27 — exact S.No. ranks first), IP No., Name, UTR, or Office Bill Memo/Payee/Invoice. Navigate with ↑ / ↓, Enter to open, Esc to close.',
-        kn: 'F2 / Ctrl+K ತ್ವರಿತ ಹುಡುಕಾಟ (F5 Chrome ರಿಫ್ರೆಶ್ ಆಗಿಯೇ ಇರುತ್ತದೆ): ಯಾವುದೇ ಪುಟದಿಂದ F2 (ಅಥವಾ Ctrl+K) ಒತ್ತಿ ಸ್ವೀಕೃತಿ ಕ್ರ.ಸಂ. (42, 042, 042/26-27 — ನಿಖರ ಕ್ರ.ಸಂ. ಮೊದಲು), IP ಸಂ., ಹೆಸರು, UTR ಅಥವಾ ಕಚೇರಿ ಬಿಲ್ ಹುಡುಕಿ. ↑ / ↓, Enter, Esc ಬಳಸಿ.',
+        en: 'F2 / Ctrl+K Quick Search Shortcut (F5 stays Chrome refresh): Press F2 (or Ctrl+K / Cmd+K) on any screen to jump straight to a claim by receiving S.No. (e.g., 01202627, 42, 042 — exact S.No. ranks first), IP No., Name, UTR, or Office Bill Memo/Payee/Invoice. Navigate with ↑ / ↓, Enter to open, Esc to close.',
+        kn: 'F2 / Ctrl+K ತ್ವರಿತ ಹುಡುಕಾಟ (F5 Chrome ರಿಫ್ರೆಶ್ ಆಗಿಯೇ ಇರುತ್ತದೆ): ಯಾವುದೇ ಪುಟದಿಂದ F2 (ಅಥವಾ Ctrl+K) ಒತ್ತಿ ಸ್ವೀಕೃತಿ ಕ್ರ.ಸಂ. (01202627, 42, 042 — ನಿಖರ ಕ್ರ.ಸಂ. ಮೊದಲು), IP ಸಂ., ಹೆಸರು, UTR ಅಥವಾ ಕಚೇರಿ ಬಿಲ್ ಹುಡುಕಿ. ↑ / ↓, Enter, Esc ಬಳಸಿ.',
       },
       {
         en: 'Bilingual Stacked Sidebar, Mobile Bar & Windows Chrome App Icons: Navigation stacks English + Kannada cleanly with zero truncation in Both mode and phone safe-area padding. App icons are borderless and safe-padded for Windows Chrome / mobile — if an old cropped icon is cached, uninstall & reinstall once after publishing.',
@@ -481,8 +485,8 @@ const REPORTS_MASTER_GUIDE: Array<{
     reportKn: 'ಸ್ವೀಕೃತಿ ರಸೀದಿ ಮತ್ತು QR ಕೋಡ್',
     howEn: 'Click Ack Slip / Ack Printed on row, or select multiple same-day bills → Print Acknowledgements.',
     howKn: 'Ack Slip / Ack Printed ಒತ್ತಿ, ಅಥವಾ ಒಂದೇ ದಿನದ ಹಲವು ಬಿಲ್ ಆಯ್ಕೆಮಾಡಿ ಒಟ್ಟಿಗೆ ಮುದ್ರಿಸಿ.',
-    outputEn: 'Straight Strip (1) · IP + Office (2) · Full Sheet (8) · Scan All QR',
-    outputKn: '1 ಸ್ಟ್ರಿಪ್ · IP + ಕಚೇರಿ (2) · ಪೂರ್ಣ A4 (8) · Scan All QR',
+    outputEn: 'Straight Strip (1) · IP + Office (2) · Full Sheet (8) · Direct ?track= QR',
+    outputKn: '1 ಸ್ಟ್ರಿಪ್ · IP + ಕಚೇರಿ (2) · ಪೂರ್ಣ A4 (8) · ನೇರ ?track= QR',
   },
   {
     moduleEn: 'VERIFICATION',
@@ -565,39 +569,39 @@ const QR_GUIDE_CARDS: Array<{
 }> = [
   {
     icon: Smartphone,
-    titleEn: 'Last-4 Mobile Security Lock',
-    titleKn: 'ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿಗಳ ಸುರಕ್ಷತೆ',
+    titleEn: 'Direct Live Tracking QR (?track=S.No / Ref)',
+    titleKn: 'ನೇರ ಲೈವ್ ಟ್ರ್ಯಾಕ್ QR (?track=S.No / Ref)',
     descEn:
-      'Scanning the QR pre-fills IP No. & Serial No. The IP must enter the last 4 digits of their registered mobile number to unlock status. No mobile digits are stored publicly.',
+      'Both printed Application and Acknowledgement Slip QR codes open the public status portal directly via https://ais-pre-tto4axme4tax6yzmo5cwgl-815168811203.asia-northeast1.run.app/?track=<serialNumber || referenceNo> (no JSON, no staff URL). Caption: "Scan to track live status · ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ".',
     descKn:
-      'QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿದಾಗ IP ಮತ್ತು ಕ್ರಮ ಸಂಖ್ಯೆ ತಾನಾಗಿಯೇ ಬರುತ್ತದೆ. ಸ್ಥಿತಿ ನೋಡಲು ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಬೇಕು.',
+      'ಅರ್ಜಿ ಮತ್ತು ಸ್ವೀಕೃತಿ ರಸೀದಿ ಎರಡರ QR ಕೋಡ್‌ಗಳೂ ನೇರವಾಗಿ ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಪೋರ್ಟಲ್‌ಗೆ (?track=01202627 ಅಥವಾ PRE-...) ತೆರೆಯುತ್ತವೆ (JSON ಅಥವಾ ಸಿಬ್ಬಂದಿ ಲಿಂಕ್ ಇಲ್ಲ). ಶೀರ್ಷಿಕೆ: "Scan to track live status · ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ".',
   },
   {
     icon: Layers,
-    titleEn: 'Combined Multi-Bill Slip (Scan All)',
-    titleKn: 'ಒಂದೇ ಸ್ವೀಕೃತಿಯಲ್ಲಿ ಹಲವು ಬಿಲ್‌ಗಳು (Scan All)',
+    titleEn: 'FY Serial Numbering (01 April – 31 March)',
+    titleKn: 'ಭಾರತೀಯ ಹಣಕಾಸು ವರ್ಷದ ಕ್ರಮ ಸಂಖ್ಯೆ (ಏಪ್ರಿಲ್ 1 – ಮಾರ್ಚ್ 31)',
     descEn:
-      'When an IP submits 2–4 (up to 20) bills on one day, select them together and print one combined Ack Slip. One Scan All QR shows all bills and totals together.',
+      'Official serialNumber auto-generates without slash as 01202627, 02202627, …, 100202627 (01-04-2026 to 31-03-2027) and resets to 01202728 on 01-04-2027. Accepted Date (DD/MM/YYYY) is recorded automatically.',
     descKn:
-      'ಒಂದೇ ದಿನದಲ್ಲಿ 2–4 (20 ರವರೆಗೆ) ಬಿಲ್‌ಗಳನ್ನು ನೀಡಿದರೆ ಒಟ್ಟಿಗೆ ಆಯ್ಕೆಮಾಡಿ ಒಂದೇ Ack Slip ಮುದ್ರಿಸಿ. ಒಂದೇ QR ನಲ್ಲಿ ಎಲ್ಲಾ ಬಿಲ್ ಸ್ಥಿತಿ ಕಾಣಿಸುತ್ತದೆ.',
+      'ಅಧಿಕೃತ ಕ್ರಮ ಸಂಖ್ಯೆ ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲದೆ 01202627, 02202627, …, 100202627 ಆಗಿ ರಚನೆಯಾಗಿ, 01-04-2027 ರಂದು 01202728 ರಿಂದ ಮರುಪ್ರಾರಂಭವಾಗುತ್ತದೆ. ಸ್ವೀಕರಿಸಿದ ದಿನಾಂಕ (DD/MM/YYYY) ಸ್ವಯಂ ದಾಖಲಾಗುತ್ತದೆ.',
   },
   {
     icon: QrCode,
-    titleEn: 'Repeat Download & Reprint Anytime',
-    titleKn: 'ಯಾವಾಗ ಬೇಕಾದರೂ ಮರುಡೌನ್‌ಲೋಡ್ / ಮರುಮುದ್ರಣ',
+    titleEn: 'Dual-Write Privacy-Safe Status & Friendly View',
+    titleKn: 'ದ್ವಿ-ಸಿಂಕ್ ಗೌಪ್ಯ ಸ್ಥಿತಿ ಮತ್ತು ಸುಲಭ ನೋಟ',
     descEn:
-      'Use Ack Slip (first time) or Ack Printed (repeat) in Bill Receive or on any bill page to reprint or re-download a lost slip with the live QR code, bilingual scan guide (Scan QR · Last 4), and safe 10 mm A4 top margin.',
+      'Every accept/update/DC Bill writes the same 13 privacy-safe fields (no phone, address, or medical details) to BOTH publicStatus/{referenceNo} and publicStatus/{serialNumber} (including paper bills). Portal offers Both / EN / ಕನ್ನಡ, "What to do next" banner, Step 1–6 bar, Copy Status & Recent chips. Admin ON/OFF toggle uses publicSettings/statusPortal (live rule gating + optional EN/KN pause message).',
     descKn:
-      'ಕಳೆದುಹೋದ ರಸೀದಿಯನ್ನು Bill Receive ಅಥವಾ ಬಿಲ್ ಪುಟದಲ್ಲಿನ Ack Slip / Ack Printed ಬಟನ್‌ನಿಂದ ಮತ್ತೆ ಡೌನ್‌ಲೋಡ್ / ಮುದ್ರಿಸಬಹುದು. ರಸೀದಿಯಲ್ಲಿ ಸ್ಕ್ಯಾನ್ ಸೂಚನೆ (Scan QR · Last 4) ಮತ್ತು ಸುರಕ್ಷಿತ 10 mm ಮೇಲಿನ ಅಂಚು ಇದೆ.',
+      'ಪ್ರತಿ ಸ್ವೀಕಾರ/ನವೀಕರಣ/DC ಬಿಲ್‌ನ 13 ಸುರಕ್ಷಿತ ವಿವರಗಳು (ಫೋನ್/ವಿಳಾಸ/ವೈದ್ಯಕೀಯ ಮಾಹಿತಿ ಇಲ್ಲದೆ) publicStatus/{referenceNo} ಮತ್ತು publicStatus/{serialNumber} ಎರಡರಲ್ಲೂ ಉಳಿಯುತ್ತವೆ. ಪೋರ್ಟಲ್‌ನಲ್ಲಿ Both / EN / ಕನ್ನಡ, ಮುಂದಿನ ಕ್ರಮ ಬ್ಯಾನರ್, Step 1–6, Copy Status ಮತ್ತು Recent ಆಯ್ಕೆಗಳಿವೆ. ON/OFF ಸ್ವಿಚ್ publicSettings/statusPortal ಬಳಸುತ್ತದೆ (ಲೈವ್ ನಿಯಂತ್ರಣ + ಐಚ್ಛಿಕ EN/KN ವಿರಾಮ ಸಂದೇಶ).',
   },
   {
     icon: RefreshCw,
-    titleEn: 'QR Link Setup & Sync IP Status',
-    titleKn: 'QR Link ಸೆಟಪ್ ಮತ್ತು Sync IP Status',
+    titleEn: 'Online Applications & Backfill Sync',
+    titleKn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳು ಮತ್ತು ಬ್ಯಾಕ್‌ಫಿಲ್ ಸಿಂಕ್',
     descEn:
-      'Set your published public web address once via QR Link (Dashboard or Bill Receive). Click Sync IP Status on the Dashboard to update existing bills to the Last-4 Mobile lock.',
+      'In Bill Receive → Online Applications, use "Accept & Load to Bill Receive", tabs (Pending / Received / Returned / Rejected), Bank Saved & Duplicate badges, date filter, Load More, Export Excel, Admin Re-open, and Sync Public Status (backfills online + paper bills).',
     descKn:
-      'QR Link ಬಟನ್‌ನಲ್ಲಿ ಪ್ರಕಟಿಸಿದ ಲೈವ್ ವೆಬ್ ವಿಳಾಸವನ್ನು ಒಮ್ಮೆ ಸೆಟ್ ಮಾಡಿ. ಹಳೆಯ ಬಿಲ್‌ಗಳನ್ನು ನವೀಕರಿಸಲು ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ Sync IP Status ಒತ್ತಿ.',
+      'Bill Receive → Online Applications ನಲ್ಲಿ "Accept & Load to Bill Receive", Pending/Received/Returned/Rejected ಟ್ಯಾಬ್‌ಗಳು, Bank Saved & Duplicate ಬ್ಯಾಡ್ಜ್, ದಿನಾಂಕ ಫಿಲ್ಟರ್, Load More, Excel ರಫ್ತು, Re-open ಮತ್ತು Sync Public Status ಬಳಸಿ.',
   },
 ];
 
@@ -615,12 +619,12 @@ const DOS_LIST = [
     kn: 'ಒಂದೇ A4 ಹಾಳೆ ಮರುಬಳಕೆ ಮಾಡಲು ಮುಂದಿನ ಸಾಲು (1–8) ಆಯ್ಕೆಮಾಡಿ ಮುದ್ರಿಸಿ.',
   },
   {
-    en: 'Select same-day bills from one IP together to print one combined Ack Slip (Scan All QR).',
-    kn: 'ಒಂದೇ ದಿನ ಒಂದೇ IP ನೀಡಿದ ಹಲವು ಬಿಲ್‌ಗಳನ್ನು ಒಟ್ಟಿಗೆ ಆಯ್ಕೆಮಾಡಿ Scan All QR ರಸೀದಿ ನೀಡಿ.',
+    en: 'Always quote the slash-free official FY S.No (e.g. 01202627) when guiding IPs to check bill status online.',
+    kn: 'ಆನ್‌ಲೈನ್ ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ವಿಮಾದಾರರಿಗೆ ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲದ ಅಧಿಕೃತ FY ಕ್ರ.ಸಂ. (ಉದಾ: 01202627) ತಿಳಿಸಿ.',
   },
   {
-    en: 'Click Sync IP Status on the Dashboard after updates so old bills get the Last-4 Mobile lock.',
-    kn: 'ಹಳೆಯ ಬಿಲ್‌ಗಳು ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿ ಸುರಕ್ಷತೆಯೊಂದಿಗೆ ಕಾಣಲು ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ Sync IP Status ಒತ್ತಿ.',
+    en: 'Use Sync Public Status in Online Applications after imports or updates so both PRE-... apps and paper S.No FY bills stay in sync.',
+    kn: 'PRE-... ಅರ್ಜಿಗಳು ಮತ್ತು ಕಾಗದದ S.No FY ಬಿಲ್‌ಗಳು ಎರಡೂ ನವೀಕರಣವಾಗಲು Online Applications ನಲ್ಲಿ Sync Public Status ಒತ್ತಿ.',
   },
   {
     en: 'Enter Amount Sanctioned Date & Bank UTR after bank payment to mark bills Settled.',
@@ -675,8 +679,8 @@ const DOS_LIST = [
     kn: 'ಕಚೇರಿ ಬಿಲ್‌ಗಳಲ್ಲಿ (ಗ್ರಾಮೀಣ ವೈದ್ಯರ ವೇತನ ಸೇರಿ ಎಲ್ಲಾ 6 ವಿಭಾಗ), ಉಳಿಸುವ ಮುನ್ನ ಎಚ್ಚರಿಕೆ ಪರಿಶೀಲಿಸಿ, ಪ್ರತ್ಯೇಕ Memo No. ನಮೂದಿಸಿ, 05112026 ರೀತಿ ದಿನಾಂಕ ನಮೂದಿಸಿ (05-11-2026 ಸ್ವಯಂ ಆಗುತ್ತದೆ), KEB ಅವಧಿ ಪ್ರಾರಂಭ/ಅಂತ್ಯ ಹಾಕಿ, 2 ಲೇಬಲ್ ಪ್ರತಿ ಮುದ್ರಿಸಿ (Cash Receipt ಗೆ ಲೆಟರ್‌ಹೆಡ್ ಇರುವುದಿಲ್ಲ), ಮತ್ತು "Send / UTR" ನಲ್ಲಿ UTR ದಾಖಲಿಸಿ.',
   },
   {
-    en: 'Admins: complete Step 2 Double Login (4-digit MPIN or Google re-verify; default 1234 — change in Security), note auto-logout on app updates or 10 min idle, take periodic Full JSON Backups from USERS & ROLES → Tools, check Audit Log (CSV), and uninstall/reinstall Windows Chrome app once if an old cropped icon is cached.',
-    kn: 'ಆಡಳಿತಾಧಿಕಾರಿಗಳು: ಪ್ರತಿ ಲಾಗಿನ್‌ಗೂ 2ನೇ ಹಂತದ ಡಬಲ್ ಲಾಗಿನ್ (4-ಅಂಕಿ MPIN ಅಥವಾ Google; ಡೀಫಾಲ್ಟ್ 1234 — Security ನಲ್ಲಿ ಬದಲಾಯಿಸಿ) ಪೂರ್ಣಗೊಳಿಸಿ. ಆ್ಯಪ್ ಅಪ್‌ಡೇಟ್ / 10 ನಿಮಿಷ ನಿಷ್ಕ್ರಿಯತೆಗೆ ಸ್ವಯಂ ಲಾಗ್‌ಔಟ್ ಆಗುತ್ತದೆ. USERS & ROLES → Tools ನಲ್ಲಿ Full JSON Backup & Audit Log (CSV) ಪರಿಶೀಲಿಸಿ.',
+    en: 'Admins: complete Step 2 Double Login (4-digit MPIN or Google re-verify; default 1234 — change in Security), note auto-logout on app updates or 10 min idle, manage the Public Bill Status ON/OFF toggle & optional EN/KN pause messages in USERS & ROLES → Tools (or Dashboard toggle — check "Last changed by"), take periodic Full JSON Backups, check Audit Log (CSV), and reinstall Windows Chrome app once if an old icon is cached.',
+    kn: 'ಆಡಳಿತಾಧಿಕಾರಿಗಳು: ಪ್ರತಿ ಲಾಗಿನ್‌ಗೂ 2ನೇ ಹಂತದ ಡಬಲ್ ಲಾಗಿನ್ (4-ಅಂಕಿ MPIN ಅಥವಾ Google; ಡೀಫಾಲ್ಟ್ 1234 — Security ನಲ್ಲಿ ಬದಲಾಯಿಸಿ) ಪೂರ್ಣಗೊಳಿಸಿ. USERS & ROLES → Tools (ಅಥವಾ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಸ್ವಿಚ್) ನಲ್ಲಿ Public Bill Status ON/OFF & ಐಚ್ಛಿಕ EN/KN ವಿರಾಮ ಸಂದೇಶ ನಿಯಂತ್ರಿಸಿ ("Last changed by" ಪರಿಶೀಲಿಸಿ). Full JSON Backup & Audit Log (CSV) ನೋಡಿ.',
   },
 ];
 
@@ -690,8 +694,8 @@ const DONTS_LIST = [
     kn: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ಖಾಲಿ ಬಿಡಬೇಡಿ — ಅಂತಹ ಬಿಲ್‌ಗಳು ಆನ್‌ಲೈನ್ QR ಸ್ಥಿತಿಯಲ್ಲಿ ಕಾಣಿಸುವುದಿಲ್ಲ.',
   },
   {
-    en: 'Do not print QR codes pointing to a private dev link — set your published URL in QR Link once.',
-    kn: 'ಖಾಸಗಿ dev ಲಿಂಕ್ QR ಮುದ್ರಿಸಬೇಡಿ — QR Link ನಲ್ಲಿ ಪ್ರಕಟಿಸಿದ ಲೈವ್ ವಿಳಾಸ ಒಮ್ಮೆ ಸೆಟ್ ಮಾಡಿ.',
+    en: 'Never print QR codes with raw JSON or private staff ledger URLs — always use the built-in public tracking URL (?track=<S.No || Ref>).',
+    kn: 'JSON ಅಥವಾ ಖಾಸಗಿ ಸಿಬ್ಬಂದಿ ಲಿಂಕ್ ಇರುವ QR ಮುದ್ರಿಸಬೇಡಿ — ಅಂತರ್ನಿರ್ಮಿತ ಸಾರ್ವಜನಿಕ ಟ್ರ್ಯಾಕ್ ಲಿಂಕ್ (?track=<S.No || Ref>) ಬಳಸಿ.',
   },
   {
     en: 'Do not create a new bill for an objected claim — correct it and re-send to VERIFICATION.',
@@ -761,16 +765,16 @@ const QUIZ_ITEMS = [
     aKn: 'ನೇರ-ಕಟ್ A4 ಸ್ಟ್ರಿಪ್ ಆಯ್ಕೆಮಾಡಿ ಮುಂದಿನ ಸಾಲು (1–8) ಬಳಸಿ ಅದೇ ಹಾಳೆ ಮರುಬಳಕೆ ಮಾಡಿ.',
   },
   {
-    qEn: 'What must an IP enter after scanning a receipt QR code to view bill status?',
-    qKn: 'QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ನಂತರ ಬಿಲ್ ಸ್ಥಿತಿ ನೋಡಲು IP ಏನು ನಮೂದಿಸಬೇಕು?',
-    aEn: 'The last 4 digits of their registered mobile number (IP & Serial pre-fill automatically).',
-    aKn: 'ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಬೇಕು.',
+    qEn: 'What does scanning the Application or Acknowledgement Slip QR code open?',
+    qKn: 'ಅರ್ಜಿ ಅಥವಾ ಸ್ವೀಕೃತಿ ರಸೀದಿ QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿದರೆ ಏನು ತೆರೆಯುತ್ತದೆ?',
+    aEn: 'It opens the public portal Track Status popup directly via ?track=<serialNumber || referenceNo> (e.g. ?track=01202627 once accepted), showing non-sensitive live status with no JSON or staff login URL.',
+    aKn: 'ಅದು ನೇರವಾಗಿ ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್‌ನ Track Status ಪುಟವನ್ನು ?track=<serialNumber || referenceNo> (ಉದಾ: ?track=01202627) ಮೂಲಕ ತೆರೆಯುತ್ತದೆ; ಯಾವುದೇ ಫೋನ್/ವಿಳಾಸ/ವೈದ್ಯಕೀಯ ಮಾಹಿತಿ ತೋರಿಸುವುದಿಲ್ಲ.',
   },
   {
-    qEn: 'What should staff do when an IP submits 3 bills on the same day?',
-    qKn: 'ಒಂದೇ ದಿನ IP 3 ಬಿಲ್‌ಗಳನ್ನು ನೀಡಿದರೆ ಸಿಬ್ಬಂದಿ ಏನು ಮಾಡಬೇಕು?',
-    aEn: 'Select all 3 bills and print one combined Ack Slip with a single Scan All QR code.',
-    aKn: '3 ಬಿಲ್‌ಗಳನ್ನು ಒಟ್ಟಿಗೆ ಆಯ್ಕೆಮಾಡಿ ಒಂದೇ Scan All QR ಇರುವ Ack Slip ಮುದ್ರಿಸಿ.',
+    qEn: 'How are official bill serial numbers formatted and when do they reset?',
+    qKn: 'ಅಧಿಕೃತ ಬಿಲ್ ಕ್ರಮ ಸಂಖ್ಯೆಯ ಸ್ವರೂಪವೇನು ಮತ್ತು ಯಾವಾಗ ಮರುಪ್ರಾರಂಭವಾಗುತ್ತದೆ?',
+    aEn: 'Format is <2-digit-padded-SNo><FYstartYYYY><FYendYY> with no slash: 01202627, 02202627, …, 100202627 (01-04-2026 to 31-03-2027), resetting automatically to 01202728 on 01-04-2027.',
+    aKn: 'ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲದೆ <SNo><FYstartYYYY><FYendYY>: 01202627, 02202627, …, 100202627 (01-04-2026 ರಿಂದ 31-03-2027), ಮತ್ತು 01-04-2027 ರಂದು 01202728 ರಿಂದ ಸ್ವಯಂ ಮರುಪ್ರಾರಂಭವಾಗುತ್ತದೆ.',
   },
   {
     qEn: 'When can a Grievance Cell Bill be sent from Bill Receive to VERIFICATION?',
@@ -779,10 +783,10 @@ const QUIZ_ITEMS = [
     aKn: 'ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಕಳುಹಿಸಿದ ದಿನಾಂಕ, ಅನುಮೋದಿತ ಸ್ಥಿತಿ ಮತ್ತು ಅನುಮೋದನೆ ದಿನಾಂಕ ನಮೂದಿಸಿದ ನಂತರವೇ.',
   },
   {
-    qEn: 'What happens to bill data when Admin switches Public Portal to Paused?',
-    qKn: 'ಆಡಳಿತಾಧಿಕಾರಿ Public Portal: Paused ಮಾಡಿದರೆ ಬಿಲ್ ಡೇಟಾಗೆ ಏನಾಗುತ್ತದೆ?',
-    aEn: 'Nothing is deleted. The Login page stays clean ("Official Staff Workspace · Authorised Access Only" with no paused banner), while Insured Persons scanning a QR code see "Online Bill Status Under Maintenance" until switched back to Live.',
-    aKn: 'ಯಾವುದೇ ಡೇಟಾ ಅಳಿಸುವುದಿಲ್ಲ. ಲಾಗಿನ್ ಪುಟದಲ್ಲಿ ನಿರ್ವಹಣಾ ಸೂಚನೆ ಬದಲು "Official Staff Workspace · Authorised Access Only" ಕಾಣಿಸುತ್ತದೆ; QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ವಿಮಾದಾರರಿಗೆ ಮಾತ್ರ "Online Bill Status Under Maintenance" ಪುಟ ಕಾಣಿಸುತ್ತದೆ.',
+    qEn: 'What happens to bill data when Admin switches Public Portal to OFF / Paused?',
+    qKn: 'ಆಡಳಿತಾಧಿಕಾರಿ Public Portal ಅನ್ನು OFF / Paused ಮಾಡಿದರೆ ಬಿಲ್ ಡೇಟಾಗೆ ಏನಾಗುತ್ತದೆ?',
+    aEn: 'Nothing is deleted. The shared setting publicSettings/statusPortal blocks publicStatus lookups immediately via security rules, logs who changed it and when ("Last changed by <staff> on <date/time>"), and shows visitors your custom EN/KN pause message (max 300 chars) or the default maintenance notice. The staff Login page stays clean ("Official Staff Workspace · Authorised Access Only").',
+    aKn: 'ಯಾವುದೇ ಡೇಟಾ ಅಳಿಸುವುದಿಲ್ಲ. publicSettings/statusPortal ಸೆಟ್ಟಿಂಗ್ ತಕ್ಷಣವೇ security rules ಮೂಲಕ ಸಾರ್ವಜನಿಕ ಪರಿಶೀಲನೆಯನ್ನು ತಡೆಹಿಡಿಯುತ್ತದೆ, ಬದಲಾಯಿಸಿದ ಸಿಬ್ಬಂದಿ ಮತ್ತು ಸಮಯವನ್ನು ("Last changed by...") ತೋರಿಸುತ್ತದೆ, ಮತ್ತು ಸಂದರ್ಶಕರಿಗೆ ನಿಮ್ಮ ಐಚ್ಛಿಕ EN/KN ವಿರಾಮ ಸಂದೇಶ (ಗರಿಷ್ಠ 300 ಅಕ್ಷರ) ಅಥವಾ ಡೀಫಾಲ್ಟ್ ನಿರ್ವಹಣಾ ಸೂಚನೆ ತೋರಿಸುತ್ತದೆ. ಲಾಗಿನ್ ಪುಟ ಸ್ವಚ್ಛವಾಗಿರುತ್ತದೆ.',
   },
   {
     qEn: 'Why must "Name as per Bank Account" be entered separately in English in Bill Receive?',
@@ -836,35 +840,35 @@ const IP_GUIDE_STEPS: Array<{
     icon: QrCode,
     titleEn: 'Scan the QR Code',
     titleKn: 'QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ',
-    descEn: 'Open your phone camera and point it at the QR code printed on your Ack Slip. No app download is needed.',
-    descKn: 'ನಿಮ್ಮ ಫೋನ್ ಕ್ಯಾಮೆರಾ ತೆರೆದು Ack Slip ಮೇಲಿರುವ QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ. ಯಾವುದೇ ಆ್ಯಪ್ ಅಗತ್ಯವಿಲ್ಲ.',
+    descEn: 'Open your phone camera and scan the QR printed on your Application or Ack Slip. No app download needed.',
+    descKn: 'ನಿಮ್ಮ ಫೋನ್ ಕ್ಯಾಮೆರಾ ತೆರೆದು ಅರ್ಜಿ ಅಥವಾ Ack Slip ಮೇಲಿರುವ QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ. ಯಾವುದೇ ಆ್ಯಪ್ ಅಗತ್ಯವಿಲ್ಲ.',
     accent: 'border-t-teal-600 bg-teal-50/40',
   },
   {
     step: 2,
     icon: FileCheck2,
-    titleEn: 'Check Pre-filled Details',
-    titleKn: 'ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ',
-    descEn: 'The status page opens with your IP Number and Receipt / Serial Number(s) filled in automatically.',
-    descKn: 'ನಿಮ್ಮ IP ಸಂಖ್ಯೆ ಮತ್ತು ಸ್ವೀಕೃತಿ / ಕ್ರಮ ಸಂಖ್ಯೆ ತಾನಾಗಿಯೇ ಭರ್ತಿಯಾಗಿ ಪುಟ ತೆರೆಯುತ್ತದೆ.',
+    titleEn: 'Track Status Opens Directly',
+    titleKn: 'ಟ್ರ್ಯಾಕ್ ಸ್ಥಿತಿ ನೇರವಾಗಿ ತೆರೆಯುತ್ತದೆ',
+    descEn: 'The public status portal opens straight to your bill via ?track=01202627 (S.No FY) or ?track=PRE-… (online Ref).',
+    descKn: 'ನಿಮ್ಮ S.No FY (ಉದಾ: 01202627) ಅಥವಾ PRE-… ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಯೊಂದಿಗೆ ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಪುಟ ನೇರವಾಗಿ ತೆರೆಯುತ್ತದೆ.',
     accent: 'border-t-cyan-600 bg-cyan-50/40',
   },
   {
     step: 3,
     icon: Smartphone,
-    titleEn: 'Enter Last 4 Digits of Mobile',
-    titleKn: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿ ನಮೂದಿಸಿ',
-    descEn: 'For your privacy, type the last 4 digits of the mobile number you gave at the counter, then tap Check Status.',
-    descKn: 'ನಿಮ್ಮ ಗೌಪ್ಯತೆಗಾಗಿ, ಕೌಂಟರ್‌ನಲ್ಲಿ ನೀಡಿದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಿ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ ಒತ್ತಿ.',
+    titleEn: 'Pick Language & Read Next Step',
+    titleKn: 'ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ ಮುಂದಿನ ಕ್ರಮ ನೋಡಿ',
+    descEn: 'Switch between Both / EN / ಕನ್ನಡ anytime and read the color-coded "What to do next" banner & Step 1–6 bar.',
+    descKn: 'Both / EN / ಕನ್ನಡ ಆಯ್ಕೆಮಾಡಿ ಬಣ್ಣದ ಸೂಚನಾ ಬ್ಯಾನರ್ ಹಾಗೂ ಹಂತ 1–6 ಪ್ರಗತಿ ಪಟ್ಟಿಯನ್ನು ಸುಲಭವಾಗಿ ಓದಿ.',
     accent: 'border-t-sky-600 bg-sky-50/40',
   },
   {
     step: 4,
     icon: CheckCircle2,
-    titleEn: 'View Live Bill Status',
-    titleKn: 'ನಿಮ್ಮ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ನೋಡಿ',
-    descEn: 'See your current stage, claimed & sanctioned amounts, any document objection, and payment status.',
-    descKn: 'ಪ್ರಸ್ತುತ ಹಂತ, ಕ್ಲೈಮ್ ಮತ್ತು ಮಂಜೂರು ಮೊತ್ತ, ಆಕ್ಷೇಪಣೆ ಹಾಗೂ ಪಾವತಿ ವಿವರಗಳನ್ನು ತಕ್ಷಣ ನೋಡಿ.',
+    titleEn: 'Copy Status or Check Another',
+    titleKn: 'ಸ್ಥಿತಿ ಕಾಪಿ ಮಾಡಿ / ಇನ್ನೊಂದು ಪರಿಶೀಲಿಸಿ',
+    descEn: 'See claimed amount, accepted date, DC Bill no., remarks, Copy Status, Check Another & Recent shortcuts.',
+    descKn: 'ಕ್ಲೈಮ್ ಮೊತ್ತ, ಸ್ವೀಕರಿಸಿದ ದಿನಾಂಕ, DC ಬಿಲ್ ಸಂ., ಸೂಚನೆ, Copy Status ಮತ್ತು Recent ಶಾರ್ಟ್‌ಕಟ್ ಬಳಸಿ.',
     accent: 'border-t-emerald-600 bg-emerald-50/40',
   },
 ];
@@ -936,20 +940,20 @@ const IP_STATUS_MEANINGS: Array<{
 
 const IP_HELP_TIPS: Array<{ en: string; kn: string }> = [
   {
-    en: 'Multiple bills on one day? One "Scan All" QR code shows every bill submitted together — tap any bill card to view its progress.',
-    kn: 'ಒಂದೇ ದಿನ ಹಲವು ಬಿಲ್ ನೀಡಿದ್ದರೆ, ಒಂದೇ "Scan All" QR ನಲ್ಲಿ ಎಲ್ಲಾ ಬಿಲ್‌ಗಳ ಸ್ಥಿತಿ ಕಾಣಿಸುತ್ತದೆ — ಪ್ರತಿ ಬಿಲ್ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ ನೋಡಿ.',
+    en: 'Paper or online bill? Track directly by S.No FY without slash (e.g. 01202627) OR online Reference No. (PRE-20261230-XXXXXX).',
+    kn: 'ಕಾಗದದ ಅಥವಾ ಆನ್‌ಲೈನ್ ಬಿಲ್? ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲದ S.No FY (ಉದಾ: 01202627) ಅಥವಾ PRE-20261230-XXXXXX ಸಂಖ್ಯೆಯಿಂದ ನೇರವಾಗಿ ಪರಿಶೀಲಿಸಿ.',
   },
   {
-    en: 'Private & Secure: Your full mobile number, bank account number, and personal records are never shown publicly.',
-    kn: 'ಗೌಪ್ಯ ಮತ್ತು ಸುರಕ್ಷಿತ: ನಿಮ್ಮ ಪೂರ್ಣ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ, ಬ್ಯಾಂಕ್ ಖಾತೆ ಸಂಖ್ಯೆ ಮತ್ತು ವೈಯಕ್ತಿಕ ವಿವರಗಳನ್ನು ಸಾರ್ವಜನಿಕವಾಗಿ ತೋರಿಸುವುದಿಲ್ಲ.',
+    en: 'Private & Secure: Your full name, phone number, address, bank account, and medical details are never shown publicly.',
+    kn: 'ಗೌಪ್ಯ ಮತ್ತು ಸುರಕ್ಷಿತ: ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು, ಫೋನ್ ಸಂಖ್ಯೆ, ವಿಳಾಸ, ಬ್ಯಾಂಕ್ ಖಾತೆ ಮತ್ತು ವೈದ್ಯಕೀಯ ವಿವರಗಳನ್ನು ತೋರಿಸುವುದಿಲ್ಲ.',
   },
   {
-    en: 'Lost your slip or status not found? Visit the dispensary counter with your IP Number to reprint your Ack Slip or update your mobile number.',
+    en: 'Lost your slip or status not found? Visit the dispensary counter with your IP Number to reprint your Ack Slip or sync status.',
     kn: 'ರಸೀದಿ ಕಳೆದುಹೋದರೆ ಅಥವಾ ಸ್ಥಿತಿ ಕಾಣಿಸದಿದ್ದರೆ, ನಿಮ್ಮ IP ಸಂಖ್ಯೆಯೊಂದಿಗೆ ಚಿಕಿತ್ಸಾಲಯದ ಕೌಂಟರ್‌ಗೆ ಭೇಟಿ ನೀಡಿ.',
   },
   {
-    en: 'Manual check: Open the status page and enter your IP Number, Receipt / Serial No., and the last 4 digits of your registered mobile number.',
-    kn: 'QR ಇಲ್ಲದಿದ್ದರೆ, ಸ್ಥಿತಿ ಪುಟದಲ್ಲಿ IP ಸಂಖ್ಯೆ, ಸ್ವೀಕೃತಿ ಸಂಖ್ಯೆ ಮತ್ತು ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಿ ಪರಿಶೀಲಿಸಿ.',
+    en: 'Switch language anytime: Use Both / EN / ಕನ್ನಡ at the top of the status page; Recent chips are saved only on your phone.',
+    kn: 'ಮೇಲ್ಭಾಗದಲ್ಲಿ Both / EN / ಕನ್ನಡ ಆಯ್ಕೆಮಾಡಿ; Recent ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಮಾತ್ರ ಉಳಿಯುತ್ತವೆ.',
   },
 ];
 
@@ -1520,8 +1524,8 @@ export const TrainingGuideView: React.FC = () => {
       py += 34;
 
       py = drawTitle(
-        'QR Status, Last-4 Mobile & Combined Slips',
-        'QR ಸ್ಥಿತಿ, ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿ ಮತ್ತು ಸಂಯುಕ್ತ ರಸೀದಿ',
+        'FY Serials (01202627), Direct ?track= QR & Public Status Sync',
+        'FY ಕ್ರಮ ಸಂಖ್ಯೆ (01202627), ನೇರ ?track= QR ಮತ್ತು ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಸಿಂಕ್',
         py
       );
       QR_GUIDE_CARDS.forEach((card, idx) => {
@@ -2459,20 +2463,20 @@ export const TrainingGuideView: React.FC = () => {
         </div>
       </div>
 
-      {/* QR Code Public Status, Last-4 Mobile Lock & Combined Slips */}
+      {/* FY Serials, Direct Tracking QR & Dual-Write Public Status */}
       <div className="border border-teal-200 bg-teal-50/30 rounded-lg p-3 space-y-2.5 break-inside-avoid">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
             <QrCode className="w-3.5 h-3.5 text-teal-700" />
             <span>
               {showEn
-                ? 'C. QR Code Public Status, Last-4 Mobile Lock & Combined Slips'
-                : 'C. QR ಕೋಡ್ ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ, ಕೊನೆಯ 4 ಮೊಬೈಲ್ ಅಂಕಿ ಮತ್ತು ಸಂಯುಕ್ತ ರಸೀದಿ'}
+                ? 'C. FY Serials (01202627), Direct ?track= QR & Public Status Sync'
+                : 'C. FY ಕ್ರಮ ಸಂಖ್ಯೆ (01202627), ನೇರ ?track= QR ಮತ್ತು ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಸಿಂಕ್'}
             </span>
           </h3>
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-700 text-white text-[10px] font-semibold">
             <Link2 className="w-3 h-3" />
-            <span>QR Link + Sync IP Status</span>
+            <span>?track=01202627 + Dual Sync</span>
           </span>
         </div>
 

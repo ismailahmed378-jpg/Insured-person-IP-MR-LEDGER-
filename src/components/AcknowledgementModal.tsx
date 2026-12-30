@@ -14,7 +14,6 @@ import QRCode from 'qrcode';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { CreatedClaimReceipt } from '../services/claimsService';
 import {
-  encodeSerialsForQr,
   fetchPublicStatusSettings,
   setPublicQrBaseUrl,
 } from '../services/publicBillStatusService';
@@ -29,6 +28,11 @@ import {
   clearDynamicPrintPageStyle,
   setTempPrintTitle,
 } from '../utils/printLayout';
+import {
+  buildPublicTrackUrl,
+  PUBLIC_TRACKING_PORTAL_URL,
+  QR_TRACK_CAPTION,
+} from '../utils/trackingUrl';
 
 interface AcknowledgementModalProps {
   receipts: CreatedClaimReceipt[];
@@ -52,8 +56,7 @@ interface AckSlipEntry {
   amount: number;
 }
 
-export const SHARED_PUBLIC_APP_URL =
-  'https://ais-pre-5wnhjxve5v6fg4vz7vwkri-815168811203.asia-northeast1.run.app';
+export const SHARED_PUBLIC_APP_URL = PUBLIC_TRACKING_PORTAL_URL;
 export const ACK_PUBLIC_URL_STORAGE_KEY = 'ack_public_base_url_v1';
 
 export function normalizeBaseUrl(raw: string): string | null {
@@ -77,64 +80,21 @@ export function normalizeBaseUrl(raw: string): string | null {
 }
 
 export function getDefaultPublicBaseUrl(): string {
-  if (typeof window === 'undefined' || !window.location?.origin) {
-    return SHARED_PUBLIC_APP_URL;
-  }
-  const host = (window.location.hostname || '').toLowerCase();
-  if (!host || host === 'localhost' || host === '127.0.0.1') {
-    return SHARED_PUBLIC_APP_URL;
-  }
-  if (host.startsWith('ais-dev-')) {
-    return normalizeBaseUrl(window.location.origin) || SHARED_PUBLIC_APP_URL;
-  }
-  return normalizeBaseUrl(window.location.origin) || SHARED_PUBLIC_APP_URL;
+  return PUBLIC_TRACKING_PORTAL_URL;
 }
 
 export function loadSavedPublicBaseUrl(): string {
-  try {
-    const saved = window.localStorage.getItem(ACK_PUBLIC_URL_STORAGE_KEY);
-    const normalized = saved ? normalizeBaseUrl(saved) : null;
-    if (normalized) return normalized;
-  } catch {
-    // Ignore storage errors
-  }
-  return getDefaultPublicBaseUrl();
+  return PUBLIC_TRACKING_PORTAL_URL;
 }
 
-function buildStatusQrUrl(
-  insuredNumber: string,
-  serialNumbers: string[],
-  baseUrl?: string
-): string {
-  const origin =
-    normalizeBaseUrl(baseUrl || '') || getDefaultPublicBaseUrl();
-  const encodedSerials = encodeSerialsForQr(serialNumbers);
-  const params = new URLSearchParams({
-    s: '1',
-    i: (insuredNumber || '').trim(),
-    n: encodedSerials,
-  });
-  return `${origin}/?${params.toString()}`;
+function buildStatusQrUrl(serialNumber: string): string {
+  return buildPublicTrackUrl(serialNumber);
 }
 
-function isUnpublishedPreviewHost(urlStr: string): boolean {
+async function generateQrDataUrl(serialNumber: string): Promise<string | null> {
+  const url = buildStatusQrUrl(serialNumber);
+  if (!url) return null;
   try {
-    const host = new URL(urlStr).hostname.toLowerCase();
-    return host.startsWith('ais-pre-') || host.startsWith('ais-dev-');
-  } catch {
-    return false;
-  }
-}
-
-async function generateQrDataUrl(
-  insuredNumber: string,
-  serialNumbers: string[],
-  baseUrl?: string
-): Promise<string | null> {
-  const encodedSerials = encodeSerialsForQr(serialNumbers);
-  if (!insuredNumber.trim() || !encodedSerials) return null;
-  try {
-    const url = buildStatusQrUrl(insuredNumber, serialNumbers, baseUrl);
     return await QRCode.toDataURL(url, {
       width: 480,
       margin: 2,
@@ -504,8 +464,8 @@ const SingleStraightStrip: React.FC<{
             <div className="w-full border-b border-dotted border-slate-400 mb-0.5" />
           </div>
         </div>
-        <p className="pt-[0.4mm] border-t border-slate-200 text-[5.8px] font-medium text-slate-600 leading-[1.35] truncate">
-          QR ಸ್ಥಿತಿ: ಕ್ಯಾಮೆರಾ / Google Lens ನಿಂದ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ → ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ ನಮೂದಿಸಿ · Scan QR → Enter last 4 mobile digits
+        <p className="pt-[0.4mm] border-t border-slate-200 text-[5.8px] font-medium text-slate-700 leading-[1.35] truncate">
+          {QR_TRACK_CAPTION}
         </p>
       </div>
 
@@ -522,10 +482,8 @@ const SingleStraightStrip: React.FC<{
             QR
           </div>
         )}
-        <span className="mt-[0.4mm] text-[5.4px] font-bold text-slate-700 tracking-tight whitespace-nowrap leading-tight">
-          {slip.billCount > 1
-            ? `Scan All (${slip.billCount})`
-            : 'Scan QR · Last 4'}
+        <span className="mt-[0.4mm] text-[5.1px] font-bold text-slate-700 tracking-tight whitespace-nowrap leading-tight">
+          Scan to track
         </span>
       </div>
     </div>
@@ -612,8 +570,8 @@ const DoubleCopyStrip: React.FC<{
             </div>
           </div>
           {isLeft && (
-            <p className="pt-[0.3mm] border-t border-slate-200 text-[5px] font-medium text-slate-600 leading-[1.35] truncate">
-              ಸ್ಕ್ಯಾನ್ → ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ | Scan QR → Last 4 digits
+            <p className="pt-[0.3mm] border-t border-slate-200 text-[4.8px] font-medium text-slate-700 leading-[1.35] truncate">
+              {QR_TRACK_CAPTION}
             </p>
           )}
         </div>
@@ -631,8 +589,8 @@ const DoubleCopyStrip: React.FC<{
               QR
             </div>
           )}
-          <span className="mt-[0.35mm] text-[4.8px] font-bold text-slate-700 whitespace-nowrap leading-tight">
-            {slip.billCount > 1 ? `All (${slip.billCount})` : 'Scan · Last 4'}
+          <span className="mt-[0.35mm] text-[4.6px] font-bold text-slate-700 whitespace-nowrap leading-tight">
+            Scan to track
           </span>
         </div>
       </div>
@@ -668,34 +626,6 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [printNotice, setPrintNotice] = useState(false);
   const [lastAdvancedFrom, setLastAdvancedFrom] = useState<number | null>(null);
-  const [publicBaseUrl, setPublicBaseUrl] = useState<string>(loadSavedPublicBaseUrl);
-  const [editingQrUrl, setEditingQrUrl] = useState(false);
-  const [qrUrlDraft, setQrUrlDraft] = useState(loadSavedPublicBaseUrl);
-  const [qrUrlError, setQrUrlError] = useState<string | null>(null);
-
-  // Sync office-wide separate QR web URL from Firestore when available
-  useEffect(() => {
-    let active = true;
-    void fetchPublicStatusSettings()
-      .then((settings) => {
-        if (!active || !settings.publicQrBaseUrl) return;
-        const normalized = normalizeBaseUrl(settings.publicQrBaseUrl);
-        if (!normalized) return;
-        setPublicBaseUrl(normalized);
-        setQrUrlDraft(normalized);
-        try {
-          window.localStorage.setItem(ACK_PUBLIC_URL_STORAGE_KEY, normalized);
-        } catch {
-          // Ignore storage errors
-        }
-      })
-      .catch(() => {
-        // Keep local/default URL on transient read failure
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // Detect whether selected receipts share any duplicate IP number
   const ipStats = useMemo(() => {
@@ -745,27 +675,20 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
 
-  const getQrKey = (ip: string, serialNumbers: string[]) =>
-    `${publicBaseUrl}||${ip}||${encodeSerialsForQr(serialNumbers)}`;
+  const getQrKey = (serialNumber: string) =>
+    `${PUBLIC_TRACKING_PORTAL_URL}||${serialNumber.trim()}`;
 
   useEffect(() => {
     let cancelled = false;
-    const uniqueTargets = Array.from(
-      new Map(
-        builtSlips.map((s) => {
-          const k = `${publicBaseUrl}||${s.insuredNumber}||${encodeSerialsForQr(
-            s.serialNumbers
-          )}`;
-          return [k, { ip: s.insuredNumber, serials: s.serialNumbers }];
-        })
-      ).entries()
+    const uniqueSerials = Array.from(
+      new Set(builtSlips.map((s) => s.primarySerial.trim()).filter(Boolean))
     );
-    if (uniqueTargets.length === 0) return;
+    if (uniqueSerials.length === 0) return;
 
     void Promise.all(
-      uniqueTargets.map(async ([k, t]) => ({
-        key: k,
-        dataUrl: await generateQrDataUrl(t.ip, t.serials, publicBaseUrl),
+      uniqueSerials.map(async (sn) => ({
+        key: getQrKey(sn),
+        dataUrl: await generateQrDataUrl(sn),
       }))
     ).then((results) => {
       if (cancelled) return;
@@ -781,40 +704,10 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [builtSlips, publicBaseUrl]);
+  }, [builtSlips]);
 
   const getSlipQr = (slip: AckSlipEntry): string | null =>
-    qrMap[getQrKey(slip.insuredNumber, slip.serialNumbers)] || null;
-
-  const handleSavePublicQrUrl = () => {
-    const normalized = normalizeBaseUrl(qrUrlDraft);
-    if (!normalized) {
-      setQrUrlError('Enter a valid web address (e.g. https://your-app.run.app).');
-      return;
-    }
-    setQrUrlError(null);
-    setPublicBaseUrl(normalized);
-    setQrUrlDraft(normalized);
-    setEditingQrUrl(false);
-    try {
-      window.localStorage.setItem(ACK_PUBLIC_URL_STORAGE_KEY, normalized);
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
-  const handleResetPublicQrUrl = () => {
-    const def = getDefaultPublicBaseUrl();
-    setQrUrlError(null);
-    setPublicBaseUrl(def);
-    setQrUrlDraft(def);
-    setEditingQrUrl(false);
-    try {
-      window.localStorage.removeItem(ACK_PUBLIC_URL_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-  };
+    qrMap[getQrKey(slip.primarySerial)] || null;
 
   // Full Sheet mode repeats only if a single slip is passed; otherwise prints only the actual slips (no accidental duplicates!)
   const printableSlips = useMemo(() => {
@@ -1127,9 +1020,9 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     doc.setLineWidth(0.18);
     doc.line(colNameX, y + 26.4, colQrX - 3.0, y + 26.4);
     const qrHintImg = getLabel(
-      'QR ಸ್ಥಿತಿ: ಕ್ಯಾಮೆರಾ / Google Lens ನಿಂದ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ → ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ ನಮೂದಿಸಿ  |  Scan QR → Enter last 4 mobile digits',
+      QR_TRACK_CAPTION,
       17,
-      '#475569'
+      '#334155'
     );
     if (qrHintImg.dataUrl) {
       const hh = 2.9;
@@ -1151,7 +1044,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     doc.setFontSize(4.7);
     doc.setTextColor(51, 65, 85);
     doc.text(
-      slip.billCount > 1 ? `Scan All (${slip.billCount})` : 'Scan QR · Last 4',
+      'Scan to track',
       colQrX + 9.25,
       y + 30.2,
       { align: 'center' }
@@ -1304,9 +1197,9 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
         doc.setLineWidth(0.16);
         doc.line(hx + 2.5, y + 26.5, hx + 74, y + 26.5);
         const halfHintImg = getLabel(
-          'ಸ್ಕ್ಯಾನ್ → ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ | Scan QR → Last 4 digits',
+          QR_TRACK_CAPTION,
           15,
-          '#475569'
+          '#334155'
         );
         if (halfHintImg.dataUrl) {
           const hh = 2.6;
@@ -1326,10 +1219,10 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
         doc.addImage(qrDataUrl, 'PNG', hx + 76.5, y + 13.0, 15.0, 15.0);
       }
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(4.2);
+      doc.setFontSize(4.1);
       doc.setTextColor(51, 65, 85);
       doc.text(
-        slip.billCount > 1 ? `All (${slip.billCount})` : 'Scan · Last 4',
+        'Scan to track',
         hx + 84.0,
         y + 30.1,
         { align: 'center' }
@@ -1381,16 +1274,11 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 
       const pdfQrCache = new Map<string, string | null>();
       for (const slip of printableSlips) {
-        const k = getQrKey(slip.insuredNumber, slip.serialNumbers);
+        const k = getQrKey(slip.primarySerial);
         if (!pdfQrCache.has(k)) {
           pdfQrCache.set(
             k,
-            qrMap[k] ||
-              (await generateQrDataUrl(
-                slip.insuredNumber,
-                slip.serialNumbers,
-                publicBaseUrl
-              ))
+            qrMap[k] || (await generateQrDataUrl(slip.primarySerial))
           );
         }
       }
@@ -1400,8 +1288,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
         page.items.forEach((slip, itemIdx) => {
           const rowIndex = page.offsetRow - 1 + itemIdx;
           const y = PAGE_MARGIN_TOP_MM + rowIndex * (STRIP_HEIGHT_MM + STRIP_GAP_MM);
-          const qrDataUrl =
-            pdfQrCache.get(getQrKey(slip.insuredNumber, slip.serialNumbers)) || null;
+          const qrDataUrl = pdfQrCache.get(getQrKey(slip.primarySerial)) || null;
           if (format === 'double_copy') {
             drawDoubleCopyOnPdf(doc, y, slip, logoDataUrl, pngCache, qrDataUrl);
           } else {
@@ -1642,59 +1529,16 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
             )}
 
             {/* Public QR Status Link (uses Shared/Published URL, never private ais-dev URL) */}
-            <div className="px-2.5 py-2 bg-teal-50/70 border border-teal-200 rounded-lg space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span className="text-teal-950 font-medium min-w-0 truncate">
-                  QR Link:{' '}
-                  <span className="font-mono font-semibold text-teal-900">
-                    {publicBaseUrl}
-                  </span>
+            <div className="px-2.5 py-2 bg-teal-50/70 border border-teal-200 rounded-lg text-[11px] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-teal-950 font-medium min-w-0 truncate">
+                QR Tracking URL:{' '}
+                <span className="font-mono font-semibold text-teal-900">
+                  {PUBLIC_TRACKING_PORTAL_URL}/?track=&lt;S.No&gt;
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQrUrlDraft(publicBaseUrl);
-                    setQrUrlError(null);
-                    setEditingQrUrl((prev) => !prev);
-                  }}
-                  className="px-2 py-0.5 text-[11px] font-semibold text-teal-800 bg-white border border-teal-300 rounded hover:bg-teal-100 shrink-0"
-                >
-                  {editingQrUrl ? 'Cancel' : 'Change URL'}
-                </button>
-              </div>
-              {editingQrUrl && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <input
-                    type="url"
-                    value={qrUrlDraft}
-                    onChange={(e) => setQrUrlDraft(e.target.value)}
-                    placeholder="https://your-published-app.run.app"
-                    className="flex-1 min-w-[200px] px-2 py-1 text-[11px] font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSavePublicQrUrl}
-                    className="px-2.5 py-1 text-[11px] font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-md"
-                  >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResetPublicQrUrl}
-                    className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md"
-                  >
-                    Reset
-                  </button>
-                </div>
-              )}
-              {qrUrlError && (
-                <p className="text-[11px] text-red-700">{qrUrlError}</p>
-              )}
-              {isUnpublishedPreviewHost(publicBaseUrl) && (
-                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-2 py-1 leading-snug">
-                  This preview address is <strong>not public yet</strong> (shows &ldquo;no access&rdquo; or 404 on phones). Click <strong>Publish</strong> in AI Studio, then paste your live <span className="font-mono">https://...</span> URL using <strong>Change URL</strong> above.
-                </p>
-              )}
+              </span>
+              <span className="text-[11px] text-teal-800 font-semibold shrink-0">
+                {QR_TRACK_CAPTION}
+              </span>
             </div>
 
             {lastAdvancedFrom !== null && format !== 'full_sheet' && (
@@ -2019,15 +1863,12 @@ export const QrLinkSettingsModal: React.FC<QrLinkSettingsModalProps> = ({
                 {currentUrl}
               </strong>
             </p>
-            {isUnpublishedPreviewHost(currentUrl) && (
+            {currentUrl.includes('ais-dev-') && (
               <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900 leading-relaxed">
-                <strong>Important:</strong> The preview address above (
-                <span className="font-mono">ais-pre-...</span> /{' '}
-                <span className="font-mono">ais-dev-...</span>) is not publicly
-                reachable on phones yet and will show <strong>404</strong> or{' '}
-                <strong>no access</strong>. Publish your app (or host a separate
-                status page), paste its live <span className="font-mono">https://...</span>{' '}
-                URL above, and click <strong>Save QR Link</strong>.
+                <strong>Note:</strong> Private dev URLs (
+                <span className="font-mono">ais-dev-...</span>) cannot be opened by
+                IPs. Printed QR codes automatically use{' '}
+                <span className="font-mono">{PUBLIC_TRACKING_PORTAL_URL}</span>.
               </div>
             )}
           </div>

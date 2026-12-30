@@ -14,7 +14,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { StaffPublic } from '../types/claims';
+import { formatDdMmYyyySlash, StaffPublic } from '../types/claims';
 import {
   PreApplicationRecord,
   PreApplicationStatus,
@@ -149,9 +149,12 @@ export async function markPreApplicationReceived(
           | PreApplicationRecord
           | undefined);
       if (resolved) {
+        const now = new Date();
+        const todayStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
         await syncPublicStatusFromPreApp(resolved, {
           status: 'received',
           serialNumber: cleanSerial,
+          acceptedDate: formatDdMmYyyySlash(todayStr),
           publicRemark: note,
         });
       }

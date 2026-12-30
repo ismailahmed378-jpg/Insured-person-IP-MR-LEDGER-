@@ -22,6 +22,7 @@ import { fetchOfficeBills } from '../services/officeBillsService';
 import { fetchPaymentPrints } from '../services/paymentPrintService';
 import {
   fetchPublicStatusSettings,
+  formatStatusPortalLastChanged,
   setPublicStatusEnabled,
   syncAllClaimsToPublicStatus,
 } from '../services/publicBillStatusService';
@@ -138,6 +139,8 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   const [syncStatusTone, setSyncStatusTone] = useState<'ok' | 'warn'>('ok');
   const [showQrLinkModal, setShowQrLinkModal] = useState(false);
   const [publicStatusEnabled, setPublicStatusEnabledState] = useState<boolean>(true);
+  const [portalUpdatedBy, setPortalUpdatedBy] = useState<string>('');
+  const [portalUpdatedAtMs, setPortalUpdatedAtMs] = useState<number>(0);
   const [togglingPublicStatus, setTogglingPublicStatus] = useState(false);
   const isAdmin = hasAdminAccess(actor);
 
@@ -150,6 +153,8 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
       .then((settings) => {
         if (!active) return;
         setPublicStatusEnabledState(settings.enabled);
+        setPortalUpdatedBy(settings.updatedBy);
+        setPortalUpdatedAtMs(settings.updatedAtMs);
         if (settings.publicQrBaseUrl) {
           const normalized = normalizeBaseUrl(settings.publicQrBaseUrl);
           if (normalized) {
@@ -169,6 +174,11 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
     };
   }, [canVerifier, isAdmin]);
 
+  const portalLastChangedText = formatStatusPortalLastChanged(
+    portalUpdatedBy,
+    portalUpdatedAtMs
+  );
+
   const handleTogglePublicStatus = async () => {
     if (!isAdmin || togglingPublicStatus) return;
     const next = !publicStatusEnabled;
@@ -179,18 +189,25 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         uid: actor.uid,
         username: actor.username,
       });
-      setPublicStatusEnabledState(next);
-      setSyncStatusTone(next ? 'ok' : 'warn');
+      const refreshed = await fetchPublicStatusSettings().catch(() => null);
+      const effectiveEnabled = refreshed ? refreshed.enabled : next;
+      const updatedBy = refreshed?.updatedBy || actor.username || 'admin';
+      const updatedAtMs = refreshed?.updatedAtMs || Date.now();
+      setPublicStatusEnabledState(effectiveEnabled);
+      setPortalUpdatedBy(updatedBy);
+      setPortalUpdatedAtMs(updatedAtMs);
+      const auditText = formatStatusPortalLastChanged(updatedBy, updatedAtMs);
+      setSyncStatusTone(effectiveEnabled ? 'ok' : 'warn');
       setSyncStatusMessage(
-        next
-          ? bi(
+        effectiveEnabled
+          ? `${bi(
               'Public Portal is now Live — QR codes and bill lookups are active.',
               'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್ ಈಗ ಚಾಲನೆಯಲ್ಲಿದೆ — QR ಕೋಡ್ ಮತ್ತು ಬಿಲ್ ಪರಿಶೀಲನೆ ಸಕ್ರಿಯವಾಗಿದೆ.'
-            )
-          : bi(
+            )}${auditText ? ` (${auditText})` : ''}`
+          : `${bi(
               'Public Portal is now Paused — visitors see a maintenance notice. No bill data was deleted.',
               'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್‌ಗೆ ವಿರಾಮ ನೀಡಲಾಗಿದೆ — ಸಂದರ್ಶಕರಿಗೆ ನಿರ್ವಹಣಾ ಸೂಚನೆ ಕಾಣಿಸುತ್ತದೆ. ಯಾವುದೇ ಬಿಲ್ ಡೇಟಾ ಅಳಿಸಲಾಗಿಲ್ಲ.'
-            )
+            )}${auditText ? ` (${auditText})` : ''}`
       );
     } catch {
       setSyncStatusTone('warn');
@@ -789,9 +806,14 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               disabled={togglingPublicStatus}
               onClick={() => void handleTogglePublicStatus()}
               title={
-                publicStatusEnabled
-                  ? 'Pause the public QR / bill status lookup portal'
-                  : 'Set the public QR / bill status lookup portal back to Live'
+                [
+                  publicStatusEnabled
+                    ? 'Pause the public QR / bill status lookup portal'
+                    : 'Set the public QR / bill status lookup portal back to Live',
+                  portalLastChangedText,
+                ]
+                  .filter(Boolean)
+                  .join(' — ')
               }
               className={`shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left border disabled:opacity-60 ${
                 publicStatusEnabled

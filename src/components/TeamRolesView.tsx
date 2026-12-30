@@ -96,6 +96,7 @@ import {
   VALIDATION_LIMITS,
 } from '../types/claims';
 import { StartingNumbersCard } from './StartingNumbersCard';
+import { StatusPortalControlCard } from './StatusPortalControlCard';
 import { AdminAuditLogPanel } from './AdminAuditLogPanel';
 
 interface TeamRolesViewProps {
@@ -2499,7 +2500,14 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
         </div>
       )}
 
-      {/* Admin-Only Starting Bill Numbers & App Speed Recovery Options */}
+      {/* Admin-Only Starting Bill Numbers, Public Portal Toggle & App Speed Recovery Options */}
+      {isAdmin && effectiveTab === 'tools' && (
+        <StatusPortalControlCard
+          actorUid={currentUser.uid}
+          actorUsername={currentUser.username}
+          actorEmail={userEmail}
+        />
+      )}
       {isAdmin && effectiveTab === 'tools' && (
         <StartingNumbersCard adminUid={currentUser.uid} />
       )}

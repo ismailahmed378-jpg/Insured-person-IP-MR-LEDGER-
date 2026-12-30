@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import {
   decodeSerialsFromQr,
-  fetchPublicStatusEnabled,
+  fetchPublicStatusSettings,
   lookupMultiplePublicBillStatuses,
   PublicBillStage,
   PublicBillStatusRecord,
@@ -347,6 +347,8 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
   const [refNotFound, setRefNotFound] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [serviceEnabled, setServiceEnabled] = useState<boolean>(true);
+  const [pauseMessageEn, setPauseMessageEn] = useState<string>('');
+  const [pauseMessageKn, setPauseMessageKn] = useState<string>('');
   const [checkingService, setCheckingService] = useState<boolean>(true);
 
   const showEn = lang !== 'kn';
@@ -365,9 +367,12 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
 
   useEffect(() => {
     let active = true;
-    void fetchPublicStatusEnabled()
-      .then((enabled) => {
-        if (active) setServiceEnabled(enabled);
+    void fetchPublicStatusSettings()
+      .then((settings) => {
+        if (!active) return;
+        setServiceEnabled(settings.enabled);
+        setPauseMessageEn(settings.messageEn);
+        setPauseMessageKn(settings.messageKn);
       })
       .catch(() => {
         // Keep accessible if setting doc cannot be read momentarily
@@ -469,9 +474,11 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
       const raw = err instanceof Error ? err.message : '';
       const lower = raw.toLowerCase();
       if (lower.includes('permission') || lower.includes('insufficient')) {
-        const stillEnabled = await fetchPublicStatusEnabled().catch(() => true);
-        if (!stillEnabled) {
+        const latest = await fetchPublicStatusSettings().catch(() => null);
+        if (latest && !latest.enabled) {
           setServiceEnabled(false);
+          setPauseMessageEn(latest.messageEn);
+          setPauseMessageKn(latest.messageKn);
           setError(null);
         } else {
           setError(
@@ -528,22 +535,33 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
         setRefNotFound(true);
       } else {
         setRefResult(record);
-        setRecentLookups(
-          saveRecentLookup({
-            mode: 'reference',
-            label: record.referenceNo,
-            referenceNo: record.referenceNo,
-          })
-        );
+        const lookupKey = record.referenceNo || record.serialNumber;
+        if (lookupKey) {
+          setRecentLookups(
+            saveRecentLookup({
+              mode: 'reference',
+              label: lookupKey,
+              referenceNo: lookupKey,
+            })
+          );
+        }
       }
     } catch (err) {
       const raw = err instanceof Error ? err.message : '';
       const lower = raw.toLowerCase();
       if (lower.includes('permission') || lower.includes('insufficient')) {
+        const latest = await fetchPublicStatusSettings().catch(() => null);
+        if (latest && !latest.enabled) {
+          setServiceEnabled(false);
+          setPauseMessageEn(latest.messageEn);
+          setPauseMessageKn(latest.messageKn);
+          setError(null);
+          return;
+        }
         setError(
           txt(
-            'Please enter a valid Reference Number like PRE-20261230-XXXXXX.',
-            'ದಯವಿಟ್ಟು ಸರಿಯಾದ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ (PRE-20261230-XXXXXX).'
+            'Please enter a valid Reference Number (PRE-20261230-XXXXXX) or Serial No. (01202627).',
+            'ದಯವಿಟ್ಟು ಸರಿಯಾದ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ (PRE-20261230-XXXXXX) ಅಥವಾ ಕ್ರಮ ಸಂಖ್ಯೆ (01202627) ನಮೂದಿಸಿ.'
           )
         );
       } else if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network')) {
@@ -775,8 +793,8 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                         'ನಿಮ್ಮ ವಿಮಾ ಸಂಖ್ಯೆ, ಸ್ವೀಕೃತಿ ಸಂಖ್ಯೆ ಮತ್ತು ನೋಂದಾಯಿತ ಮೊಬೈಲ್‌ನ ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ನಮೂದಿಸಿ.'
                       )
                     : txt(
-                        'Enter your online Application Reference No. (e.g. PRE-20261230-XXXXXX).',
-                        'ನಿಮ್ಮ ಆನ್‌ಲೈನ್ ಅರ್ಜಿ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ (ಉದಾ: PRE-20261230-XXXXXX).'
+                        'Enter your online Application Reference No. (PRE-20261230-XXXXXX) or Dispensary Serial No. FY without slash (e.g. 01202627).',
+                        'ನಿಮ್ಮ ಆನ್‌ಲೈನ್ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ (PRE-20261230-XXXXXX) ಅಥವಾ ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲದ ಕ್ರಮ ಸಂಖ್ಯೆ (ಉದಾ: 01202627) ನಮೂದಿಸಿ.'
                       )}
                 </p>
               )}
@@ -801,16 +819,22 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                   </p>
                 )}
                 {showEn && (
-                  <p className="text-xs text-amber-900/90 max-w-md mx-auto leading-relaxed">
-                    Please check again shortly or enquire at the{' '}
-                    <strong>{OFFICE_INFO.dispensary}</strong> counter with your IP
-                    Number and Acknowledgement Slip.
+                  <p className="text-xs text-amber-900/90 max-w-md mx-auto leading-relaxed whitespace-pre-line">
+                    {pauseMessageEn ? (
+                      pauseMessageEn
+                    ) : (
+                      <>
+                        Please check again shortly or enquire at the{' '}
+                        <strong>{OFFICE_INFO.dispensary}</strong> counter with your IP
+                        Number and Acknowledgement Slip.
+                      </>
+                    )}
                   </p>
                 )}
                 {showKn && (
-                  <p className="text-[11px] text-amber-800 max-w-md mx-auto leading-relaxed">
-                    ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ನಿಮ್ಮ IP ಸಂಖ್ಯೆ
-                    ಮತ್ತು ಸ್ವೀಕೃತಿ ರಸೀದಿಯೊಂದಿಗೆ ಚಿಕಿತ್ಸಾಲಯದ ಕೌಂಟರ್‌ನಲ್ಲಿ ವಿಚಾರಿಸಿ.
+                  <p className="text-[11px] text-amber-800 max-w-md mx-auto leading-relaxed whitespace-pre-line">
+                    {pauseMessageKn ||
+                      'ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ನಿಮ್ಮ IP ಸಂಖ್ಯೆ ಮತ್ತು ಸ್ವೀಕೃತಿ ರಸೀದಿಯೊಂದಿಗೆ ಚಿಕಿತ್ಸಾಲಯದ ಕೌಂಟರ್‌ನಲ್ಲಿ ವಿಚಾರಿಸಿ.'}
                   </p>
                 )}
               </div>
@@ -848,7 +872,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    {txt('Online Ref (PRE-…)', 'ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ', ' / ')}
+                    {txt('Ref No. / S.No FY', 'ಉಲ್ಲೇಖ / ಕ್ರಮ ಸಂ.', ' / ')}
                   </button>
                 </div>
 
@@ -906,7 +930,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                           required
                           value={serialNumber}
                           onChange={(e) => setSerialNumber(e.target.value)}
-                          placeholder="e.g. 12/2026-2027"
+                          placeholder="e.g. 01202627"
                           maxLength={240}
                           className="w-full h-11 px-3 text-base sm:text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                         />
@@ -970,7 +994,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                         htmlFor="public-status-refno"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        {txt('Application Reference No.', 'ಅರ್ಜಿ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ')}
+                        {txt('Reference No. or Serial No. (FY)', 'ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಅಥವಾ ಕ್ರಮ ಸಂಖ್ಯೆ')}
                       </label>
                       <input
                         id="public-status-refno"
@@ -978,7 +1002,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                         required
                         value={referenceNoInput}
                         onChange={(e) => setReferenceNoInput(e.target.value.toUpperCase())}
-                        placeholder="PRE-20261230-XXXXXX"
+                        placeholder="PRE-20261230-XXXXXX or 01202627"
                         maxLength={128}
                         className="w-full h-11 px-3 text-base sm:text-sm font-mono uppercase bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                       />
@@ -991,12 +1015,12 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                       {searching ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>{txt('Checking reference...', 'ಪರಿಶೀಲಿಸುತ್ತಿದೆ...')}</span>
+                          <span>{txt('Checking status...', 'ಪರಿಶೀಲಿಸುತ್ತಿದೆ...')}</span>
                         </>
                       ) : (
                         <>
                           <Search className="w-4 h-4" />
-                          <span>{txt('Track by Reference No.', 'ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ')}</span>
+                          <span>{txt('Track by Ref / S.No', 'ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ')}</span>
                         </>
                       )}
                     </button>
@@ -1026,12 +1050,12 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                 {lookupMode === 'reference' && refNotFound && (
                   <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
                     <p className="font-bold">
-                      {txt('No status found for that Reference Number', 'ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಕಂಡುಬಂದಿಲ್ಲ')}
+                      {txt('No status found for that Reference / Serial Number', 'ಉಲ್ಲೇಖ / ಕ್ರಮ ಸಂಖ್ಯೆ ಕಂಡುಬಂದಿಲ್ಲ')}
                     </p>
                     <p className="leading-relaxed">
                       {txt(
-                        'Please check your reference ID (e.g. PRE-20261230-XXXXXX). If you submitted recently, the dispensary counter may not have opened or synced the online queue yet.',
-                        'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ (PRE-20261230-XXXXXX).'
+                        'Please check your ID (e.g. PRE-20261230-XXXXXX or 01202627 without slash). If submitted recently, the dispensary counter may not have opened or synced the queue yet.',
+                        'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ (PRE-20261230-XXXXXX ಅಥವಾ 01202627).'
                       )}
                     </p>
                   </div>
@@ -1048,10 +1072,11 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
             const meta = PORTAL_STAGE_MAP[refResult.status];
             const copyText = [
               `ESIS Dispensary Belawadi — Bill Status`,
-              `Ref No: ${refResult.referenceNo}`,
+              refResult.referenceNo ? `Ref No: ${refResult.referenceNo}` : '',
+              refResult.serialNumber ? `Serial No: ${refResult.serialNumber}` : '',
+              refResult.acceptedDate ? `Accepted Date: ${refResult.acceptedDate}` : '',
               `Status: ${refResult.statusLabel || meta.en}`,
               `Name: ${refResult.maskedName}`,
-              refResult.serialNumber ? `Serial No: ${refResult.serialNumber}` : '',
               refResult.dcBillNumber ? `DC Bill: ${refResult.dcBillNumber}` : '',
               `Claimed: Rs. ${formatRs(refResult.claimedAmount)}`,
               refResult.publicRemark ? `Remark: ${refResult.publicRemark}` : '',
@@ -1059,15 +1084,19 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
               .filter(Boolean)
               .join('\n');
 
+            const isPaperSerialOnly = !refResult.referenceNo && Boolean(refResult.serialNumber);
+
             return (
               <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                 <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
                   <div>
                     <p className="text-[11px] font-medium text-slate-500">
-                      {txt('Application Reference No.', 'ಅರ್ಜಿ ಉಲ್ಲೇಖ ಸಂ.')}
+                      {isPaperSerialOnly
+                        ? txt('Dispensary Serial No. (FY)', 'ಸ್ವೀಕೃತಿ ಕ್ರಮ ಸಂಖ್ಯೆ')
+                        : txt('Application Reference No.', 'ಅರ್ಜಿ ಉಲ್ಲೇಖ ಸಂ.')}
                     </p>
                     <p className="text-base font-mono font-bold text-slate-900">
-                      {refResult.referenceNo}
+                      {isPaperSerialOnly ? refResult.serialNumber : refResult.referenceNo}
                     </p>
                   </div>
                   <span
@@ -1130,8 +1159,8 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                     </div>
                   </div>
 
-                  {(refResult.serialNumber || refResult.dcBillNumber) && (
-                    <div className="grid grid-cols-2 gap-3 text-xs">
+                  {(refResult.serialNumber || refResult.acceptedDate || refResult.dcBillNumber) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                       {refResult.serialNumber && (
                         <div className="p-2.5 bg-teal-50/60 border border-teal-200 rounded-lg">
                           <p className="text-[11px] text-teal-800 font-semibold">
@@ -1139,6 +1168,16 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                           </p>
                           <p className="mt-0.5 font-mono font-bold text-teal-950">
                             {refResult.serialNumber}
+                          </p>
+                        </div>
+                      )}
+                      {refResult.acceptedDate && (
+                        <div className="p-2.5 bg-sky-50/60 border border-sky-200 rounded-lg">
+                          <p className="text-[11px] text-sky-800 font-semibold">
+                            {txt('Accepted Date', 'ಸ್ವೀಕರಿಸಿದ ದಿನಾಂಕ')}
+                          </p>
+                          <p className="mt-0.5 font-mono font-bold text-sky-950">
+                            {refResult.acceptedDate}
                           </p>
                         </div>
                       )}

@@ -40,7 +40,9 @@ import {
   ClaimLineItem,
   ClaimStatus,
   formatDdMmYyyy,
+  formatDdMmYyyySlash,
   formatIsoDate,
+  formatOfficialSerialNumber,
   FormularyCompliance,
   getFinancialYear,
   getPrimaryStaffRole,
@@ -116,9 +118,8 @@ export function computeNextSerial(
     }
   }
   const nextSeq = Math.max(1, Math.min(99999, Math.floor(maxSeq) + 1));
-  const padded = String(nextSeq).padStart(2, '0');
   return {
-    serialNumber: `${padded}/${financialYear}`,
+    serialNumber: formatOfficialSerialNumber(nextSeq, financialYear),
     serialSeq: nextSeq,
     financialYear,
   };
@@ -772,6 +773,7 @@ export async function createReimbursementClaim(
     financialYear,
     receivedDate,
     receivedDateIso,
+    acceptedDate: formatDdMmYyyySlash(receivedDate),
     insuredFullName: sanitizeStr(
       input.insuredFullName,
       VALIDATION_LIMITS.INSURED_NAME_MAX
@@ -930,7 +932,10 @@ function assertValidClaimCreatePayload(
   }
   if (
     typeof data.serialNumber !== 'string' ||
-    !/^[0-9]{1,5}\/[0-9]{4}-[0-9]{4}$/.test(data.serialNumber)
+    !(
+      /^[0-9]{1,5}\/[0-9]{4}-[0-9]{4}$/.test(data.serialNumber) ||
+      /^[0-9]{2,5}[0-9]{4}[0-9]{2}$/.test(data.serialNumber)
+    )
   ) {
     fail('serialNumber');
   }
@@ -1197,7 +1202,7 @@ export async function createBatchReimbursementClaims(
 
   validBills.forEach((bill, index) => {
     const seq = Math.max(1, Math.min(99999, firstSerialSeq + index));
-    const serialNumber = `${String(seq).padStart(2, '0')}/${fy}`;
+    const serialNumber = formatOfficialSerialNumber(seq, fy);
     const cleanRelation = sanitizePatientRelations(bill.patientRelation);
     const cleanBillType: BillType = (
       BILL_TYPE_OPTIONS as readonly string[]
@@ -1216,6 +1221,7 @@ export async function createBatchReimbursementClaims(
       financialYear: fy,
       receivedDate,
       receivedDateIso,
+      acceptedDate: formatDdMmYyyySlash(receivedDate),
       insuredFullName: cleanInsuredName,
       insuredNumber: cleanInsuredNumber,
       ipKey,

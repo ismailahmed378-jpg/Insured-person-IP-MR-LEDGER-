@@ -322,6 +322,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       date: app.applicationDate || autoDate,
       moRemarks: app.moRemarks,
       referredDetails: app.referredDetails,
+      serialNumber: app.linkedSerialNumber || '',
+      referenceNo: app.referenceNo && app.referenceNo !== 'JSON Import' ? app.referenceNo : '',
     });
     return {
       variant: app.formVariant,
@@ -3191,6 +3193,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                                   date: c.receivedDate || autoDate,
                                   dcBillNumber: '',
                                   dcBillDate: '',
+                                  serialNumber: c.serialNumber || '',
                                 }),
                               });
                             }}

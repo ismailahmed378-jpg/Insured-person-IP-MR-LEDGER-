@@ -15,6 +15,7 @@ import { OFFICE_INFO, PatientRelation, PATIENT_RELATION_OPTIONS } from '../types
 import { amountToWordsEn, amountToWordsKn, formatRsOffice } from '../types/officeBills';
 import { UiLanguage } from '../utils/nudiKannada';
 import { attachSafePrintCleanup, setTempPrintTitle } from '../utils/printLayout';
+import { buildPublicTrackUrl, QR_TRACK_CAPTION } from '../utils/trackingUrl';
 import { NudiInput } from './NudiInput';
 import { OfficeLetterhead } from './OfficeLetterhead';
 
@@ -42,6 +43,9 @@ export interface ManualApplicationFormData {
   referredDetails: string;
   // Above 1000 23-item checklist
   checklist: Record<number, { orig: string; copy: string; enclosed: '' | 'yes' | 'no' }>;
+  // Optional official tracking identifiers for QR ?track=<serialNumber || referenceNo>
+  serialNumber?: string;
+  referenceNo?: string;
 }
 
 interface ChecklistDef {
@@ -216,6 +220,8 @@ export function createInitialManualFormData(
     checklist: partial?.checklist
       ? { ...createEmptyChecklist(), ...partial.checklist }
       : createEmptyChecklist(),
+    serialNumber: partial?.serialNumber ?? '',
+    referenceNo: partial?.referenceNo ?? '',
   };
 }
 
@@ -367,36 +373,46 @@ const Below1000PrintPages: React.FC<{
                 <div style={{ height: '12mm' }} />
               )}
             </div>
-            <div className="shrink-0 flex items-center gap-1.5">
-              <div className="border border-slate-500 rounded px-1.5 py-1 text-[8px] leading-tight bg-slate-50 min-w-[104px]">
-                <div className="flex justify-between gap-1.5">
-                  <span className="font-semibold text-slate-600">Ref:</span>
-                  <span className="font-mono font-bold text-slate-900 truncate">{referenceId}</span>
+            <div className="shrink-0 flex flex-col items-end">
+              <div className="flex items-center gap-1.5">
+                <div className="border border-slate-500 rounded px-1.5 py-1 text-[8px] leading-tight bg-slate-50 min-w-[104px]">
+                  <div className="flex justify-between gap-1.5">
+                    <span className="font-semibold text-slate-600">
+                      {data.serialNumber ? 'S.No:' : 'Ref:'}
+                    </span>
+                    <span className="font-mono font-bold text-slate-900 truncate">
+                      {referenceId}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-1.5 border-t border-slate-300 mt-0.5 pt-0.5">
+                    <span className="font-semibold text-slate-600">DC Bill:</span>
+                    <span className="font-mono font-semibold text-slate-900">
+                      {data.dcBillNumber || '________'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-1.5 mt-0.5">
+                    <span className="font-semibold text-slate-600">Date:</span>
+                    <span className="font-mono font-semibold text-slate-900">
+                      {data.dcBillDate || '________'}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between gap-1.5 border-t border-slate-300 mt-0.5 pt-0.5">
-                  <span className="font-semibold text-slate-600">DC Bill:</span>
-                  <span className="font-mono font-semibold text-slate-900">
-                    {data.dcBillNumber || '________'}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-1.5 mt-0.5">
-                  <span className="font-semibold text-slate-600">Date:</span>
-                  <span className="font-mono font-semibold text-slate-900">
-                    {data.dcBillDate || '________'}
-                  </span>
+                <div className="w-[50px] h-[50px] border border-slate-700 rounded bg-white flex items-center justify-center overflow-hidden shrink-0">
+                  {qrDataUrl ? (
+                    <img
+                      src={qrDataUrl}
+                      alt={`QR track ${referenceId}`}
+                      className="w-[48px] h-[48px] object-contain"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                  ) : (
+                    <span className="text-[7px] font-mono text-slate-400">QR</span>
+                  )}
                 </div>
               </div>
-              <div className="w-[46px] h-[46px] border border-slate-700 rounded bg-white flex items-center justify-center overflow-hidden shrink-0">
-                {qrDataUrl ? (
-                  <img
-                    src={qrDataUrl}
-                    alt={`QR ${referenceId}`}
-                    className="w-[44px] h-[44px] object-contain"
-                  />
-                ) : (
-                  <span className="text-[7px] font-mono text-slate-400">QR</span>
-                )}
-              </div>
+              <p className="mt-0.5 text-[6px] font-semibold text-slate-700 leading-tight text-right max-w-[162px]">
+                {QR_TRACK_CAPTION}
+              </p>
             </div>
           </div>
 
@@ -1123,22 +1139,28 @@ export const ManualApplicationFormModal: React.FC<ManualApplicationFormModalProp
   );
 
   const below1000RefId = useMemo(() => buildBelow1000RefId(data), [data]);
+  const appTrackId = useMemo(
+    () =>
+      (data.serialNumber || data.referenceNo || below1000RefId).trim(),
+    [data.serialNumber, data.referenceNo, below1000RefId]
+  );
 
   useEffect(() => {
     let active = true;
-    const payload = JSON.stringify({
-      ref: below1000RefId,
-      ip: data.insuredNumber || '',
-      name: data.insuredFullName || '',
-      amt: amountNum,
-      date: data.date || '',
-      dc: data.dcBillNumber || '',
-      mob: data.mobileNumber || '',
-    });
-    void QRCode.toDataURL(payload, {
+    const trackUrl = buildPublicTrackUrl(
+      data.serialNumber,
+      data.referenceNo || below1000RefId
+    );
+    if (!trackUrl) {
+      setQrDataUrl('');
+      return () => {
+        active = false;
+      };
+    }
+    void QRCode.toDataURL(trackUrl, {
       errorCorrectionLevel: 'M',
       margin: 1,
-      width: 140,
+      width: 220,
       color: { dark: '#0f172a', light: '#ffffff' },
     })
       .then((url) => {
@@ -1150,15 +1172,7 @@ export const ManualApplicationFormModal: React.FC<ManualApplicationFormModalProp
     return () => {
       active = false;
     };
-  }, [
-    below1000RefId,
-    data.insuredNumber,
-    data.insuredFullName,
-    amountNum,
-    data.date,
-    data.dcBillNumber,
-    data.mobileNumber,
-  ]);
+  }, [data.serialNumber, data.referenceNo, below1000RefId]);
 
   // Isolated print portal handler (A5 Landscape Front & Back for Below ₹1,000; A4 Portrait 2-page for Above ₹1,000)
   useEffect(() => {
@@ -1255,7 +1269,7 @@ export const ManualApplicationFormModal: React.FC<ManualApplicationFormModalProp
         lang={lang}
         includeLetterhead={includeLetterhead}
         qrDataUrl={qrDataUrl}
-        referenceId={below1000RefId}
+        referenceId={appTrackId}
       />
     ) : (
       <Above1000PrintPages

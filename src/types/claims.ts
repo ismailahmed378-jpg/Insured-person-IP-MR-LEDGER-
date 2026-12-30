@@ -315,6 +315,7 @@ export interface ReimbursementClaim {
   financialYear: string;
   receivedDate: string; // dd-mm-yyyy
   receivedDateIso: string; // yyyy-mm-dd
+  acceptedDate?: string; // DD/MM/YYYY
   insuredFullName: string;
   insuredNumber: string;
   ipKey: string;
@@ -504,13 +505,45 @@ export function formatFinancialYearShort(fy?: string | null): string {
 }
 
 /**
- * Display a claim serial number with short FY format (e.g. "01/2026-2027" -> "01/2026-27")
- * while keeping the stored Firestore value unchanged.
+ * Display a claim serial number cleanly:
+ * - Official FY format (e.g. "01202627", "100202627") passes through unchanged.
+ * - Legacy slash format (e.g. "01/2026-2027") displays as "01/2026-27".
  */
 export function formatSerialWithShortFy(serial?: string | null): string {
   const clean = (serial || '').trim();
   if (!clean) return '';
   return clean.replace(/^(\d+)\/(\d{4})[-–—/]\d{2}(\d{2})$/, '$1/$2-$3');
+}
+
+/**
+ * Formats an Indian Financial Year bill serial number as <2-digit-padded-SNo><FYstartYYYY><FYendYY> (no slash).
+ * Example: seq=1, fy="2026-2027" -> "01202627"; seq=100, fy="2026-2027" -> "100202627"; seq=1, fy="2027-2028" -> "01202728".
+ */
+export function formatOfficialSerialNumber(
+  seq: number,
+  financialYear: string = getFinancialYear()
+): string {
+  const clamped = Math.max(1, Math.min(99999, Math.floor(Number(seq) || 1)));
+  const padded = String(clamped).padStart(2, '0');
+  const match = /^(\d{4})-(\d{2}|\d{4})$/.exec(String(financialYear || '').trim());
+  const startYear = match ? match[1] : String(getFinancialYear().slice(0, 4));
+  const endYY = match
+    ? match[2].length === 4
+      ? match[2].slice(-2)
+      : match[2]
+    : String((Number(startYear) + 1) % 100).padStart(2, '0');
+  return `${padded}${startYear}${endYY}`;
+}
+
+/** Converts DD-MM-YYYY, YYYY-MM-DD, or DD/MM/YYYY to official DD/MM/YYYY format. */
+export function formatDdMmYyyySlash(raw?: string | null): string {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  const dmy = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(clean);
+  if (dmy) return `${dmy[1]}/${dmy[2]}/${dmy[3]}`;
+  return clean.slice(0, 20);
 }
 
 export interface FinancialYearDateRange {

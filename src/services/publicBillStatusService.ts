@@ -4,9 +4,10 @@ import {
   getDoc,
   serverTimestamp,
   setDoc,
+  Timestamp,
   writeBatch,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { ReimbursementClaim } from '../types/claims';
 import { syncPublicStatusForLinkedClaim } from './publicStatusService';
 
@@ -41,61 +42,197 @@ export interface PublicBillStatusRecord {
 const PUBLIC_STATUS_COLLECTION = 'publicBillStatus';
 const APP_SETTINGS_COLLECTION = 'appSettings';
 const PUBLIC_STATUS_SETTING_ID = 'publicStatus';
+const PUBLIC_SETTINGS_COLLECTION = 'publicSettings';
+const STATUS_PORTAL_DOC_ID = 'statusPortal';
 
 export interface PublicStatusSettings {
   enabled: boolean;
+  messageEn: string;
+  messageKn: string;
+  updatedBy: string;
+  updatedAtIso: string;
+  updatedAtMs: number;
   publicQrBaseUrl: string;
 }
 
+function parseTimestampMeta(raw: unknown): { iso: string; ms: number } {
+  if (raw instanceof Timestamp) {
+    const ms = raw.toMillis();
+    return { iso: new Date(ms).toISOString(), ms };
+  }
+  if (raw && typeof (raw as { toMillis?: () => number }).toMillis === 'function') {
+    const ms = (raw as { toMillis: () => number }).toMillis();
+    if (Number.isFinite(ms)) return { iso: new Date(ms).toISOString(), ms };
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    const ms = Date.parse(raw);
+    if (Number.isFinite(ms)) return { iso: new Date(ms).toISOString(), ms };
+  }
+  return { iso: '', ms: 0 };
+}
+
 /**
- * Reads the admin-controlled public status settings doc (`enabled` flag + optional separate QR web URL).
- * Defaults to `{ enabled: true, publicQrBaseUrl: '' }` when the settings doc does not exist yet.
+ * Formats the audit line shown in Admin/Settings:
+ * "Last changed by <staff> on <DD/MM/YYYY, HH:MM AM/PM>"
+ */
+export function formatStatusPortalLastChanged(
+  updatedBy: string,
+  updatedAtMs: number
+): string {
+  const staff = (updatedBy || '').trim();
+  if (!staff && !updatedAtMs) return '';
+  if (!updatedAtMs) return `Last changed by ${staff}`;
+  const d = new Date(updatedAtMs);
+  if (Number.isNaN(d.getTime())) return staff ? `Last changed by ${staff}` : '';
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  const time = d.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `Last changed by ${staff || 'staff'} on ${dd}/${mm}/${yyyy}, ${time}`;
+}
+
+/**
+ * Reads the shared public settings doc (`publicSettings/statusPortal`) plus
+ * best-effort legacy `appSettings/publicStatus` for `publicQrBaseUrl`.
  */
 export async function fetchPublicStatusSettings(): Promise<PublicStatusSettings> {
-  const snap = await getDoc(
-    doc(db, APP_SETTINGS_COLLECTION, PUBLIC_STATUS_SETTING_ID)
+  const [portalSnap, legacySnap] = await Promise.all([
+    getDoc(doc(db, PUBLIC_SETTINGS_COLLECTION, STATUS_PORTAL_DOC_ID)),
+    getDoc(doc(db, APP_SETTINGS_COLLECTION, PUBLIC_STATUS_SETTING_ID)).catch(
+      () => null
+    ),
+  ]);
+
+  const legacyData = legacySnap && legacySnap.exists() ? legacySnap.data() : null;
+  const publicQrBaseUrl =
+    typeof legacyData?.publicQrBaseUrl === 'string'
+      ? legacyData.publicQrBaseUrl.trim()
+      : '';
+
+  if (portalSnap.exists()) {
+    const data = portalSnap.data();
+    const ts = parseTimestampMeta(data?.updatedAt);
+    return {
+      enabled: data?.enabled !== false,
+      messageEn:
+        typeof data?.messageEn === 'string' ? data.messageEn.slice(0, 300) : '',
+      messageKn:
+        typeof data?.messageKn === 'string' ? data.messageKn.slice(0, 300) : '',
+      updatedBy: typeof data?.updatedBy === 'string' ? data.updatedBy : '',
+      updatedAtIso: ts.iso,
+      updatedAtMs: ts.ms,
+      publicQrBaseUrl,
+    };
+  }
+
+  // Fallback when publicSettings/statusPortal has not been created yet
+  const legacyTs = parseTimestampMeta(
+    legacyData?.updatedAt ?? legacyData?.updatedAtIso
   );
-  if (!snap.exists()) return { enabled: true, publicQrBaseUrl: '' };
-  const data = snap.data();
   return {
-    enabled: data?.enabled !== false,
-    publicQrBaseUrl:
-      typeof data?.publicQrBaseUrl === 'string'
-        ? data.publicQrBaseUrl.trim()
+    enabled: legacyData ? legacyData.enabled !== false : true,
+    messageEn: '',
+    messageKn: '',
+    updatedBy:
+      typeof legacyData?.updatedByUsername === 'string'
+        ? legacyData.updatedByUsername
         : '',
+    updatedAtIso: legacyTs.iso,
+    updatedAtMs: legacyTs.ms,
+    publicQrBaseUrl,
   };
 }
 
-/** Reads the admin-controlled ON/OFF switch for public bill status checks. */
+/** Reads the shared ON/OFF switch for public bill status checks. */
 export async function fetchPublicStatusEnabled(): Promise<boolean> {
   const settings = await fetchPublicStatusSettings();
   return settings.enabled;
 }
 
-/** Admin-only write toggling the public bill status lookup feature ON or OFF (preserves saved QR URL). */
-export async function setPublicStatusEnabled(
-  enabled: boolean,
-  actor: { uid: string; username: string }
+/**
+ * Staff write updating the shared `publicSettings/statusPortal` document
+ * (enabled, messageEn, messageKn, updatedBy, updatedAt: serverTimestamp()).
+ * Also mirrors `enabled` to `appSettings/publicStatus` best-effort for legacy lookups.
+ */
+export async function saveStatusPortalSettings(
+  input: { enabled: boolean; messageEn: string; messageKn: string },
+  actor: { uid: string; username: string; email?: string }
 ): Promise<void> {
   if (!actor.uid) {
-    throw new Error('Please sign in as Administrator to change this setting.');
+    throw new Error('Please sign in as staff to change this setting.');
   }
+  const cleanMessageEn = String(input.messageEn || '').trim().slice(0, 300);
+  const cleanMessageKn = String(input.messageKn || '').trim().slice(0, 300);
+  const rawUpdatedBy =
+    (actor.username || '').trim() ||
+    (actor.email || '').trim() ||
+    (auth.currentUser?.email || '').trim() ||
+    'admin';
+  const cleanUpdatedBy = rawUpdatedBy.slice(0, 160);
+
+  await setDoc(doc(db, PUBLIC_SETTINGS_COLLECTION, STATUS_PORTAL_DOC_ID), {
+    enabled: Boolean(input.enabled),
+    messageEn: cleanMessageEn,
+    messageKn: cleanMessageKn,
+    updatedBy: cleanUpdatedBy,
+    updatedAt: serverTimestamp(),
+  });
+
+  // Best-effort mirror to legacy appSettings/publicStatus (admin-only write; ignore if non-admin)
+  try {
+    const legacySnap = await getDoc(
+      doc(db, APP_SETTINGS_COLLECTION, PUBLIC_STATUS_SETTING_ID)
+    );
+    const existingUrl =
+      legacySnap.exists() && typeof legacySnap.data()?.publicQrBaseUrl === 'string'
+        ? legacySnap.data().publicQrBaseUrl.trim().slice(0, 200)
+        : '';
+    const cleanUsername = String(actor.username || 'admin').trim().slice(0, 40);
+    const legacyPayload: Record<string, unknown> = {
+      enabled: Boolean(input.enabled),
+      updatedByUid: actor.uid,
+      updatedByUsername: cleanUsername.length >= 2 ? cleanUsername : 'admin',
+      updatedAtIso: new Date().toISOString().slice(0, 30),
+      updatedAt: serverTimestamp(),
+    };
+    if (existingUrl) {
+      legacyPayload.publicQrBaseUrl = existingUrl;
+    }
+    await setDoc(
+      doc(db, APP_SETTINGS_COLLECTION, PUBLIC_STATUS_SETTING_ID),
+      legacyPayload
+    );
+  } catch {
+    // Legacy mirror is optional; publicSettings/statusPortal is the source of truth.
+  }
+}
+
+/** Toggles the shared Bill Status ON/OFF switch while preserving saved custom pause messages. */
+export async function setPublicStatusEnabled(
+  enabled: boolean,
+  actor: { uid: string; username: string; email?: string }
+): Promise<void> {
   const current = await fetchPublicStatusSettings().catch(() => ({
     enabled: true,
+    messageEn: '',
+    messageKn: '',
+    updatedBy: '',
+    updatedAtIso: '',
+    updatedAtMs: 0,
     publicQrBaseUrl: '',
   }));
-  const cleanUsername = String(actor.username || 'admin').trim().slice(0, 40);
-  const payload: Record<string, unknown> = {
-    enabled: Boolean(enabled),
-    updatedByUid: actor.uid,
-    updatedByUsername: cleanUsername.length >= 2 ? cleanUsername : 'admin',
-    updatedAtIso: new Date().toISOString().slice(0, 30),
-    updatedAt: serverTimestamp(),
-  };
-  if (current.publicQrBaseUrl) {
-    payload.publicQrBaseUrl = current.publicQrBaseUrl.slice(0, 200);
-  }
-  await setDoc(doc(db, APP_SETTINGS_COLLECTION, PUBLIC_STATUS_SETTING_ID), payload);
+  await saveStatusPortalSettings(
+    {
+      enabled,
+      messageEn: current.messageEn,
+      messageKn: current.messageKn,
+    },
+    actor
+  );
 }
 
 /** Admin-only write setting a single office-wide separate web URL for all Acknowledgement Slip QR codes. */
@@ -108,6 +245,11 @@ export async function setPublicQrBaseUrl(
   }
   const current = await fetchPublicStatusSettings().catch(() => ({
     enabled: true,
+    messageEn: '',
+    messageKn: '',
+    updatedBy: '',
+    updatedAtIso: '',
+    updatedAtMs: 0,
     publicQrBaseUrl: '',
   }));
   const cleanUrl = String(publicQrBaseUrl || '').trim().slice(0, 200);
@@ -406,6 +548,7 @@ export async function syncPublicBillStatusForClaim(
     | 'id'
     | 'serialNumber'
     | 'receivedDate'
+    | 'acceptedDate'
     | 'insuredFullName'
     | 'insuredNumber'
     | 'mobileNumber'
