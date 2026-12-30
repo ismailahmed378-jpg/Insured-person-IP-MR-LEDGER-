@@ -441,6 +441,7 @@ function WorkspaceApp() {
   const [dataSyncError, setDataSyncError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [listenerRetryTick, setListenerRetryTick] = useState(0);
+  const [bulkCleanupActive, setBulkCleanupActive] = useState(false);
   const [pendingDcBillId, setPendingDcBillId] = useState<string | null>(null);
   const [statusLookup, setStatusLookup] = useState<{
     open: boolean;
@@ -628,14 +629,17 @@ function WorkspaceApp() {
       !isAuthorizedAccount ||
       !profileLoaded ||
       !userRole ||
-      !profileActive
+      !profileActive ||
+      bulkCleanupActive
     ) {
-      setLiveClaims([]);
-      setExtraClaims([]);
-      setHasMoreClaims(false);
-      lastClaimCursorRef.current = null;
-      if (authReady && profileLoaded) {
-        setClaimsLoading(false);
+      if (!bulkCleanupActive) {
+        setLiveClaims([]);
+        setExtraClaims([]);
+        setHasMoreClaims(false);
+        lastClaimCursorRef.current = null;
+        if (authReady && profileLoaded) {
+          setClaimsLoading(false);
+        }
       }
       return;
     }
@@ -693,7 +697,7 @@ function WorkspaceApp() {
     );
 
     return unsubscribe;
-  }, [authReady, uid, isAuthorizedAccount, profileLoaded, userRole, canReadAllClaims, profileActive, listenerRetryTick]);
+  }, [authReady, uid, isAuthorizedAccount, profileLoaded, userRole, canReadAllClaims, profileActive, listenerRetryTick, bulkCleanupActive]);
 
   const claims = useMemo(() => {
     if (extraClaims.length === 0) return liveClaims;
@@ -811,11 +815,14 @@ function WorkspaceApp() {
       !isAuthorizedAccount ||
       !profileLoaded ||
       !userRole ||
-      !profileActive
+      !profileActive ||
+      bulkCleanupActive
     ) {
-      setBankAccounts([]);
-      if (authReady && profileLoaded) {
-        setBankLoading(false);
+      if (!bulkCleanupActive) {
+        setBankAccounts([]);
+        if (authReady && profileLoaded) {
+          setBankLoading(false);
+        }
       }
       return;
     }
@@ -845,7 +852,7 @@ function WorkspaceApp() {
     );
 
     return unsubscribe;
-  }, [authReady, uid, isAuthorizedAccount, profileLoaded, userRole, profileActive, listenerRetryTick]);
+  }, [authReady, uid, isAuthorizedAccount, profileLoaded, userRole, profileActive, listenerRetryTick, bulkCleanupActive]);
 
   const bankMap = useMemo(() => {
     const map: Record<string, IpBankAccount> = {};
@@ -1640,6 +1647,7 @@ function WorkspaceApp() {
                   setRefreshTick((t) => t + 1);
                   setListenerRetryTick((t) => t + 1);
                 }}
+                onBulkCleanupChange={setBulkCleanupActive}
                 onOpenClaim={openClaim}
               />
             )}

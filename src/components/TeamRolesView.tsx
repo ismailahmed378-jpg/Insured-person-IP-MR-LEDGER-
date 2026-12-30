@@ -34,7 +34,10 @@ import {
   THEME_COLOR_OPTIONS,
   useTheme,
 } from '../contexts/ThemeContext';
-import { formatFriendlyError } from '../lib/firebase';
+import {
+  formatFriendlyError,
+  isFirestoreInternalAssertionError,
+} from '../lib/firebase';
 import {
   clearAdminData,
   ClearDataTarget,
@@ -98,6 +101,7 @@ interface TeamRolesViewProps {
   userEmail: string;
   onProfileUpdated: (updated: StaffPublic) => void;
   onDataCleared?: () => void;
+  onBulkCleanupChange?: (active: boolean) => void;
   onOpenClaim?: (claimId: string) => void;
 }
 
@@ -110,6 +114,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   userEmail,
   onProfileUpdated,
   onDataCleared,
+  onBulkCleanupChange,
   onOpenClaim,
 }) => {
   const confirmAction = useConfirm();
@@ -204,6 +209,7 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
   const [clearProgress, setClearProgress] = useState<string | null>(null);
   const [clearSuccess, setClearSuccess] = useState<string | null>(null);
   const [clearError, setClearError] = useState<string | null>(null);
+  const [clearErrorNeedsReset, setClearErrorNeedsReset] = useState(false);
   const [clearAllConfirmText, setClearAllConfirmText] = useState('');
   const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [restoringBackup, setRestoringBackup] = useState(false);
@@ -288,9 +294,14 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
 
     setClearingTarget(target);
     setClearError(null);
+    setClearErrorNeedsReset(false);
     setClearSuccess(null);
-    setClearProgress('Starting cleanup...');
+    setClearProgress('Pausing live sync and starting cleanup...');
+    let hitAssertion = false;
+    onBulkCleanupChange?.(true);
     try {
+      // Allow active onSnapshot listeners to unsubscribe before bulk deletes
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
       const res = await clearAdminData(currentUser, target, (msg) => {
         setClearProgress(msg);
       });
@@ -315,8 +326,13 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
       await loadDataCounts();
       onDataCleared?.();
     } catch (err) {
+      hitAssertion = isFirestoreInternalAssertionError(err);
+      setClearErrorNeedsReset(hitAssertion);
       setClearError(formatFriendlyError(err, `Unable to clear ${label}.`));
     } finally {
+      if (!hitAssertion) {
+        onBulkCleanupChange?.(false);
+      }
       setClearingTarget(null);
       setClearProgress(null);
     }
@@ -2739,8 +2755,19 @@ export const TeamRolesView: React.FC<TeamRolesViewProps> = ({
 
           <div className="p-3.5 sm:p-6 space-y-4">
             {clearError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-                {clearError}
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 space-y-2.5">
+                <p className="break-words">{clearError}</p>
+                {clearErrorNeedsReset && (
+                  <button
+                    type="button"
+                    disabled={Boolean(healthBusy)}
+                    onClick={() => void handleResetLocalDbCache()}
+                    className="px-3 py-1.5 text-xs font-semibold text-white bg-red-700 rounded-md hover:bg-red-800 inline-flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Cache &amp; Reload</span>
+                  </button>
+                )}
               </div>
             )}
             {clearProgress && (

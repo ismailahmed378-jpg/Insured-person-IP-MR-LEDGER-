@@ -136,16 +136,37 @@ export function handleFirestoreError(
 }
 
 
+export function isFirestoreInternalAssertionError(error: unknown): boolean {
+  const msg =
+    error instanceof Error
+      ? error.message.toLowerCase()
+      : String(error).toLowerCase();
+  return (
+    msg.includes('internal assertion failed') ||
+    msg.includes('unexpected state (id: b815)') ||
+    msg.includes('unexpected state (id: ca9)') ||
+    msg.includes('unexpected state (id:')
+  );
+}
+
 export function formatFriendlyError(err: unknown, fallback: string): string {
   const raw = err instanceof Error ? err.message : '';
   if (!raw) return fallback;
+  let message = raw;
+  let path = '';
   try {
     const parsed = JSON.parse(raw) as { error?: string; path?: string };
     if (parsed.error) {
-      return parsed.path ? `${parsed.error} (${parsed.path})` : parsed.error;
+      message = parsed.error;
+      path = parsed.path || '';
     }
   } catch {
     // Plain error message
   }
-  return raw;
+  if (isFirestoreInternalAssertionError(message)) {
+    return path
+      ? `Sync cache hit a temporary conflict while updating "${path}". Please click "Reset Cache & Reload" and try again.`
+      : 'Sync cache hit a temporary conflict. Please click "Reset Cache & Reload" and try again.';
+  }
+  return path ? `${message} (${path})` : message;
 }

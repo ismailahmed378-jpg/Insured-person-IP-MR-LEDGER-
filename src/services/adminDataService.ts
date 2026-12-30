@@ -3,6 +3,7 @@ import {
   doc,
   getCountFromServer,
   getDocs,
+  getDocsFromServer,
   limit,
   query,
   serverTimestamp,
@@ -86,7 +87,12 @@ export interface AdminRestoreResult {
   byCollection: Record<string, number>;
 }
 
-const BATCH_LIMIT = 400;
+const DELETE_BATCH_LIMIT = 100;
+const CLAIMS_DELETE_BATCH_LIMIT = 50;
+
+function pauseBrief(ms = 60): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 
 const LOCAL_DRAFT_PREFIXES = [
   'esi_dc_bill_draft_v1',
@@ -178,15 +184,31 @@ export async function fetchAdminDataCounts(
   };
 }
 
+async function fetchDocsForDelete(
+  collectionPath: string,
+  batchLimit: number
+) {
+  const q = query(collection(db, collectionPath), limit(batchLimit));
+  try {
+    return await getDocsFromServer(q);
+  } catch (err) {
+    if (isOfflineFirestoreError(err)) {
+      return getDocs(q);
+    }
+    throw err;
+  }
+}
+
 async function deleteCollectionInBatches(
   collectionPath: string,
-  onProgress?: (deletedSoFar: number) => void
+  onProgress?: (deletedSoFar: number) => void,
+  batchLimit = DELETE_BATCH_LIMIT
 ): Promise<number> {
   let totalDeleted = 0;
   while (true) {
     let snap;
     try {
-      snap = await getDocs(query(collection(db, collectionPath), limit(BATCH_LIMIT)));
+      snap = await fetchDocsForDelete(collectionPath, batchLimit);
     } catch (err) {
       handleFirestoreError(err, OperationType.LIST, collectionPath);
     }
@@ -204,7 +226,8 @@ async function deleteCollectionInBatches(
     totalDeleted += snap.size;
     onProgress?.(totalDeleted);
 
-    if (snap.size < BATCH_LIMIT) break;
+    if (snap.size < batchLimit) break;
+    await pauseBrief(60);
   }
   return totalDeleted;
 }
@@ -218,7 +241,7 @@ async function deleteAllClaimsWithLineItems(
   while (true) {
     let snap;
     try {
-      snap = await getDocs(query(collection(db, 'claims'), limit(BATCH_LIMIT)));
+      snap = await fetchDocsForDelete('claims', CLAIMS_DELETE_BATCH_LIMIT);
     } catch (err) {
       handleFirestoreError(err, OperationType.LIST, 'claims');
     }
@@ -227,7 +250,11 @@ async function deleteAllClaimsWithLineItems(
     // Delete lineItems subcollections FIRST so existsParentClaim(claimId) remains true in rules
     for (const claimDoc of snap.docs) {
       const lineItemsPath = `claims/${claimDoc.id}/lineItems`;
-      const removedItems = await deleteCollectionInBatches(lineItemsPath);
+      const removedItems = await deleteCollectionInBatches(
+        lineItemsPath,
+        undefined,
+        DELETE_BATCH_LIMIT
+      );
       deletedLineItems += removedItems;
     }
 
@@ -244,7 +271,8 @@ async function deleteAllClaimsWithLineItems(
     deletedClaims += snap.size;
     onStatus?.(`Deleted ${deletedClaims} reimbursement claim(s)...`);
 
-    if (snap.size < BATCH_LIMIT) break;
+    if (snap.size < CLAIMS_DELETE_BATCH_LIMIT) break;
+    await pauseBrief(80);
   }
 
   return { deletedClaims, deletedLineItems };
