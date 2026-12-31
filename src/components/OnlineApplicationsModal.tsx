@@ -44,6 +44,7 @@ import {
   StaffPublic,
 } from '../types/claims';
 import { PreApplicationRecord } from '../types/preApplications';
+import { RequiredXeroxDocsCard } from './RequiredXeroxDocsCard';
 
 interface OnlineApplicationsModalProps {
   actor: StaffPublic;
@@ -138,6 +139,10 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
   const [actionId, setActionId] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<'reject' | 'return'>('reject');
   const [actionReason, setActionReason] = useState('');
+  const [xeroxCheckedByApp, setXeroxCheckedByApp] = useState<
+    Record<string, Record<string, boolean>>
+  >({});
+  const [xeroxAgeByApp, setXeroxAgeByApp] = useState<Record<string, string>>({});
   const syncedOnViewRef = useRef<Set<string>>(new Set());
   const syncRunIdRef = useRef(0);
 
@@ -836,6 +841,32 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                         )}
                       </div>
                     </div>
+
+                    {app.status === 'pending' && (
+                      <RequiredXeroxDocsCard
+                        claimedAmount={Number(app.claimedAmount || 0)}
+                        formVariantHint={app.formVariant}
+                        relations={app.patientRelations || 'Self'}
+                        familyDetailsHint={app.familyDetails}
+                        checkedMap={xeroxCheckedByApp[app.id] || {}}
+                        onCheckedMapChange={(next) =>
+                          setXeroxCheckedByApp((prev) => ({
+                            ...prev,
+                            [app.id]: next,
+                          }))
+                        }
+                        childAgeInput={xeroxAgeByApp[app.id]}
+                        onChildAgeInputChange={(next) =>
+                          setXeroxAgeByApp((prev) => ({
+                            ...prev,
+                            [app.id]: next,
+                          }))
+                        }
+                        collapsible
+                        defaultExpanded={false}
+                        compact
+                      />
+                    )}
 
                     {isActionOpen && (
                       <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">

@@ -92,6 +92,10 @@ import {
 import { NudiInput } from './NudiInput';
 import { OfficeLetterhead } from './OfficeLetterhead';
 import { OnlineApplicationsModal } from './OnlineApplicationsModal';
+import {
+  extractChildAgeFromFamilyDetails,
+  RequiredXeroxDocsCard,
+} from './RequiredXeroxDocsCard';
 import { ReceivedPersonsPrintModal } from './ReceivedPersonsPrintModal';
 
 interface BillIntakeViewProps {
@@ -262,6 +266,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const [activePreApp, setActivePreApp] = useState<PreApplicationRecord | null>(
     null
   );
+  const [xeroxCheckedMap, setXeroxCheckedMap] = useState<Record<string, boolean>>({});
+  const [xeroxChildAgeInput, setXeroxChildAgeInput] = useState('');
 
   const refreshOnlineAppsCount = () => {
     void fetchPendingPreApplicationCount().then((n) => {
@@ -286,6 +292,9 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     const rels = parseRelationsList(app.patientRelations);
     if (rels.length > 0) setPatientRelations(rels);
     setActivePreApp(app);
+    setXeroxCheckedMap({});
+    const detectedChildAge = extractChildAgeFromFamilyDetails(app.familyDetails);
+    setXeroxChildAgeInput(detectedChildAge !== null ? String(detectedChildAge) : '');
     setIpLocked(false);
     setError(null);
     setRouteNotice(
@@ -1126,6 +1135,8 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
             });
         }
         setActivePreApp(null);
+        setXeroxCheckedMap({});
+        setXeroxChildAgeInput('');
         onClaimCreated(receipts[0].id);
       }
     } catch (err) {
@@ -1565,7 +1576,11 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           </span>
           <button
             type="button"
-            onClick={() => setActivePreApp(null)}
+            onClick={() => {
+              setActivePreApp(null);
+              setXeroxCheckedMap({});
+              setXeroxChildAgeInput('');
+            }}
             className="px-2 py-1 text-[11px] font-semibold text-indigo-800 bg-white border border-indigo-200 rounded hover:bg-indigo-100 whitespace-nowrap"
           >
             Unlink
@@ -2212,6 +2227,24 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
                 )}
               </div>
             )}
+
+            {/* Non-blocking Required Xerox Documents Verification Reminder */}
+            <div className="sm:col-span-2 lg:col-span-4">
+              <RequiredXeroxDocsCard
+                key={activePreApp?.id || 'manual'}
+                claimedAmount={parseFloat(claimedAmountStr) || 0}
+                formVariantHint={activePreApp?.formVariant}
+                relations={patientRelations}
+                familyDetailsHint={activePreApp?.familyDetails}
+                checkedMap={xeroxCheckedMap}
+                onCheckedMapChange={setXeroxCheckedMap}
+                childAgeInput={xeroxChildAgeInput}
+                onChildAgeInputChange={setXeroxChildAgeInput}
+                collapsible
+                defaultExpanded={Boolean(activePreApp)}
+                compact
+              />
+            </div>
 
             {/* Option to Send to VERIFIER */}
             <div className="sm:col-span-2 lg:col-span-4 pt-2 border-t border-slate-100">

@@ -1,0 +1,523 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
+  FileCheck2,
+  Square,
+} from 'lucide-react';
+import { PatientRelation } from '../types/claims';
+import { parseRelationsList } from '../types/preApplications';
+import { ManualFormVariant } from './ManualApplicationFormModal';
+
+export interface RequiredXeroxDocItem {
+  id: string;
+  order: number;
+  title: string;
+  subtitle?: string;
+  conditionalNote?: string;
+  /** True when the rule applies to the current claim based on relation / age. */
+  highlighted: boolean;
+  /** Optional short badge shown when highlighted. */
+  highlightLabel?: string;
+  /** Show inline local-only age helper for Study Certificate when Son/Daughter is selected. */
+  showAgeHelper?: boolean;
+}
+
+/**
+ * Extracts a likely child (Son / Daughter) age from free-text family details.
+ * Prefers segments mentioning Son/Daughter so a Spouse/Parent age is not misread.
+ * Client-side helper only — never persisted to Firestore.
+ */
+export function extractChildAgeFromFamilyDetails(raw?: string | null): number | null {
+  const text = String(raw || '').trim();
+  if (!text) return null;
+
+  const segments = text.split(/[;\n|/]+/).map((s) => s.trim()).filter(Boolean);
+  const childSegment = segments.find((seg) => /\b(son|daughter|child)\b/i.test(seg));
+
+  const tryParseAge = (snippet: string): number | null => {
+    // Match explicit patterns like "age: 19", "19 yrs", "19 years", "19 y"
+    const explicit =
+      /(?:age\s*[:=-]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:yrs?|years?|y\/o|yo)\b)/i.exec(
+        snippet
+      );
+    if (explicit) {
+      const n = Number(explicit[1] || explicit[2]);
+      if (Number.isFinite(n) && n >= 0 && n <= 99) return n;
+    }
+    // Match comma/paren number like "Son, 20" or "(20)" inside a child segment
+    const loose = /(?:[,(-]\s*|\s)(\d{1,2})(?:\s*[),]|$)/.exec(snippet);
+    if (loose) {
+      const n = Number(loose[1]);
+      if (Number.isFinite(n) && n >= 1 && n <= 60) return n;
+    }
+    return null;
+  };
+
+  if (childSegment) {
+    // If multiple entries exist inside one comma-separated line, slice near "son"/"daughter"
+    const idx = childSegment.search(/\b(son|daughter|child)\b/i);
+    const localWindow = childSegment.slice(Math.max(0, idx - 18), idx + 40);
+    const fromWindow = tryParseAge(localWindow);
+    if (fromWindow !== null) return fromWindow;
+    return tryParseAge(childSegment);
+  }
+
+  // Fallback only if text explicitly labels a single age near nothing conflicting
+  const explicitOnly = /(?:age\s*[:=-]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:yrs?|years?|y\/o|yo)\b)/i.exec(
+    text
+  );
+  if (explicitOnly) {
+    const n = Number(explicitOnly[1] || explicitOnly[2]);
+    if (Number.isFinite(n) && n >= 0 && n <= 99) return n;
+  }
+
+  return null;
+}
+
+export function resolveRequiredXeroxDocs(params: {
+  claimedAmount: number;
+  formVariantHint?: ManualFormVariant;
+  relations: PatientRelation[] | string;
+  childAge?: number | null;
+}): {
+  isAbove1000: boolean;
+  hasIncomeCertRelation: boolean;
+  isFamilyBill: boolean;
+  hasChildRelation: boolean;
+  needsStudyCertHighlight: boolean;
+  needsChildAgeCheck: boolean;
+  items: RequiredXeroxDocItem[];
+} {
+  const relList: PatientRelation[] = Array.isArray(params.relations)
+    ? params.relations.length > 0
+      ? params.relations
+      : ['Self']
+    : parseRelationsList(params.relations);
+
+  const amount = Number(params.claimedAmount || 0);
+  const isAbove1000 =
+    amount > 0 ? amount > 1000 : params.formVariantHint === 'above_1000';
+
+  const hasIncomeCertRelation = relList.some(
+    (r) => r === 'Father' || r === 'Mother' || r === 'Spouse'
+  );
+  const isFamilyBill = relList.some((r) => r !== 'Self');
+  const hasChildRelation = relList.some((r) => r === 'Son' || r === 'Daughter');
+  const hasKnownAge =
+    typeof params.childAge === 'number' &&
+    Number.isFinite(params.childAge) &&
+    params.childAge >= 0;
+  const needsStudyCertHighlight =
+    isAbove1000 && hasChildRelation && hasKnownAge && (params.childAge as number) > 18;
+  const needsChildAgeCheck = isAbove1000 && hasChildRelation && !hasKnownAge;
+
+  const incomeSubtitleParts: string[] = [];
+  if (relList.includes('Father')) incomeSubtitleParts.push('Father');
+  if (relList.includes('Mother')) incomeSubtitleParts.push('Mother');
+  if (relList.includes('Spouse')) incomeSubtitleParts.push('Spouse');
+
+  if (!isAbove1000) {
+    return {
+      isAbove1000: false,
+      hasIncomeCertRelation,
+      isFamilyBill,
+      hasChildRelation,
+      needsStudyCertHighlight: false,
+      needsChildAgeCheck: false,
+      items: [
+        {
+          id: 'esi_card',
+          order: 1,
+          title: 'ESI Card (e-Pehchan) Xerox',
+          highlighted: false,
+        },
+        {
+          id: 'bank_passbook',
+          order: 2,
+          title: "Insured Person's Bank Passbook Xerox",
+          highlighted: false,
+        },
+        {
+          id: 'income_cert',
+          order: 3,
+          title: 'Income Certificate',
+          conditionalNote: 'If claiming for Father, Mother, or Spouse',
+          highlighted: hasIncomeCertRelation,
+          highlightLabel: hasIncomeCertRelation
+            ? `Required (${incomeSubtitleParts.join(', ')})`
+            : undefined,
+        },
+      ],
+    };
+  }
+
+  return {
+    isAbove1000: true,
+    hasIncomeCertRelation,
+    isFamilyBill,
+    hasChildRelation,
+    needsStudyCertHighlight,
+    needsChildAgeCheck,
+    items: [
+      {
+        id: 'esi_card',
+        order: 1,
+        title: 'ESI Card (e-Pehchan) Xerox',
+        highlighted: false,
+      },
+      {
+        id: 'running_letter',
+        order: 2,
+        title: 'Running Letter',
+        subtitle: 'From ESIC IP Portal',
+        highlighted: false,
+      },
+      {
+        id: 'service_letter',
+        order: 3,
+        title: 'Service Letter',
+        subtitle: 'From contractor or office HR department',
+        highlighted: false,
+      },
+      {
+        id: 'aadhaar',
+        order: 4,
+        title: "Insured Person's Aadhaar Card Xerox",
+        conditionalNote: "+ Patient's Aadhaar Xerox for family bills",
+        highlighted: isFamilyBill,
+        highlightLabel: isFamilyBill
+          ? "Include Patient's Aadhaar (Family Bill)"
+          : undefined,
+      },
+      {
+        id: 'bank_passbook',
+        order: 5,
+        title: "Insured Person's Bank Passbook Xerox",
+        highlighted: false,
+      },
+      {
+        id: 'income_cert',
+        order: 6,
+        title: 'Income Certificate',
+        conditionalNote: 'If claiming for Father, Mother, or Spouse',
+        highlighted: hasIncomeCertRelation,
+        highlightLabel: hasIncomeCertRelation
+          ? `Required (${incomeSubtitleParts.join(', ')})`
+          : undefined,
+      },
+      {
+        id: 'study_cert',
+        order: 7,
+        title: 'Study Certificate',
+        subtitle: 'Issued by the college',
+        conditionalNote: 'If claiming for Son or Daughter aged above 18',
+        highlighted: needsStudyCertHighlight,
+        highlightLabel: needsStudyCertHighlight
+          ? `Required (Age ${params.childAge} > 18)`
+          : undefined,
+        showAgeHelper: isFamilyBill && hasChildRelation,
+      },
+    ],
+  };
+}
+
+interface RequiredXeroxDocsCardProps {
+  claimedAmount: number;
+  formVariantHint?: ManualFormVariant;
+  relations: PatientRelation[] | string;
+  familyDetailsHint?: string;
+  /** Controlled checked map (optional). */
+  checkedMap?: Record<string, boolean>;
+  onCheckedMapChange?: (next: Record<string, boolean>) => void;
+  /** Controlled local-only child age input string (optional). */
+  childAgeInput?: string;
+  onChildAgeInputChange?: (next: string) => void;
+  /** When true, starts collapsed with summary chips (good for queue cards). */
+  collapsible?: boolean;
+  defaultExpanded?: boolean;
+  /** Compact padding for dense dialogs. */
+  compact?: boolean;
+  className?: string;
+}
+
+export const RequiredXeroxDocsCard: React.FC<RequiredXeroxDocsCardProps> = ({
+  claimedAmount,
+  formVariantHint,
+  relations,
+  familyDetailsHint,
+  checkedMap: controlledCheckedMap,
+  onCheckedMapChange,
+  childAgeInput: controlledAgeInput,
+  onChildAgeInputChange,
+  collapsible = false,
+  defaultExpanded = true,
+  compact = false,
+  className = '',
+}) => {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [internalChecked, setInternalChecked] = useState<Record<string, boolean>>({});
+  const detectedAge = useMemo(
+    () => extractChildAgeFromFamilyDetails(familyDetailsHint),
+    [familyDetailsHint]
+  );
+  const [internalAgeInput, setInternalAgeInput] = useState<string>(
+    detectedAge !== null ? String(detectedAge) : ''
+  );
+
+  const checkedMap = controlledCheckedMap ?? internalChecked;
+  const setCheckedMap = onCheckedMapChange ?? setInternalChecked;
+  const ageInput = controlledAgeInput ?? internalAgeInput;
+  const setAgeInput = onChildAgeInputChange ?? setInternalAgeInput;
+
+  const effectiveAge = useMemo(() => {
+    const trimmed = ageInput.trim();
+    if (trimmed !== '') {
+      const parsed = Number(trimmed);
+      if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 120) return parsed;
+    }
+    if (controlledAgeInput === undefined && detectedAge !== null) return detectedAge;
+    return null;
+  }, [ageInput, controlledAgeInput, detectedAge]);
+
+  const resolved = useMemo(
+    () =>
+      resolveRequiredXeroxDocs({
+        claimedAmount,
+        formVariantHint,
+        relations,
+        childAge: effectiveAge,
+      }),
+    [claimedAmount, formVariantHint, relations, effectiveAge]
+  );
+
+  const checkedCount = useMemo(
+    () => resolved.items.filter((item) => Boolean(checkedMap[item.id])).length,
+    [resolved.items, checkedMap]
+  );
+
+  const toggleItem = (id: string) => {
+    setCheckedMap({ ...checkedMap, [id]: !checkedMap[id] });
+  };
+
+  const handleClearChecks = () => {
+    setCheckedMap({});
+  };
+
+  const highlightedTags: string[] = [];
+  if (resolved.isFamilyBill && resolved.isAbove1000) {
+    highlightedTags.push("Patient's Aadhaar");
+  }
+  if (resolved.hasIncomeCertRelation) {
+    highlightedTags.push('Income Cert');
+  }
+  if (resolved.needsStudyCertHighlight) {
+    highlightedTags.push(`Study Cert (${effectiveAge} yrs)`);
+  } else if (resolved.needsChildAgeCheck) {
+    highlightedTags.push('Check Son/Daughter Age > 18');
+  }
+
+  return (
+    <div
+      className={`rounded-lg border ${
+        highlightedTags.length > 0
+          ? 'border-amber-200 bg-amber-50/40'
+          : 'border-slate-200 bg-slate-50/70'
+      } ${className}`}
+    >
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 ${
+          compact ? 'px-3 py-2' : 'px-3.5 py-2.5'
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <FileCheck2
+            className={`w-4 h-4 shrink-0 ${
+              highlightedTags.length > 0 ? 'text-amber-700' : 'text-teal-700'
+            }`}
+          />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-slate-900">
+                Required Xerox Documents
+              </span>
+              <span
+                className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded border ${
+                  resolved.isAbove1000
+                    ? 'bg-amber-100 text-amber-900 border-amber-300'
+                    : 'bg-teal-50 text-teal-800 border-teal-200'
+                }`}
+              >
+                {resolved.isAbove1000 ? 'Above ₹1,000' : 'Up to ₹1,000'} ·{' '}
+                {checkedCount}/{resolved.items.length}
+              </span>
+              <span className="text-[10.5px] text-slate-500">
+                (Reminder only — non-blocking)
+              </span>
+            </div>
+            {highlightedTags.length > 0 && !expanded && (
+              <div className="mt-1 flex flex-wrap items-center gap-1">
+                {highlightedTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-900 bg-amber-100/90 border border-amber-300 rounded px-1.5 py-0.5"
+                  >
+                    <AlertCircle className="w-3 h-3 shrink-0" />
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {checkedCount > 0 && expanded && (
+            <button
+              type="button"
+              onClick={handleClearChecks}
+              className="px-2 py-1 text-[10.5px] font-medium text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded"
+            >
+              Reset ticks
+            </button>
+          )}
+          {collapsible && (
+            <button
+              type="button"
+              onClick={() => setExpanded((prev) => !prev)}
+              className="px-2 py-1 text-[11px] font-semibold text-teal-800 bg-white border border-slate-200 rounded hover:bg-slate-50 inline-flex items-center gap-1"
+              aria-expanded={expanded}
+            >
+              <span>{expanded ? 'Hide Checklist' : 'Check Docs'}</span>
+              {expanded ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {(!collapsible || expanded) && (
+        <div
+          className={`border-t border-slate-200/80 ${
+            compact ? 'px-3 py-2 space-y-1.5' : 'px-3.5 py-2.5 space-y-1.5'
+          }`}
+        >
+          <div
+            className={`grid grid-cols-1 ${
+              compact ? 'sm:grid-cols-2 gap-1.5' : 'sm:grid-cols-2 gap-2'
+            }`}
+          >
+            {resolved.items.map((item) => {
+              const checked = Boolean(checkedMap[item.id]);
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-md border transition-colors ${
+                    item.highlighted
+                      ? checked
+                        ? 'bg-emerald-50/70 border-emerald-300'
+                        : 'bg-amber-100/80 border-amber-400'
+                      : checked
+                        ? 'bg-emerald-50/50 border-emerald-200'
+                        : 'bg-white border-slate-200'
+                  } ${compact ? 'px-2.5 py-1.5' : 'px-2.5 py-2'}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleItem(item.id)}
+                    aria-pressed={checked}
+                    className="w-full text-left flex items-start gap-2"
+                  >
+                    {checked ? (
+                      <CheckSquare className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                    ) : (
+                      <Square
+                        className={`w-4 h-4 shrink-0 mt-0.5 ${
+                          item.highlighted ? 'text-amber-700' : 'text-slate-400'
+                        }`}
+                      />
+                    )}
+                    <div className="min-w-0 flex-1 text-xs leading-snug">
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                        <span
+                          className={`font-semibold ${
+                            checked
+                              ? 'text-emerald-900 line-through decoration-emerald-600/50'
+                              : item.highlighted
+                                ? 'text-amber-950'
+                                : 'text-slate-800'
+                          }`}
+                        >
+                          {item.order}. {item.title}
+                        </span>
+                        {item.highlightLabel && !checked && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-950 bg-amber-200/80 px-1.5 py-0.5 rounded">
+                            <AlertCircle className="w-2.5 h-2.5 shrink-0" />
+                            {item.highlightLabel}
+                          </span>
+                        )}
+                      </div>
+                      {(item.subtitle || item.conditionalNote) && (
+                        <p
+                          className={`text-[11px] mt-0.5 ${
+                            item.highlighted && !checked
+                              ? 'text-amber-900 font-medium'
+                              : 'text-slate-500'
+                          }`}
+                        >
+                          {[item.subtitle, item.conditionalNote]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+
+                  {item.showAgeHelper && (
+                    <div className="mt-1.5 pl-6 flex flex-wrap items-center gap-2 text-[11px]">
+                      <label className="inline-flex items-center gap-1.5 text-slate-700 font-medium">
+                        <span>Patient Age (local check):</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={120}
+                          value={ageInput}
+                          onChange={(e) => setAgeInput(e.target.value)}
+                          placeholder="e.g. 19"
+                          className="w-16 px-1.5 py-0.5 text-[11px] font-mono bg-white border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600"
+                        />
+                      </label>
+                      {effectiveAge !== null ? (
+                        effectiveAge > 18 ? (
+                          <span className="font-semibold text-amber-900">
+                            Age &gt; 18 — Study Certificate applies
+                          </span>
+                        ) : (
+                          <span className="text-slate-500">
+                            Age ≤ 18 — Study Certificate not required
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-amber-800">
+                          Enter age to check if &gt; 18
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-[10.5px] text-slate-500">
+            Informational verification helper only — checkboxes are not saved to the database and do not block accepting or saving the bill.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+};
