@@ -731,6 +731,7 @@ export async function syncPublicStatusOnView(
         status: 'pending',
         statusLabel: 'Submitted (Awaiting Counter)',
         serialNumber: '',
+        dcBillNumber: '',
         publicRemark: '',
         sanctionedAmount: null,
       });
@@ -868,6 +869,7 @@ export async function backfillAllPublicStatus(): Promise<{
             status: 'pending',
             statusLabel: 'Submitted (Awaiting Counter)',
             serialNumber: '',
+            dcBillNumber: '',
             publicRemark: '',
             sanctionedAmount: null,
           });
