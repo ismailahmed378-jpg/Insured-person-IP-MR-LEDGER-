@@ -857,18 +857,26 @@ export async function backfillAllPublicStatus(): Promise<{
           }
         }
 
-        const ok = await syncPublicStatusFromPreApp(
-          app,
-          app.status === 'pending'
-            ? {
-                status: 'pending',
-                statusLabel: 'Submitted (Awaiting Counter)',
-                serialNumber: '',
-                publicRemark: '',
-                sanctionedAmount: null,
-              }
-            : { sanctionedAmount: 0 }
-        );
+        if (app.status === 'pending') {
+          const refId = normalizePublicRefId(app.referenceNo);
+          const existingSnap = await getDoc(doc(db, PUBLIC_STATUS_BY_REF_COLLECTION, refId));
+          if (existingSnap.exists()) {
+            skipped += 1;
+            continue;
+          }
+          const ok = await syncPublicStatusFromPreApp(app, {
+            status: 'pending',
+            statusLabel: 'Submitted (Awaiting Counter)',
+            serialNumber: '',
+            publicRemark: '',
+            sanctionedAmount: null,
+          });
+          if (ok) synced += 1;
+          else skipped += 1;
+          continue;
+        }
+
+        const ok = await syncPublicStatusFromPreApp(app, { sanctionedAmount: 0 });
         if (ok) synced += 1;
         else skipped += 1;
       } catch {

@@ -361,8 +361,8 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         kn: 'ಕ್ರೋಮ್‌ನಲ್ಲಿ A4, Legal, A5, ಮತ್ತು Letter ಗಾತ್ರಗಳಲ್ಲಿ (5 mm ಸುರಕ್ಷಿತ ಅಂಚು & Office Bill Print Pack ಸೇರಿ ಎಲ್ಲಾ ಮಲ್ಟಿ-ಪೇಜ್ ಪ್ರಿಂಟ್‌ಗಳಲ್ಲೂ ಮರುಕಳಿಸುವ ಶೀರ್ಷಿಕೆಗಳು) ಮುದ್ರಿಸುತ್ತದೆ. ಡೆಸ್ಕ್‌ಟಾಪ್, ಮೊಬೈಲ್ & iOS ನಲ್ಲಿ ಎಡ ಮೆನು ಮುಚ್ಚಲು/ತೆರೆಯಲು Hide/Open ಬಟನ್ ಇದೆ.',
       },
       {
-        en: 'Smart PDF Filenames, Instant iOS/Mobile Printing & Ready-to-Use Excel: Every print screen opens immediately on tap (works reliably on Windows Chrome, Android & iPhone/iPad Safari with safe print cleanup), Chrome "Save as PDF" auto-names every file, and Excel exports include auto-sized columns, ₹ number formatting (0.00), header Auto-Filter dropdowns, and clean margins.',
-        kn: 'ಸ್ಮಾರ್ಟ್ PDF ಹೆಸರುಗಳು, ತಕ್ಷಣದ iOS/ಮೊಬೈಲ್ ಪ್ರಿಂಟ್ & ಸಿದ್ಧ Excel: ಪ್ರತಿ ಪ್ರಿಂಟ್ ಬಟನ್ ತಕ್ಷಣ ತೆರೆಯುತ್ತದೆ (Windows Chrome, Android & iPhone/iPad Safari ನಲ್ಲಿ ಸುರಕ್ಷಿತವಾಗಿ ಕೆಲಸ ಮಾಡುತ್ತದೆ), Chrome "Save as PDF" ಸ್ವಯಂ ಹೆಸರು ನೀಡುತ್ತದೆ, ಮತ್ತು Excel ನಲ್ಲಿ ಸ್ವಯಂ ಅಗಲದ ಕಾಲಂಗಳು, ₹ ವಿನ್ಯಾಸ, Auto-Filter ಡ್ರಾಪ್‌ಡೌನ್ ಮತ್ತು ಸುರಕ್ಷಿತ ಅಂಚುಗಳು ಸೇರಿವೆ.',
+        en: 'Smart PDF Filenames, Instant iOS/Mobile Printing & Print-Ready ExcelJS Exports: Every print screen opens immediately on tap (Windows Chrome, Android & iPhone/iPad Safari with safe cleanup) and Chrome "Save as PDF" auto-names files. The Payment Section Annexure uses ExcelJS whole-batch auto-fit: Landscape A4 fit-to-1-page-wide, repeating Row 9 header, frozen panes, AutoFilter, thin borders, wrapText with dynamic row heights, ###-safe padding, text-safe A/C/IP/IFSC, live SUM formula & Page X of Y footer.',
+        kn: 'ಸ್ಮಾರ್ಟ್ PDF ಹೆಸರುಗಳು, ತಕ್ಷಣದ iOS/ಮೊಬೈಲ್ ಪ್ರಿಂಟ್ & ಸಿದ್ಧ ExcelJS ರಫ್ತು: ಪ್ರತಿ ಪ್ರಿಂಟ್ ಬಟನ್ ತಕ್ಷಣ ತೆರೆಯುತ್ತದೆ (Windows Chrome, Android & iPhone/iPad Safari). ಪಾವತಿ ಅನುಬಂಧ ExcelJS ಸ್ವಯಂ-ಹೊಂದಾಣಿಕೆ ಬಳಸುತ್ತದೆ: Landscape A4 1-ಪುಟ ಅಗಲ, ಮರುಕಳಿಸುವ ಸಾಲು 9 ಶೀರ್ಷಿಕೆ, ಫ್ರೀಜ್ ಪೇನ್, AutoFilter, ಬಾರ್ಡರ್, wrapText, ###-ರಹಿತ ಅಗಲ, ಸುರಕ್ಷಿತ A/C/IP/IFSC, ಲೈವ್ SUM ಸೂತ್ರ & ಪುಟ ಸಂಖ್ಯೆ.',
       },
     ],
   },
@@ -505,8 +505,8 @@ const REPORTS_MASTER_GUIDE: Array<{
     reportKn: 'ಪಾವತಿ ಪತ್ರ ಮತ್ತು ಅಧಿಕೃತ ಅನುಬಂಧ',
     howEn: '4-step view: Step 1 Select Pending DC Bills (draft & printed stay hidden) → Step 2 Verify Bank → Step 3 Preview & Print / Excel → Step 4 Awaiting UTR (enter Date & UTR, Apply to All batch shortcut; auto-syncs to MIS REPORT & Public QR Tracker).',
     howKn: '4-ಹಂತದ ನೋಟ: ಹಂತ 1 Pending DC ಬಿಲ್ ಆಯ್ಕೆ (ಡ್ರಾಫ್ಟ್ & ಮುದ್ರಿತ ಮರೆಮಾಚಿರುತ್ತವೆ) → ಹಂತ 2 ಬ್ಯಾಂಕ್ ಪರಿಶೀಲನೆ → ಹಂತ 3 Preview & Print / Excel → ಹಂತ 4 Awaiting UTR (ದಿನಾಂಕ & UTR ನಮೂದು, ಎಲ್ಲಕ್ಕೂ Apply ಶಾರ್ಟ್‌ಕಟ್; MIS REPORT & Public QR Tracker ಗೆ ಸ್ವಯಂ ಸಿಂಕ್).',
-    outputEn: 'Print (A4 / Legal / A5 / Letter) · Excel · Saved FY archive',
-    outputKn: 'ಪ್ರಿಂಟ್ (A4 / Legal / A5 / Letter) · Excel · FY ಆರ್ಕೈವ್',
+    outputEn: 'Print (A4 / Legal / A5 / Letter) · ExcelJS Annexure (Landscape A4 fit-to-wide, repeating Row 9, AutoFilter, SUM, no ###) · Saved FY archive',
+    outputKn: 'ಪ್ರಿಂಟ್ (A4 / Legal / A5 / Letter) · ExcelJS ಅನುಬಂಧ (Landscape A4, ಸಾಲು 9 ಮರುಕಳಿಕೆ, AutoFilter, SUM, ### ಇಲ್ಲ) · FY ಆರ್ಕೈವ್',
   },
   {
     moduleEn: 'IP BANK DETAILS',
@@ -587,21 +587,21 @@ const QR_GUIDE_CARDS: Array<{
   },
   {
     icon: QrCode,
-    titleEn: 'Dual-Write Privacy-Safe Status & Friendly View',
-    titleKn: 'ದ್ವಿ-ಸಿಂಕ್ ಗೌಪ್ಯ ಸ್ಥಿತಿ ಮತ್ತು ಸುಲಭ ನೋಟ',
+    titleEn: 'Dual-Write Privacy-Safe Status (14 Fields) & Friendly View',
+    titleKn: 'ದ್ವಿ-ಸಿಂಕ್ ಗೌಪ್ಯ ಸ್ಥಿತಿ (14 ವಿವರ) ಮತ್ತು ಸುಲಭ ನೋಟ',
     descEn:
-      'Every accept/update/DC Bill writes the same 13 privacy-safe fields (no phone, address, or medical details) to BOTH publicStatus/{referenceNo} and publicStatus/{serialNumber} (including paper bills). Portal offers Both / EN / ಕನ್ನಡ, "What to do next" banner, Step 1–6 bar, Copy Status & Recent chips. Admin ON/OFF toggle uses publicSettings/statusPortal (live rule gating + optional EN/KN pause message).',
+      'Every accept/update/DC Bill writes up to 14 privacy-safe fields — including optional sanctionedAmount (null while pending, 0 / Not Approved when rejected, approved ₹ once sanctioned) — with zero phone, address, or medical details to BOTH publicStatus/{referenceNo} and publicStatus/{serialNumber}. Portal shows Claimed & Sanctioned Amount (never "Pending" on rejected bills), Both / EN / ಕನ್ನಡ, Step 1–6 bar, Copy Status & Recent chips. Admin ON/OFF toggle uses publicSettings/statusPortal.',
     descKn:
-      'ಪ್ರತಿ ಸ್ವೀಕಾರ/ನವೀಕರಣ/DC ಬಿಲ್‌ನ 13 ಸುರಕ್ಷಿತ ವಿವರಗಳು (ಫೋನ್/ವಿಳಾಸ/ವೈದ್ಯಕೀಯ ಮಾಹಿತಿ ಇಲ್ಲದೆ) publicStatus/{referenceNo} ಮತ್ತು publicStatus/{serialNumber} ಎರಡರಲ್ಲೂ ಉಳಿಯುತ್ತವೆ. ಪೋರ್ಟಲ್‌ನಲ್ಲಿ Both / EN / ಕನ್ನಡ, ಮುಂದಿನ ಕ್ರಮ ಬ್ಯಾನರ್, Step 1–6, Copy Status ಮತ್ತು Recent ಆಯ್ಕೆಗಳಿವೆ. ON/OFF ಸ್ವಿಚ್ publicSettings/statusPortal ಬಳಸುತ್ತದೆ (ಲೈವ್ ನಿಯಂತ್ರಣ + ಐಚ್ಛಿಕ EN/KN ವಿರಾಮ ಸಂದೇಶ).',
+      'ಪ್ರತಿ ಸ್ವೀಕಾರ/ನವೀಕರಣ/DC ಬಿಲ್‌ನ 14 ಸುರಕ್ಷಿತ ವಿವರಗಳು (sanctionedAmount ಸೇರಿ — ಬಾಕಿಯಿದ್ದಾಗ null, ತಿರಸ್ಕೃತವಾದರೆ 0 / ಅನುಮೋದನೆಯಾಗಿಲ್ಲ, ಮಂಜೂರಾದಾಗ ₹) ಫೋನ್/ವಿಳಾಸ/ವೈದ್ಯಕೀಯ ಮಾಹಿತಿ ಇಲ್ಲದೆ publicStatus/{referenceNo} ಮತ್ತು publicStatus/{serialNumber} ಎರಡರಲ್ಲೂ ಉಳಿಯುತ್ತವೆ. ಪೋರ್ಟಲ್‌ನಲ್ಲಿ ಕ್ಲೈಮ್ & ಮಂಜೂರಾದ ಮೊತ್ತ, Both / EN / ಕನ್ನಡ, Step 1–6, Copy Status ಮತ್ತು Recent ಆಯ್ಕೆಗಳಿವೆ.',
   },
   {
     icon: RefreshCw,
-    titleEn: 'Online Applications & Backfill Sync',
-    titleKn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳು ಮತ್ತು ಬ್ಯಾಕ್‌ಫಿಲ್ ಸಿಂಕ್',
+    titleEn: 'Auto Pending Sync, Rejected Fixes & Backfill',
+    titleKn: 'ಪೆಂಡಿಂಗ್ ಸ್ವಯಂ ಸಿಂಕ್, ತಿರಸ್ಕೃತ ಸರಿಪಡಿಕೆ & ಬ್ಯಾಕ್‌ಫಿಲ್',
     descEn:
-      'In Bill Receive → Online Applications, use "Accept & Load to Bill Receive", tabs (Pending / Received / Returned / Rejected), Bank Saved & Duplicate badges, date filter, Load More, Export Excel, Admin Re-open, and Sync Public Status (backfills online + paper bills).',
+      'When Online Applications loads new pending preApplications (or runs Sync All Status), it auto-creates publicStatus/{referenceNo} as "Submitted (Awaiting Counter)" (sanctionedAmount: null) only if missing — never overwriting accepted, rejected, returned, sanctioned, or paid statuses. Reject strips accidental "Returned:" prefixes, forwards the rejection reason, shows ₹0.00 · Not Approved with Reference No., and alerts staff if sync fails so they can retry via "Sync All Status".',
     descKn:
-      'Bill Receive → Online Applications ನಲ್ಲಿ "Accept & Load to Bill Receive", Pending/Received/Returned/Rejected ಟ್ಯಾಬ್‌ಗಳು, Bank Saved & Duplicate ಬ್ಯಾಡ್ಜ್, ದಿನಾಂಕ ಫಿಲ್ಟರ್, Load More, Excel ರಫ್ತು, Re-open ಮತ್ತು Sync Public Status ಬಳಸಿ.',
+      'Online Applications ಹೊಸ pending ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡುವಾಗ (ಅಥವಾ Sync All Status) ದಾಖಲೆ ಇಲ್ಲದಿದ್ದರೆ ಮಾತ್ರ "Submitted (Awaiting Counter)" (sanctionedAmount: null) ಆಗಿ publicStatus/{referenceNo} ರಚಿಸುತ್ತದೆ — ಈಗಾಗಲೇ ಸ್ವೀಕರಿಸಿದ/ತಿರಸ್ಕರಿಸಿದ/ಪಾವತಿಸಿದ ಸ್ಥಿತಿಗಳನ್ನು ಎಂದಿಗೂ ಬದಲಿಸುವುದಿಲ್ಲ. ತಿರಸ್ಕರಿಸುವಾಗ "Returned:" ಪೂರ್ವಪದ ತೆಗೆದುಹಾಕಿ, ಕಾರಣ ತೋರಿಸುತ್ತದೆ ಮತ್ತು ಸಿಂಕ್ ವಿಫಲವಾದರೆ ಎಚ್ಚರಿಕೆ ನೀಡುತ್ತದೆ.',
   },
 ];
 
@@ -623,8 +623,12 @@ const DOS_LIST = [
     kn: 'ಆನ್‌ಲೈನ್ ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ವಿಮಾದಾರರಿಗೆ ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲದ ಅಧಿಕೃತ FY ಕ್ರ.ಸಂ. (ಉದಾ: 01202627) ತಿಳಿಸಿ.',
   },
   {
-    en: 'Use Sync Public Status in Online Applications after imports or updates so both PRE-... apps and paper S.No FY bills stay in sync.',
-    kn: 'PRE-... ಅರ್ಜಿಗಳು ಮತ್ತು ಕಾಗದದ S.No FY ಬಿಲ್‌ಗಳು ಎರಡೂ ನವೀಕರಣವಾಗಲು Online Applications ನಲ್ಲಿ Sync Public Status ಒತ್ತಿ.',
+    en: 'Use Sync All Status in Online Applications after imports, updates, or any sync-failure warning so new pending PRE-... apps become "Submitted (Awaiting Counter)" safely (without overwriting processed records) and paper S.No FY bills stay synced.',
+    kn: 'ಆಮದು, ನವೀಕರಣ ಅಥವಾ ಸಿಂಕ್-ವಿಫಲ ಎಚ್ಚರಿಕೆ ಬಂದಾಗ Online Applications ನಲ್ಲಿ Sync All Status ಒತ್ತಿ — ಹೊಸ pending PRE-... ಅರ್ಜಿಗಳು "Submitted (Awaiting Counter)" ಆಗುತ್ತವೆ (ಪ್ರಕ್ರಿಯೆಯಾದ ದಾಖಲೆಗಳಿಗೆ ಧಕ್ಕೆಯಾಗದೆ) ಮತ್ತು ಕಾಗದದ S.No FY ಬಿಲ್‌ಗಳು ಸಿಂಕ್ ಆಗುತ್ತವೆ.',
+  },
+  {
+    en: 'In Payment Section, download the print-ready ExcelJS Annexure (auto-fit Landscape A4, repeating Row 9 header, AutoFilter, live SUM & ###-safe columns) as your clean soft copy alongside printed sheets.',
+    kn: 'Payment Section ನಲ್ಲಿ ಮುದ್ರಣ-ಸಿದ್ಧ ExcelJS ಅನುಬಂಧ (Landscape A4, ಮರುಕಳಿಸುವ ಸಾಲು 9 ಶೀರ್ಷಿಕೆ, AutoFilter, ಲೈವ್ SUM & ###-ರಹಿತ ಅಗಲ) ಅನ್ನು ಸಾಫ್ಟ್ ಕಾಪಿಯಾಗಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ.',
   },
   {
     en: 'Enter Amount Sanctioned Date & Bank UTR after bank payment to mark bills Settled.',
@@ -726,8 +730,8 @@ const DONTS_LIST = [
     kn: 'ಈಗಾಗಲೇ Annexure ಡ್ರಾಫ್ಟ್‌ನಲ್ಲಿರುವ, ಮುದ್ರಿತ Payment Letter ನಲ್ಲಿರುವ, ಅಥವಾ ಬೇರೆ DC ಬಿಲ್‌ನಲ್ಲಿ ಉಳಿಸಿರುವ ಬಿಲ್ ಅನ್ನು ಮತ್ತೆ ಆಯ್ಕೆ ಮಾಡಲು ಪ್ರಯತ್ನಿಸಬೇಡಿ — ಪ್ರತಿ ಬಿಲ್ ಒಮ್ಮೆ ಮಾತ್ರ ಪ್ರಕ್ರಿಯೆಯಾಗಲು ಆ್ಯಪ್ ಅವುಗಳನ್ನು ಸ್ವಯಂ ಮರೆಮಾಚುತ್ತದೆ.',
   },
   {
-    en: 'Do not ignore duplicate Bill, Bill No. + Date, duplicate UTR, or Payment Letter overwrite warnings — always double-check before clicking Proceed.',
-    kn: 'ನಕಲಿ ಬಿಲ್, ಬಿಲ್ ಸಂಖ್ಯೆ + ದಿನಾಂಕ, ನಕಲಿ UTR, ಅಥವಾ Payment Letter ತಿದ್ದುಪಡಿ ಎಚ್ಚರಿಕೆಗಳನ್ನು ನಿರ್ಲಕ್ಷಿಸಬೇಡಿ — ಮುಂದುವರಿಯುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ.',
+    en: 'Do not ignore duplicate Bill, Bill No. + Date, duplicate UTR, Payment Letter overwrite, or Public Status sync-failure warnings on Reject / Return / Re-open — retry with "Sync All Status" before informing the IP.',
+    kn: 'ನಕಲಿ ಬಿಲ್, ಬಿಲ್ ಸಂಖ್ಯೆ + ದಿನಾಂಕ, ನಕಲಿ UTR, Payment Letter ತಿದ್ದುಪಡಿ ಅಥವಾ ತಿರಸ್ಕರಣೆ/ಹಿಂತಿರುಗಿಸುವಿಕೆ ವೇಳೆ ಬರುವ Public Status ಸಿಂಕ್-ವಿಫಲ ಎಚ್ಚರಿಕೆಗಳನ್ನು ನಿರ್ಲಕ್ಷಿಸಬೇಡಿ — IP ಗೆ ತಿಳಿಸುವ ಮೊದಲು "Sync All Status" ಮೂಲಕ ಮರುಪ್ರಯತ್ನಿಸಿ.',
   },
 ];
 
@@ -834,6 +838,12 @@ const QUIZ_ITEMS = [
     aEn: 'Open USERS & ROLES → Audit Log (with search, filter & CSV export) to view edits, and use Tools → Restore Backup (.json) to restore missing records safely without overwriting existing ones.',
     aKn: 'USERS & ROLES → Audit Log ನಲ್ಲಿ (ಹುಡುಕಾಟ, ಫಿಲ್ಟರ್ & CSV ರಫ್ತು ಸಹಿತ) ಬದಲಾವಣೆಗಳನ್ನು ನೋಡಿ ಮತ್ತು Tools → Restore Backup (.json) ಮೂಲಕ ಇರುವ ದಾಖಲೆಗಳಿಗೆ ಧಕ್ಕೆಯಾಗದಂತೆ ಕಳೆದ ದಾಖಲೆಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸಿ.',
   },
+  {
+    qEn: 'What does the Public Portal show for a new pending online application vs. a rejected application?',
+    qKn: 'ಹೊಸ pending ಆನ್‌ಲೈನ್ ಅರ್ಜಿ ಹಾಗೂ ತಿರಸ್ಕೃತ ಅರ್ಜಿಗೆ ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್ ಏನನ್ನು ತೋರಿಸುತ್ತದೆ?',
+    aEn: 'Pending online apps auto-create publicStatus/{referenceNo} as "Submitted (Awaiting Counter)" (sanctionedAmount: null) without overwriting already processed records. Rejected apps show ₹0.00 · Not Approved (never "Pending"), the Rejection Reason, and Reference No. (plus Serial No. if assigned). If Reject/Return warns that sync failed, click "Sync All Status" to retry.',
+    aKn: 'Pending ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳು "Submitted (Awaiting Counter)" (sanctionedAmount: null) ಆಗಿ ಸ್ವಯಂ ರಚನೆಯಾಗುತ್ತವೆ (ಈಗಾಗಲೇ ಪ್ರಕ್ರಿಯೆಯಾದ ಸ್ಥಿತಿಯನ್ನು ಬದಲಿಸದೆ). ತಿರಸ್ಕೃತ ಅರ್ಜಿಗಳು ₹0.00 · ಅನುಮೋದನೆಯಾಗಿಲ್ಲ, ತಿರಸ್ಕಾರ ಕಾರಣ & Reference No. ತೋರಿಸುತ್ತವೆ. ಸಿಂಕ್ ವಿಫಲ ಎಚ್ಚರಿಕೆ ಬಂದರೆ "Sync All Status" ಒತ್ತಿ.',
+  },
 ];
 
 const IP_GUIDE_STEPS: Array<{
@@ -875,10 +885,10 @@ const IP_GUIDE_STEPS: Array<{
   {
     step: 4,
     icon: CheckCircle2,
-    titleEn: 'Copy Status or Check Another',
-    titleKn: 'ಸ್ಥಿತಿ ಕಾಪಿ ಮಾಡಿ / ಇನ್ನೊಂದು ಪರಿಶೀಲಿಸಿ',
-    descEn: 'See claimed amount, accepted date, DC Bill no., remarks, Copy Status, Check Another & Recent shortcuts.',
-    descKn: 'ಕ್ಲೈಮ್ ಮೊತ್ತ, ಸ್ವೀಕರಿಸಿದ ದಿನಾಂಕ, DC ಬಿಲ್ ಸಂ., ಸೂಚನೆ, Copy Status ಮತ್ತು Recent ಶಾರ್ಟ್‌ಕಟ್ ಬಳಸಿ.',
+    titleEn: 'See Amounts, Remarks & Copy Status',
+    titleKn: 'ಮೊತ್ತ, ಕಾರಣ & ಸ್ಥಿತಿ ಕಾಪಿ ಮಾಡಿ',
+    descEn: 'View Claimed & Sanctioned Amount (rejected bills show ₹0.00 · Not Approved + reason, never "Pending"), accepted date, DC Bill no., Copy Status & Recent shortcuts.',
+    descKn: 'ಕ್ಲೈಮ್ & ಮಂಜೂರಾದ ಮೊತ್ತ (ತಿರಸ್ಕೃತವಾಗಿದ್ದರೆ ₹0.00 · ಅನುಮೋದನೆಯಾಗಿಲ್ಲ + ಕಾರಣ), ದಿನಾಂಕ, DC ಬಿಲ್ ಸಂ., Copy Status ಮತ್ತು Recent ಶಾರ್ಟ್‌ಕಟ್ ನೋಡಿ.',
     accent: 'border-t-emerald-600 bg-emerald-50/40',
   },
 ];
@@ -893,10 +903,19 @@ const IP_STATUS_MEANINGS: Array<{
   pdfBorder: readonly [number, number, number];
 }> = [
   {
+    en: 'Submitted (Awaiting Counter)',
+    kn: 'ಸಲ್ಲಿಸಲಾಗಿದೆ (ಕೌಂಟರ್ ಸ್ವೀಕಾರ ಬಾಕಿ)',
+    noteEn: 'Online form submitted; awaiting counter acceptance & S.No.',
+    noteKn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿ ಸಲ್ಲಿಕೆಯಾಗಿದೆ; ಕೌಂಟರ್ ಸ್ವೀಕಾರ & ಕ್ರ.ಸಂ. ಬಾಕಿ.',
+    badgeClass: 'bg-slate-50 text-slate-900 border-slate-300',
+    pdfBg: [248, 250, 252],
+    pdfBorder: [203, 213, 225],
+  },
+  {
     en: 'Bill Received',
     kn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸಲಾಗಿದೆ',
-    noteEn: 'Your bill is entered and Ack Slip issued.',
-    noteKn: 'ನಿಮ್ಮ ಬಿಲ್ ದಾಖಲಾಗಿದ್ದು ರಸೀದಿ ನೀಡಲಾಗಿದೆ.',
+    noteEn: 'Your bill is accepted and Ack Slip / S.No issued.',
+    noteKn: 'ನಿಮ್ಮ ಬಿಲ್ ಸ್ವೀಕರಿಸಿದ್ದು ರಸೀದಿ / ಕ್ರ.ಸಂ. ನೀಡಲಾಗಿದೆ.',
     badgeClass: 'bg-sky-50 text-sky-900 border-sky-200',
     pdfBg: [240, 249, 255],
     pdfBorder: [186, 230, 253],
@@ -913,17 +932,17 @@ const IP_STATUS_MEANINGS: Array<{
   {
     en: 'Objection / Document Needed',
     kn: 'ಆಕ್ಷೇಪಣೆ / ದಾಖಲೆ ಅಗತ್ಯವಿದೆ',
-    noteEn: 'Please bring the missing document to the counter.',
+    noteEn: 'Bring the missing document or correction to the counter.',
     noteKn: 'ಕೊರತೆಯಿರುವ ದಾಖಲೆಯನ್ನು ಚಿಕಿತ್ಸಾಲಯಕ್ಕೆ ತನ್ನಿ.',
-    badgeClass: 'bg-rose-50 text-rose-900 border-rose-200',
-    pdfBg: [255, 241, 242],
-    pdfBorder: [254, 205, 211],
+    badgeClass: 'bg-amber-50 text-amber-900 border-amber-200',
+    pdfBg: [255, 251, 235],
+    pdfBorder: [253, 230, 138],
   },
   {
     en: 'DC Bill Prepared',
     kn: 'ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ',
-    noteEn: 'Approved bill sanction DC Bill is ready.',
-    noteKn: 'ಮಂಜೂರಾತಿ ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ.',
+    noteEn: 'Sanctioned DC Bill is ready with approved amount.',
+    noteKn: 'ಮಂಜೂರಾತಿ ಮೊತ್ತದೊಂದಿಗೆ ಡಿಸಿ ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ.',
     badgeClass: 'bg-teal-50 text-teal-900 border-teal-200',
     pdfBg: [240, 253, 250],
     pdfBorder: [153, 246, 228],
@@ -933,25 +952,38 @@ const IP_STATUS_MEANINGS: Array<{
     kn: 'ಪಾವತಿ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ',
     noteEn: 'Forwarded for bank payment release.',
     noteKn: 'ಬ್ಯಾಂಕ್ ಪಾವತಿಗಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ.',
-    badgeClass: 'bg-amber-50 text-amber-900 border-amber-200',
-    pdfBg: [255, 251, 235],
-    pdfBorder: [253, 230, 138],
+    badgeClass: 'bg-cyan-50 text-cyan-900 border-cyan-200',
+    pdfBg: [236, 254, 255],
+    pdfBorder: [165, 243, 252],
   },
   {
     en: 'Paid / Settled',
     kn: 'ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ',
-    noteEn: 'Amount processed to your bank account.',
-    noteKn: 'ಮೊತ್ತವು ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ಜಮೆಯಾಗಿದೆ.',
+    noteEn: 'Sanctioned amount processed to your bank account.',
+    noteKn: 'ಮಂಜೂರಾದ ಮೊತ್ತವು ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ಜಮೆಯಾಗಿದೆ.',
     badgeClass: 'bg-emerald-50 text-emerald-900 border-emerald-200',
     pdfBg: [236, 253, 245],
     pdfBorder: [167, 243, 208],
+  },
+  {
+    en: 'Rejected (Not Approved)',
+    kn: 'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ (ಅನುಮೋದನೆಯಾಗಿಲ್ಲ)',
+    noteEn: 'Shows ₹0.00 · Not Approved & Rejection Reason. Bring Reference No.',
+    noteKn: '₹0.00 · ಅನುಮೋದನೆಯಾಗಿಲ್ಲ & ಕಾರಣ ತೋರಿಸುತ್ತದೆ. Ref No. ತನ್ನಿ.',
+    badgeClass: 'bg-rose-50 text-rose-900 border-rose-200',
+    pdfBg: [255, 241, 242],
+    pdfBorder: [254, 205, 211],
   },
 ];
 
 const IP_HELP_TIPS: Array<{ en: string; kn: string }> = [
   {
-    en: 'Paper or online bill? Track directly by S.No FY without slash (e.g. 01202627) OR online Reference No. (PRE-20261230-XXXXXX).',
-    kn: 'ಕಾಗದದ ಅಥವಾ ಆನ್‌ಲೈನ್ ಬಿಲ್? ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲದ S.No FY (ಉದಾ: 01202627) ಅಥವಾ PRE-20261230-XXXXXX ಸಂಖ್ಯೆಯಿಂದ ನೇರವಾಗಿ ಪರಿಶೀಲಿಸಿ.',
+    en: 'Check anytime right after online submission ("Submitted — Awaiting Counter") using PRE-YYYYMMDD-XXXXXX, or use your slash-free S.No FY (e.g. 01202627) once accepted.',
+    kn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿ ಸಲ್ಲಿಸಿದ ತಕ್ಷಣ PRE-YYYYMMDD-XXXXXX ಮೂಲಕ ("Submitted — Awaiting Counter") ಅಥವಾ ಸ್ವೀಕರಿಸಿದ ನಂತರ S.No FY (01202627) ಮೂಲಕ ಪರಿಶೀಲಿಸಿ.',
+  },
+  {
+    en: 'If your bill is Rejected, you will see Sanctioned Amount: ₹0.00 (Not Approved) and the Rejection Reason — bring your Reference No. (and Serial No., if issued) to the counter.',
+    kn: 'ಬಿಲ್ ತಿರಸ್ಕೃತವಾದರೆ ಮಂಜೂರಾದ ಮೊತ್ತ ₹0.00 (ಅನುಮೋದನೆಯಾಗಿಲ್ಲ) ಮತ್ತು ತಿರಸ್ಕಾರ ಕಾರಣ ಕಾಣಿಸುತ್ತದೆ — ನಿಮ್ಮ Reference No. (ಹಾಗೂ ಇದ್ದರೆ Serial No.) ಜೊತೆ ಕೌಂಟರ್‌ಗೆ ಭೇಟಿ ನೀಡಿ.',
   },
   {
     en: 'Private & Secure: Your full name, phone number, address, bank account, and medical details are never shown publicly.',
@@ -1825,11 +1857,11 @@ export const TrainingGuideView: React.FC = () => {
       doc.line(marginX, 27, pageW - marginX, 27);
 
       // Main Title Banner
-      let py = 31;
+      let py = 30;
       doc.setFillColor(240, 253, 250);
       doc.setDrawColor(153, 246, 228);
       doc.setLineWidth(0.4);
-      doc.roundedRect(marginX, py, usableW, 23, 2.5, 2.5, 'FD');
+      doc.roundedRect(marginX, py, usableW, 20.5, 2.5, 2.5, 'FD');
       const mainText =
         showEn && showKn
           ? 'Insured Person (IP) Medical Reimbursement Bill Status'
@@ -1838,42 +1870,40 @@ export const TrainingGuideView: React.FC = () => {
             : 'ವಿಮಾದಾರರ (IP) ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ';
       const mainPng = renderWrappedTextPng(mainText, {
         widthPx: Math.round((usableW - 10) * 3.7795),
-        fontPx: 15.5,
+        fontPx: 15,
         color: '#0f172a',
         bold: true,
         align: 'center',
       });
-      doc.addImage(mainPng.dataUrl, 'PNG', marginX + 5, py + 3, mainPng.widthMm, Math.min(mainPng.heightMm, 9));
+      doc.addImage(mainPng.dataUrl, 'PNG', marginX + 5, py + 2.2, mainPng.widthMm, Math.min(mainPng.heightMm, 8.5));
       if (showEn && showKn) {
         const subKn = renderWrappedTextPng(
           'ವಿಮಾದಾರರ (IP) ವೈದ್ಯಕೀಯ ಮರುಪಾವತಿ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ — ಹಂತ ಹಂತದ ಮಾರ್ಗದರ್ಶಿ',
           {
             widthPx: Math.round((usableW - 10) * 3.7795),
-            fontPx: 12,
+            fontPx: 11.5,
             color: '#115e59',
             bold: true,
             align: 'center',
           }
         );
-        doc.addImage(subKn.dataUrl, 'PNG', marginX + 5, py + 12.2, subKn.widthMm, Math.min(subKn.heightMm, 8.5));
+        doc.addImage(subKn.dataUrl, 'PNG', marginX + 5, py + 11, subKn.widthMm, Math.min(subKn.heightMm, 7.8));
       } else {
         const subGuide = renderWrappedTextPng(
-          showEn && showKn
-            ? 'How to Check Your Bill Status Online (QR Code Guide) · QR ಕೋಡ್ ಮೂಲಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ'
-            : showEn
-              ? 'How to Check Your Bill Status Online (QR Code Guide)'
-              : 'QR ಕೋಡ್ ಮೂಲಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ',
+          showEn
+            ? 'How to Check Your Bill Status Online (QR Code Guide)'
+            : 'QR ಕೋಡ್ ಮೂಲಕ ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸುವ ವಿಧಾನ',
           {
             widthPx: Math.round((usableW - 10) * 3.7795),
-            fontPx: 11,
+            fontPx: 10.8,
             color: '#115e59',
             bold: true,
             align: 'center',
           }
         );
-        doc.addImage(subGuide.dataUrl, 'PNG', marginX + 5, py + 12.5, subGuide.widthMm, Math.min(subGuide.heightMm, 8));
+        doc.addImage(subGuide.dataUrl, 'PNG', marginX + 5, py + 11.2, subGuide.widthMm, Math.min(subGuide.heightMm, 7.5));
       }
-      py += 29;
+      py += 24.5;
 
       // 4 Steps 2x2 Grid
       const gap = 5;
@@ -1883,58 +1913,58 @@ export const TrainingGuideView: React.FC = () => {
         const col = idx % 2;
         const row = Math.floor(idx / 2);
         const x = marginX + col * (cardW + gap);
-        const y = py + row * 48;
+        const y = py + row * 43;
         doc.setFillColor(248, 250, 252);
         doc.setDrawColor(203, 213, 225);
         doc.setLineWidth(0.35);
-        doc.roundedRect(x, y, cardW, 44, 2.5, 2.5, 'FD');
+        doc.roundedRect(x, y, cardW, 40, 2.5, 2.5, 'FD');
         doc.setFillColor(15, 118, 110);
-        doc.rect(x, y, cardW, 2.5, 'F');
+        doc.rect(x, y, cardW, 2.2, 'F');
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
+        doc.setFontSize(7.6);
         doc.setTextColor(15, 118, 110);
-        doc.text(`STEP ${st.step}`, x + 4, y + 7.5);
-        let cy = y + 9.5;
+        doc.text(`STEP ${st.step}`, x + 4, y + 6.5);
+        let cy = y + 8.2;
         if (showEn) {
           doc.setFont('helvetica', 'bold');
-          doc.setFontSize(10.5);
+          doc.setFontSize(9.8);
           doc.setTextColor(15, 23, 42);
-          doc.text(st.titleEn, x + 4, cy + 3.2);
-          cy += 5;
+          doc.text(st.titleEn, x + 4, cy + 3);
+          cy += 4.5;
         }
         if (showKn) {
           const knT = renderWrappedTextPng(st.titleKn, {
             widthPx: textPx,
-            fontPx: 11.5,
+            fontPx: 10.6,
             color: '#115e59',
             bold: true,
           });
-          doc.addImage(knT.dataUrl, 'PNG', x + 4, cy, knT.widthMm, Math.min(knT.heightMm, 7.5));
-          cy += Math.min(knT.heightMm, 7.5) + 1.2;
+          doc.addImage(knT.dataUrl, 'PNG', x + 4, cy, knT.widthMm, Math.min(knT.heightMm, 6.5));
+          cy += Math.min(knT.heightMm, 6.5) + 1;
         }
         if (showEn) {
           const enD = renderWrappedTextPng(st.descEn, {
             widthPx: textPx,
-            fontPx: 9,
+            fontPx: 8.4,
             color: '#1e293b',
-            lineHeight: 1.3,
+            lineHeight: 1.24,
           });
-          doc.addImage(enD.dataUrl, 'PNG', x + 4, cy, enD.widthMm, Math.min(enD.heightMm, 12));
-          cy += Math.min(enD.heightMm, 12) + 1;
+          doc.addImage(enD.dataUrl, 'PNG', x + 4, cy, enD.widthMm, Math.min(enD.heightMm, 11.2));
+          cy += Math.min(enD.heightMm, 11.2) + 0.8;
         }
-        if (showKn && cy < y + 42) {
+        if (showKn && cy < y + 38.6) {
           const knD = renderWrappedTextPng(st.descKn, {
             widthPx: textPx,
-            fontPx: 8.8,
+            fontPx: 8.2,
             color: '#475569',
-            lineHeight: 1.3,
+            lineHeight: 1.24,
           });
-          doc.addImage(knD.dataUrl, 'PNG', x + 4, cy, knD.widthMm, Math.min(knD.heightMm, y + 42 - cy));
+          doc.addImage(knD.dataUrl, 'PNG', x + 4, cy, knD.widthMm, Math.min(knD.heightMm, y + 38.6 - cy));
         }
       });
-      py += 101;
+      py += 89;
 
-      // Status Legend
+      // Status Legend (8 statuses: 2x4 grid)
       const legTitle =
         showEn && showKn
           ? 'What Each Status Means  ·  ಪ್ರತಿ ಸ್ಥಿತಿಯ ಅರ್ಥ'
@@ -1943,16 +1973,16 @@ export const TrainingGuideView: React.FC = () => {
             : 'ಪ್ರತಿ ಸ್ಥಿತಿಯ ಅರ್ಥ';
       const legPng = renderWrappedTextPng(legTitle, {
         widthPx: Math.round(usableW * 3.7795),
-        fontPx: 13,
+        fontPx: 12.2,
         color: '#0f172a',
         bold: true,
       });
       doc.addImage(legPng.dataUrl, 'PNG', marginX, py, legPng.widthMm, legPng.heightMm);
-      py += legPng.heightMm + 1.5;
+      py += legPng.heightMm + 1.2;
       doc.setDrawColor(15, 118, 110);
       doc.setLineWidth(0.5);
       doc.line(marginX, py, pageW - marginX, py);
-      py += 4;
+      py += 3;
 
       const sW = (usableW - gap) / 2;
       const sTextPx = Math.round((sW - 6) * 3.7795);
@@ -1960,25 +1990,27 @@ export const TrainingGuideView: React.FC = () => {
         const col = idx % 2;
         const row = Math.floor(idx / 2);
         const x = marginX + col * (sW + gap);
-        const y = py + row * 22;
+        const y = py + row * 19.2;
         doc.setFillColor(st.pdfBg[0], st.pdfBg[1], st.pdfBg[2]);
         doc.setDrawColor(st.pdfBorder[0], st.pdfBorder[1], st.pdfBorder[2]);
         doc.setLineWidth(0.3);
-        doc.roundedRect(x, y, sW, 19, 2, 2, 'FD');
+        doc.roundedRect(x, y, sW, 17.2, 1.8, 1.8, 'FD');
         const label = showEn && showKn ? `${st.en} · ${st.kn}` : showEn ? st.en : st.kn;
-        const lPng = renderWrappedTextPng(label, { widthPx: sTextPx, fontPx: 9.8, color: '#0f172a', bold: true });
-        doc.addImage(lPng.dataUrl, 'PNG', x + 3, y + 2, lPng.widthMm, Math.min(lPng.heightMm, 6.8));
+        const lPng = renderWrappedTextPng(label, { widthPx: sTextPx, fontPx: 8.8, color: '#0f172a', bold: true });
+        doc.addImage(lPng.dataUrl, 'PNG', x + 3, y + 1.6, lPng.widthMm, Math.min(lPng.heightMm, 6));
         const note = showEn && showKn ? `${st.noteEn} / ${st.noteKn}` : showEn ? st.noteEn : st.noteKn;
-        const nPng = renderWrappedTextPng(note, { widthPx: sTextPx, fontPx: 8.5, color: '#334155', lineHeight: 1.25 });
-        doc.addImage(nPng.dataUrl, 'PNG', x + 3, y + 9, nPng.widthMm, Math.min(nPng.heightMm, 9));
+        const nPng = renderWrappedTextPng(note, { widthPx: sTextPx, fontPx: 7.7, color: '#334155', lineHeight: 1.2 });
+        doc.addImage(nPng.dataUrl, 'PNG', x + 3, y + 7.8, nPng.widthMm, Math.min(nPng.heightMm, 8.2));
       });
-      py += 70;
+      const statusRows = Math.ceil(IP_STATUS_MEANINGS.length / 2);
+      py += statusRows * 19.2 + 2.5;
 
       // Privacy & Helpful Tips Box
+      const tipBoxH = Math.max(40, 283.5 - py);
       doc.setFillColor(248, 250, 252);
       doc.setDrawColor(148, 163, 184);
       doc.setLineWidth(0.35);
-      doc.roundedRect(marginX, py, usableW, 47, 2.5, 2.5, 'FD');
+      doc.roundedRect(marginX, py, usableW, tipBoxH, 2.5, 2.5, 'FD');
       const tipHdr =
         showEn && showKn
           ? 'Important Information for Insured Persons  ·  ವಿಮಾದಾರರಿಗೆ ಪ್ರಮುಖ ಮಾಹಿತಿ'
@@ -1987,23 +2019,23 @@ export const TrainingGuideView: React.FC = () => {
             : 'ವಿಮಾದಾರರಿಗೆ ಪ್ರಮುಖ ಮಾಹಿತಿ';
       const tipHdrPng = renderWrappedTextPng(tipHdr, {
         widthPx: Math.round((usableW - 8) * 3.7795),
-        fontPx: 11.2,
+        fontPx: 10.2,
         color: '#0f766e',
         bold: true,
       });
-      doc.addImage(tipHdrPng.dataUrl, 'PNG', marginX + 4, py + 3, tipHdrPng.widthMm, tipHdrPng.heightMm);
-      let ty = py + 4 + tipHdrPng.heightMm + 1.5;
+      doc.addImage(tipHdrPng.dataUrl, 'PNG', marginX + 4, py + 2.5, tipHdrPng.widthMm, tipHdrPng.heightMm);
+      let ty = py + 3.2 + tipHdrPng.heightMm + 1.2;
       IP_HELP_TIPS.forEach((tip) => {
         const txt = showEn && showKn ? `• ${tip.en}  (${tip.kn})` : showEn ? `• ${tip.en}` : `• ${tip.kn}`;
         const tPng = renderWrappedTextPng(txt, {
           widthPx: Math.round((usableW - 8) * 3.7795),
-          fontPx: 8.2,
+          fontPx: 7.4,
           color: '#1e293b',
-          lineHeight: 1.28,
+          lineHeight: 1.22,
         });
-        if (ty + tPng.heightMm < py + 45.5) {
+        if (ty + tPng.heightMm < py + tipBoxH - 1.2) {
           doc.addImage(tPng.dataUrl, 'PNG', marginX + 4, ty, tPng.widthMm, tPng.heightMm);
-          ty += tPng.heightMm + 1.4;
+          ty += tPng.heightMm + 1;
         }
       });
 
@@ -2924,7 +2956,7 @@ export const TrainingGuideView: React.FC = () => {
           {showEn && showKn ? ' · ' : ''}
           {showKn ? 'ಪ್ರತಿ ಸ್ಥಿತಿಯ ಅರ್ಥ' : ''}
         </h3>
-        <div className={`grid ${isPrint ? 'grid-cols-2 gap-2' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5'}`}>
+        <div className={`grid ${isPrint ? 'grid-cols-2 gap-2' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5'}`}>
           {IP_STATUS_MEANINGS.map((st) => (
             <div key={st.en} className={`rounded-lg border p-2.5 ${st.badgeClass}`}>
               {showEn && <p className="text-xs font-bold leading-snug">{st.en}</p>}
