@@ -1567,8 +1567,8 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'referenceNo', 'serialNumber', 'acceptedDate', 'maskedName',
-          'insuredNumberMasked', 'formVariant', 'claimedAmount', 'status',
-          'statusLabel', 'dcBillNumber', 'publicRemark', 'submittedAt', 'updatedAt'
+          'insuredNumberMasked', 'formVariant', 'claimedAmount', 'sanctionedAmount',
+          'status', 'statusLabel', 'dcBillNumber', 'publicRemark', 'submittedAt', 'updatedAt'
         ]) &&
         refId.matches('^[A-Za-z0-9_-]{1,128}$') &&
         data.referenceNo is string &&
@@ -1581,6 +1581,10 @@ service cloud.firestore {
         data.formVariant in ['below_1000', 'above_1000'] &&
         (data.claimedAmount is int || data.claimedAmount is float) &&
         data.claimedAmount >= 0 && data.claimedAmount <= 10000000 &&
+        (!('sanctionedAmount' in data) || data.sanctionedAmount == null || (
+          (data.sanctionedAmount is int || data.sanctionedAmount is float) &&
+          data.sanctionedAmount >= 0 && data.sanctionedAmount <= 10000000
+        )) &&
         data.status in [
           'pending', 'received', 'under_verification', 'forwarded',
           'approved', 'paid', 'returned', 'rejected'

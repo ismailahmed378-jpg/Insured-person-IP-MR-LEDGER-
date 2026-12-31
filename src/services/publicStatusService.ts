@@ -39,7 +39,7 @@ export type PublicPortalStatus =
   | 'rejected';
 
 export const PUBLIC_STATUS_LABELS: Record<PublicPortalStatus, string> = {
-  pending: 'Application Submitted (Pending Intake)',
+  pending: 'Submitted (Awaiting Counter)',
   received: 'Received at Dispensary',
   under_verification: 'Under Verification',
   forwarded: 'Forwarded for Payment',
@@ -57,6 +57,7 @@ export interface PublicPortalStatusRecord {
   insuredNumberMasked: string;
   formVariant: ManualFormVariant;
   claimedAmount: number;
+  sanctionedAmount: number | null;
   status: PublicPortalStatus;
   statusLabel: string;
   dcBillNumber: string;
@@ -100,6 +101,12 @@ export async function lookupPublicStatusByReference(
   const status: PublicPortalStatus =
     rawStatus in PUBLIC_STATUS_LABELS ? rawStatus : 'pending';
   const rawAmt = Number(d.claimedAmount || 0);
+  const hasSanctioned =
+    d.sanctionedAmount !== undefined &&
+    d.sanctionedAmount !== null &&
+    d.sanctionedAmount !== '' &&
+    Number.isFinite(Number(d.sanctionedAmount));
+  const rawSanctioned = hasSanctioned ? Number(d.sanctionedAmount) : null;
   const serialNumber = String(d.serialNumber || '');
   const rawRefField = d.referenceNo !== undefined ? String(d.referenceNo || '') : refId;
   return {
@@ -110,6 +117,12 @@ export async function lookupPublicStatusByReference(
     insuredNumberMasked: String(d.insuredNumberMasked || ''),
     formVariant: d.formVariant === 'above_1000' ? 'above_1000' : 'below_1000',
     claimedAmount: Number.isFinite(rawAmt) ? rawAmt : 0,
+    sanctionedAmount:
+      status === 'rejected'
+        ? 0
+        : rawSanctioned !== null && rawSanctioned >= 0
+          ? rawSanctioned
+          : null,
     status,
     statusLabel: String(d.statusLabel || PUBLIC_STATUS_LABELS[status]),
     dcBillNumber: String(d.dcBillNumber || ''),
@@ -227,6 +240,7 @@ export interface PublicStatusSyncOverrides {
   dcBillNumber?: string;
   publicRemark?: string;
   claimedAmount?: number;
+  sanctionedAmount?: number | null;
   formVariant?: ManualFormVariant;
 }
 
@@ -238,12 +252,22 @@ interface PublicStatusWritePayload {
   insuredNumberMasked: string;
   formVariant: ManualFormVariant;
   claimedAmount: number;
+  sanctionedAmount: number | null;
   status: PublicPortalStatus;
   statusLabel: string;
   dcBillNumber: string;
   publicRemark: string;
   submittedAt: Timestamp | ReturnType<typeof serverTimestamp>;
   updatedAt: ReturnType<typeof serverTimestamp>;
+}
+
+function resolveSanctionedAmount(status: PublicPortalStatus, raw: unknown): number | null {
+  if (status === 'rejected') return 0;
+  if (raw === null) return null;
+  if (status === 'pending' && (raw === undefined || raw === '')) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return status === 'pending' ? null : 0;
+  return Math.min(10000000, Math.round(n * 100) / 100);
 }
 
 /**
@@ -269,7 +293,8 @@ async function writePublicStatusMirror(payload: PublicStatusWritePayload): Promi
 }
 
 function buildDefaultClaimRemark(
-  claim: Pick<ReimbursementClaim, 'serialNumber' | 'isObjected' | 'objectionReason'>,
+  claim: Pick<ReimbursementClaim, 'serialNumber' | 'isObjected' | 'objectionReason'> &
+    Partial<Pick<ReimbursementClaim, 'pharmacistStatement'>>,
   status: PublicPortalStatus,
   dcBillNumber?: string
 ): string {
@@ -297,7 +322,8 @@ function buildDefaultClaimRemark(
     return 'Under verification at dispensary.';
   }
   if (status === 'rejected') {
-    return 'Claim rejected.';
+    const stmt = sanitizePublicRemark(claim.pharmacistStatement || '');
+    return stmt || 'Claim rejected.';
   }
   return claim.serialNumber
     ? `Received at dispensary as S.No ${claim.serialNumber}.`
@@ -347,6 +373,7 @@ export async function syncPublicStatusFromPreApp(
   const rawAmt = overrides?.claimedAmount ?? Number(app.claimedAmount || 0);
   const safeAmt =
     Number.isFinite(rawAmt) && rawAmt >= 0 && rawAmt <= 10000000 ? rawAmt : 0;
+  const safeSanctioned = resolveSanctionedAmount(finalStatus, overrides?.sanctionedAmount);
 
   const payload: PublicStatusWritePayload = {
     referenceNo: refId,
@@ -356,6 +383,7 @@ export async function syncPublicStatusFromPreApp(
     insuredNumberMasked: maskInsuredNumber(app.insuredNumber),
     formVariant,
     claimedAmount: safeAmt,
+    sanctionedAmount: safeSanctioned,
     status: finalStatus,
     statusLabel: String(overrides?.statusLabel || PUBLIC_STATUS_LABELS[finalStatus]).slice(0, 80),
     dcBillNumber: String(overrides?.dcBillNumber ?? '').trim().slice(0, 40),
@@ -364,8 +392,10 @@ export async function syncPublicStatusFromPreApp(
         (finalStatus === 'received' && serialNumber
           ? `Received at dispensary as S.No ${serialNumber}`
           : finalStatus === 'pending'
-            ? 'Submitted online. Awaiting dispensary verification.'
-            : app.staffNote || '')
+            ? ''
+            : finalStatus === 'returned'
+              ? String(app.staffNote || '').replace(/^returned:\s*/i, '').trim()
+              : app.staffNote || '')
     ),
     submittedAt: resolveSubmittedAt(app.submittedAt),
     updatedAt: serverTimestamp(),
@@ -390,7 +420,12 @@ type SyncClaimInput = Pick<
   | 'sentToStatement'
   | 'forwardedToPayment'
 > &
-  Partial<Pick<ReimbursementClaim, 'receivedDate' | 'acceptedDate' | 'createdAt'>>;
+  Partial<
+    Pick<
+      ReimbursementClaim,
+      'receivedDate' | 'acceptedDate' | 'createdAt' | 'approvedAmount' | 'pharmacistStatement'
+    >
+  >;
 
 async function readExistingDcBillNumber(docId: string): Promise<string> {
   if (!docId || !isValidPublicStatusDocId(docId)) return '';
@@ -439,6 +474,7 @@ async function syncStandaloneClaimPublicStatus(
   const rawAmt = Number(claim.claimedAmount || 0);
   const safeAmt =
     Number.isFinite(rawAmt) && rawAmt >= 0 && rawAmt <= 10000000 ? rawAmt : 0;
+  const safeSanctioned = resolveSanctionedAmount(mapped.status, claim.approvedAmount);
 
   const payload: PublicStatusWritePayload = {
     referenceNo: '',
@@ -448,6 +484,7 @@ async function syncStandaloneClaimPublicStatus(
     insuredNumberMasked: maskInsuredNumber(claim.insuredNumber),
     formVariant: safeAmt > 1000 ? 'above_1000' : 'below_1000',
     claimedAmount: safeAmt,
+    sanctionedAmount: safeSanctioned,
     status: mapped.status,
     statusLabel: mapped.statusLabel.slice(0, 80),
     dcBillNumber,
@@ -510,6 +547,7 @@ export async function syncPublicStatusForLinkedClaim(
         dcBillNumber,
         publicRemark: extra?.publicRemark ?? defaultRemark,
         claimedAmount: Number(claim.claimedAmount ?? app.claimedAmount ?? 0),
+        sanctionedAmount: resolveSanctionedAmount(mapped.status, claim.approvedAmount),
         formVariant: app.formVariant,
       });
     }
@@ -556,6 +594,7 @@ export async function syncPublicStatusDcBillForClaims(
           const rawAmt = Number(claimData.claimedAmount || 0);
           const safeAmt =
             Number.isFinite(rawAmt) && rawAmt >= 0 && rawAmt <= 10000000 ? rawAmt : 0;
+          const safeSanctioned = resolveSanctionedAmount(status, claimData.approvedAmount);
           const payload: PublicStatusWritePayload = {
             referenceNo: '',
             serialNumber: claimData.serialNumber.trim().slice(0, 40),
@@ -564,6 +603,7 @@ export async function syncPublicStatusDcBillForClaims(
             insuredNumberMasked: maskInsuredNumber(claimData.insuredNumber),
             formVariant: safeAmt > 1000 ? 'above_1000' : 'below_1000',
             claimedAmount: safeAmt,
+            sanctionedAmount: safeSanctioned,
             status,
             statusLabel: PUBLIC_STATUS_LABELS[status].slice(0, 80),
             dcBillNumber: cleanDcNo,
@@ -585,6 +625,7 @@ export async function syncPublicStatusDcBillForClaims(
         let serialNumber = app.linkedSerialNumber || '';
         let acceptedDate = '';
         let claimedAmount = Number(app.claimedAmount || 0);
+        let sanctionedAmount: number | null = 0;
         let publicRemark = `Approved under DC Bill ${cleanDcNo}.`;
 
         if (claimData) {
@@ -602,6 +643,7 @@ export async function syncPublicStatusDcBillForClaims(
           serialNumber = claimData.serialNumber || serialNumber;
           acceptedDate = sanitizeAcceptedDate(claimData.acceptedDate || claimData.receivedDate);
           claimedAmount = Number(claimData.claimedAmount ?? claimedAmount);
+          sanctionedAmount = resolveSanctionedAmount(status, claimData.approvedAmount);
         }
 
         await syncPublicStatusFromPreApp(app, {
@@ -612,6 +654,7 @@ export async function syncPublicStatusDcBillForClaims(
           dcBillNumber: cleanDcNo,
           publicRemark,
           claimedAmount,
+          sanctionedAmount,
         });
       }
     }
@@ -622,7 +665,8 @@ export async function syncPublicStatusDcBillForClaims(
 
 /**
  * Ensures publicStatus/{referenceNo} (and publicStatus/{serialNumber} if valid) exists
- * when staff view a preApplication in the inbox, without overwriting an already-advanced ledger status.
+ * and repairs stale docs (e.g. stuck on 'pending' after rejection/return/acceptance,
+ * or missing sanctionedAmount) when staff view a preApplication in the inbox.
  */
 export async function syncPublicStatusOnView(
   app: PreApplicationRecord
@@ -632,9 +676,10 @@ export async function syncPublicStatusOnView(
   if (!refId) return false;
   try {
     const existingSnap = await getDoc(doc(db, PUBLIC_STATUS_BY_REF_COLLECTION, refId));
-    if (existingSnap.exists()) {
-      return false;
-    }
+    const existingData = existingSnap.exists()
+      ? (existingSnap.data() as Record<string, unknown>)
+      : null;
+
     if (app.linkedClaimId) {
       const claimSnap = await getDoc(doc(db, 'claims', app.linkedClaimId));
       if (claimSnap.exists()) {
@@ -643,17 +688,68 @@ export async function syncPublicStatusOnView(
           ...(claimSnap.data() as Omit<ReimbursementClaim, 'id'>),
         };
         const mapped = mapClaimToPublicPortalStatus(claim);
+        const safeSanctioned = resolveSanctionedAmount(mapped.status, claim.approvedAmount);
+        const isUpToDate =
+          existingData !== null &&
+          existingData.status === mapped.status &&
+          existingData.sanctionedAmount !== undefined &&
+          Number(existingData.sanctionedAmount) === safeSanctioned &&
+          String(existingData.serialNumber || '') ===
+            String(claim.serialNumber || app.linkedSerialNumber || '').trim();
+        if (isUpToDate) return false;
+
         return await syncPublicStatusFromPreApp(app, {
           status: mapped.status,
           statusLabel: mapped.statusLabel,
           serialNumber: claim.serialNumber || app.linkedSerialNumber || '',
           acceptedDate: sanitizeAcceptedDate(claim.acceptedDate || claim.receivedDate),
-          publicRemark: buildDefaultClaimRemark(claim, mapped.status),
+          dcBillNumber: existingData ? String(existingData.dcBillNumber || '') : '',
+          publicRemark: buildDefaultClaimRemark(
+            claim,
+            mapped.status,
+            existingData ? String(existingData.dcBillNumber || '') : ''
+          ),
           claimedAmount: Number(claim.claimedAmount ?? app.claimedAmount ?? 0),
+          sanctionedAmount: safeSanctioned,
         });
       }
     }
-    return await syncPublicStatusFromPreApp(app);
+
+    const expectedPreAppStatus: PublicPortalStatus =
+      app.status === 'received'
+        ? 'received'
+        : app.status === 'rejected'
+          ? String(app.staffNote || '').trim().toLowerCase().startsWith('returned:')
+            ? 'returned'
+            : 'rejected'
+          : 'pending';
+
+    // For pending pre-applications, only create if no doc exists — never overwrite accepted/processed status.
+    if (expectedPreAppStatus === 'pending') {
+      if (existingData !== null) return false;
+      return await syncPublicStatusFromPreApp(app, {
+        status: 'pending',
+        statusLabel: 'Submitted (Awaiting Counter)',
+        serialNumber: '',
+        publicRemark: '',
+        sanctionedAmount: null,
+      });
+    }
+
+    if (existingData !== null) {
+      const existingStatus = String(existingData.status || 'pending');
+      const needsRepair =
+        existingStatus === 'pending' ||
+        (expectedPreAppStatus === 'rejected' && existingStatus !== 'rejected') ||
+        (expectedPreAppStatus === 'returned' && existingStatus !== 'returned') ||
+        existingData.sanctionedAmount === undefined;
+      if (!needsRepair) return false;
+    }
+
+    return await syncPublicStatusFromPreApp(app, {
+      status: expectedPreAppStatus,
+      sanctionedAmount: 0,
+    });
   } catch {
     return false;
   }
@@ -749,6 +845,7 @@ export async function backfillAllPublicStatus(): Promise<{
               dcBillNumber,
               publicRemark: buildDefaultClaimRemark(claim, mapped.status, dcBillNumber),
               claimedAmount: Number(claim.claimedAmount ?? app.claimedAmount ?? 0),
+              sanctionedAmount: resolveSanctionedAmount(mapped.status, claim.approvedAmount),
             });
             if (ok) {
               synced += 1;
@@ -760,7 +857,18 @@ export async function backfillAllPublicStatus(): Promise<{
           }
         }
 
-        const ok = await syncPublicStatusFromPreApp(app);
+        const ok = await syncPublicStatusFromPreApp(
+          app,
+          app.status === 'pending'
+            ? {
+                status: 'pending',
+                statusLabel: 'Submitted (Awaiting Counter)',
+                serialNumber: '',
+                publicRemark: '',
+                sanctionedAmount: null,
+              }
+            : { sanctionedAmount: 0 }
+        );
         if (ok) synced += 1;
         else skipped += 1;
       } catch {

@@ -1534,6 +1534,7 @@ export async function savePharmacistStatement(params: {
         ...params.claim,
         status: params.status,
         approvedAmount: approved,
+        pharmacistStatement: params.pharmacistStatement,
         certifiedAtIso,
       },
       safeActor.uid

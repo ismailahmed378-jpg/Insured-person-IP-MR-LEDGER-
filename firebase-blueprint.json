@@ -1614,6 +1614,7 @@
         "insuredNumberMasked": { "type": "string", "maxLength": 32 },
         "formVariant": { "type": "string", "enum": ["below_1000", "above_1000"] },
         "claimedAmount": { "type": "number", "minimum": 0, "maximum": 10000000 },
+        "sanctionedAmount": { "type": ["number", "null"], "minimum": 0, "maximum": 10000000, "description": "Optional sanctioned amount (null while pending/awaiting counter, 0 when rejected)." },
         "status": {
           "type": "string",
           "enum": ["pending", "received", "under_verification", "forwarded", "approved", "paid", "returned", "rejected"]

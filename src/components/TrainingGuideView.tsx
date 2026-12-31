@@ -503,8 +503,8 @@ const REPORTS_MASTER_GUIDE: Array<{
     moduleKn: 'ಪಾವತಿ ವಿಭಾಗ',
     reportEn: 'Payment Letter & Official Annexure',
     reportKn: 'ಪಾವತಿ ಪತ್ರ ಮತ್ತು ಅಧಿಕೃತ ಅನುಬಂಧ',
-    howEn: '3-step view: Step 1 Select Pending DC Bills (draft & already-printed stay hidden) → Step 2 Verify Bank & Letter Details → Step 3 Preview, Save & Print / Excel.',
-    howKn: '3-ಹಂತದ ನೋಟ: ಹಂತ 1 Pending DC ಬಿಲ್ ಆಯ್ಕೆ (ಡ್ರಾಫ್ಟ್ & ಮುದ್ರಿತ ಬಿಲ್‌ಗಳು ಮರೆಮಾಚಿರುತ್ತವೆ) → ಹಂತ 2 ಬ್ಯಾಂಕ್ & ಪತ್ರ ಪರಿಶೀಲನೆ → ಹಂತ 3 Preview, Save & Print / Excel.',
+    howEn: '4-step view: Step 1 Select Pending DC Bills (draft & printed stay hidden) → Step 2 Verify Bank → Step 3 Preview & Print / Excel → Step 4 Awaiting UTR (enter Date & UTR, Apply to All batch shortcut; auto-syncs to MIS REPORT & Public QR Tracker).',
+    howKn: '4-ಹಂತದ ನೋಟ: ಹಂತ 1 Pending DC ಬಿಲ್ ಆಯ್ಕೆ (ಡ್ರಾಫ್ಟ್ & ಮುದ್ರಿತ ಮರೆಮಾಚಿರುತ್ತವೆ) → ಹಂತ 2 ಬ್ಯಾಂಕ್ ಪರಿಶೀಲನೆ → ಹಂತ 3 Preview & Print / Excel → ಹಂತ 4 Awaiting UTR (ದಿನಾಂಕ & UTR ನಮೂದು, ಎಲ್ಲಕ್ಕೂ Apply ಶಾರ್ಟ್‌ಕಟ್; MIS REPORT & Public QR Tracker ಗೆ ಸ್ವಯಂ ಸಿಂಕ್).',
     outputEn: 'Print (A4 / Legal / A5 / Letter) · Excel · Saved FY archive',
     outputKn: 'ಪ್ರಿಂಟ್ (A4 / Legal / A5 / Letter) · Excel · FY ಆರ್ಕೈವ್',
   },
@@ -797,6 +797,12 @@ const QUIZ_ITEMS = [
     qKn: 'ಬಿಲ್ ಸ್ವೀಕರಿಸುವಾಗ "Name as per Bank Account" ಅನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಪ್ರತ್ಯೇಕವಾಗಿ ಏಕೆ ನಮೂದಿಸಬೇಕು?',
     aEn: 'Bank accounts may differ in spelling or holder name (Kannada is not supported in bank fields). The entered English name auto-fetches directly into the Payment Annexure.',
     aKn: 'ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರು ಅಥವಾ ಅಕ್ಷರಗಳು ವಿಭಿನ್ನವಾಗಿರಬಹುದು (ಬ್ಯಾಂಕ್ ವಿವರದಲ್ಲಿ ಕನ್ನಡ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ). ಈ ಇಂಗ್ಲಿಷ್ ಹೆಸರು ನೇರವಾಗಿ ಪಾವತಿ ಅನುಬಂಧಕ್ಕೆ ಸ್ವಯಂ ಸೇರುತ್ತದೆ.',
+  },
+  {
+    qEn: 'Where do I enter Bank UTR & Sanctioned Date after printing a Payment Annexure?',
+    qKn: 'Payment Annexure ಮುದ್ರಿಸಿ ಕಳುಹಿಸಿದ ನಂತರ ಬ್ಯಾಂಕ್ UTR & ಮಂಜೂರಾದ ದಿನಾಂಕ ಎಲ್ಲಿ ನಮೂದಿಸಬೇಕು?',
+    aEn: 'Right inside Payment Section → Step 4: Awaiting UTR. Pick the printed Payment Letter, use "Apply Date / UTR to All" if credited in one batch, and click Save & Mark Settled — it writes directly to the same records shown in MIS REPORT → Saved DC Bill Reports and updates the Public QR Status Tracker automatically.',
+    aKn: 'Payment Section → Step 4: Awaiting UTR ನಲ್ಲಿಯೇ ನಮೂದಿಸಿ. ಮುದ್ರಿತ Payment Letter ಆಯ್ಕೆಮಾಡಿ, ಒಂದೇ ಬ್ಯಾಚ್‌ನಲ್ಲಿ ಬಂದಿದ್ದರೆ "Apply Date / UTR to All" ಬಳಸಿ Save & Mark Settled ಕ್ಲಿಕ್ ಮಾಡಿ — ಅದು MIS REPORT → Saved DC Bill Reports ಮತ್ತು Public QR Status Tracker ಎರಡನ್ನೂ ಸ್ವಯಂ ನವೀಕರಿಸುತ್ತದೆ.',
   },
   {
     qEn: 'In Office Bills, how many copies print by default and which page has no letterhead?',

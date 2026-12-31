@@ -567,7 +567,7 @@ export async function syncPublicBillStatusForClaim(
     | 'accountNumber'
     | 'certifiedAtIso'
     | 'forwardedToPaymentAtIso'
-  >,
+  > & Partial<Pick<ReimbursementClaim, 'pharmacistStatement'>>,
   actorUid: string,
   extra?: { dcBillNumber?: string; paymentDate?: string; bankLast4?: string }
 ): Promise<void> {

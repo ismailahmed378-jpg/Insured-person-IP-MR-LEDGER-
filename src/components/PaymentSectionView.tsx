@@ -34,7 +34,9 @@ import {
   fetchDcBills,
   parseDcRows,
   parseIncludedClaimIds,
+  parseSettlementDetails,
 } from '../services/dcBillService';
+import { PaymentUtrEntryPanel } from './PaymentUtrEntryPanel';
 import {
   deletePaymentPrint,
   fetchPaymentPrints,
@@ -420,7 +422,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
   const [slabFilter, setSlabFilter] = useState<'all' | 'above_10000' | 'below_10000'>('all');
   const [hideTestOrZero, setHideTestOrZero] = useState(false);
   const [entryLayout, setEntryLayout] = useState<'cards' | 'table' | 'format'>('cards');
-  const [paymentStep, setPaymentStep] = useState<1 | 2 | 3>(1);
+  const [paymentStep, setPaymentStep] = useState<1 | 2 | 3 | 4>(1);
   const [showPrintedInPicker, setShowPrintedInPicker] = useState(false);
   const [queueFilter, setQueueFilter] = useState<'pending' | 'all'>('pending');
   const [queueSearchQuery, setQueueSearchQuery] = useState('');
@@ -1076,6 +1078,52 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     activeSavedPrintId,
     effectiveSelectedIds,
   ]);
+
+  const awaitingUtrLetterCount = useMemo(() => {
+    const dcMap = new Map<string, DcBillRecord>();
+    for (const b of savedDcBills) dcMap.set(b.id, b);
+    let awaiting = 0;
+    for (const rec of savedPrints) {
+      let dcIds: string[] = [];
+      let filterClaims = new Set<string>();
+      try {
+        const parsedDc = JSON.parse(rec.includedDcBillIdsJson || '[]');
+        if (Array.isArray(parsedDc)) {
+          dcIds = parsedDc.filter((x): x is string => typeof x === 'string');
+        }
+        const parsedCl = JSON.parse(rec.includedClaimIdsJson || '[]');
+        if (Array.isArray(parsedCl)) {
+          filterClaims = new Set(
+            parsedCl.filter((x): x is string => typeof x === 'string')
+          );
+        }
+      } catch {
+        // Ignore parse error
+      }
+      let totalRows = 0;
+      let doneRows = 0;
+      for (const dcId of dcIds) {
+        const b = dcMap.get(dcId);
+        if (!b) continue;
+        const sm = parseSettlementDetails(b.settlementDetailsJson);
+        const ids = parseIncludedClaimIds(b.includedClaimIdsJson) || [];
+        for (const cid of ids) {
+          if (filterClaims.size > 0 && !filterClaims.has(cid)) continue;
+          totalRows += 1;
+          const entry = sm[cid];
+          if (
+            entry &&
+            (entry.amountSanctionedDate || '').trim() &&
+            (entry.bankUtrNumber || '').trim().length >= 4
+          ) {
+            doneRows += 1;
+          }
+        }
+      }
+      if (totalRows === 0 || doneRows < totalRows) awaiting += 1;
+    }
+    return awaiting;
+  }, [savedPrints, savedDcBills]);
 
   const filteredSavedPrints = useMemo(() => {
     const q = savedPrintsSearchQuery.trim().toLowerCase();
@@ -1983,7 +2031,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       tone: 'export',
       title: 'Export Payment Excel?',
       message:
-        'Confirm exporting the Payment Annexure as an Excel (.xlsx) file.',
+        'Confirm exporting the Payment Annexure as a print-ready, auto-fitted Excel (.xlsx) file.',
       details: [
         { label: 'Letter No.', value: letterNumber || '—' },
         { label: 'Rows', value: String(includedRows.length) },
@@ -1995,9 +2043,12 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     setExcelError(null);
     setExportingExcel(true);
     try {
-      const XLSX = await import('xlsx');
+      const ExcelJSModule = await import('exceljs');
+      const ExcelJS =
+        (ExcelJSModule as unknown as { default?: typeof ExcelJSModule }).default ??
+        ExcelJSModule;
 
-      const headerRow = [
+      const headerRowValues = [
         'SL No',
         'DC Bill Number',
         'IP Number',
@@ -2009,145 +2060,299 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       ];
 
       const dataRows = includedRows.map((row) => [
-        row.slNo,
-        row.dcBillNumber,
-        row.ipNumber,
-        row.accountHolderName,
-        row.accountNumber,
+        String(row.slNo ?? ''),
+        String(row.dcBillNumber ?? ''),
+        String(row.ipNumber ?? ''),
+        String(row.accountHolderName ?? ''),
+        String(row.accountNumber ?? ''),
         [row.bankName, row.branchName].filter(Boolean).join('\n') || '—',
-        row.ifscCode.toUpperCase(),
+        String(row.ifscCode ?? '').toUpperCase(),
         Number(row.amount || 0),
       ]);
 
       const firstDataExcelRow = 10; // 1-indexed Excel row
       const lastDataExcelRow = firstDataExcelRow + Math.max(0, dataRows.length - 1);
-      const totalRowIndex = 9 + dataRows.length; // 0-indexed row index
+      const totalExcelRow = firstDataExcelRow + dataRows.length;
+      const sigRow1 = totalExcelRow + 3;
+      const sigRow2 = totalExcelRow + 4;
 
-      const aoa: Array<Array<string | number>> = [
-        [`${KANNADA_OFFICE_INFO.government} / ${OFFICE_INFO.government}`],
-        [KANNADA_OFFICE_INFO.title],
-        [OFFICE_INFO.title],
-        [`${KANNADA_OFFICE_INFO.dispensary} | ${OFFICE_INFO.dispensary}`],
-        [`${KANNADA_OFFICE_INFO.address} | ${OFFICE_INFO.address}`],
-        ['Annexure'],
-        ['Letter Number : -', letterNumber, '', '', '', '', 'Date :', letterDate],
-        [],
-        headerRow,
-        ...dataRows,
-        [`Total (${includedRows.length}) / ಒಟ್ಟು`, '', '', '', '', '', '', totalAmount],
-        [],
-        [],
-        ['', '', '', '', '', 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ'],
-        ['', '', '', '', '', 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.'],
-      ];
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'ESIS Dispensary Belawadi';
+      wb.created = new Date();
 
-      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const ws = wb.addWorksheet('Payment Annexure', {
+        properties: { defaultRowHeight: 20 },
+        pageSetup: {
+          paperSize: 9, // A4
+          orientation: 'landscape',
+          fitToPage: true,
+          fitToWidth: 1,
+          fitToHeight: 0,
+          horizontalCentered: true,
+          printTitlesRow: '9:9',
+          printArea: `A1:H${sigRow2}`,
+          margins: {
+            left: 0.3,
+            right: 0.3,
+            top: 0.4,
+            bottom: 0.4,
+            header: 0.18,
+            footer: 0.18,
+          },
+        },
+        headerFooter: {
+          oddFooter: '&CPage &P of &N',
+          evenFooter: '&CPage &P of &N',
+        },
+        views: [{ state: 'frozen', ySplit: 9, showGridLines: true }],
+      });
 
-      // Merge letterhead, title, letter meta, total label, and Kannada signature rows cleanly
-      ws['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } },
-        { s: { r: 2, c: 0 }, e: { r: 2, c: 7 } },
-        { s: { r: 3, c: 0 }, e: { r: 3, c: 7 } },
-        { s: { r: 4, c: 0 }, e: { r: 4, c: 7 } },
-        { s: { r: 5, c: 0 }, e: { r: 5, c: 7 } },
-        { s: { r: 6, c: 1 }, e: { r: 6, c: 5 } },
-        { s: { r: totalRowIndex, c: 0 }, e: { r: totalRowIndex, c: 6 } },
-        { s: { r: totalRowIndex + 3, c: 5 }, e: { r: totalRowIndex + 3, c: 7 } },
-        { s: { r: totalRowIndex + 4, c: 5 }, e: { r: totalRowIndex + 4, c: 7 } },
-      ];
-
-      // Preserve text types for codes/IP/account numbers and format amounts with live SUM formula
-      for (let i = 0; i < dataRows.length; i += 1) {
-        const rIdx = 9 + i;
-        for (const cIdx of [0, 1, 2, 4, 6]) {
-          const ref = XLSX.utils.encode_cell({ r: rIdx, c: cIdx });
-          const cell = ws[ref];
-          if (cell) {
-            cell.t = 's';
-            cell.v = String(dataRows[i][cIdx] ?? '');
-          }
-        }
-        const amtRef = XLSX.utils.encode_cell({ r: rIdx, c: 7 });
-        ws[amtRef] = {
-          t: 'n',
-          v: Number(dataRows[i][7] || 0),
-          z: '#,##0.00',
-        };
-      }
-
-      const totalAmtRef = XLSX.utils.encode_cell({ r: totalRowIndex, c: 7 });
-      if (dataRows.length > 0) {
-        ws[totalAmtRef] = {
-          t: 'n',
-          f: `SUM(H${firstDataExcelRow}:H${lastDataExcelRow})`,
-          v: totalAmount,
-          z: '#,##0.00',
-        };
-      } else {
-        ws[totalAmtRef] = { t: 'n', v: 0, z: '#,##0.00' };
-      }
-
-      // Dynamic auto-fit column widths across header + all rows + total
-      const minWch = [7, 15, 16, 22, 18, 26, 14, 18];
-      const maxWch = [10, 26, 22, 40, 26, 44, 18, 22];
-      const colWidths = headerRow.map((hdr, cIdx) => {
+      // Dynamic whole-batch column width auto-fit across header + all data rows + total
+      const minWch = [7, 16, 16, 24, 19, 26, 14, 20];
+      const maxWch = [11, 30, 24, 42, 28, 46, 20, 28];
+      const colWidths = headerRowValues.map((hdr, cIdx) => {
         let maxLen = hdr.length;
         for (const row of dataRows) {
-          const val = cIdx === 7 ? formatRs(Number(row[7] || 0)) : String(row[cIdx] ?? '');
-          const longestLine = val
+          const rawVal =
+            cIdx === 7 ? formatRs(Number(row[7] || 0)) : String(row[cIdx] ?? '');
+          const longestLine = rawVal
             .split(/\r?\n/)
             .reduce((acc, part) => Math.max(acc, part.length), 0);
           if (longestLine > maxLen) maxLen = longestLine;
         }
+        // Account for bold/uppercase padding and prevent ### on large batch totals
         if (cIdx === 7) {
           maxLen = Math.max(maxLen, formatRs(totalAmount).length);
+          return Math.min(maxWch[cIdx], Math.max(minWch[cIdx], maxLen + 5));
+        }
+        if (cIdx === 6 || cIdx === 4 || cIdx === 2) {
+          return Math.min(maxWch[cIdx], Math.max(minWch[cIdx], maxLen + 4));
         }
         return Math.min(maxWch[cIdx], Math.max(minWch[cIdx], maxLen + 3));
       });
-      ws['!cols'] = colWidths.map((wch) => ({ wch }));
+      ws.columns = colWidths.map((width) => ({ width }));
 
-      // Dynamic auto-fit row heights based on wrapped line count per row
-      const rowHeights: Array<{ hpt: number }> = [
-        { hpt: 18 },
-        { hpt: 19 },
-        { hpt: 19 },
-        { hpt: 17 },
-        { hpt: 16 },
-        { hpt: 20 },
-        { hpt: 18 },
-        { hpt: 8 },
-        {
-          hpt: Math.max(
-            26,
-            ...headerRow.map(
-              (hdr, cIdx) => estimateWrappedLines(hdr, colWidths[cIdx] - 2) * 14 + 6
-            )
-          ),
-        },
-      ];
-      for (const row of dataRows) {
-        const lines = Math.max(
-          ...row.map((val, cIdx) => {
-            const text =
-              cIdx === 7 ? formatRs(Number(val || 0)) : String(val ?? '');
-            return estimateWrappedLines(text, colWidths[cIdx] - 2);
+      const thinBorder = {
+        top: { style: 'thin' as const, color: { argb: 'FF334155' } },
+        left: { style: 'thin' as const, color: { argb: 'FF334155' } },
+        bottom: { style: 'thin' as const, color: { argb: 'FF334155' } },
+        right: { style: 'thin' as const, color: { argb: 'FF334155' } },
+      };
+
+      const mergeAndStyleBanner = (
+        rowNum: number,
+        text: string,
+        fontSize: number,
+        bold: boolean,
+        height: number
+      ) => {
+        ws.mergeCells(`A${rowNum}:H${rowNum}`);
+        const cell = ws.getCell(`A${rowNum}`);
+        cell.value = text;
+        cell.font = { name: 'Calibri', size: fontSize, bold, color: { argb: 'FF0F172A' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        ws.getRow(rowNum).height = height;
+      };
+
+      // Letterhead rows 1–6
+      mergeAndStyleBanner(
+        1,
+        `${KANNADA_OFFICE_INFO.government} / ${OFFICE_INFO.government}`,
+        11,
+        true,
+        22
+      );
+      mergeAndStyleBanner(2, KANNADA_OFFICE_INFO.title, 11, true, 23);
+      mergeAndStyleBanner(3, OFFICE_INFO.title, 11, true, 20);
+      mergeAndStyleBanner(
+        4,
+        `${KANNADA_OFFICE_INFO.dispensary} | ${OFFICE_INFO.dispensary}`,
+        10,
+        true,
+        20
+      );
+      mergeAndStyleBanner(
+        5,
+        `${KANNADA_OFFICE_INFO.address} | ${OFFICE_INFO.address}`,
+        9.5,
+        false,
+        19
+      );
+      mergeAndStyleBanner(6, 'Annexure', 12, true, 24);
+      // Subtle rule beneath letterhead row 5
+      for (let c = 1; c <= 8; c += 1) {
+        ws.getRow(5).getCell(c).border = {
+          bottom: { style: 'medium', color: { argb: 'FF0F172A' } },
+        };
+      }
+
+      // Row 7: Letter Number & Date
+      ws.mergeCells('B7:F7');
+      const lblLetter = ws.getCell('A7');
+      lblLetter.value = 'Letter No. :';
+      lblLetter.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      lblLetter.alignment = { horizontal: 'left', vertical: 'middle' };
+
+      const valLetter = ws.getCell('B7');
+      valLetter.value = letterNumber || '';
+      valLetter.numFmt = '@';
+      valLetter.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      valLetter.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+
+      const lblDate = ws.getCell('G7');
+      lblDate.value = 'Date :';
+      lblDate.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      lblDate.alignment = { horizontal: 'right', vertical: 'middle' };
+
+      const valDate = ws.getCell('H7');
+      valDate.value = letterDate || '';
+      valDate.numFmt = '@';
+      valDate.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      valDate.alignment = { horizontal: 'right', vertical: 'middle' };
+      ws.getRow(7).height = 20;
+
+      // Row 8: Spacer
+      ws.getRow(8).height = 8;
+
+      // Row 9: Table Header
+      const hdrRow = ws.getRow(9);
+      headerRowValues.forEach((hdr, cIdx) => {
+        const cell = hdrRow.getCell(cIdx + 1);
+        cell.value = hdr;
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FFE2E8F0' },
+        };
+        cell.alignment = {
+          horizontal: 'center',
+          vertical: 'middle',
+          wrapText: true,
+        };
+        cell.border = thinBorder;
+      });
+      hdrRow.height = Math.max(
+        30,
+        ...headerRowValues.map(
+          (hdr, cIdx) => estimateWrappedLines(hdr, Math.max(6, colWidths[cIdx] - 2)) * 14 + 8
+        )
+      );
+
+      // Data rows (Row 10+)
+      dataRows.forEach((rowVals, i) => {
+        const excelRow = ws.getRow(firstDataExcelRow + i);
+        const isStripe = i % 2 === 1;
+
+        rowVals.forEach((val, cIdx) => {
+          const cell = excelRow.getCell(cIdx + 1);
+          if (cIdx === 7) {
+            cell.value = Number(val || 0);
+            cell.numFmt = '#,##0.00';
+            cell.alignment = { horizontal: 'right', vertical: 'middle', wrapText: false };
+          } else {
+            cell.value = String(val ?? '');
+            if (cIdx === 0 || cIdx === 1 || cIdx === 2 || cIdx === 4 || cIdx === 6) {
+              cell.numFmt = '@';
+            }
+            const horizontal =
+              cIdx === 0 || cIdx === 2 || cIdx === 4 || cIdx === 6 ? 'center' : 'left';
+            cell.alignment = { horizontal, vertical: 'middle', wrapText: true };
+          }
+          cell.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF0F172A' } };
+          if (isStripe) {
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: 'FFF8FAFC' },
+            };
+          }
+          cell.border = thinBorder;
+        });
+
+        const wrappedLines = Math.max(
+          ...rowVals.map((val, cIdx) => {
+            const text = cIdx === 7 ? formatRs(Number(val || 0)) : String(val ?? '');
+            return estimateWrappedLines(text, Math.max(6, colWidths[cIdx] - 2));
           })
         );
-        rowHeights.push({ hpt: Math.max(20, lines * 14 + 6) });
+        excelRow.height = Math.max(20, wrappedLines * 14 + 6);
+      });
+
+      // Enable AutoFilter on header + data rows for easy sorting/checking of large batches
+      if (dataRows.length > 0) {
+        ws.autoFilter = {
+          from: { row: 9, column: 1 },
+          to: { row: lastDataExcelRow, column: 8 },
+        };
       }
-      rowHeights.push({ hpt: 22 }); // Total row
-      rowHeights.push({ hpt: 14 }, { hpt: 14 }); // Spacers
-      rowHeights.push({ hpt: 17 }, { hpt: 17 }); // Kannada signature lines
-      ws['!rows'] = rowHeights;
 
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Payment Annexure');
+      // Total Row with live SUM formula
+      ws.mergeCells(`A${totalExcelRow}:G${totalExcelRow}`);
+      const totalRow = ws.getRow(totalExcelRow);
+      const totalLbl = totalRow.getCell(1);
+      totalLbl.value = `Total (${includedRows.length}) / ಒಟ್ಟು`;
+      totalLbl.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+      totalLbl.alignment = { horizontal: 'right', vertical: 'middle', wrapText: true };
 
+      for (let c = 1; c <= 8; c += 1) {
+        const tc = totalRow.getCell(c);
+        tc.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FFF1F5F9' },
+        };
+        tc.border = thinBorder;
+      }
+
+      const totalValCell = totalRow.getCell(8);
+      if (dataRows.length > 0) {
+        totalValCell.value = {
+          formula: `SUM(H${firstDataExcelRow}:H${lastDataExcelRow})`,
+          result: Number(totalAmount || 0),
+        };
+      } else {
+        totalValCell.value = 0;
+      }
+      totalValCell.numFmt = '#,##0.00';
+      totalValCell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+      totalValCell.alignment = { horizontal: 'right', vertical: 'middle' };
+      totalRow.height = 24;
+
+      // Spacer rows before signature
+      ws.getRow(totalExcelRow + 1).height = 14;
+      ws.getRow(totalExcelRow + 2).height = 18;
+
+      // Kannada Signature Block
+      ws.mergeCells(`F${sigRow1}:H${sigRow1}`);
+      const sigCell1 = ws.getCell(`F${sigRow1}`);
+      sigCell1.value = 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿ';
+      sigCell1.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+      sigCell1.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      ws.getRow(sigRow1).height = 21;
+
+      ws.mergeCells(`F${sigRow2}:H${sigRow2}`);
+      const sigCell2 = ws.getCell(`F${sigRow2}`);
+      sigCell2.value = 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.';
+      sigCell2.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      sigCell2.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      ws.getRow(sigRow2).height = 21;
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
       const safeTitle = (letterNumber || 'Payment-Annexure')
         .trim()
         .replace(/[\\/:*?"<>|]/g, '-');
-      XLSX.writeFile(wb, `${safeTitle}_Annexure.xlsx`);
+      a.href = url;
+      a.download = `${safeTitle}_Annexure.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     } catch (err) {
       setExcelError(
         formatFriendlyError(err, 'Unable to download Excel sheet. Please try again.')
@@ -3307,12 +3512,12 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
         </button>
       </div>
 
-      {/* Payment Section 3-Step Workflow Bar */}
+      {/* Payment Section 4-Step Workflow Bar */}
       <div
-        aria-label="Payment 3-step workflow bar"
+        aria-label="Payment 4-step workflow bar"
         className="no-print bg-white border border-slate-200 rounded-xl p-2 sm:p-2.5"
       >
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 text-xs">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2 text-xs">
           <button
             type="button"
             onClick={() => {
@@ -3405,9 +3610,39 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
               </p>
             </div>
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPaymentStep(4);
+            }}
+            className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
+              paymentStep === 4
+                ? 'bg-blue-50 border-blue-400 ring-1 ring-blue-200'
+                : 'bg-white border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <span
+              className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
+                paymentStep === 4 || awaitingUtrLetterCount > 0
+                  ? 'bg-blue-700 text-white'
+                  : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              4
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-900 truncate">
+                Awaiting UTR ({awaitingUtrLetterCount})
+              </p>
+              <p className="text-[10.5px] text-slate-500 truncate">
+                Date, UTR &amp; Settled
+              </p>
+            </div>
+          </button>
         </div>
         <p className="mt-1.5 px-1 text-[10.5px] text-slate-500">
-          Showing Step {paymentStep} of 3 — bills added to the Annexure or already printed stay hidden from Pending automatically.
+          Showing Step {paymentStep} of 4 — bills added to the Annexure or already printed stay hidden from Pending; Step 4 syncs directly with MIS REPORT &amp; Public QR Tracker.
         </p>
       </div>
 
@@ -3644,7 +3879,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       )}
 
       {/* Compact Single-Row Control Bar (Steps 2 & 3) */}
-      {paymentStep >= 2 && (
+      {(paymentStep === 2 || paymentStep === 3) && (
       <>
       <div className="no-print bg-white border border-slate-200 rounded-lg px-2 py-1.5 sm:px-3 sm:py-2 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex items-center gap-1.5 shrink-0">
@@ -3799,7 +4034,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       </>
       )}
 
-      {paymentStep >= 2 && annexureValidation.affectedRows > 0 && (
+      {(paymentStep === 2 || paymentStep === 3) && annexureValidation.affectedRows > 0 && (
         <div
           role="alert"
           className="no-print bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex flex-wrap items-center gap-2 text-xs text-amber-900"
@@ -3966,7 +4201,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       )}
 
       {/* Multi-Select DC Bills Panel */}
-      {paymentStep >= 2 && showDcBillPicker && (() => {
+      {(paymentStep === 2 || paymentStep === 3) && showDcBillPicker && (() => {
         const unprintedPickerBills = sortedDcBills.filter(
           (b) => !printedDcBillIds.has(b.id) || effectiveSelectedIds.has(b.id)
         );
@@ -4134,8 +4369,19 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       )}
 
       {/* Live On-Screen Entry / Official Annexure Format (Steps 2 & 3) */}
-      {paymentStep >= 2 && (
+      {(paymentStep === 2 || paymentStep === 3) && (
       <div ref={entrySectionRef}>
+        {paymentStep === 3 && (
+          <div className="no-print mb-2.5 flex justify-end px-1">
+            <button
+              type="button"
+              onClick={() => setPaymentStep(4)}
+              className="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 inline-flex items-center gap-1.5"
+            >
+              <span>After Sending → Step 4: Enter UTR &amp; Date ({awaitingUtrLetterCount})</span>
+            </button>
+          </div>
+        )}
         {paymentStep === 2 && (
           <div className="no-print mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
             <button
@@ -4319,6 +4565,51 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           </div>
         )}
       </div>
+      )}
+
+      {/* Step 4: Awaiting UTR & Sanctioned Date Entry (Synced with MIS REPORT) */}
+      {paymentStep === 4 && (
+        <div className="space-y-2.5">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 px-1">
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentStep(3);
+                setEntryLayout('format');
+              }}
+              className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Step 3: Preview &amp; Print</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentStep(1);
+                setShowQueuePanel(true);
+              }}
+              className="px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100"
+            >
+              Start New Payment Letter →
+            </button>
+          </div>
+          <PaymentUtrEntryPanel
+            savedPrints={savedPrints}
+            dcBills={savedDcBills}
+            claims={claims}
+            actor={actor}
+            onSettlementSaved={(billId, newSettlementJson) => {
+              setSavedDcBills((prev) =>
+                prev.map((b) =>
+                  b.id === billId
+                    ? { ...b, settlementDetailsJson: newSettlementJson }
+                    : b
+                )
+              );
+            }}
+            onCaseMutated={onPaymentMutated}
+          />
+        </div>
       )}
 
       {/* A4 Print Preview & Options Popup */}

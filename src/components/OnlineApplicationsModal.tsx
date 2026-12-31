@@ -357,15 +357,27 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     setNotice(null);
     try {
       if (actionMode === 'return') {
-        await markPreApplicationReturned(app.id, reason, actor, app);
-        setNotice(
-          `Returned ${app.insuredFullName} (${app.insuredNumber}) and updated public status.`
-        );
+        const res = await markPreApplicationReturned(app.id, reason, actor, app);
+        if (res.publicStatusSynced) {
+          setNotice(
+            `Returned ${app.insuredFullName} (${app.insuredNumber}) and updated public status.`
+          );
+        } else {
+          setError(
+            `Returned ${app.insuredFullName} (${app.insuredNumber}), but public status did not sync (${res.publicStatusError || 'unknown error'}). Click "Sync All Status" to retry.`
+          );
+        }
       } else {
-        await markPreApplicationRejected(app.id, reason, actor, app);
-        setNotice(
-          `Marked ${app.insuredFullName} (${app.insuredNumber}) as rejected.`
-        );
+        const res = await markPreApplicationRejected(app.id, reason, actor, app);
+        if (res.publicStatusSynced) {
+          setNotice(
+            `Marked ${app.insuredFullName} (${app.insuredNumber}) as rejected and updated public status.`
+          );
+        } else {
+          setError(
+            `Marked ${app.insuredFullName} (${app.insuredNumber}) as rejected, but public status did not sync (${res.publicStatusError || 'unknown error'}). Click "Sync All Status" to retry.`
+          );
+        }
       }
       setActionId(null);
       setActionReason('');
@@ -398,8 +410,14 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     setError(null);
     setNotice(null);
     try {
-      await reopenPreApplication(app.id, actor, app);
-      setNotice(`Re-opened ${app.insuredFullName} (${app.insuredNumber}) to Pending.`);
+      const res = await reopenPreApplication(app.id, actor, app);
+      if (res.publicStatusSynced) {
+        setNotice(`Re-opened ${app.insuredFullName} (${app.insuredNumber}) to Pending.`);
+      } else {
+        setError(
+          `Re-opened ${app.insuredFullName} (${app.insuredNumber}) to Pending, but public status did not sync. Click "Sync All Status" to retry.`
+        );
+      }
       await loadRows();
       onCountChanged();
     } catch (err) {

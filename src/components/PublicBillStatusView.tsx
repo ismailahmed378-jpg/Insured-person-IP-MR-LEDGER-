@@ -200,8 +200,8 @@ const PORTAL_STAGE_MAP: Record<
   }
 > = {
   pending: {
-    en: 'Submitted (Pending Intake)',
-    kn: 'ಸಲ್ಲಿಸಲಾಗಿದೆ (ಸ್ವೀಕಾರ ಬಾಕಿ)',
+    en: 'Submitted (Awaiting Counter)',
+    kn: 'ಸಲ್ಲಿಸಲಾಗಿದೆ (ಕೌಂಟರ್ ಸ್ವೀಕಾರ ಬಾಕಿ)',
     badgeClass: 'bg-slate-100 text-slate-800 border-slate-300',
     stepIndex: 0,
     nextStep: {
@@ -1070,6 +1070,14 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
           refResult &&
           (() => {
             const meta = PORTAL_STAGE_MAP[refResult.status];
+            const isRefRejected = refResult.status === 'rejected';
+            const hasRefSanctioned =
+              typeof refResult.sanctionedAmount === 'number' && refResult.sanctionedAmount > 0;
+            const refSanctionedCopyText = isRefRejected
+              ? 'Sanctioned: Rs. 0.00 (Not Approved)'
+              : hasRefSanctioned
+                ? `Sanctioned: Rs. ${formatRs(refResult.sanctionedAmount!)}`
+                : 'Sanctioned: Pending';
             const copyText = [
               `ESIS Dispensary Belawadi — Bill Status`,
               refResult.referenceNo ? `Ref No: ${refResult.referenceNo}` : '',
@@ -1079,7 +1087,10 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
               `Name: ${refResult.maskedName}`,
               refResult.dcBillNumber ? `DC Bill: ${refResult.dcBillNumber}` : '',
               `Claimed: Rs. ${formatRs(refResult.claimedAmount)}`,
-              refResult.publicRemark ? `Remark: ${refResult.publicRemark}` : '',
+              refSanctionedCopyText,
+              refResult.publicRemark
+                ? `${isRefRejected ? 'Rejection Reason' : 'Remark'}: ${refResult.publicRemark}`
+                : '',
             ]
               .filter(Boolean)
               .join('\n');
@@ -1118,11 +1129,38 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                 <div className="p-4 sm:p-5 space-y-4">
                   {/* What to do next banner */}
                   <div className={`p-3.5 rounded-xl border text-xs font-medium space-y-1 ${meta.nextStep.toneClass}`}>
-                    {showEn && <p className="leading-relaxed">{meta.nextStep.en}</p>}
-                    {showKn && <p className="leading-relaxed opacity-95">{meta.nextStep.kn}</p>}
+                    {isRefRejected ? (
+                      <>
+                        {showEn && (
+                          <p className="leading-relaxed">
+                            Action needed: Please visit the dispensary counter with your{' '}
+                            {refResult.referenceNo && refResult.serialNumber
+                              ? `Reference No. (${refResult.referenceNo}) or Serial No. (${refResult.serialNumber})`
+                              : refResult.referenceNo
+                                ? `Reference No. (${refResult.referenceNo})`
+                                : `Serial No. (${refResult.serialNumber})`}{' '}
+                            to know the details.
+                          </p>
+                        )}
+                        {showKn && (
+                          <p className="leading-relaxed opacity-95">
+                            ಕ್ರಮ ಅಗತ್ಯವಿದೆ: ವಿವರ ತಿಳಿಯಲು ನಿಮ್ಮ{' '}
+                            {refResult.referenceNo
+                              ? `ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ (${refResult.referenceNo})`
+                              : `ಕ್ರಮ ಸಂಖ್ಯೆ (${refResult.serialNumber})`}{' '}
+                            ಯೊಂದಿಗೆ ಚಿಕಿತ್ಸಾಲಯದ ಕೌಂಟರ್‌ಗೆ ಭೇಟಿ ನೀಡಿ.
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {showEn && <p className="leading-relaxed">{meta.nextStep.en}</p>}
+                        {showKn && <p className="leading-relaxed opacity-95">{meta.nextStep.kn}</p>}
+                      </>
+                    )}
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                     <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
                       <p className="text-[11px] font-semibold text-slate-500">
                         {txt('IP Name', 'ಹೆಸರು')}
@@ -1139,7 +1177,7 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                         {refResult.insuredNumberMasked || '—'}
                       </p>
                     </div>
-                    <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
+                    <div className="col-span-2 sm:col-span-1 p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
                       <p className="text-[11px] font-semibold text-slate-500">
                         {txt('Form Type', 'ಅರ್ಜಿ ವಿಧ')}
                       </p>
@@ -1149,13 +1187,50 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                           : 'Up to ₹1,000'}
                       </p>
                     </div>
-                    <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
-                      <p className="text-[11px] font-semibold text-slate-500">
-                        {txt('Claimed', 'ಕ್ಲೈಮ್ ಮೊತ್ತ')}
+                  </div>
+
+                  {/* Amounts (Claimed & Sanctioned) */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                      <p className="text-[11px] font-medium text-slate-500">
+                        {txt('Claimed Amount', 'ಕ್ಲೈಮ್ ಮೊತ್ತ')}
                       </p>
-                      <p className="mt-0.5 font-bold text-slate-900 font-mono">
+                      <p className="mt-1 text-lg font-mono font-bold text-slate-900">
                         ₹{formatRs(refResult.claimedAmount)}
                       </p>
+                    </div>
+                    <div
+                      className={`p-3 border rounded-xl ${
+                        isRefRejected
+                          ? 'bg-red-50/70 border-red-200'
+                          : hasRefSanctioned
+                            ? 'bg-emerald-50/70 border-emerald-200'
+                            : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <p className="text-[11px] font-medium text-slate-500">
+                        {txt('Sanctioned Amount', 'ಮಂಜೂರು ಮೊತ್ತ')}
+                      </p>
+                      <p
+                        className={`mt-1 text-lg font-mono font-bold ${
+                          isRefRejected
+                            ? 'text-red-700'
+                            : hasRefSanctioned
+                              ? 'text-emerald-800'
+                              : 'text-slate-400'
+                        }`}
+                      >
+                        {isRefRejected
+                          ? '₹0.00'
+                          : hasRefSanctioned
+                            ? `₹${formatRs(refResult.sanctionedAmount!)}`
+                            : txt('Pending', 'ಬಾಕಿ')}
+                      </p>
+                      {isRefRejected && (
+                        <p className="text-[11px] font-semibold text-red-700">
+                          {txt('Not Approved', 'ಅನುಮೋದನೆಯಾಗಿಲ್ಲ')}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -1202,7 +1277,13 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                           : 'bg-slate-50 border-slate-200 text-slate-800'
                       }`}
                     >
-                      <p className="font-semibold mb-0.5">{txt('Remark', 'ಸೂಚನೆ')}</p>
+                      <p className="font-semibold mb-0.5">
+                        {refResult.status === 'rejected'
+                          ? txt('Rejection Reason', 'ತಿರಸ್ಕಾರ ಕಾರಣ')
+                          : refResult.status === 'returned'
+                            ? txt('Return / Query Reason', 'ಹಿಂತಿರುಗಿಸಿದ ಕಾರಣ')
+                            : txt('Remark', 'ಸೂಚನೆ')}
+                      </p>
                       <p>{refResult.publicRemark}</p>
                     </div>
                   )}
@@ -1344,12 +1425,18 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                           {txt('Sanctioned:', 'ಮಂಜೂರು:', ' ')}{' '}
                           <strong
                             className={`font-mono ${
-                              b.sanctionedAmount > 0 ? 'text-emerald-800' : 'text-slate-400'
+                              b.stage === 'rejected'
+                                ? 'text-red-700'
+                                : b.sanctionedAmount > 0
+                                  ? 'text-emerald-800'
+                                  : 'text-slate-400'
                             }`}
                           >
-                            {b.sanctionedAmount > 0
-                              ? `₹${formatRs(b.sanctionedAmount)}`
-                              : 'Pending'}
+                            {b.stage === 'rejected'
+                              ? '₹0.00 (Not Approved)'
+                              : b.sanctionedAmount > 0
+                                ? `₹${formatRs(b.sanctionedAmount)}`
+                                : 'Pending'}
                           </strong>
                         </span>
                       </div>
@@ -1385,9 +1472,11 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
               `Status: ${stageInfo.en}`,
               `Name: ${result.insuredInitials}`,
               `Claimed: Rs. ${formatRs(result.claimedAmount)}`,
-              result.sanctionedAmount > 0
-                ? `Sanctioned: Rs. ${formatRs(result.sanctionedAmount)}`
-                : 'Sanctioned: Pending',
+              result.stage === 'rejected'
+                ? 'Sanctioned: Rs. 0.00 (Not Approved)'
+                : result.sanctionedAmount > 0
+                  ? `Sanctioned: Rs. ${formatRs(result.sanctionedAmount)}`
+                  : 'Sanctioned: Pending',
               result.dcBillNumber ? `DC Bill: ${result.dcBillNumber}` : '',
               result.stage === 'objected' && result.objectionReason
                 ? `Objection: ${result.objectionReason}`
@@ -1476,9 +1565,11 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                     </div>
                     <div
                       className={`p-3 border rounded-xl ${
-                        result.sanctionedAmount > 0
-                          ? 'bg-emerald-50/70 border-emerald-200'
-                          : 'bg-slate-50 border-slate-200'
+                        result.stage === 'rejected'
+                          ? 'bg-red-50/70 border-red-200'
+                          : result.sanctionedAmount > 0
+                            ? 'bg-emerald-50/70 border-emerald-200'
+                            : 'bg-slate-50 border-slate-200'
                       }`}
                     >
                       <p className="text-[11px] font-medium text-slate-500">
@@ -1486,15 +1577,24 @@ export const PublicBillStatusView: React.FC<PublicBillStatusViewProps> = ({
                       </p>
                       <p
                         className={`mt-1 text-lg font-mono font-bold ${
-                          result.sanctionedAmount > 0
-                            ? 'text-emerald-800'
-                            : 'text-slate-400'
+                          result.stage === 'rejected'
+                            ? 'text-red-700'
+                            : result.sanctionedAmount > 0
+                              ? 'text-emerald-800'
+                              : 'text-slate-400'
                         }`}
                       >
-                        {result.sanctionedAmount > 0
-                          ? `₹${formatRs(result.sanctionedAmount)}`
-                          : txt('Pending', 'ಬಾಕಿ')}
+                        {result.stage === 'rejected'
+                          ? '₹0.00'
+                          : result.sanctionedAmount > 0
+                            ? `₹${formatRs(result.sanctionedAmount)}`
+                            : txt('Pending', 'ಬಾಕಿ')}
                       </p>
+                      {result.stage === 'rejected' && (
+                        <p className="text-[11px] font-semibold text-red-700">
+                          {txt('Not Approved', 'ಅನುಮೋದನೆಯಾಗಿಲ್ಲ')}
+                        </p>
+                      )}
                     </div>
                   </div>
 

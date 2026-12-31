@@ -166,14 +166,24 @@ export async function markPreApplicationReceived(
   }
 }
 
+export interface PreAppStatusSyncResult {
+  publicStatusSynced: boolean;
+  publicStatusError?: string;
+}
+
 export async function markPreApplicationRejected(
   appId: string,
   reason: string,
   actor: StaffPublic,
   appRecord?: PreApplicationRecord
-): Promise<void> {
+): Promise<PreAppStatusSyncResult> {
   const path = `${COLLECTION_NAME}/${appId}`;
-  const cleanReason = String(reason || 'Rejected by staff').trim().slice(0, 300);
+  // Strip any accidental leading 'Returned:' prefix so a Reject is never misclassified as Returned.
+  const cleanReason = String(reason || 'Rejected by staff')
+    .trim()
+    .replace(/^returned:\s*/i, '')
+    .trim()
+    .slice(0, 300) || 'Rejected by staff';
   try {
     await updateDoc(doc(db, COLLECTION_NAME, appId), {
       status: 'rejected',
@@ -189,13 +199,28 @@ export async function markPreApplicationRejected(
           | PreApplicationRecord
           | undefined);
       if (resolved) {
-        await syncPublicStatusFromPreApp(resolved, {
-          status: 'rejected',
-          publicRemark: cleanReason,
-        });
+        const synced = await syncPublicStatusFromPreApp(
+          { ...resolved, status: 'rejected', staffNote: cleanReason },
+          {
+            status: 'rejected',
+            publicRemark: cleanReason,
+            sanctionedAmount: 0,
+          }
+        );
+        return synced
+          ? { publicStatusSynced: true }
+          : {
+              publicStatusSynced: false,
+              publicStatusError: 'Missing valid Reference No. / Serial No. for public status.',
+            };
       }
-    } catch {
-      // Non-blocking mirror sync
+      return { publicStatusSynced: false, publicStatusError: 'Application record not found for sync.' };
+    } catch (syncErr) {
+      return {
+        publicStatusSynced: false,
+        publicStatusError:
+          syncErr instanceof Error ? syncErr.message : 'Unable to update publicStatus mirror.',
+      };
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
@@ -207,7 +232,7 @@ export async function markPreApplicationReturned(
   reason: string,
   actor: StaffPublic,
   appRecord?: PreApplicationRecord
-): Promise<void> {
+): Promise<PreAppStatusSyncResult> {
   const path = `${COLLECTION_NAME}/${appId}`;
   const cleanReason = String(reason || 'Returned for correction').trim().slice(0, 290);
   const note = `Returned: ${cleanReason}`.slice(0, 300);
@@ -227,13 +252,28 @@ export async function markPreApplicationReturned(
           | PreApplicationRecord
           | undefined);
       if (resolved) {
-        await syncPublicStatusFromPreApp(resolved, {
-          status: 'returned',
-          publicRemark: cleanReason,
-        });
+        const synced = await syncPublicStatusFromPreApp(
+          { ...resolved, status: 'rejected', staffNote: note },
+          {
+            status: 'returned',
+            publicRemark: cleanReason,
+            sanctionedAmount: 0,
+          }
+        );
+        return synced
+          ? { publicStatusSynced: true }
+          : {
+              publicStatusSynced: false,
+              publicStatusError: 'Missing valid Reference No. / Serial No. for public status.',
+            };
       }
-    } catch {
-      // Non-blocking mirror sync
+      return { publicStatusSynced: false, publicStatusError: 'Application record not found for sync.' };
+    } catch (syncErr) {
+      return {
+        publicStatusSynced: false,
+        publicStatusError:
+          syncErr instanceof Error ? syncErr.message : 'Unable to update publicStatus mirror.',
+      };
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
@@ -244,7 +284,7 @@ export async function reopenPreApplication(
   appId: string,
   actor: StaffPublic,
   appRecord?: PreApplicationRecord
-): Promise<void> {
+): Promise<PreAppStatusSyncResult> {
   const path = `${COLLECTION_NAME}/${appId}`;
   try {
     await updateDoc(doc(db, COLLECTION_NAME, appId), {
@@ -261,16 +301,25 @@ export async function reopenPreApplication(
           | PreApplicationRecord
           | undefined);
       if (resolved) {
-        await syncPublicStatusFromPreApp(
+        const synced = await syncPublicStatusFromPreApp(
           { ...resolved, status: 'pending', staffNote: '' },
           {
             status: 'pending',
             publicRemark: 'Re-opened by dispensary staff. Pending intake verification.',
+            sanctionedAmount: null,
           }
         );
+        return synced
+          ? { publicStatusSynced: true }
+          : { publicStatusSynced: false };
       }
-    } catch {
-      // Non-blocking mirror sync
+      return { publicStatusSynced: false };
+    } catch (syncErr) {
+      return {
+        publicStatusSynced: false,
+        publicStatusError:
+          syncErr instanceof Error ? syncErr.message : 'Unable to update publicStatus mirror.',
+      };
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
