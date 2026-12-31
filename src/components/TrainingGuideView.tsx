@@ -209,12 +209,12 @@ const ROLE_CARDS = [
     color: 'border-l-emerald-600',
     items: [
       {
-        en: 'Open VERIFICATION tab: review only bills sent from Bill Receive, filter quickly by Bill Type when multiple types wait, approve into ≤ ₹10,000 or > ₹10,000 slab, or raise Objections. Payment queue flags DC Bills waiting 15+ days (amber) / 30+ days (red).',
-        kn: 'VERIFICATION ಟ್ಯಾಬ್ ತೆರೆದು Bill Receive ನಿಂದ ಕಳುಹಿಸಿದ ಬಿಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಪರಿಶೀಲಿಸಿ, Bill Type ಮೂಲಕ ಫಿಲ್ಟರ್ ಮಾಡಿ, ≤ ₹10,000 / > ₹10,000 ಗುಂಪಿಗೆ ಕಳುಹಿಸಿ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ಎತ್ತಿ. Payment queue 15+ ದಿನ (ಹಳದಿ) / 30+ ದಿನ (ಕೆಂಪು) ಬಾಕಿ DC ಬಿಲ್‌ಗಳನ್ನು ತೋರಿಸುತ್ತದೆ.',
+        en: 'VERIFICATION now works one step at a time (Step 1: Incoming → Step 2: Verify Queue → Step 3: DC Bill Entry & Print) with Back / Next buttons. Selected bills move forward automatically and never reappear in earlier steps — even when editing a saved DC Bill, bills saved in other DC Bills remain hidden.',
+        kn: 'VERIFICATION ಈಗ ಹಂತ-ಹಂತವಾಗಿ (ಹಂತ 1: Incoming → ಹಂತ 2: Verify Queue → ಹಂತ 3: DC Bill Entry & Print) Back / Next ಬಟನ್‌ಗಳೊಂದಿಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ. ಆಯ್ಕೆಯಾದ ಬಿಲ್‌ಗಳು ತಾನಾಗಿಯೇ ಮುಂದಿನ ಹಂತಕ್ಕೆ ಹೋಗುತ್ತವೆ ಮತ್ತು ಹಿಂದಿನ ಪಟ್ಟಿಯಲ್ಲಿ ಮತ್ತೆ ಕಾಣಿಸುವುದಿಲ್ಲ (ಉಳಿಸಿದ DC ಬಿಲ್ ತಿದ್ದುಪಡಿ ಮಾಡುವಾಗಲೂ ಬೇರೆ DC ಬಿಲ್‌ನ ಬಿಲ್‌ಗಳು ಮರೆಮಾಚಿರುತ್ತವೆ).',
       },
       {
-        en: 'Print DC Bill copy sets automatically: Above ₹10,000 prints 3 labeled copies (Sanction — MS ESI Hospital Mysore, Payment, Office); ≤ ₹10,000 prints 2 labeled copies (Payment, Office). Use Copy Set selector to reprint a single copy.',
-        kn: 'ಡಿ.ಸಿ. ಬಿಲ್ ಸ್ವಯಂಚಾಲಿತ ಪ್ರತಿಗಳು: ₹10,000 ಮೇಲೆ = 3 ಪ್ರತಿ (ಮಂಜೂರಾತಿ — ESI ಆಸ್ಪತ್ರೆ ಮೈಸೂರು, ಪಾವತಿ, ಕಚೇರಿ); ₹10,000 ಒಳಗೆ = 2 ಪ್ರತಿ (ಪಾವತಿ, ಕಚೇರಿ). ಒಂದೇ ಪ್ರತಿ ಮರುಮುದ್ರಿಸಲು Copy Set ಆಯ್ಕೆ ಬಳಸಿ.',
+        en: 'Print DC Bill copy sets automatically: Above ₹10,000 prints 3 labeled copies (Sanction — MS ESI Hospital Mysore, Payment, Office); ≤ ₹10,000 prints 2 labeled copies (Payment, Office). Use Copy Set selector to reprint a single copy. Payment queue flags DC Bills waiting 15+ days (amber) / 30+ days (red).',
+        kn: 'ಡಿ.ಸಿ. ಬಿಲ್ ಸ್ವಯಂಚಾಲಿತ ಪ್ರತಿಗಳು: ₹10,000 ಮೇಲೆ = 3 ಪ್ರತಿ (ಮಂಜೂರಾತಿ — ESI ಆಸ್ಪತ್ರೆ ಮೈಸೂರು, ಪಾವತಿ, ಕಚೇರಿ); ₹10,000 ಒಳಗೆ = 2 ಪ್ರತಿ (ಪಾವತಿ, ಕಚೇರಿ). ಒಂದೇ ಪ್ರತಿ ಮರುಮುದ್ರಿಸಲು Copy Set ಆಯ್ಕೆ ಬಳಸಿ. Payment queue 15+ ದಿನ (ಹಳದಿ) / 30+ ದಿನ (ಕೆಂಪು) ಬಾಕಿ DC ಬಿಲ್‌ಗಳನ್ನು ತೋರಿಸುತ್ತದೆ.',
       },
     ],
   },
@@ -493,8 +493,8 @@ const REPORTS_MASTER_GUIDE: Array<{
     moduleKn: 'ಪರಿಶೀಲನೆ',
     reportEn: 'DC Bill Statement (Multi-Copy)',
     reportKn: 'ಡಿ.ಸಿ. ಬಿಲ್ ಸ್ಟೇಟ್‌ಮೆಂಟ್ (ಬಹು-ಪ್ರತಿ)',
-    howEn: 'VERIFICATION → DC Bill Prep → Print Preview → pick Paper Size, Orientation & Copy Set.',
-    howKn: 'VERIFICATION → DC Bill Prep → Print Preview → ಕಾಗದ ಗಾತ್ರ ಮತ್ತು Copy Set ಆಯ್ಕೆಮಾಡಿ.',
+    howEn: 'VERIFICATION: Step 1 Incoming → Step 2 Verify Queue → Step 3 DC Bill Entry & Print (Pick Paper Size, Orientation & Copy Set).',
+    howKn: 'VERIFICATION: ಹಂತ 1 Incoming → ಹಂತ 2 Verify Queue → ಹಂತ 3 DC Bill Entry & Print (ಕಾಗದ ಗಾತ್ರ ಮತ್ತು Copy Set ಆಯ್ಕೆಮಾಡಿ).',
     outputEn: '> ₹10k: 3 copies (Sanction MS Mysore / Payment / Office) · ≤ ₹10k: 2 copies (Payment / Office) · Single-copy reprint',
     outputKn: '> ₹10k: 3 ಪ್ರತಿ (ಮಂಜೂರಾತಿ MS ಮೈಸೂರು / ಪಾವತಿ / ಕಚೇರಿ) · ≤ ₹10k: 2 ಪ್ರತಿ (ಪಾವತಿ / ಕಚೇರಿ)',
   },
@@ -503,8 +503,8 @@ const REPORTS_MASTER_GUIDE: Array<{
     moduleKn: 'ಪಾವತಿ ವಿಭಾಗ',
     reportEn: 'Payment Letter & Official Annexure',
     reportKn: 'ಪಾವತಿ ಪತ್ರ ಮತ್ತು ಅಧಿಕೃತ ಅನುಬಂಧ',
-    howEn: 'Select approved DC Bills → Annexure Format → Save / Print / Download Excel. Older letters: Saved tab → Year dropdown.',
-    howKn: 'DC ಬಿಲ್ ಆಯ್ಕೆಮಾಡಿ → Annexure Format → Save / Print / Excel. ಹಳೆಯ ಪತ್ರಗಳು: Saved → Year ಆಯ್ಕೆ.',
+    howEn: '3-step view: Step 1 Select Pending DC Bills (draft & already-printed stay hidden) → Step 2 Verify Bank & Letter Details → Step 3 Preview, Save & Print / Excel.',
+    howKn: '3-ಹಂತದ ನೋಟ: ಹಂತ 1 Pending DC ಬಿಲ್ ಆಯ್ಕೆ (ಡ್ರಾಫ್ಟ್ & ಮುದ್ರಿತ ಬಿಲ್‌ಗಳು ಮರೆಮಾಚಿರುತ್ತವೆ) → ಹಂತ 2 ಬ್ಯಾಂಕ್ & ಪತ್ರ ಪರಿಶೀಲನೆ → ಹಂತ 3 Preview, Save & Print / Excel.',
     outputEn: 'Print (A4 / Legal / A5 / Letter) · Excel · Saved FY archive',
     outputKn: 'ಪ್ರಿಂಟ್ (A4 / Legal / A5 / Letter) · Excel · FY ಆರ್ಕೈವ್',
   },
@@ -720,6 +720,10 @@ const DONTS_LIST = [
   {
     en: 'Do not type Kannada in bank fields or assume IP Name is always the bank account name — enter the exact English passbook name.',
     kn: 'ಬ್ಯಾಂಕ್ ವಿವರಗಳಲ್ಲಿ ಕನ್ನಡ ಟೈಪ್ ಮಾಡಬೇಡಿ — ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್‌ನಲ್ಲಿರುವ ನಿಖರ ಇಂಗ್ಲಿಷ್ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.',
+  },
+  {
+    en: 'Do not try to re-select a bill that is already in your current Annexure draft, already printed in a Payment Letter, or saved in another DC Bill — the app hides those automatically so each bill is processed only once.',
+    kn: 'ಈಗಾಗಲೇ Annexure ಡ್ರಾಫ್ಟ್‌ನಲ್ಲಿರುವ, ಮುದ್ರಿತ Payment Letter ನಲ್ಲಿರುವ, ಅಥವಾ ಬೇರೆ DC ಬಿಲ್‌ನಲ್ಲಿ ಉಳಿಸಿರುವ ಬಿಲ್ ಅನ್ನು ಮತ್ತೆ ಆಯ್ಕೆ ಮಾಡಲು ಪ್ರಯತ್ನಿಸಬೇಡಿ — ಪ್ರತಿ ಬಿಲ್ ಒಮ್ಮೆ ಮಾತ್ರ ಪ್ರಕ್ರಿಯೆಯಾಗಲು ಆ್ಯಪ್ ಅವುಗಳನ್ನು ಸ್ವಯಂ ಮರೆಮಾಚುತ್ತದೆ.',
   },
   {
     en: 'Do not ignore duplicate Bill, Bill No. + Date, duplicate UTR, or Payment Letter overwrite warnings — always double-check before clicking Proceed.',

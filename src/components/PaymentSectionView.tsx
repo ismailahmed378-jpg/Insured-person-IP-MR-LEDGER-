@@ -420,6 +420,8 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
   const [slabFilter, setSlabFilter] = useState<'all' | 'above_10000' | 'below_10000'>('all');
   const [hideTestOrZero, setHideTestOrZero] = useState(false);
   const [entryLayout, setEntryLayout] = useState<'cards' | 'table' | 'format'>('cards');
+  const [paymentStep, setPaymentStep] = useState<1 | 2 | 3>(1);
+  const [showPrintedInPicker, setShowPrintedInPicker] = useState(false);
   const [queueFilter, setQueueFilter] = useState<'pending' | 'all'>('pending');
   const [queueSearchQuery, setQueueSearchQuery] = useState('');
   const [savedPrintsSearchQuery, setSavedPrintsSearchQuery] = useState('');
@@ -1030,7 +1032,17 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
         matchesQuery: !q || searchTokens.join(' ').toLowerCase().includes(q),
       };
     });
-    const pendingItems = allItems.filter((item) => !item.isPrinted);
+    const inDraftItems = allItems.filter(
+      (item) =>
+        !item.isPrinted &&
+        !activeSavedPrintId &&
+        effectiveSelectedIds.has(item.bill.id)
+    );
+    const pendingItems = allItems.filter(
+      (item) =>
+        !item.isPrinted &&
+        !(!activeSavedPrintId && effectiveSelectedIds.has(item.bill.id))
+    );
     const baseVisible = queueFilter === 'pending' ? pendingItems : allItems;
     const visibleItems = q ? baseVisible.filter((i) => i.matchesQuery) : baseVisible;
     const overdue15Ids = visibleItems
@@ -1047,12 +1059,23 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     return {
       allItems,
       pendingItems,
+      inDraftCount: inDraftItems.length,
       visibleItems,
       overdue15Ids,
       pendingTotal: Math.round(pendingTotal * 100) / 100,
       printedTotal: Math.round(printedTotal * 100) / 100,
     };
-  }, [sortedDcBills, printedDcBillIds, printedClaimIds, savedPrints, queueFilter, queueSearchQuery, claimById]);
+  }, [
+    sortedDcBills,
+    printedDcBillIds,
+    printedClaimIds,
+    savedPrints,
+    queueFilter,
+    queueSearchQuery,
+    claimById,
+    activeSavedPrintId,
+    effectiveSelectedIds,
+  ]);
 
   const filteredSavedPrints = useMemo(() => {
     const q = savedPrintsSearchQuery.trim().toLowerCase();
@@ -1123,19 +1146,15 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     const ids = visibleQueueSelected.map((i) => i.bill.id);
     if (ids.length === 0) return;
     setActiveSavedPrintId(null);
-    setSelectedDcBillIds(ids);
+    setSelectedDcBillIds((prev) => Array.from(new Set([...prev, ...ids])));
+    setQueueSelectedIds(new Set());
     setExcludedRowKeys(new Set());
     setSlabFilter('all');
     setEntryLayout('cards');
+    setPaymentStep(2);
     setSavePrintNotice(
-      `Added ${ids.length} DC Bill${ids.length === 1 ? '' : 's'} into Annexure Entry.`
+      `Added ${ids.length} DC Bill${ids.length === 1 ? '' : 's'} into Step 2: Verify Bank & Letter Details.`
     );
-    window.requestAnimationFrame(() => {
-      entrySectionRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      });
-    });
   };
 
   const entryCompletion = useMemo(() => {
@@ -1931,6 +1950,8 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
     setExcludedRowKeys(new Set());
     setSavePrintNotice(`Loaded saved print: ${rec.letterNumber}`);
     setShowSavedPrints(false);
+    setEntryLayout('format');
+    setPaymentStep(3);
     setShowPrintPreview(true);
   };
 
@@ -2240,7 +2261,10 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
             <div className="no-print inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg shrink-0">
               <button
                 type="button"
-                onClick={() => setEntryLayout('cards')}
+                onClick={() => {
+                  setEntryLayout('cards');
+                  setPaymentStep(2);
+                }}
                 className={`px-2.5 py-1 text-[11px] font-semibold rounded-md inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
                   entryLayout === 'cards'
                     ? 'bg-white text-teal-800 shadow-sm'
@@ -2252,7 +2276,10 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setEntryLayout('table')}
+                onClick={() => {
+                  setEntryLayout('table');
+                  setPaymentStep(2);
+                }}
                 className={`px-2.5 py-1 text-[11px] font-semibold rounded-md inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
                   entryLayout === 'table'
                     ? 'bg-white text-teal-800 shadow-sm'
@@ -2264,7 +2291,10 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setEntryLayout('format')}
+                onClick={() => {
+                  setEntryLayout('format');
+                  setPaymentStep(3);
+                }}
                 className={`px-2.5 py-1 text-[11px] font-semibold rounded-md inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
                   entryCompletion.allComplete
                     ? 'text-emerald-800 hover:bg-emerald-50'
@@ -3176,6 +3206,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           onClick={() => {
             setQueueFilter('pending');
             setShowQueuePanel(true);
+            setPaymentStep(1);
           }}
           className="text-left bg-white border border-slate-200 hover:border-teal-400 rounded-xl px-3 py-2.5 transition-colors"
         >
@@ -3187,16 +3218,21 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           </span>
           <span className="block text-[11px] font-mono text-teal-800 truncate">
             Pending · ₹{formatRs(paymentQueueBills.pendingTotal)}
+            {paymentQueueBills.inDraftCount > 0
+              ? ` · ${paymentQueueBills.inDraftCount} in draft`
+              : ''}
           </span>
         </button>
 
         <button
           type="button"
           onClick={() => {
-            if (entryCompletion.allComplete) scrollToAutoFormat();
-            else {
+            if (entryCompletion.allComplete && includedRows.length > 0) {
+              setEntryLayout('format');
+              setPaymentStep(3);
+            } else {
               setEntryLayout('cards');
-              entrySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              setPaymentStep(2);
             }
           }}
           className={`text-left border rounded-xl px-3 py-2.5 transition-colors ${
@@ -3224,7 +3260,11 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
 
         <button
           type="button"
-          onClick={handleJumpToNextMissingBank}
+          onClick={() => {
+            setPaymentStep(2);
+            setEntryLayout('cards');
+            window.requestAnimationFrame(() => handleJumpToNextMissingBank());
+          }}
           className={`text-left border rounded-xl px-3 py-2.5 transition-colors ${
             entryCompletion.missingCount > 0
               ? 'bg-amber-50 border-amber-200'
@@ -3267,7 +3307,112 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
         </button>
       </div>
 
-      {/* IP Payment Queue Panel */}
+      {/* Payment Section 3-Step Workflow Bar */}
+      <div
+        aria-label="Payment 3-step workflow bar"
+        className="no-print bg-white border border-slate-200 rounded-xl p-2 sm:p-2.5"
+      >
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setPaymentStep(1);
+              setShowQueuePanel(true);
+            }}
+            className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
+              paymentStep === 1
+                ? 'bg-teal-50 border-teal-400 ring-1 ring-teal-200'
+                : 'bg-white border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <span
+              className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
+                paymentStep === 1 || paymentQueueBills.pendingItems.length > 0
+                  ? 'bg-teal-700 text-white'
+                  : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              1
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-900 truncate">
+                Select DC Bills ({paymentQueueBills.pendingItems.length})
+              </p>
+              <p className="text-[10.5px] text-slate-500 truncate">
+                Pending unpicked bills
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPaymentStep(2);
+              if (entryLayout === 'format') setEntryLayout('cards');
+            }}
+            className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
+              paymentStep === 2
+                ? 'bg-amber-50 border-amber-400 ring-1 ring-amber-200'
+                : 'bg-white border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <span
+              className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
+                paymentStep === 2 || includedRows.length > 0
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              2
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-900 truncate">
+                Verify Bank ({entryCompletion.completedCount}/{entryCompletion.total})
+              </p>
+              <p className="text-[10.5px] text-slate-500 truncate">
+                Letter No. &amp; English bank
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPaymentStep(3);
+              setEntryLayout('format');
+            }}
+            className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
+              paymentStep === 3
+                ? 'bg-emerald-50 border-emerald-400 ring-1 ring-emerald-200'
+                : 'bg-white border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <span
+              className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
+                paymentStep === 3 || (entryCompletion.allComplete && includedRows.length > 0)
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              3
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-900 truncate">
+                Preview &amp; Print
+              </p>
+              <p className="text-[10.5px] text-slate-500 truncate">
+                Official Annexure &amp; Save
+              </p>
+            </div>
+          </button>
+        </div>
+        <p className="mt-1.5 px-1 text-[10.5px] text-slate-500">
+          Showing Step {paymentStep} of 3 — bills added to the Annexure or already printed stay hidden from Pending automatically.
+        </p>
+      </div>
+
+      {/* IP Payment Queue Panel (Step 1) */}
+      {paymentStep === 1 && (
       <section
         aria-label="IP Payment Queue"
         className="no-print bg-white border border-slate-200 rounded-xl overflow-hidden"
@@ -3482,8 +3627,25 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           </>
         )}
       </section>
+      )}
+      {paymentStep === 1 && (
+        <div className="no-print flex justify-end px-1">
+          <button
+            type="button"
+            onClick={() => {
+              setPaymentStep(2);
+              if (entryLayout === 'format') setEntryLayout('cards');
+            }}
+            className="px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
+          >
+            <span>Next: Step 2 Verify Bank &amp; Letter ({effectiveSelectedIds.size} selected) →</span>
+          </button>
+        </div>
+      )}
 
-      {/* Compact Single-Row Control Bar */}
+      {/* Compact Single-Row Control Bar (Steps 2 & 3) */}
+      {paymentStep >= 2 && (
+      <>
       <div className="no-print bg-white border border-slate-200 rounded-lg px-2 py-1.5 sm:px-3 sm:py-2 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
@@ -3498,7 +3660,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           >
             <CheckSquare className="w-3.5 h-3.5" />
             <span>
-              Select DC Bills ({effectiveSelectedIds.size}/{sortedDcBills.length})
+              Select DC Bills ({effectiveSelectedIds.size}/{sortedDcBills.filter((b) => !printedDcBillIds.has(b.id) || effectiveSelectedIds.has(b.id)).length})
             </span>
           </button>
 
@@ -3634,8 +3796,10 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           </span>
         )}
       </div>
+      </>
+      )}
 
-      {annexureValidation.affectedRows > 0 && (
+      {paymentStep >= 2 && annexureValidation.affectedRows > 0 && (
         <div
           role="alert"
           className="no-print bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex flex-wrap items-center gap-2 text-xs text-amber-900"
@@ -3802,20 +3966,38 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       )}
 
       {/* Multi-Select DC Bills Panel */}
-      {showDcBillPicker && (
+      {paymentStep >= 2 && showDcBillPicker && (() => {
+        const unprintedPickerBills = sortedDcBills.filter(
+          (b) => !printedDcBillIds.has(b.id) || effectiveSelectedIds.has(b.id)
+        );
+        const hiddenPrintedCount = sortedDcBills.length - unprintedPickerBills.length;
+        const visiblePickerBills = showPrintedInPicker
+          ? sortedDcBills
+          : unprintedPickerBills;
+        return (
         <div className="no-print bg-white border border-slate-200 rounded-lg p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div>
               <p className="text-xs font-semibold text-slate-900">
                 Select Multiple DC Bills ({effectiveSelectedIds.size} of{' '}
-                {sortedDcBills.length} selected)
+                {unprintedPickerBills.length} unprinted selected)
               </p>
               <p className="text-[11px] text-slate-500">
-                Check one or more saved DC Bills to combine their rows in this
-                Payment Annexure.
+                Already-printed DC Bills are hidden automatically so they cannot be picked twice.
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {hiddenPrintedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowPrintedInPicker((prev) => !prev)}
+                  className="px-2 py-1 text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded hover:bg-slate-100"
+                >
+                  {showPrintedInPicker
+                    ? 'Hide Printed'
+                    : `Show Printed (${hiddenPrintedCount})`}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={selectAllDcBills}
@@ -3841,14 +4023,17 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
             </div>
           </div>
 
-          {sortedDcBills.length === 0 ? (
+          {visiblePickerBills.length === 0 ? (
             <p className="text-xs text-slate-500 py-2">
-              No saved DC Bills available yet.
+              {sortedDcBills.length === 0
+                ? 'No saved DC Bills available yet.'
+                : 'All saved DC Bills have already been printed in previous Payment Letters.'}
             </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
-              {sortedDcBills.map((b) => {
+              {visiblePickerBills.map((b) => {
                 const checked = effectiveSelectedIds.has(b.id);
+                const isAlreadyPrinted = printedDcBillIds.has(b.id) && !checked;
                 const ids = parseIncludedClaimIds(b.includedClaimIdsJson) || [];
                 const isAbove =
                   (b.grossSanctionTotal || 0) > 10000 ||
@@ -3856,17 +4041,22 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                 return (
                   <label
                     key={b.id}
-                    className={`flex items-start gap-2 p-2 text-xs rounded-md border cursor-pointer transition-colors ${
-                      checked
-                        ? 'bg-teal-50/60 border-teal-300 text-slate-900'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    className={`flex items-start gap-2 p-2 text-xs rounded-md border transition-colors ${
+                      isAlreadyPrinted
+                        ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-75'
+                        : checked
+                          ? 'bg-teal-50/60 border-teal-300 text-slate-900 cursor-pointer'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer'
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
-                      onChange={() => toggleDcBillSelection(b.id)}
-                      className="mt-0.5 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                      disabled={isAlreadyPrinted}
+                      onChange={() => {
+                        if (!isAlreadyPrinted) toggleDcBillSelection(b.id);
+                      }}
+                      className="mt-0.5 rounded border-slate-300 text-teal-700 focus:ring-teal-700 disabled:opacity-50"
                     />
                     <span className="min-w-0 leading-snug">
                       <span className="font-mono font-bold text-slate-900">
@@ -3875,6 +4065,11 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                       <span className="text-[11px] font-mono text-slate-500">
                         · {b.billDate}
                       </span>
+                      {isAlreadyPrinted && (
+                        <span className="ml-1.5 text-[10px] font-sans font-semibold text-emerald-700">
+                          Printed
+                        </span>
+                      )}
                       <span className="block text-[11px] font-mono">
                         {ids.length} bill{ids.length === 1 ? '' : 's'} · Rs.{' '}
                         {formatRs(b.grossSanctionTotal || 0)}{' '}
@@ -3891,7 +4086,8 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {(dcBillsError || excelError || savePrintError) && (
         <div className="no-print p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center justify-between gap-2">
@@ -3937,19 +4133,48 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
         </div>
       )}
 
-      {/* Live On-Screen Entry / Official Annexure Format */}
+      {/* Live On-Screen Entry / Official Annexure Format (Steps 2 & 3) */}
+      {paymentStep >= 2 && (
       <div ref={entrySectionRef}>
-        {entryLayout === 'format' ? (
+        {paymentStep === 2 && (
+          <div className="no-print mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentStep(1);
+                setShowQueuePanel(true);
+              }}
+              className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Step 1: Select Bills</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentStep(3);
+                setEntryLayout('format');
+              }}
+              className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
+            >
+              <span>Next: Step 3 Preview &amp; Print →</span>
+            </button>
+          </div>
+        )}
+        {paymentStep === 3 || entryLayout === 'format' ? (
           <div className="no-print bg-white border border-slate-300 rounded-xl overflow-hidden shadow-xs">
             <div className="px-3.5 py-2.5 sm:px-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setEntryLayout('cards')}
+                  onClick={() => {
+                    setEntryLayout('cards');
+                    setPaymentStep(2);
+                  }}
                   className="px-2.5 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Edit Entry</span>
+                  <span>Back: Edit Entry</span>
                 </button>
                 <button
                   type="button"
@@ -4039,7 +4264,10 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setEntryLayout('format')}
+                      onClick={() => {
+                        setEntryLayout('format');
+                        setPaymentStep(3);
+                      }}
                       className="px-2.5 py-1.5 text-xs font-medium text-emerald-900 bg-white border border-emerald-300 rounded-lg hover:bg-emerald-100/60 inline-flex items-center gap-1 whitespace-nowrap"
                     >
                       <FileText className="w-3.5 h-3.5" />
@@ -4091,6 +4319,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           </div>
         )}
       </div>
+      )}
 
       {/* A4 Print Preview & Options Popup */}
       {showPrintPreview &&

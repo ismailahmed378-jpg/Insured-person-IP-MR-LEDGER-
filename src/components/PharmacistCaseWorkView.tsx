@@ -875,7 +875,10 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
   const [dcSlabMode, setDcSlabMode] = useState<DcSlabMode>('below_10000');
   const [dcBillSourceFilter, setDcBillSourceFilter] = useState<
     'all' | 'incoming'
-  >('incoming');
+  >(focusClaim || initialDcBill ? 'all' : 'incoming');
+  const [activeStep, setActiveStep] = useState<1 | 2 | 3>(
+    focusClaim || initialDcBill ? 3 : 1
+  );
   const [incomingSelectedIds, setIncomingSelectedIds] = useState<Set<string>>(
     new Set()
   );
@@ -1217,6 +1220,29 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
     return ids;
   }, [savedBills]);
 
+  const activeDcBillClaimIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!activeDcBillId) return ids;
+    const current = savedBills.find((b) => b.id === activeDcBillId);
+    if (!current) return ids;
+    const parsed = parseIncludedClaimIds(current.includedClaimIdsJson);
+    if (parsed) {
+      for (const id of parsed) ids.add(id);
+    }
+    return ids;
+  }, [activeDcBillId, savedBills]);
+
+  const otherSavedDcBillClaimIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const bill of savedBills) {
+      if (activeDcBillId && bill.id === activeDcBillId) continue;
+      const parsed = parseIncludedClaimIds(bill.includedClaimIdsJson);
+      if (!parsed) continue;
+      for (const id of parsed) ids.add(id);
+    }
+    return ids;
+  }, [activeDcBillId, savedBills]);
+
   const dcBillExtraLookup = useMemo(
     () => buildDcBillExtraLookup(savedBills),
     [savedBills]
@@ -1231,7 +1257,10 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
 
   const isHiddenAsForwarded = useCallback(
     (c: ReimbursementClaim): boolean => {
-      if (activeDcBillId) return false;
+      if (activeDcBillId && activeDcBillClaimIds.has(c.id)) return false;
+      const usedInOtherBill = activeDcBillId
+        ? otherSavedDcBillClaimIds.has(c.id)
+        : savedDcBillClaimIds.has(c.id);
       return (
         c.status === 'settled' ||
         c.status === 'rejected' ||
@@ -1239,13 +1268,15 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
         justObjectedIds.has(c.id) ||
         Boolean(c.forwardedToPayment) ||
         justForwardedToPaymentIds.has(c.id) ||
-        savedDcBillClaimIds.has(c.id)
+        usedInOtherBill
       );
     },
     [
       activeDcBillId,
+      activeDcBillClaimIds,
       justForwardedToPaymentIds,
       justObjectedIds,
+      otherSavedDcBillClaimIds,
       savedDcBillClaimIds,
     ]
   );
@@ -1284,10 +1315,10 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
 
   const isForwardedToDcBill = useCallback(
     (c: ReimbursementClaim): boolean => {
-      if (activeDcBillId) return true;
+      if (activeDcBillId && activeDcBillClaimIds.has(c.id)) return true;
       return Boolean(c.sentToDcBill) || justForwardedToDcIds.has(c.id);
     },
-    [activeDcBillId, justForwardedToDcIds]
+    [activeDcBillId, activeDcBillClaimIds, justForwardedToDcIds]
   );
 
   const belowLimitDcBillClaims = useMemo(
@@ -5081,22 +5112,18 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             <button
               type="button"
               onClick={() => {
+                setActiveStep(1);
                 setDcBillSourceFilter('incoming');
-                window.requestAnimationFrame(() => {
-                  document
-                    .getElementById('verifier-dc-bill-section')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                });
               }}
               className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
-                dcBillSourceFilter === 'incoming'
-                  ? 'bg-teal-50 border-teal-300'
+                activeStep === 1
+                  ? 'bg-teal-50 border-teal-400 ring-1 ring-teal-200'
                   : 'bg-white border-slate-200 hover:bg-slate-50'
               }`}
             >
               <span
                 className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
-                  currentSlabIncoming.length > 0
+                  activeStep === 1 || currentSlabIncoming.length > 0
                     ? 'bg-teal-700 text-white'
                     : 'bg-slate-100 text-slate-500'
                 }`}
@@ -5116,15 +5143,17 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                document
-                  .getElementById('verifier-verify-queue-section')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                setActiveStep(2);
               }}
-              className="flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-left transition-colors"
+              className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
+                activeStep === 2
+                  ? 'bg-amber-50 border-amber-400 ring-1 ring-amber-200'
+                  : 'bg-white border-slate-200 hover:bg-slate-50'
+              }`}
             >
               <span
                 className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
-                  verifyQueueLiveCount > 0
+                  activeStep === 2 || verifyQueueLiveCount > 0
                     ? 'bg-amber-600 text-white'
                     : 'bg-slate-100 text-slate-500'
                 }`}
@@ -5144,23 +5173,19 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             <button
               type="button"
               onClick={() => {
+                setActiveStep(3);
                 setDcBillSourceFilter('all');
                 setIncomingSelectedIds(new Set());
-                window.requestAnimationFrame(() => {
-                  document
-                    .getElementById('verifier-dc-bill-section')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                });
               }}
               className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
-                dcBillSourceFilter === 'all'
-                  ? 'bg-slate-100 border-slate-400'
+                activeStep === 3
+                  ? 'bg-emerald-50 border-emerald-400 ring-1 ring-emerald-200'
                   : 'bg-white border-slate-200 hover:bg-slate-50'
               }`}
             >
               <span
                 className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
-                  currentSlabDcBillClaims.length > 0
+                  activeStep === 3 || currentSlabDcBillClaims.length > 0
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-100 text-slate-500'
                 }`}
@@ -5187,9 +5212,37 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               </div>
             </button>
           </div>
+          <p className="mt-1.5 px-1 text-[10.5px] text-slate-500">
+            Showing Step {activeStep} of 3 — selected bills move forward automatically and do not repeat in earlier steps.
+          </p>
         </div>
       )}
-      {!isSingleFocus && (
+      {!isSingleFocus && activeStep === 2 && (
+        <div className="space-y-2.5">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 px-1">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveStep(1);
+                setDcBillSourceFilter('incoming');
+              }}
+              className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Step 1: Incoming</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveStep(3);
+                setDcBillSourceFilter('all');
+                setIncomingSelectedIds(new Set());
+              }}
+              className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
+            >
+              <span>Next: Step 3 DC Bill ({currentSlabDcBillClaims.length}) →</span>
+            </button>
+          </div>
         <PharmacyOfficerDashboard
           claims={claims}
           loading={loading}
@@ -5224,6 +5277,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               setDcSlabMode(slab);
             }
             setDcBillSourceFilter('all');
+            setActiveStep(3);
             setExcludedClaimIds([]);
             setQueuedNextDcClaimIds([]);
             setActiveDcBillId(null);
@@ -5231,15 +5285,17 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
           onSentToStatement={(slab) => {
             setDcSlabMode(slab);
             setDcBillSourceFilter('all');
+            setActiveStep(3);
             setExcludedClaimIds([]);
             setQueuedNextDcClaimIds([]);
             setActiveDcBillId(null);
           }}
         />
+        </div>
       )}
 
       {/* Unified DC Bill Section: Rs. 10,000 & Below / Above Rs. 10,000 + Incoming Selection & Send to DC Bill */}
-      {!isSingleFocus && (
+      {!isSingleFocus && activeStep === 1 && (
         <section
           id="verifier-dc-bill-section"
           aria-label="DC Bill Section"
@@ -5738,6 +5794,17 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
           )}
         </section>
       )}
+      {!isSingleFocus && activeStep === 1 && (
+        <div className="no-print flex justify-end px-1">
+          <button
+            type="button"
+            onClick={() => setActiveStep(2)}
+            className="px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
+          >
+            <span>Next: Step 2 Verify Queue ({verifyQueueLiveCount}) →</span>
+          </button>
+        </div>
+      )}
 
       {objectionTargetClaims.length > 0 && (() => {
         const autoSpecObj = getAutoSpectaclesObjectionForClaims(
@@ -5787,6 +5854,57 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
         />
       )}
 
+      {(isSingleFocus || activeStep === 3) && (
+      <>
+      {!isSingleFocus && (
+        <div className="no-print flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setActiveStep(2)}
+              className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Step 2</span>
+            </button>
+            <div
+              role="tablist"
+              aria-label="DC Bill amount slab option"
+              className="inline-flex items-center p-0.5 bg-slate-100 border border-slate-200 rounded-lg"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={dcSlabMode === 'below_10000'}
+                onClick={() => handleSwitchDcSlabMode('below_10000')}
+                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                  dcSlabMode === 'below_10000'
+                    ? 'bg-teal-700 text-white shadow-xs'
+                    : 'text-slate-700 hover:text-slate-900'
+                }`}
+              >
+                ≤ ₹10,000 ({belowLimitCount})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={dcSlabMode === 'above_10000'}
+                onClick={() => handleSwitchDcSlabMode('above_10000')}
+                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                  dcSlabMode === 'above_10000'
+                    ? 'bg-amber-700 text-white shadow-xs'
+                    : 'text-slate-700 hover:text-slate-900'
+                }`}
+              >
+                &gt; ₹10,000 ({aboveLimitCount})
+              </button>
+            </div>
+          </div>
+          <span className="text-[11px] text-slate-500">
+            Step 3: Entry, Save &amp; Print (bills saved in other DC Bills are hidden)
+          </span>
+        </div>
+      )}
       {/* Compact Action & Nudi 6.0 Kannada Version Toolbar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
         <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-full pb-0.5 sm:pb-0 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -6109,8 +6227,8 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               </span>
               <p className="text-[11px] text-slate-500">
                 {isAboveSlabMode
-                  ? 'Showing bills above Rs. 10,000 forwarded from Verify Queue to DC Bill.'
-                  : 'Showing bills of Rs. 10,000 & below forwarded from Verify Queue to DC Bill.'}
+                  ? 'Showing bills above Rs. 10,000 forwarded from Verify Queue. Bills already saved in another DC Bill are hidden automatically.'
+                  : 'Showing bills of Rs. 10,000 & below forwarded from Verify Queue. Bills already saved in another DC Bill are hidden automatically.'}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -6339,6 +6457,8 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             </div>
           )}
         </>
+      )}
+      </>
       )}
 
       {/* A4 Print Preview Modal */}
