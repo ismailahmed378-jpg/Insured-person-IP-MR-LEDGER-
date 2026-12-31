@@ -29,6 +29,7 @@ import {
 } from '../services/claimsService';
 import { fetchDcBills } from '../services/dcBillService';
 import {
+  assertPreApplicationStillPending,
   fetchPendingPreApplicationCount,
   markPreApplicationReceived,
 } from '../services/preApplicationsService';
@@ -97,6 +98,10 @@ import {
   RequiredXeroxDocsCard,
 } from './RequiredXeroxDocsCard';
 import { ReceivedPersonsPrintModal } from './ReceivedPersonsPrintModal';
+import {
+  VerificationHandoffItem,
+  VerificationHandoffPrintModal,
+} from './VerificationHandoffPrintModal';
 
 interface BillIntakeViewProps {
   actor: StaffPublic;
@@ -256,6 +261,13 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const [listCaseworkTarget, setListCaseworkTarget] = useState<string>('queue');
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
   const [showReceivedPrintModal, setShowReceivedPrintModal] = useState(false);
+  const [handoffPrintState, setHandoffPrintState] = useState<{
+    items: VerificationHandoffItem[];
+    sentByLabel: string;
+    sentToLabel: string;
+    sentAtDisplay: string;
+    open: boolean;
+  } | null>(null);
   const [manualFormState, setManualFormState] = useState<{
     variant: ManualFormVariant;
     data: ManualApplicationFormData;
@@ -1034,6 +1046,9 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     submittingRef.current = true;
     setSubmitting(true);
     try {
+      if (activePreApp && !activePreApp.fromJsonImport) {
+        await assertPreApplicationStillPending(activePreApp.id);
+      }
       const wasExistingBank = Boolean(matchedBank);
       const cleanName = insuredFullName.trim().toUpperCase();
       const receipts = await createBatchReimbursementClaims(
@@ -1121,6 +1136,29 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
       setShowGrievanceModal(false);
       setCaseworkRoute('none');
       if (receipts[0]) {
+        if (sentToCasework) {
+          setRouteNotice(
+            selectedStaff
+              ? `Bill ${receipts[0].serialNumber} saved and sent to VERIFIER login @${selectedStaff.username}.`
+              : `Bill ${receipts[0].serialNumber} saved and sent to VERIFIER.`
+          );
+          setHandoffPrintState({
+            items: [{ claim: receipts[0], wasObjected: false }],
+            sentByLabel: `@${actor.username} — ${actor.displayName}`,
+            sentToLabel: selectedStaff
+              ? `@${selectedStaff.username} — ${selectedStaff.displayName}`
+              : 'VERIFIER Queue',
+            sentAtDisplay: new Date().toLocaleString('en-GB', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: true,
+            }),
+            open: false,
+          });
+        }
         if (activePreApp && !activePreApp.fromJsonImport) {
           void markPreApplicationReceived(
             activePreApp.id,
@@ -1130,8 +1168,17 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
             activePreApp
           )
             .then(() => refreshOnlineAppsCount())
-            .catch(() => {
-              // Claim is already safely created; staff can update status in Online Applications modal.
+            .catch((syncErr) => {
+              const msg =
+                syncErr instanceof Error ? syncErr.message : '';
+              if (
+                msg.includes('already accepted') ||
+                msg.includes('already processed')
+              ) {
+                setError(
+                  `Bill ${receipts[0].serialNumber} was saved, but the linked online application could not be updated: ${msg}`
+                );
+              }
             });
         }
         setActivePreApp(null);
@@ -1231,6 +1278,23 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           ? `Bill ${c.serialNumber} sent to VERIFIER login @${targetStaff.username}.`
           : `Bill ${c.serialNumber} sent to VERIFIER.`
       );
+      setShowReceivedPrintModal(false);
+      setHandoffPrintState({
+        items: [{ claim: c, wasObjected: Boolean(c.isObjected) }],
+        sentByLabel: `@${actor.username} — ${actor.displayName}`,
+        sentToLabel: targetStaff
+          ? `@${targetStaff.username} — ${targetStaff.displayName}`
+          : 'VERIFIER Queue',
+        sentAtDisplay: new Date().toLocaleString('en-GB', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        }),
+        open: true,
+      });
       onClaimDeleted();
     } catch (err) {
       const raw = err instanceof Error ? err.message : '';
@@ -1418,6 +1482,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     setBulkSendingCasework(true);
     let sentCount = 0;
     const sentIds: string[] = [];
+    const sentItems: VerificationHandoffItem[] = [];
     const failedSerials: string[] = [];
     try {
       for (const c of readyToSend) {
@@ -1435,6 +1500,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           });
           sentCount += 1;
           sentIds.push(c.id);
+          sentItems.push({ claim: c, wasObjected: Boolean(c.isObjected) });
         } catch {
           failedSerials.push(c.serialNumber);
         }
@@ -1449,6 +1515,23 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           const next = new Set(prev);
           sentIds.forEach((id) => next.delete(id));
           return next;
+        });
+        setShowReceivedPrintModal(false);
+        setHandoffPrintState({
+          items: sentItems,
+          sentByLabel: `@${actor.username} — ${actor.displayName}`,
+          sentToLabel: targetStaff
+            ? `@${targetStaff.username} — ${targetStaff.displayName}`
+            : 'VERIFIER Queue',
+          sentAtDisplay: new Date().toLocaleString('en-GB', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+          }),
+          open: true,
         });
         onClaimDeleted();
       }
@@ -2700,8 +2783,24 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         </div>
 
         {routeNotice && (
-          <div className="mx-5 mt-3 p-2.5 bg-teal-50 border border-teal-200 rounded-lg text-xs text-teal-800">
-            {routeNotice}
+          <div className="mx-5 mt-3 p-2.5 bg-teal-50 border border-teal-200 rounded-lg text-xs text-teal-800 flex flex-wrap items-center justify-between gap-2">
+            <span>{routeNotice}</span>
+            {handoffPrintState && handoffPrintState.items.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setHandoffPrintState((prev) =>
+                    prev ? { ...prev, open: true } : prev
+                  )
+                }
+                className="px-2.5 py-1 text-[11px] font-semibold text-teal-900 bg-white border border-teal-300 rounded-md hover:bg-teal-100 inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>
+                  Print Handoff Sheet ({handoffPrintState.items.length})
+                </span>
+              </button>
+            )}
           </div>
         )}
 
@@ -3687,6 +3786,20 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           bankMap={bankMap}
           title="Received Persons & Bills List"
           onClose={() => setShowReceivedPrintModal(false)}
+        />
+      )}
+
+      {handoffPrintState && handoffPrintState.open && (
+        <VerificationHandoffPrintModal
+          items={handoffPrintState.items}
+          sentByLabel={handoffPrintState.sentByLabel}
+          sentToLabel={handoffPrintState.sentToLabel}
+          sentAtDisplay={handoffPrintState.sentAtDisplay}
+          onClose={() =>
+            setHandoffPrintState((prev) =>
+              prev ? { ...prev, open: false } : prev
+            )
+          }
         />
       )}
 

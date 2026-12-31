@@ -167,8 +167,8 @@ const ROLE_CARDS = [
         kn: 'ಸಂಪೂರ್ಣ JSON ಬ್ಯಾಕಪ್ (Bill Book, Office Bills & Payees ಸಹಿತ) ಮತ್ತು Safe Restore ಬಳಸಿ; Language Editor (DC Bill & Office Bills) ನಲ್ಲಿ ಪದಗಳನ್ನು ತಿದ್ದುಪಡಿ ಮಾಡಿ.',
       },
       {
-        en: 'Use Sync Public Status (Online Applications) to backfill both online PRE-... apps and paper-submitted S.No FY bills (e.g. 01202627), and toggle Public Portal: Live / Paused (no data deleted).',
-        kn: 'Sync Public Status ಮೂಲಕ ಆನ್‌ಲೈನ್ PRE-... ಮತ್ತು ಕಾಗದದ S.No FY (01202627) ಬಿಲ್‌ಗಳನ್ನು ಸಿಂಕ್ ಮಾಡಿ; Public Portal: Live / Paused ನಿಯಂತ್ರಿಸಿ.',
+        en: 'Use Sync Status (Online Applications) to backfill both online PRE-... apps and paper-submitted S.No FY bills (e.g. 01202627), and toggle Public Portal: Live / Paused (no data deleted).',
+        kn: 'Sync Status ಮೂಲಕ ಆನ್‌ಲೈನ್ PRE-... ಮತ್ತು ಕಾಗದದ S.No FY (01202627) ಬಿಲ್‌ಗಳನ್ನು ಸಿಂಕ್ ಮಾಡಿ; Public Portal: Live / Paused ನಿಯಂತ್ರಿಸಿ.',
       },
     ],
   },
@@ -182,16 +182,16 @@ const ROLE_CARDS = [
         kn: 'IP ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ. ಅಧಿಕೃತ FY ಕ್ರ.ಸಂ. (01202627, ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲ) ಸ್ವಯಂ ರಚನೆಯಾಗಿ ಪ್ರತಿ ಏಪ್ರಿಲ್ 1ಕ್ಕೆ 01 ರಿಂದ ಮರುಪ್ರಾರಂಭವಾಗುತ್ತದೆ.',
       },
       {
-        en: 'Online Applications Queue (Pending / Received / Returned / Rejected): Use "Accept & Load to Bill Receive", view Bank Saved / Possible Duplicate badges, filter by date, Load More, Export Excel, Open Bill, or Admin Re-open.',
-        kn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳ ಪಟ್ಟಿ (Pending / Received / Returned / Rejected): "Accept & Load to Bill Receive", Bank Saved / Duplicate ಬ್ಯಾಡ್ಜ್, ದಿನಾಂಕ ಫಿಲ್ಟರ್, Load More, Excel ರಫ್ತು, Open Bill, ಮತ್ತು Re-open ಬಳಸಿ.',
+        en: 'Online Applications Queue (Pending / Received / Returned / Rejected): Use "Accept & Load to Bill Receive", view Bank Saved / Possible Duplicate badges, filter by date, Load More, Export Excel, Open Bill, or Admin Re-open. Each pending card and Bill Receive includes the non-blocking Required Xerox Documents reminder (3 docs ≤ ₹1,000 / 7 docs > ₹1,000 — auto-highlights Income Cert for Father/Mother/Spouse, Patient\'s Aadhaar for family bills > ₹1,000 & Study Cert for Son/Daughter age > 18).',
+        kn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳ ಪಟ್ಟಿ (Pending / Received / Returned / Rejected): "Accept & Load to Bill Receive", Bank Saved / Duplicate ಬ್ಯಾಡ್ಜ್, ದಿನಾಂಕ ಫಿಲ್ಟರ್, Load More, Excel ರಫ್ತು, Open Bill, ಮತ್ತು Re-open ಬಳಸಿ. ಪ್ರತಿ pending ಕಾರ್ಡ್ ಮತ್ತು Bill Receive ನಲ್ಲಿ ಅಗತ್ಯ ಜೆರಾಕ್ಸ್ ದಾಖಲೆಗಳ (Required Xerox Documents) ನಿರ್ಬಂಧ-ರಹಿತ ಪಟ್ಟಿ ಇರುತ್ತದೆ (≤ ₹1,000 = 3 / > ₹1,000 = 7; ತಂದೆ/ತಾಯಿ/ಸಂಗಾತಿಗೆ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ, ಕುಟುಂಬ ಬಿಲ್‌ಗೆ ರೋಗಿಯ ಆಧಾರ್, 18+ ಮಕ್ಕಳಿಗೆ ವ್ಯಾಸಂಗ ಪ್ರಮಾಣಪತ್ರ ಸ್ವಯಂ ಹೈಲೈಟ್ ಆಗುತ್ತದೆ).',
       },
       {
         en: 'For Grievance Cell Bills: Date of Registration starts empty (type ddmmyy → auto dd-mm-yyyy); ERC File No. & Token No. are optional and all other Section 02 & 03 fields (incl. MLC YES/NO) are mandatory. Enter ESI Hospital, Mysore dates before sending to VERIFICATION.',
         kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗೆ Date of Registration ಖಾಲಿ ಇರುತ್ತದೆ (ddmmyy ಟೈಪ್ ಮಾಡಿದರೆ dd-mm-yyyy ಆಗುತ್ತದೆ); ERC File No. & Token No. ಐಚ್ಛಿಕ, ಉಳಿದ ಎಲ್ಲಾ ವಿವರಗಳು (MLC YES/NO ಸೇರಿ) ಕಡ್ಡಾಯ. ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ದಿನಾಂಕಗಳ ನಂತರವೇ VERIFICATION ಗೆ ಕಳುಹಿಸಿ.',
       },
       {
-        en: 'Hold in Bill Receive (Default) & Bulk Send: New bills stay inside Bill Receive with a sidebar count badge and are hidden from VERIFIER until sent. Tick multiple held bills and click "Send to VERIFIER" to forward together (unapproved Grievance Cell bills are skipped safely).',
-        kn: 'Hold in Bill Receive (ಪೂರ್ವನಿಯೋಜಿತ) & ಒಟ್ಟಿಗೆ ಕಳುಹಿಸಿ: ಹೊಸ ಬಿಲ್‌ಗಳು ಸೈಡ್‌ಬಾರ್ ಸಂಖ್ಯೆಯೊಂದಿಗೆ Bill Receive ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ; ಕಳುಹಿಸುವವರೆಗೆ VERIFIER ಪಟ್ಟಿಯಲ್ಲಿ ಕಾಣಿಸುವುದಿಲ್ಲ. ಹಲವು ಬಿಲ್‌ಗಳನ್ನು ಟಿಕ್ ಮಾಡಿ "Send to VERIFIER" ಒತ್ತಿ ಒಟ್ಟಿಗೆ ಕಳುಹಿಸಬಹುದು (ಅನುಮೋದನೆ ಇಲ್ಲದ ಗ್ರೀವೆನ್ಸ್ ಬಿಲ್ ಸುರಕ್ಷಿತವಾಗಿ ಬಿಡಲಾಗುತ್ತದೆ).',
+        en: 'Hold in Bill Receive (Default), Bulk Send & Verification Handoff Sheet: New bills stay inside Bill Receive with a sidebar count badge and are hidden from VERIFIER until sent. Tick multiple held bills (or click a single row) → "Send to VERIFIER" (unapproved Grievance Cell bills skip safely) — the printable Verification Handoff / Forwarding Sheet opens automatically with slab summary, tick boxes & signature lines (plus a "Print Handoff Sheet" reprint button).',
+        kn: 'Hold in Bill Receive, ಒಟ್ಟಿಗೆ ಕಳುಹಿಸಿ & ಹಸ್ತಾಂತರ ಪಟ್ಟಿ (Handoff Sheet): ಹೊಸ ಬಿಲ್‌ಗಳು ಸೈಡ್‌ಬಾರ್ ಸಂಖ್ಯೆಯೊಂದಿಗೆ Bill Receive ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ. ಒಂದೇ ಅಥವಾ ಹಲವು ಬಿಲ್‌ಗಳನ್ನು "Send to VERIFIER" ಮಾಡಿದ ತಕ್ಷಣ ಮುದ್ರಣ-ಸಿದ್ಧ Verification Handoff / Forwarding Sheet (ಮೊತ್ತದ ಗುಂಪು, ಟಿಕ್ ಬಾಕ್ಸ್ & ಸಹಿ ಸ್ಥಳ ಸಹಿತ) ಸ್ವಯಂ ತೆರೆಯುತ್ತದೆ ("Print Handoff Sheet" ಮೂಲಕ ಮರುಮುದ್ರಿಸಬಹುದು).',
       },
       {
         en: 'Manual Application Forms: Below ₹1,000 prints A5 landscape front & back; Above ₹1,000 prints 2 A4 pages (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ). Application QR links directly to the public status portal (?track=<S.No || Ref>).',
@@ -465,8 +465,8 @@ const REPORTS_MASTER_GUIDE: Array<{
     reportKn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್ (≤ ₹1,000 / > ₹1,000)',
     howEn: 'Open from Bill Receive / Bill Row → Application Form. Fill details or click Clear for Blank Form; Send to Bill Receive.',
     howKn: 'Bill Receive / ಬಿಲ್ ಸಾಲಿನಿಂದ Application Form ತೆರೆಯಿರಿ. ವಿವರ ತುಂಬಿ ಅಥವಾ Clear for Blank Form ಒತ್ತಿ; Send to Bill Receive ಬಳಸಿ.',
-    outputEn: '≤ ₹1,000: 1 single A4 pg (no Undertaking) · > ₹1,000: 2 A4 pgs in ALL languages incl. Both (auto-filled Undertaking)',
-    outputKn: '≤ ₹1,000: 1 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ) · > ₹1,000: ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ (Both ಸೇರಿ) 2 A4 ಪುಟ (ಸ್ವಯಂ ಮುಚ್ಚಳಿಕೆ)',
+    outputEn: '≤ ₹1,000: A5 Landscape (Front & Back · Flip Short Edge, no Undertaking) · > ₹1,000: 2 A4 pgs in ALL languages incl. Both (auto-filled Undertaking)',
+    outputKn: '≤ ₹1,000: A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge, ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ) · > ₹1,000: ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ (Both ಸೇರಿ) 2 A4 ಪುಟ (ಸ್ವಯಂ ಮುಚ್ಚಳಿಕೆ)',
   },
   {
     moduleEn: 'BILL RECEIVE',
@@ -477,6 +477,16 @@ const REPORTS_MASTER_GUIDE: Array<{
     howKn: 'ಸಾಲಿನ ಐಕಾನ್ → Grievance Cell Form; ಮೇಲಿನ Print ಬಟನ್ → Received Persons List.',
     outputEn: 'Print Preview (A4 / Legal / A5 / Letter)',
     outputKn: 'ಪ್ರಿಂಟ್ ಪೂರ್ವವೀಕ್ಷಣೆ (A4 / Legal / A5 / Letter)',
+  },
+  {
+    moduleEn: 'BILL RECEIVE',
+    moduleKn: 'ಬಿಲ್ ಸ್ವೀಕಾರ',
+    reportEn: 'Verification Handoff / Forwarding Sheet',
+    reportKn: 'ಪರಿಶೀಲನಾ ಹಸ್ತಾಂತರ / ಫಾರ್ವರ್ಡಿಂಗ್ ಪಟ್ಟಿ',
+    howEn: 'Opens automatically after single or bulk "Send to VERIFIER" (or click "Print Handoff Sheet" on the notice banner).',
+    howKn: 'ಒಂದೇ ಅಥವಾ ಹಲವು ಬಿಲ್ "Send to VERIFIER" ಮಾಡಿದ ತಕ್ಷಣ ಸ್ವಯಂ ತೆರೆಯುತ್ತದೆ (ಅಥವಾ ಬ್ಯಾನರ್‌ನಲ್ಲಿ "Print Handoff Sheet" ಒತ್ತಿ).',
+    outputEn: 'Bilingual ESIS letterhead · ≤/＞ ₹10k split · Tick box & Signatures · A4 / Legal / A5 / Letter',
+    outputKn: 'ದ್ವಿಭಾಷಾ ESIS ಲೆಟರ್‌ಹೆಡ್ · ≤/＞ ₹10k ಸಾರಾಂಶ · ಟಿಕ್ ಬಾಕ್ಸ್ & ಸಹಿ · A4 / Legal / A5 / Letter',
   },
   {
     moduleEn: 'BILL RECEIVE',
@@ -599,9 +609,9 @@ const QR_GUIDE_CARDS: Array<{
     titleEn: 'Auto Pending Sync, Rejected Fixes & Backfill',
     titleKn: 'ಪೆಂಡಿಂಗ್ ಸ್ವಯಂ ಸಿಂಕ್, ತಿರಸ್ಕೃತ ಸರಿಪಡಿಕೆ & ಬ್ಯಾಕ್‌ಫಿಲ್',
     descEn:
-      'When Online Applications loads new pending preApplications (or runs Sync All Status), it auto-creates publicStatus/{referenceNo} as "Submitted (Awaiting Counter)" (sanctionedAmount: null) only if missing — never overwriting accepted, rejected, returned, sanctioned, or paid statuses. Reject strips accidental "Returned:" prefixes, forwards the rejection reason, shows ₹0.00 · Not Approved with Reference No., and alerts staff if sync fails so they can retry via "Sync All Status".',
+      'When Online Applications loads new pending preApplications (or runs Sync Status), it auto-creates publicStatus/{referenceNo} as "Submitted (Awaiting Counter)" (sanctionedAmount: null) only if missing — never overwriting accepted, rejected, returned, sanctioned, or paid statuses. Reject strips accidental "Returned:" prefixes, forwards the rejection reason, shows ₹0.00 · Not Approved with Reference No., and alerts staff if sync fails so they can retry via "Sync Status".',
     descKn:
-      'Online Applications ಹೊಸ pending ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡುವಾಗ (ಅಥವಾ Sync All Status) ದಾಖಲೆ ಇಲ್ಲದಿದ್ದರೆ ಮಾತ್ರ "Submitted (Awaiting Counter)" (sanctionedAmount: null) ಆಗಿ publicStatus/{referenceNo} ರಚಿಸುತ್ತದೆ — ಈಗಾಗಲೇ ಸ್ವೀಕರಿಸಿದ/ತಿರಸ್ಕರಿಸಿದ/ಪಾವತಿಸಿದ ಸ್ಥಿತಿಗಳನ್ನು ಎಂದಿಗೂ ಬದಲಿಸುವುದಿಲ್ಲ. ತಿರಸ್ಕರಿಸುವಾಗ "Returned:" ಪೂರ್ವಪದ ತೆಗೆದುಹಾಕಿ, ಕಾರಣ ತೋರಿಸುತ್ತದೆ ಮತ್ತು ಸಿಂಕ್ ವಿಫಲವಾದರೆ ಎಚ್ಚರಿಕೆ ನೀಡುತ್ತದೆ.',
+      'Online Applications ಹೊಸ pending ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡುವಾಗ (ಅಥವಾ Sync Status) ದಾಖಲೆ ಇಲ್ಲದಿದ್ದರೆ ಮಾತ್ರ "Submitted (Awaiting Counter)" (sanctionedAmount: null) ಆಗಿ publicStatus/{referenceNo} ರಚಿಸುತ್ತದೆ — ಈಗಾಗಲೇ ಸ್ವೀಕರಿಸಿದ/ತಿರಸ್ಕರಿಸಿದ/ಪಾವತಿಸಿದ ಸ್ಥಿತಿಗಳನ್ನು ಎಂದಿಗೂ ಬದಲಿಸುವುದಿಲ್ಲ. ತಿರಸ್ಕರಿಸುವಾಗ "Returned:" ಪೂರ್ವಪದ ತೆಗೆದುಹಾಕಿ, ಕಾರಣ ತೋರಿಸುತ್ತದೆ ಮತ್ತು ಸಿಂಕ್ ವಿಫಲವಾದರೆ ಎಚ್ಚರಿಕೆ ನೀಡುತ್ತದೆ.',
   },
 ];
 
@@ -623,12 +633,16 @@ const DOS_LIST = [
     kn: 'ಆನ್‌ಲೈನ್ ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ವಿಮಾದಾರರಿಗೆ ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲದ ಅಧಿಕೃತ FY ಕ್ರ.ಸಂ. (ಉದಾ: 01202627) ತಿಳಿಸಿ.',
   },
   {
-    en: 'Use Sync All Status in Online Applications after imports, updates, or any sync-failure warning so new pending PRE-... apps become "Submitted (Awaiting Counter)" safely (without overwriting processed records) and paper S.No FY bills stay synced.',
-    kn: 'ಆಮದು, ನವೀಕರಣ ಅಥವಾ ಸಿಂಕ್-ವಿಫಲ ಎಚ್ಚರಿಕೆ ಬಂದಾಗ Online Applications ನಲ್ಲಿ Sync All Status ಒತ್ತಿ — ಹೊಸ pending PRE-... ಅರ್ಜಿಗಳು "Submitted (Awaiting Counter)" ಆಗುತ್ತವೆ (ಪ್ರಕ್ರಿಯೆಯಾದ ದಾಖಲೆಗಳಿಗೆ ಧಕ್ಕೆಯಾಗದೆ) ಮತ್ತು ಕಾಗದದ S.No FY ಬಿಲ್‌ಗಳು ಸಿಂಕ್ ಆಗುತ್ತವೆ.',
+    en: 'Use Sync Status in Online Applications after imports, updates, or any sync-failure warning so new pending PRE-... apps become "Submitted (Awaiting Counter)" safely (without overwriting processed records) and paper S.No FY bills stay synced.',
+    kn: 'ಆಮದು, ನವೀಕರಣ ಅಥವಾ ಸಿಂಕ್-ವಿಫಲ ಎಚ್ಚರಿಕೆ ಬಂದಾಗ Online Applications ನಲ್ಲಿ Sync Status ಒತ್ತಿ — ಹೊಸ pending PRE-... ಅರ್ಜಿಗಳು "Submitted (Awaiting Counter)" ಆಗುತ್ತವೆ (ಪ್ರಕ್ರಿಯೆಯಾದ ದಾಖಲೆಗಳಿಗೆ ಧಕ್ಕೆಯಾಗದೆ) ಮತ್ತು ಕಾಗದದ S.No FY ಬಿಲ್‌ಗಳು ಸಿಂಕ್ ಆಗುತ್ತವೆ.',
   },
   {
     en: 'In Payment Section, download the print-ready ExcelJS Annexure (auto-fit Landscape A4, repeating Row 9 header, AutoFilter, live SUM & ###-safe columns) as your clean soft copy alongside printed sheets.',
     kn: 'Payment Section ನಲ್ಲಿ ಮುದ್ರಣ-ಸಿದ್ಧ ExcelJS ಅನುಬಂಧ (Landscape A4, ಮರುಕಳಿಸುವ ಸಾಲು 9 ಶೀರ್ಷಿಕೆ, AutoFilter, ಲೈವ್ SUM & ###-ರಹಿತ ಅಗಲ) ಅನ್ನು ಸಾಫ್ಟ್ ಕಾಪಿಯಾಗಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ.',
+  },
+  {
+    en: 'Check the non-blocking Required Xerox Documents reminder (3 docs ≤ ₹1,000 / 7 docs > ₹1,000; watch amber highlights for Income Cert, Patient\'s Aadhaar & Study Cert > 18 yrs), and print the Verification Handoff Sheet that auto-opens after sending a single bill or batch to clip onto the physical file.',
+    kn: 'ನಿರ್ಬಂಧ-ರಹಿತ Required Xerox Documents ಜ್ಞಾಪನೆಯನ್ನು (≤ ₹1,000 = 3 / > ₹1,000 = 7; ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ, ರೋಗಿಯ ಆಧಾರ್ & 18+ ವ್ಯಾಸಂಗ ಪ್ರಮಾಣಪತ್ರ ಹೈಲೈಟ್ ನೋಡಿ) ಪರಿಶೀಲಿಸಿ, ಮತ್ತು VERIFIER ಗೆ ಕಳುಹಿಸಿದ ತಕ್ಷಣ ತೆರೆಯುವ Verification Handoff Sheet ಮುದ್ರಿಸಿ ಕಡತಕ್ಕೆ ಲಗತ್ತಿಸಿ.',
   },
   {
     en: 'Enter Amount Sanctioned Date & Bank UTR after bank payment to mark bills Settled.',
@@ -659,8 +673,8 @@ const DOS_LIST = [
     kn: 'ಆರ್ಥಿಕ ವರ್ಷಾಂತ್ಯದಲ್ಲಿ MIS Report → Year-wise ತೆರೆದು ಆರಂಭಿಕ/ಅಂತ್ಯ ಬಾಕಿ, UTR ಪರಿಶೀಲನೆ, ಮತ್ತು ಹಂತವಾರು ಬಾಕಿ ಪರಿಶೀಲಿಸಿ Excel "Year-End Summary" ಪಡೆಯಿರಿ.',
   },
   {
-    en: 'Use Manual Application Forms cleanly: Below ₹1,000 prints 1 single-side A4 page (no Undertaking); Above ₹1,000 prints 2 A4 pages in ALL languages incl. Both (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ).',
-    kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್: ₹1,000 ಒಳಗೆ = 1 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ); ₹1,000 ಮೇಲೆ = Both ಸೇರಿ ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ 2 A4 ಪುಟ (ಸ್ವಯಂ ಮುಚ್ಚಳಿಕೆ).',
+    en: 'Use Manual Application Forms cleanly: Below ₹1,000 prints A5 Landscape (Front & Back · Flip Short Edge, no Undertaking); Above ₹1,000 prints 2 A4 pages in ALL languages incl. Both (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ).',
+    kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್: ₹1,000 ಒಳಗೆ = A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge, ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ); ₹1,000 ಮೇಲೆ = Both ಸೇರಿ ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ 2 A4 ಪುಟ (ಸ್ವಯಂ ಮುಚ್ಚಳಿಕೆ).',
   },
   {
     en: 'Print all required DC Bill copies: Above ₹10,000 = 3 labeled copies (Sanction — MS, ESI Hospital, Mysore / Payment / Office); ≤ ₹10,000 = 2 labeled copies (Payment / Office).',
@@ -730,8 +744,8 @@ const DONTS_LIST = [
     kn: 'ಈಗಾಗಲೇ Annexure ಡ್ರಾಫ್ಟ್‌ನಲ್ಲಿರುವ, ಮುದ್ರಿತ Payment Letter ನಲ್ಲಿರುವ, ಅಥವಾ ಬೇರೆ DC ಬಿಲ್‌ನಲ್ಲಿ ಉಳಿಸಿರುವ ಬಿಲ್ ಅನ್ನು ಮತ್ತೆ ಆಯ್ಕೆ ಮಾಡಲು ಪ್ರಯತ್ನಿಸಬೇಡಿ — ಪ್ರತಿ ಬಿಲ್ ಒಮ್ಮೆ ಮಾತ್ರ ಪ್ರಕ್ರಿಯೆಯಾಗಲು ಆ್ಯಪ್ ಅವುಗಳನ್ನು ಸ್ವಯಂ ಮರೆಮಾಚುತ್ತದೆ.',
   },
   {
-    en: 'Do not ignore duplicate Bill, Bill No. + Date, duplicate UTR, Payment Letter overwrite, or Public Status sync-failure warnings on Reject / Return / Re-open — retry with "Sync All Status" before informing the IP.',
-    kn: 'ನಕಲಿ ಬಿಲ್, ಬಿಲ್ ಸಂಖ್ಯೆ + ದಿನಾಂಕ, ನಕಲಿ UTR, Payment Letter ತಿದ್ದುಪಡಿ ಅಥವಾ ತಿರಸ್ಕರಣೆ/ಹಿಂತಿರುಗಿಸುವಿಕೆ ವೇಳೆ ಬರುವ Public Status ಸಿಂಕ್-ವಿಫಲ ಎಚ್ಚರಿಕೆಗಳನ್ನು ನಿರ್ಲಕ್ಷಿಸಬೇಡಿ — IP ಗೆ ತಿಳಿಸುವ ಮೊದಲು "Sync All Status" ಮೂಲಕ ಮರುಪ್ರಯತ್ನಿಸಿ.',
+    en: 'Do not ignore duplicate Bill, Bill No. + Date, duplicate UTR, Payment Letter overwrite, or Public Status sync-failure warnings on Reject / Return / Re-open — retry with "Sync Status" before informing the IP.',
+    kn: 'ನಕಲಿ ಬಿಲ್, ಬಿಲ್ ಸಂಖ್ಯೆ + ದಿನಾಂಕ, ನಕಲಿ UTR, Payment Letter ತಿದ್ದುಪಡಿ ಅಥವಾ ತಿರಸ್ಕರಣೆ/ಹಿಂತಿರುಗಿಸುವಿಕೆ ವೇಳೆ ಬರುವ Public Status ಸಿಂಕ್-ವಿಫಲ ಎಚ್ಚರಿಕೆಗಳನ್ನು ನಿರ್ಲಕ್ಷಿಸಬೇಡಿ — IP ಗೆ ತಿಳಿಸುವ ಮೊದಲು "Sync Status" ಮೂಲಕ ಮರುಪ್ರಯತ್ನಿಸಿ.',
   },
 ];
 
@@ -745,8 +759,8 @@ const QUIZ_ITEMS = [
   {
     qEn: 'How many pages do the Below ₹1,000 and Above ₹1,000 Manual Application Forms print?',
     qKn: '₹1,000 ಒಳಗಿನ ಮತ್ತು ₹1,000 ಮೇಲ್ಪಟ್ಟ ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು ಎಷ್ಟು ಪುಟ ಮುದ್ರಿತವಾಗುತ್ತವೆ?',
-    aEn: 'Below ₹1,000 = 1 single-side A4 page (no Undertaking). Above ₹1,000 = 2 A4 pages in ALL languages incl. Both, with auto-filled Undertaking (ಮುಚ್ಚಳಿಕೆ).',
-    aKn: '₹1,000 ಒಳಗೆ = 1 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ). ₹1,000 ಮೇಲೆ = Both ಸೇರಿ ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ 2 A4 ಪುಟ (ಸ್ವಯಂ ಭರ್ತಿ ಮುಚ್ಚಳಿಕೆ).',
+    aEn: 'Below ₹1,000 = A5 Landscape (Front & Back · Flip Short Edge, no Undertaking). Above ₹1,000 = 2 A4 pages in ALL languages incl. Both, with auto-filled Undertaking (ಮುಚ್ಚಳಿಕೆ).',
+    aKn: '₹1,000 ಒಳಗೆ = A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge, ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ). ₹1,000 ಮೇಲೆ = Both ಸೇರಿ ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ 2 A4 ಪುಟ (ಸ್ವಯಂ ಭರ್ತಿ ಮುಚ್ಚಳಿಕೆ).',
   },
   {
     qEn: 'How many labeled DC Bill copies print for > ₹10,000 vs ≤ ₹10,000?',
@@ -841,8 +855,14 @@ const QUIZ_ITEMS = [
   {
     qEn: 'What does the Public Portal show for a new pending online application vs. a rejected application?',
     qKn: 'ಹೊಸ pending ಆನ್‌ಲೈನ್ ಅರ್ಜಿ ಹಾಗೂ ತಿರಸ್ಕೃತ ಅರ್ಜಿಗೆ ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್ ಏನನ್ನು ತೋರಿಸುತ್ತದೆ?',
-    aEn: 'Pending online apps auto-create publicStatus/{referenceNo} as "Submitted (Awaiting Counter)" (sanctionedAmount: null) without overwriting already processed records. Rejected apps show ₹0.00 · Not Approved (never "Pending"), the Rejection Reason, and Reference No. (plus Serial No. if assigned). If Reject/Return warns that sync failed, click "Sync All Status" to retry.',
-    aKn: 'Pending ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳು "Submitted (Awaiting Counter)" (sanctionedAmount: null) ಆಗಿ ಸ್ವಯಂ ರಚನೆಯಾಗುತ್ತವೆ (ಈಗಾಗಲೇ ಪ್ರಕ್ರಿಯೆಯಾದ ಸ್ಥಿತಿಯನ್ನು ಬದಲಿಸದೆ). ತಿರಸ್ಕೃತ ಅರ್ಜಿಗಳು ₹0.00 · ಅನುಮೋದನೆಯಾಗಿಲ್ಲ, ತಿರಸ್ಕಾರ ಕಾರಣ & Reference No. ತೋರಿಸುತ್ತವೆ. ಸಿಂಕ್ ವಿಫಲ ಎಚ್ಚರಿಕೆ ಬಂದರೆ "Sync All Status" ಒತ್ತಿ.',
+    aEn: 'Pending online apps auto-create publicStatus/{referenceNo} as "Submitted (Awaiting Counter)" (sanctionedAmount: null) without overwriting already processed records. Rejected apps show ₹0.00 · Not Approved (never "Pending"), the Rejection Reason, and Reference No. (plus Serial No. if assigned). If Reject/Return warns that sync failed, click "Sync Status" to retry.',
+    aKn: 'Pending ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳು "Submitted (Awaiting Counter)" (sanctionedAmount: null) ಆಗಿ ಸ್ವಯಂ ರಚನೆಯಾಗುತ್ತವೆ (ಈಗಾಗಲೇ ಪ್ರಕ್ರಿಯೆಯಾದ ಸ್ಥಿತಿಯನ್ನು ಬದಲಿಸದೆ). ತಿರಸ್ಕೃತ ಅರ್ಜಿಗಳು ₹0.00 · ಅನುಮೋದನೆಯಾಗಿಲ್ಲ, ತಿರಸ್ಕಾರ ಕಾರಣ & Reference No. ತೋರಿಸುತ್ತವೆ. ಸಿಂಕ್ ವಿಫಲ ಎಚ್ಚರಿಕೆ ಬಂದರೆ "Sync Status" ಒತ್ತಿ.',
+  },
+  {
+    qEn: 'What happens with Required Xerox Documents and the Verification Handoff Sheet?',
+    qKn: 'Required Xerox Documents ಪಟ್ಟಿ ಮತ್ತು Verification Handoff Sheet ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತವೆ?',
+    aEn: 'Online Queue pending cards and Bill Receive show a non-blocking Required Xerox Documents checklist (3 docs ≤ ₹1,000 / 7 docs > ₹1,000, auto-highlighting Income Cert, Patient\'s Aadhaar for family > ₹1,000 & Study Cert for Son/Daughter > 18 yrs — local-only, never saved to Firestore). When you send a single bill or bulk batch to VERIFIER, the printable Verification Handoff Sheet opens automatically for manual handover with signatures.',
+    aKn: 'Online Queue pending ಕಾರ್ಡ್ ಮತ್ತು Bill Receive ನಲ್ಲಿ ನಿರ್ಬಂಧ-ರಹಿತ Required Xerox Documents ಪಟ್ಟಿ (≤ ₹1,000 = 3 / > ₹1,000 = 7) ಕಾಣಿಸುತ್ತದೆ (ಡೇಟಾಬೇಸ್‌ಗೆ ಉಳಿಯುವುದಿಲ್ಲ). ಒಂದೇ ಅಥವಾ ಹಲವು ಬಿಲ್ VERIFIER ಗೆ ಕಳುಹಿಸಿದ ತಕ್ಷಣ ಸಹಿ ಸ್ಥಳ ಸಹಿತ ಮುದ್ರಣ-ಸಿದ್ಧ Verification Handoff Sheet ಸ್ವಯಂ ತೆರೆಯುತ್ತದೆ.',
   },
 ];
 

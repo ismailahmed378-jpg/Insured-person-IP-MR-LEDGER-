@@ -369,7 +369,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
           );
         } else {
           setError(
-            `Returned ${app.insuredFullName} (${app.insuredNumber}), but public status did not sync (${res.publicStatusError || 'unknown error'}). Click "Sync All Status" to retry.`
+            `Returned ${app.insuredFullName} (${app.insuredNumber}), but public status did not sync (${res.publicStatusError || 'unknown error'}). Click "Sync Status" to retry.`
           );
         }
       } else {
@@ -380,7 +380,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
           );
         } else {
           setError(
-            `Marked ${app.insuredFullName} (${app.insuredNumber}) as rejected, but public status did not sync (${res.publicStatusError || 'unknown error'}). Click "Sync All Status" to retry.`
+            `Marked ${app.insuredFullName} (${app.insuredNumber}) as rejected, but public status did not sync (${res.publicStatusError || 'unknown error'}). Click "Sync Status" to retry.`
           );
         }
       }
@@ -420,7 +420,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
         setNotice(`Re-opened ${app.insuredFullName} (${app.insuredNumber}) to Pending.`);
       } else {
         setError(
-          `Re-opened ${app.insuredFullName} (${app.insuredNumber}) to Pending, but public status did not sync. Click "Sync All Status" to retry.`
+          `Re-opened ${app.insuredFullName} (${app.insuredNumber}) to Pending, but public status did not sync. Click "Sync Status" to retry.`
         );
       }
       await loadRows();
@@ -654,7 +654,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                             }`}
                           >
                             {app.formVariant === 'above_1000'
-                              ? 'Above ₹1,000 (23-item)'
+                              ? 'Above ₹1,000 (23-item Form)'
                               : 'Up to ₹1,000'}
                           </span>
                           {bankMap && (

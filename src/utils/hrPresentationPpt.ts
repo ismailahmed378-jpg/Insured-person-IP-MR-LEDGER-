@@ -97,22 +97,22 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     id: 'bill_receive',
     slideNumber: 7,
     title: 'Bill Receive, Manual Forms & Grievance Cell',
-    subtitle: '10-digit IP lock, 1/2-page Manual Application Forms & ESI Hospital tracking',
-    captureHint: 'Capture the Bill Receive form filled with a sample/test bill.',
+    subtitle: '10-digit IP lock, Xerox Docs reminder & auto Verification Handoff Sheet',
+    captureHint: 'Capture the Bill Receive form (with Required Xerox Documents) or Handoff Sheet print preview.',
     setupSteps: [
-      'Manual Forms: ≤ ₹1,000 = 1 single A4 pg (no Undertaking); > ₹1,000 = 2 A4 pgs in ALL languages incl. Both (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ).',
-      'Use "Send to Bill Receive" or "Clear for Blank Form". Auto-generates locked S.No, FY & Received Date (up to 25 bills/batch).',
-      'Checks ALL staff & years for duplicates; Bank name in English only; defaults to "Hold in Bill Receive" (hidden from VERIFIER until sent). Grievance Cell holds until MS approval date.',
+      'Manual Forms: ≤ ₹1,000 = A5 Landscape (Front & Back); > ₹1,000 = 2 A4 pgs in all langs incl. Both (auto-filled Undertaking). Auto S.No, FY & Date (up to 25/batch).',
+      'Non-blocking Required Xerox Docs reminder (3 docs ≤ ₹1k / 7 docs > ₹1k): auto-highlights Income Cert (Father/Mother/Spouse), Patient\'s Aadhaar & Study Cert (>18).',
+      'Defaults to "Hold in Bill Receive"; sending 1 bill or a bulk batch to VERIFIER auto-opens the printable Verification Handoff Sheet (slab split, tick box & signatures).',
     ],
-    exampleLabel: 'Intake & Form Safeguards',
+    exampleLabel: 'Intake, Xerox Check & Handoff',
     exampleLines: [
-      'Manual Forms: 1 pg (≤₹1k) · 2 pgs (>₹1k)',
-      'Batch Save: Up to 25 bills, zero duplicate S.No',
-      'Grievance Form: Official logo · A4 / Legal / A5',
+      'Xerox Reminder: 3 (≤₹1k) · 7 (>₹1k) docs',
+      'Handoff Print: Auto on single / bulk send',
+      'Grievance Form: Official logo · A4/Legal/A5',
     ],
-    highlights: ['1-pg & 2-pg Manual Forms', 'Cross-staff duplicate check'],
+    highlights: ['Auto-highlighted Xerox check', 'Auto Verification Handoff Print'],
     speakerNotes:
-      'Show how counter staff can prepare Manual Application Forms first (Below ₹1,000 prints strictly 1 single-side A4 page; Above ₹1,000 prints strictly 2 A4 pages across ALL languages including Both with auto-filled Undertaking) and click Send to Bill Receive. Locked automatic counters ensure two staff never get the same S.No., and duplicate checks run across all staff and all years.',
+      'Show how counter staff prepare Manual Application Forms (A5 Landscape front & back ≤ ₹1,000; 2 A4 pages > ₹1,000 across all languages) and verify physical copies using the non-blocking Required Xerox Documents reminder inside Online Applications and Bill Receive (auto-highlighting Income Certificate for Father/Mother/Spouse, Patient\'s Aadhaar for family bills > ₹1,000, and Study Certificate for Son/Daughter aged above 18 — purely local, zero database changes). When held bills are sent to VERIFICATION (single or bulk), the printable Verification Handoff / Forwarding Sheet opens automatically with bilingual ESIS letterhead, ≤/＞ ₹10,000 slab summary, manual tick boxes, and signature lines.',
   },
   {
     id: 'ack_slip',
@@ -270,7 +270,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Phone scan opens ?track=<serialNumber || referenceNo>. New pending online apps auto-create "Submitted (Awaiting Counter)" (never overwriting processed records).',
       'Dual-write sync stores up to 14 safe fields (incl. sanctionedAmount: null pending, 0 / Not Approved rejected, ₹ sanctioned) — zero phone, address, or medical data.',
-      'Rejected bills strip accidental "Returned:" prefix, show ₹0.00 · Not Approved + Rejection Reason & Ref No., and alert staff to retry via "Sync All Status" on sync failure.',
+      'Rejected bills strip accidental "Returned:" prefix, show ₹0.00 · Not Approved + Rejection Reason & Ref No., and alert staff to retry via "Sync Status" on sync failure.',
     ],
     exampleLabel: 'Sample Lookup & Safety',
     exampleLines: [
@@ -280,7 +280,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     ],
     highlights: ['Auto pending & rejected accuracy', '14 safe fields · Zero PII'],
     speakerNotes:
-      'Emphasize privacy and status accuracy: scanning any printed Application or Acknowledgement Slip opens the public status portal directly via ?track=01202627 or PRE-.... Only 14 safe summary fields are shared publicly (including optional sanctionedAmount — null while pending, 0 / Not Approved when rejected, and approved ₹ once sanctioned), never phone numbers, addresses, or medical details. Pending online applications automatically appear as "Submitted (Awaiting Counter)" without overwriting accepted, rejected, returned, sanctioned, or paid records, and rejected online applications clearly show ₹0.00 · Not Approved with the Rejection Reason and Reference No. (never "Pending"), plus staff receive a clear warning to retry via Sync All Status if a write fails.',
+      'Emphasize privacy and status accuracy: scanning any printed Application or Acknowledgement Slip opens the public status portal directly via ?track=01202627 or PRE-.... Only 14 safe summary fields are shared publicly (including optional sanctionedAmount — null while pending, 0 / Not Approved when rejected, and approved ₹ once sanctioned), never phone numbers, addresses, or medical details. Pending online applications automatically appear as "Submitted (Awaiting Counter)" without overwriting accepted, rejected, returned, sanctioned, or paid records, and rejected online applications clearly show ₹0.00 · Not Approved with the Rejection Reason and Reference No. (never "Pending"), plus staff receive a clear warning to retry via Sync Status if a write fails.',
   },
   {
     id: 'standalone_site',
@@ -650,7 +650,7 @@ export async function generateHrPresentationPptx(
     [
       { text: '100% Paper-Saving Ack Slips\n', options: { breakLine: false } },
       { text: 'Bilingual (English + Kannada)\n', options: { breakLine: false } },
-      { text: '3-Factor Public QR Tracking\n', options: { breakLine: false } },
+      { text: 'Direct ?track= QR Tracking\n', options: { breakLine: false } },
       { text: 'Auto MIS & DC Bill Reports\n', options: { breakLine: false } },
       { text: 'Desktop & Mobile PWA App', options: { breakLine: false } },
     ],
@@ -854,7 +854,7 @@ export async function generateHrPresentationPptx(
   const afterItems = [
     '10-digit IP lock + automatic bank detail linking per Insured Person.',
     '8 straight-cut Ack Slips per A4 sheet with Row 1–8 reuse & QR code.',
-    '24/7 private QR bill status check protected by Last-4 Mobile lock.',
+    '24/7 direct QR bill status check (?track=) with privacy-safe summary.',
     'Built-in Objection workflow clearly informs both staff and IPs.',
     'Instant ₹10,000 slab summary, DC Bills, Payment Prints & MIS PDFs.',
     'Admin-only Google login, 7-digit staff accounts & 4-digit MPIN lock.',
@@ -877,7 +877,7 @@ export async function generateHrPresentationPptx(
   // Bottom 4 impact cards
   const metrics = [
     { val: '8×', lbl: 'Slips per A4 Sheet' },
-    { val: '3-Factor', lbl: 'SHA-256 QR Lock' },
+    { val: 'QR ?track=', lbl: '14-Field Safe View' },
     { val: 'EN + KN', lbl: 'Bilingual & Nudi 6' },
     { val: '100%', lbl: 'Desktop & Mobile PWA' },
   ];
@@ -938,7 +938,7 @@ export async function generateHrPresentationPptx(
     { num: '03', title: 'VERIFICATION', desc: 'Scrutiny queue,\nobjection return,\n₹10k slab split', color: '1D4ED8' },
     { num: '04', title: 'DC Bill Copies', desc: '>10k: 3 Copies\n≤10k: 2 + Red Seal\nup to 30 vouchers', color: '0369A1' },
     { num: '05', title: 'Payment / UTR', desc: 'Accounts sheet,\nbank release,\nUTR settled', color: 'B45309' },
-    { num: '06', title: 'Reports & QR', desc: '11 MIS + 5 Office,\nOffice 2 Copies,\nLast-4 QR status', color: '047857' },
+    { num: '06', title: 'Reports & QR', desc: '11 MIS + 5 Office,\nOffice 2 Copies,\nDirect QR ?track=', color: '047857' },
   ];
 
   flowSteps.forEach((st, i) => {
@@ -1439,7 +1439,7 @@ export async function generateHrPresentationPptx(
   );
 
   const repRows: Array<[string, string, string]> = [
-    ['BILL RECEIVE', 'Manual Forms · Grievance · Received List · Ack Slip + QR', '≤₹1k: 1 A4 pg · >₹1k: 2 pgs (all langs) · Strips 1/2/8 + Scan All QR'],
+    ['BILL RECEIVE', 'Manual Forms · Grievance · Received List · Ack Slip + QR · Handoff Sheet', '≤₹1k: A5 F&B · >₹1k: 2 A4 · Strips 1/2/8 · Auto Handoff Print (single/bulk send)'],
     ['VERIFICATION', 'DC Bill Statement (Copy Set selector)', '>₹10k: 3 Copies (Sanction MS / Payment / Office) · ≤₹10k: 2 Copies + Red Seal'],
     ['PAYMENT SECTION', 'Payment Letter & Official Annexure (Saved FY Archive)', 'Print A4 / Legal / A5 / Letter · ExcelJS Annexure (fit-wide, Row 9, SUM, no ###)'],
     ['IP BANK DETAILS', 'IP Bank Details Register', 'Print Register (A4 / Legal / A5 / Letter) · Excel · CSV'],
@@ -1766,7 +1766,7 @@ export async function generateHrPresentationPptx(
       items: [
         'Set Starting Bill Numbers in Admin → Tools',
         'Confirm Published URL & save in QR Link',
-        'Run Sync All Status in Online Applications',
+        'Run Sync Status in Online Applications',
         'Print 8-status IP Poster & create staff logins',
       ],
     },

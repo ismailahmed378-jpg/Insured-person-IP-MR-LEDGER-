@@ -1810,7 +1810,7 @@ export const ManualApplicationFormModal: React.FC<ManualApplicationFormModalProp
               <Printer className="w-4 h-4" />
               <span>
                 {variant === 'below_1000'
-                  ? bi('Print A4 (1 Page)', 'A4 ಮುದ್ರಿಸಿ (1 ಪುಟ)')
+                  ? bi('Print A5 (Front & Back)', 'A5 ಮುದ್ರಿಸಿ (ಮುಂಭಾಗ ಮತ್ತು ಹಿಂಭಾಗ)')
                   : bi('Print A4 (2 Pages)', 'A4 ಮುದ್ರಿಸಿ (2 ಪುಟ)')}
               </span>
             </button>

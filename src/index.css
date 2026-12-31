@@ -603,6 +603,44 @@ input:-webkit-autofill:focus {
     overflow-wrap: anywhere !important;
     word-break: break-word !important;
   }
+  body.printing-a4-handoff #root {
+    display: none !important;
+  }
+  body.printing-a4-handoff #a4-handoff-print-portal {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-a4-handoff #a4-handoff-print-portal table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+  body.printing-a4-handoff #a4-handoff-print-portal thead {
+    display: table-header-group !important;
+  }
+  body.printing-a4-handoff #a4-handoff-print-portal tfoot {
+    display: table-row-group !important;
+  }
+  body.printing-a4-handoff #a4-handoff-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-a4-handoff #a4-handoff-print-portal th,
+  body.printing-a4-handoff #a4-handoff-print-portal td {
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
   body.printing-a4-ip-bill-book #root {
     display: none !important;
   }
@@ -652,6 +690,8 @@ input:-webkit-autofill:focus {
   body.printing-a4-grievance-report #a4-grievance-report-print-portal td,
   body.printing-a4-received-list #a4-received-list-print-portal th,
   body.printing-a4-received-list #a4-received-list-print-portal td,
+  body.printing-a4-handoff #a4-handoff-print-portal th,
+  body.printing-a4-handoff #a4-handoff-print-portal td,
   body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal th,
   body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal td {
     padding-top: 1.5px !important;
@@ -675,6 +715,7 @@ input:-webkit-autofill:focus {
   body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal thead th,
   body.printing-a4-grievance-report #a4-grievance-report-print-portal thead th,
   body.printing-a4-received-list #a4-received-list-print-portal thead th,
+  body.printing-a4-handoff #a4-handoff-print-portal thead th,
   body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal thead th {
     padding-top: 2px !important;
     padding-bottom: 2px !important;
@@ -685,6 +726,7 @@ input:-webkit-autofill:focus {
   body.printing-a4-dc-bill-report #a4-dc-bill-report-print-portal,
   body.printing-a4-grievance-report #a4-grievance-report-print-portal,
   body.printing-a4-received-list #a4-received-list-print-portal,
+  body.printing-a4-handoff #a4-handoff-print-portal,
   body.printing-a4-ip-bill-book #a4-ip-bill-book-print-portal {
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;

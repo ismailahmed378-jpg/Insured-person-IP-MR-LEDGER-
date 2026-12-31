@@ -8,6 +8,7 @@ import {
   limit,
   query,
   QueryDocumentSnapshot,
+  runTransaction,
   serverTimestamp,
   startAfter,
   updateDoc,
@@ -122,6 +123,43 @@ export async function fetchPendingPreApplicationCount(): Promise<number> {
   }
 }
 
+export async function assertPreApplicationStillPending(
+  appId: string
+): Promise<void> {
+  const path = `${COLLECTION_NAME}/${appId}`;
+  try {
+    const snap = await getDoc(doc(db, COLLECTION_NAME, appId));
+    if (!snap.exists()) {
+      throw new Error(
+        'This online application no longer exists. Please refresh the Online Queue.'
+      );
+    }
+    const data = snap.data() as Partial<PreApplicationRecord>;
+    if (data.status && data.status !== 'pending') {
+      const refHint = data.linkedSerialNumber
+        ? ` as S.No ${data.linkedSerialNumber}`
+        : '';
+      const statusLabel =
+        data.status === 'received'
+          ? `already accepted${refHint}`
+          : `already marked as ${data.status}`;
+      throw new Error(
+        `This online application is ${statusLabel}. Refresh the Online Queue to avoid creating a duplicate bill.`
+      );
+    }
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.includes('already accepted') ||
+        err.message.includes('already marked as') ||
+        err.message.includes('no longer exists'))
+    ) {
+      throw err;
+    }
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
 export async function markPreApplicationReceived(
   appId: string,
   claimId: string,
@@ -133,21 +171,38 @@ export async function markPreApplicationReceived(
   const cleanSerial = String(serialNumber || '').slice(0, 40);
   const note = `Received as S.No ${cleanSerial}`.slice(0, 300);
   try {
-    await updateDoc(doc(db, COLLECTION_NAME, appId), {
-      status: 'received',
-      linkedClaimId: String(claimId || '').slice(0, 128),
-      linkedSerialNumber: cleanSerial,
-      staffNote: note,
-      processedByUid: actor.uid,
-      processedByUsername: actor.username.slice(0, 40),
-      updatedAt: serverTimestamp(),
+    const docRef = doc(db, COLLECTION_NAME, appId);
+    const existingData = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(docRef);
+      if (!snap.exists()) {
+        throw new Error(
+          'This online application no longer exists. Please refresh the Online Queue.'
+        );
+      }
+      const data = snap.data() as Partial<PreApplicationRecord>;
+      if (data.status && data.status !== 'pending') {
+        const refHint = data.linkedSerialNumber
+          ? ` as S.No ${data.linkedSerialNumber}`
+          : '';
+        throw new Error(
+          data.status === 'received'
+            ? `Application already accepted${refHint} by another user.`
+            : `Application already processed as ${data.status}.`
+        );
+      }
+      tx.update(docRef, {
+        status: 'received',
+        linkedClaimId: String(claimId || '').slice(0, 128),
+        linkedSerialNumber: cleanSerial,
+        staffNote: note,
+        processedByUid: actor.uid,
+        processedByUsername: actor.username.slice(0, 40),
+        updatedAt: serverTimestamp(),
+      });
+      return data as PreApplicationRecord;
     });
     try {
-      const resolved =
-        appRecord ??
-        ((await getDoc(doc(db, COLLECTION_NAME, appId))).data() as
-          | PreApplicationRecord
-          | undefined);
+      const resolved = appRecord ?? existingData;
       if (resolved) {
         const now = new Date();
         const todayStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
@@ -162,6 +217,14 @@ export async function markPreApplicationReceived(
       // Non-blocking mirror sync
     }
   } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.includes('already accepted') ||
+        err.message.includes('already processed') ||
+        err.message.includes('no longer exists'))
+    ) {
+      throw err;
+    }
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
