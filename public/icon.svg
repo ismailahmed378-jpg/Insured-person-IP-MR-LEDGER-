@@ -1,9 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <rect width="128" height="128" rx="22" fill="#ffffff"/>
-  <!-- Blue Roof Chevron -->
-  <path d="M22 68 L64 24 L106 68" fill="none" stroke="#1f1698" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Blue Emblem Dot -->
-  <circle cx="64" cy="54" r="12" fill="#2312d4"/>
-  <!-- Red Medical Cross -->
-  <path d="M64 76 V104 M50 90 H78" fill="none" stroke="#b91c1c" stroke-width="10" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="esisBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f3d5e"/>
+      <stop offset="100%" stop-color="#082337"/>
+    </linearGradient>
+    <linearGradient id="goldTrim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <!-- Deep ESIS Navy-Teal Rounded Tile -->
+  <rect width="128" height="128" rx="26" fill="url(#esisBg)"/>
+  <!-- Subtle Warm Gold Inner Frame -->
+  <rect x="6" y="6" width="116" height="116" rx="21" fill="none" stroke="url(#goldTrim)" stroke-width="2.5" stroke-opacity="0.85"/>
+  <!-- Crisp White Roof Chevron -->
+  <path d="M24 64 L64 25 L104 64" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Crisp White Center Dot -->
+  <circle cx="64" cy="51" r="10.5" fill="#ffffff"/>
+  <!-- White Halo for Medical Cross -->
+  <circle cx="64" cy="88" r="22" fill="#ffffff"/>
+  <!-- Medical Red Cross -->
+  <path d="M64 75 V101 M51 88 H77" fill="none" stroke="#dc2626" stroke-width="9" stroke-linecap="round"/>
 </svg>

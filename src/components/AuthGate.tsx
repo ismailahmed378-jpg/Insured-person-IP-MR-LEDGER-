@@ -362,10 +362,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         <main className="w-full max-w-[440px] lg:max-w-[920px] mx-auto bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-[0_24px_60px_-28px_rgba(15,23,42,0.22)]">
           <div className="lg:grid lg:grid-cols-[0.95fr_1.05fr] items-stretch">
             {/* Left Official Crest Panel */}
-            <section className="bg-gradient-to-br from-teal-800 via-teal-800 to-teal-950 text-white px-5 py-5 sm:px-7 sm:py-6 lg:px-9 lg:py-9 flex flex-col justify-between">
+            <section className="bg-gradient-to-br from-teal-800 via-teal-800 to-teal-950 text-white px-6 py-6 sm:px-8 sm:py-7 lg:px-10 lg:py-10 flex flex-col justify-between">
               <div>
-                <div className="flex items-center gap-3.5 lg:flex-col lg:items-start lg:gap-5">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-2xl bg-white p-1.5 shrink-0 flex items-center justify-center shadow-sm">
+                <div className="flex items-center gap-4 lg:flex-col lg:items-start lg:gap-5">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 lg:w-[72px] lg:h-[72px] rounded-2xl bg-white p-1.5 shrink-0 flex items-center justify-center shadow-sm ring-2 ring-amber-400/50">
                     <img
                       src={OFFICE_INFO.logoPath}
                       alt="ESIS Medical Services Karnataka Logo"
@@ -373,38 +373,30 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       className="w-full h-full object-contain"
                     />
                   </div>
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-xs font-medium text-white/80 leading-snug">
-                      {bi(
-                        officeEn.government,
-                        officeKn.government
-                      )}
+                  <div className="min-w-0 space-y-1.5">
+                    <p className="text-xs font-medium text-white/85 leading-snug tracking-wide">
+                      {bi(officeEn.government, officeKn.government)}
                     </p>
-                    <h1 className="text-sm sm:text-base lg:text-xl font-bold tracking-tight leading-snug text-white font-display">
+                    <h1 className="text-base sm:text-lg lg:text-2xl font-bold tracking-tight leading-snug text-white font-display">
                       {bi(officeEn.dispensary, officeKn.dispensary)}
                     </h1>
-                    {uiLang === 'en' && (
-                      <p className="text-[11px] text-white/75 leading-snug">
-                        {officeKn.dispensary}
-                      </p>
-                    )}
-                    <p className="text-xs text-white/80 leading-snug">
+                    <p className="text-xs sm:text-[13px] text-white/85 leading-relaxed">
                       {bi(officeEn.title, officeKn.title)}
                     </p>
                   </div>
                 </div>
 
                 {/* Desktop office address */}
-                <div className="hidden lg:block mt-7 pt-5 border-t border-white/15">
-                  <p className="text-[11px] text-white/70 leading-relaxed">
+                <div className="hidden lg:block mt-8 pt-5 border-t border-amber-400/30">
+                  <p className="text-xs text-white/75 leading-relaxed">
                     {bi(officeEn.address, officeKn.address)}
                   </p>
                 </div>
               </div>
 
               {/* Desktop-only staff-only footer notice */}
-              <div className="hidden lg:block mt-7 pt-5 border-t border-white/15">
-                <p className="text-xs font-medium text-white/80 leading-snug">
+              <div className="hidden lg:block mt-8 pt-5 border-t border-white/15">
+                <p className="text-xs font-medium text-white/85 leading-snug">
                   {bi(
                     'Official Staff Workspace · Authorised Access Only',
                     'ಅಧಿಕೃತ ಸಿಬ್ಬಂದಿ ಕಾರ್ಯಕ್ಷೇತ್ರ · ಅಧಿಕೃತ ಪ್ರವೇಶ ಮಾತ್ರ'
@@ -432,7 +424,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               <div
                 role="tablist"
                 aria-label="Login type"
-                className="mt-5 grid grid-cols-2 gap-1 p-1 bg-slate-100 border border-slate-200/80 rounded-xl"
+                className="mt-5 grid grid-cols-2 gap-1.5 p-1 bg-slate-100 border border-slate-200 rounded-xl"
               >
                 <button
                   type="button"
@@ -442,10 +434,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     setLoginTab('staff');
                     setAuthError(null);
                   }}
-                  className={`min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                  className={`min-h-[42px] px-3 py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
                     loginTab === 'staff'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-teal-800 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
                   }`}
                 >
                   <UserCheck className="w-3.5 h-3.5 shrink-0" />
@@ -459,10 +451,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     setLoginTab('admin');
                     setAuthError(null);
                   }}
-                  className={`min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                  className={`min-h-[42px] px-3 py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
                     loginTab === 'admin'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-teal-800 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
                   }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />

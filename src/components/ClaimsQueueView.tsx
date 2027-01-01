@@ -733,107 +733,124 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         </button>
       )}
 
-      {/* Role-based Quick Actions Bar (scrollable strip on phones, clean wrapped grid on tablet/desktop) */}
+      {/* Grouped Quick Actions & Portal Tools Bar */}
       {quickActions.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-0.5">
-          {quickActions.map((action) => {
-            const Icon = action.icon;
-            return (
-              <button
-                key={action.key}
-                type="button"
-                onClick={() => handleGo(action.key)}
-                className={`shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left ${
-                  action.primary
-                    ? 'text-white bg-teal-700 hover:bg-teal-800'
-                    : 'text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                }`}
+        <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-3.5 space-y-3">
+          {/* Daily Actions */}
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold text-slate-500 px-0.5">
+              {bi('Daily Actions', 'ದೈನಂದಿನ ಕೆಲಸಗಳು')}
+            </p>
+            <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-0.5">
+              {quickActions.map((action) => {
+                const Icon = action.icon;
+                return (
+                  <button
+                    key={action.key}
+                    type="button"
+                    onClick={() => handleGo(action.key)}
+                    className={`shrink-0 min-h-[42px] px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-2 whitespace-nowrap text-left ${
+                      action.primary
+                        ? 'text-white bg-teal-700 hover:bg-teal-800 shadow-xs'
+                        : 'text-slate-800 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{action.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Portal Tools */}
+          <div className="pt-2.5 border-t border-slate-100 space-y-2">
+            <p className="text-[11px] font-semibold text-slate-500 px-0.5">
+              {bi('Public Portal Tools', 'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್ ಪರಿಕರಗಳು')}
+            </p>
+            <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-0.5">
+              <a
+                href={`${PUBLIC_TRACKING_PORTAL_URL}/?view=track`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open the separate Public Bill Status Portal in a new tab"
+                className="shrink-0 min-h-[40px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-slate-700 bg-white border border-slate-300 hover:bg-slate-50"
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{action.label}</span>
-              </button>
-            );
-          })}
-          <a
-            href={`${PUBLIC_TRACKING_PORTAL_URL}/?view=track`}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Open the separate Public Bill Status Portal in a new tab"
-            className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-slate-700 bg-white border border-slate-300 hover:bg-slate-50"
-          >
-            <ExternalLink className="w-3.5 h-3.5 shrink-0 text-teal-700" />
-            <span>{biStack('Bill Status', 'ಬಿಲ್ ಸ್ಥಿತಿ', 'text-[10px] opacity-80 leading-tight')}</span>
-          </a>
-          {(canVerifier || hasAdminAccess(actor)) && claims.length > 0 && (
-            <button
-              type="button"
-              disabled={syncingStatus}
-              onClick={() => void handleSyncStatusTracker()}
-              title="Sync online applications and paper bills to the separate Public Bill Status Portal"
-              className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 disabled:opacity-60"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 shrink-0 ${syncingStatus ? 'animate-spin' : ''}`}
-              />
-              <span>
-                {syncingStatus
-                  ? biStack('Syncing...', 'ಸಿಂಕ್ ಆಗುತ್ತಿದೆ...', 'text-[10px] opacity-80 leading-tight')
-                  : biStack('Sync Status', 'ಸ್ಥಿತಿ ಸಿಂಕ್', 'text-[10px] opacity-80 leading-tight')}
-              </span>
-            </button>
-          )}
-          {(canVerifier || isAdmin) && (
-            <button
-              type="button"
-              onClick={() => setShowQrLinkModal(true)}
-              title="Set the published web address used inside every Acknowledgement QR code"
-              className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-slate-700 bg-white border border-slate-300 hover:bg-slate-50"
-            >
-              <QrCode className="w-3.5 h-3.5 shrink-0 text-teal-700" />
-              <span>{biStack('QR Link', 'QR ಲಿಂಕ್', 'text-[10px] opacity-80 leading-tight')}</span>
-            </button>
-          )}
-          {isAdmin && (
-            <button
-              type="button"
-              disabled={togglingPublicStatus}
-              onClick={() => void handleTogglePublicStatus()}
-              title={
-                [
-                  publicStatusEnabled
-                    ? 'Pause the public QR / bill status lookup portal'
-                    : 'Set the public QR / bill status lookup portal back to Live',
-                  portalLastChangedText,
-                ]
-                  .filter(Boolean)
-                  .join(' — ')
-              }
-              className={`shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left border disabled:opacity-60 ${
-                publicStatusEnabled
-                  ? 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
-                  : 'text-rose-800 bg-rose-50 border-rose-200 hover:bg-rose-100'
-              }`}
-            >
-              {publicStatusEnabled ? (
-                <Power className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <PowerOff className="w-3.5 h-3.5 shrink-0" />
+                <ExternalLink className="w-3.5 h-3.5 shrink-0 text-teal-700" />
+                <span>{biStack('Bill Status', 'ಬಿಲ್ ಸ್ಥಿತಿ', 'text-[10px] opacity-80 leading-tight')}</span>
+              </a>
+              {(canVerifier || hasAdminAccess(actor)) && claims.length > 0 && (
+                <button
+                  type="button"
+                  disabled={syncingStatus}
+                  onClick={() => void handleSyncStatusTracker()}
+                  title="Sync online applications and paper bills to the separate Public Bill Status Portal"
+                  className="shrink-0 min-h-[40px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 shrink-0 ${syncingStatus ? 'animate-spin' : ''}`}
+                  />
+                  <span>
+                    {syncingStatus
+                      ? biStack('Syncing...', 'ಸಿಂಕ್ ಆಗುತ್ತಿದೆ...', 'text-[10px] opacity-80 leading-tight')
+                      : biStack('Sync Status', 'ಸ್ಥಿತಿ ಸಿಂಕ್', 'text-[10px] opacity-80 leading-tight')}
+                  </span>
+                </button>
               )}
-              <span>
-                {togglingPublicStatus
-                  ? biStack('Updating...', 'ಬದಲಿಸುತ್ತಿದೆ...', 'text-[10px] opacity-80 leading-tight')
-                  : publicStatusEnabled
-                    ? biStack('Public Portal: Live', 'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್: ಚಾಲನೆ', 'text-[10px] opacity-80 leading-tight')
-                    : biStack('Public Portal: Paused', 'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್: ವಿರಾಮ', 'text-[10px] opacity-80 leading-tight')}
-              </span>
-            </button>
-          )}
-          {!isAdmin && canVerifier && !publicStatusEnabled && (
-            <span className="shrink-0 px-2.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap text-left text-rose-800 bg-rose-50 border border-rose-200">
-              <PowerOff className="w-3.5 h-3.5 shrink-0" />
-              <span>{biStack('Public Portal: Paused', 'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್: ವಿರಾಮ', 'text-[10px] opacity-80 leading-tight')}</span>
-            </span>
-          )}
+              {(canVerifier || isAdmin) && (
+                <button
+                  type="button"
+                  onClick={() => setShowQrLinkModal(true)}
+                  title="Set the published web address used inside every Acknowledgement QR code"
+                  className="shrink-0 min-h-[40px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-slate-700 bg-white border border-slate-300 hover:bg-slate-50"
+                >
+                  <QrCode className="w-3.5 h-3.5 shrink-0 text-teal-700" />
+                  <span>{biStack('QR Link', 'QR ಲಿಂಕ್', 'text-[10px] opacity-80 leading-tight')}</span>
+                </button>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  disabled={togglingPublicStatus}
+                  onClick={() => void handleTogglePublicStatus()}
+                  title={
+                    [
+                      publicStatusEnabled
+                        ? 'Pause the public QR / bill status lookup portal'
+                        : 'Set the public QR / bill status lookup portal back to Live',
+                      portalLastChangedText,
+                    ]
+                      .filter(Boolean)
+                      .join(' — ')
+                  }
+                  className={`shrink-0 min-h-[40px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left border disabled:opacity-60 ${
+                    publicStatusEnabled
+                      ? 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
+                      : 'text-rose-800 bg-rose-50 border-rose-200 hover:bg-rose-100'
+                  }`}
+                >
+                  {publicStatusEnabled ? (
+                    <Power className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <PowerOff className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>
+                    {togglingPublicStatus
+                      ? biStack('Updating...', 'ಬದಲಿಸುತ್ತಿದೆ...', 'text-[10px] opacity-80 leading-tight')
+                      : publicStatusEnabled
+                        ? biStack('Public Portal: Live', 'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್: ಚಾಲನೆ', 'text-[10px] opacity-80 leading-tight')
+                        : biStack('Public Portal: Paused', 'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್: ವಿರಾಮ', 'text-[10px] opacity-80 leading-tight')}
+                  </span>
+                </button>
+              )}
+              {!isAdmin && canVerifier && !publicStatusEnabled && (
+                <span className="shrink-0 min-h-[40px] px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap text-left text-rose-800 bg-rose-50 border border-rose-200">
+                  <PowerOff className="w-3.5 h-3.5 shrink-0" />
+                  <span>{biStack('Public Portal: Paused', 'ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್: ವಿರಾಮ', 'text-[10px] opacity-80 leading-tight')}</span>
+                </span>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
@@ -879,20 +896,20 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         });
         const overdueCount = pendingAll.rows.filter((r) => r.ageDays > 30).length;
         return (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             <button
               type="button"
               disabled={!canReports || !onNavigate}
               onClick={() => canReports && handleGo('reports')}
-              className="text-left rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 px-3 py-2.5 transition-colors disabled:cursor-default"
+              className="text-left rounded-xl border border-emerald-200 bg-emerald-50/75 hover:bg-emerald-50 px-3.5 py-3 transition-colors disabled:cursor-default"
             >
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+              <div className="text-[11px] font-semibold text-emerald-900 leading-snug">
                 {bi('Pending & Budget Req.', 'ಬಾಕಿ ಮತ್ತು ಬೇಕಾದ ಬಜೆಟ್')}
               </div>
-              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono text-emerald-950">
+              <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-950">
                 ₹{formatRs(pendingAll.totalBudgetRequired)}
               </div>
-              <div className="text-[10.5px] text-emerald-800/80">
+              <div className="mt-0.5 text-[11px] text-emerald-900/80 tabular-nums">
                 {pendingAll.totalPendingCount} open · ₹{formatRs(pendingAll.immediateUtrBudget)} UTR due
               </div>
             </button>
@@ -901,22 +918,22 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               type="button"
               disabled={!onNavigate}
               onClick={() => handleGo(canVerifier ? 'casework' : 'reports')}
-              className={`text-left rounded-xl border px-3 py-2.5 transition-colors disabled:cursor-default ${
+              className={`text-left rounded-xl border px-3.5 py-3 transition-colors disabled:cursor-default ${
                 msActionCount > 0
                   ? 'border-amber-300 bg-amber-50 hover:bg-amber-100/70'
                   : 'border-slate-200 bg-white hover:bg-slate-50'
               }`}
             >
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-900">
+              <div className="text-[11px] font-semibold text-amber-900 leading-snug">
                 {bi('MS Sanction (> ₹10k)', 'MS ಅನುಮೋದನೆ (> ₹10k)')}
               </div>
-              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono text-slate-900">
+              <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-slate-900">
                 {msActionCount}{' '}
                 <span className="text-[11px] font-sans font-medium text-amber-800">
                   {msActionCount === 0 ? 'all clear' : 'action needed'}
                 </span>
               </div>
-              <div className="text-[10.5px] text-slate-600">
+              <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
                 {msStats.notSentCount} not sent · {msStats.pendingCount} pending · {msStats.approvedCount} ok
               </div>
             </button>
@@ -925,19 +942,19 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               type="button"
               disabled={!canReports || !onNavigate}
               onClick={() => canReports && handleGo('reports')}
-              className={`text-left rounded-xl border px-3 py-2.5 transition-colors disabled:cursor-default ${
+              className={`text-left rounded-xl border px-3.5 py-3 transition-colors disabled:cursor-default ${
                 specStats.repeatFlagCount > 0
                   ? 'border-rose-300 bg-rose-50 hover:bg-rose-100/70'
-                  : 'border-sky-200 bg-sky-50/70 hover:bg-sky-50'
+                  : 'border-sky-200 bg-sky-50/75 hover:bg-sky-50'
               }`}
             >
-              <div className={`text-[10px] font-semibold uppercase tracking-wide ${specStats.repeatFlagCount > 0 ? 'text-rose-900' : 'text-sky-900'}`}>
+              <div className={`text-[11px] font-semibold leading-snug ${specStats.repeatFlagCount > 0 ? 'text-rose-900' : 'text-sky-900'}`}>
                 {bi('Spectacles 5-Yr Flags', 'ಕನ್ನಡಕ 5-ವರ್ಷದ ಎಚ್ಚರಿಕೆ')}
               </div>
-              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono text-slate-900">
+              <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-slate-900">
                 {specStats.repeatFlagCount}
               </div>
-              <div className="text-[10.5px] text-slate-600">
+              <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
                 {specStats.totalClaims} total spectacles claims
               </div>
             </button>
@@ -946,19 +963,19 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               type="button"
               disabled={!canReports || !onNavigate}
               onClick={() => canReports && handleGo('reports')}
-              className={`text-left rounded-xl border px-3 py-2.5 transition-colors disabled:cursor-default ${
+              className={`text-left rounded-xl border px-3.5 py-3 transition-colors disabled:cursor-default ${
                 overdueCount > 0
                   ? 'border-orange-300 bg-orange-50 hover:bg-orange-100/70'
                   : 'border-slate-200 bg-white hover:bg-slate-50'
               }`}
             >
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-orange-900">
+              <div className="text-[11px] font-semibold text-orange-900 leading-snug">
                 {bi('Overdue (> 30 Days)', 'ವಿಳಂಬ (> 30 ದಿನಗಳು)')}
               </div>
-              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono text-slate-900">
+              <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-slate-900">
                 {overdueCount}
               </div>
-              <div className="text-[10.5px] text-slate-600">
+              <div className="mt-0.5 text-[11px] text-slate-600">
                 Open bills older than 30 days
               </div>
             </button>
@@ -1056,21 +1073,21 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           type="button"
           disabled={!totalCardTarget || !onNavigate}
           onClick={() => totalCardTarget && handleGo(totalCardTarget)}
-          className="text-left bg-white border border-slate-200 hover:border-slate-300 hover:shadow-xs rounded-xl p-3.5 sm:p-5 flex flex-col justify-between transition-all disabled:cursor-default disabled:hover:shadow-none"
+          className="text-left bg-white border border-slate-200 hover:border-teal-300 rounded-xl p-4 sm:p-5 flex flex-col justify-between transition-colors disabled:cursor-default"
         >
           <div className="w-full flex items-start justify-between gap-1.5">
-            <p className="text-xs font-medium text-slate-500 leading-snug">
+            <p className="text-xs font-semibold text-slate-600 leading-snug">
               {bi('Total Bills Received', 'ಒಟ್ಟು ಸ್ವೀಕರಿಸಿದ ಬಿಲ್‌ಗಳು')}
             </p>
             {totalCardTarget && onNavigate && (
-              <ArrowRight className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
             )}
           </div>
-          <div className="mt-2 sm:mt-3">
+          <div className="mt-2.5 sm:mt-3">
             <p className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums leading-none">
               {loading && claims.length === 0 ? '—' : kpis.totalCount}
             </p>
-            <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
+            <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
               {kpis.utrSettledCount}{' '}
               {bi('UTR settled', 'ಯುಟಿಆರ್ ಇತ್ಯರ್ಥ')}
             </p>
@@ -1081,22 +1098,22 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           type="button"
           disabled={!awaitingCardTarget || !onNavigate}
           onClick={() => awaitingCardTarget && handleGo(awaitingCardTarget)}
-          className={`text-left rounded-xl p-3.5 sm:p-5 flex flex-col justify-between border transition-all disabled:cursor-default hover:shadow-xs disabled:hover:shadow-none ${
+          className={`text-left rounded-xl p-4 sm:p-5 flex flex-col justify-between border transition-colors disabled:cursor-default ${
             readyForVerifierCount >= 10
-              ? 'bg-red-50/70 border-red-200 hover:border-red-300'
+              ? 'bg-red-50/75 border-red-200 hover:border-red-300'
               : readyForVerifierCount > 0
-                ? 'bg-amber-50/70 border-amber-200 hover:border-amber-300'
-                : 'bg-white border-slate-200 hover:border-slate-300'
+                ? 'bg-amber-50/75 border-amber-200 hover:border-amber-300'
+                : 'bg-white border-slate-200 hover:border-teal-300'
           }`}
         >
           <div className="w-full flex items-start justify-between gap-1.5">
             <p
-              className={`text-xs font-medium leading-snug ${
+              className={`text-xs font-semibold leading-snug ${
                 readyForVerifierCount >= 10
                   ? 'text-red-800'
                   : readyForVerifierCount > 0
-                    ? 'text-amber-800'
-                    : 'text-slate-500'
+                    ? 'text-amber-900'
+                    : 'text-slate-600'
               }`}
             >
               {bi('Awaiting Verification', 'ಪರಿಶೀಲನೆ ಬಾಕಿ')}
@@ -1150,41 +1167,41 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
           type="button"
           disabled={!annexureCardTarget || !onNavigate}
           onClick={() => annexureCardTarget && handleGo(annexureCardTarget)}
-          className="text-left bg-white border border-slate-200 hover:border-slate-300 hover:shadow-xs rounded-xl p-3.5 sm:p-5 flex flex-col justify-between transition-all disabled:cursor-default disabled:hover:shadow-none"
+          className="text-left bg-white border border-slate-200 hover:border-teal-300 rounded-xl p-4 sm:p-5 flex flex-col justify-between transition-colors disabled:cursor-default"
         >
           <div className="w-full flex items-start justify-between gap-1.5">
-            <p className="text-xs font-medium text-slate-500 leading-snug">
+            <p className="text-xs font-semibold text-slate-600 leading-snug">
               {bi('Annexure Ready', 'ಅನುಬಂಧ ಸಿದ್ಧ')}
             </p>
             {annexureCardTarget && onNavigate && (
-              <ArrowRight className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
             )}
           </div>
-          <div className="mt-2 sm:mt-3">
+          <div className="mt-2.5 sm:mt-3">
             <p className="text-2xl sm:text-3xl font-bold text-teal-700 tabular-nums leading-none">
               {loading && claims.length === 0 ? '—' : kpis.annexureReadyCount}
             </p>
-            <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums leading-snug">
+            <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums leading-snug">
               {kpis.verifiedCount}{' '}
               {bi('verified awaiting annexure', 'ಪರಿಶೀಲನೆ ಮುಗಿದಿದೆ, ಅನುಬಂಧ ಬಾಕಿ')}
             </p>
           </div>
         </button>
 
-        <article className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
+        <article className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col justify-between min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-xs font-medium text-slate-500 leading-snug">
+            <p className="text-xs font-semibold text-slate-600 leading-snug">
               {bi('Approved / Claimed', 'ಮಂಜೂರಾದ / ಕ್ಲೈಮ್')}
             </p>
             <span className="text-[11px] font-semibold text-teal-700 tabular-nums shrink-0">
               {kpis.approvalPct}%
             </span>
           </div>
-          <div className="mt-2 sm:mt-2.5 min-w-0">
+          <div className="mt-2.5 sm:mt-3 min-w-0">
             <p className="text-base sm:text-xl font-bold text-slate-900 tabular-nums leading-tight break-words">
               ₹{formatRs(kpis.totalApproved)}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums break-words">
+            <p className="mt-0.5 text-[11px] text-slate-600 tabular-nums break-words">
               {bi(
                 `of ₹${formatRs(kpis.totalClaimed)} claimed`,
                 `ಒಟ್ಟು ₹${formatRs(kpis.totalClaimed)} ಕ್ಲೈಮ್`

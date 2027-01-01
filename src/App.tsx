@@ -1118,25 +1118,25 @@ function WorkspaceApp() {
   const dispensaryNameEn = officeEn.dispensary.replace(/\.$/, '');
   const dispensaryNameKn = officeKn.dispensary.replace(/\.$/, '');
   const renderDispensaryBrand = () => (
-    <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex items-center gap-3 min-w-0">
       <img
         src="/icon.svg"
         alt="ESIS Logo"
-        className="w-8 h-8 object-contain rounded-lg shrink-0"
+        className="w-9 h-9 object-contain rounded-xl shrink-0 shadow-xs"
       />
-      <div className="min-w-0 leading-tight">
+      <div className="min-w-0 leading-snug">
         {uiLang !== 'kn' && (
-          <p className="text-[12px] font-bold tracking-tight text-slate-900 font-display leading-tight">
+          <p className="text-[12.5px] font-bold tracking-tight text-slate-900 font-display leading-snug">
             {dispensaryNameEn}
           </p>
         )}
         {uiLang === 'kn' && (
-          <p className="text-[12px] font-bold text-slate-900 leading-tight">
+          <p className="text-[12.5px] font-bold text-slate-900 leading-snug">
             {dispensaryNameKn}
           </p>
         )}
         {uiLang === 'both' && (
-          <p className="text-[10.5px] font-medium text-slate-600 leading-tight mt-0.5">
+          <p className="text-[10.5px] font-medium text-slate-600 leading-snug mt-0.5">
             {dispensaryNameKn}
           </p>
         )}
@@ -1193,7 +1193,7 @@ function WorkspaceApp() {
       {/* Desktop Sidebar */}
       {desktopSidebarOpen && (
       <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:sticky lg:top-0 lg:h-screen supports-[height:100dvh]:lg:h-[100dvh] bg-white border-r border-slate-200 shrink-0 pl-[env(safe-area-inset-left)]">
-        <div className="px-4 py-3 min-h-16 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-3.5 min-h-[72px] border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0 flex-1">{renderDispensaryBrand()}</div>
           <button
             type="button"
@@ -1212,7 +1212,7 @@ function WorkspaceApp() {
         >
           {navGroups.map((group) => (
             <div key={group.id} className="space-y-1">
-              <p className="px-3 pb-1 text-[11px] font-semibold text-slate-500 tracking-wide">
+              <p className="px-3 pb-1.5 text-[11px] font-semibold text-slate-500 tracking-wide">
                 {group.heading}
               </p>
               {group.items.map((item) => {
@@ -1224,9 +1224,9 @@ function WorkspaceApp() {
                     type="button"
                     aria-current={active ? 'page' : undefined}
                     onClick={() => navigateTo(item.id)}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium rounded-lg transition-colors text-left leading-snug ${
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-xs font-medium rounded-lg transition-colors text-left leading-snug ${
                       active
-                        ? 'app-nav-active'
+                        ? 'app-nav-active shadow-xs'
                         : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
