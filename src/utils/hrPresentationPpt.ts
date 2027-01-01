@@ -249,7 +249,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Admin creates 7-digit staff logins, assigns roles & reviews edits in the Audit Log tab (search, CSV export, clickable S.No.).',
       'Under Tools → Starting Bill Numbers, Admin sets next Bill S.No., DC Bill No. & Payment Letter No. (Office Memo No. is manual).',
-      'Under Tools: Public Bill Status Portal ON/OFF card (publicSettings/statusPortal, optional EN/KN pause messages & "Last changed by"), Starting Numbers & Backup/Restore.',
+      'Under Tools: Public Bill Status Portal ON/OFF card (optional EN/KN pause messages & "Last changed by"), Starting Numbers & Backup/Restore.',
     ],
     exampleLabel: 'Roles & Admin Controls',
     exampleLines: [
@@ -265,11 +265,11 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     id: 'public_status',
     slideNumber: 15,
     title: 'Public IP Bill Status & Dual-Write Sync',
-    subtitle: 'Direct ?track= QR portal with 14 privacy-safe fields (incl. sanctionedAmount)',
+    subtitle: 'Direct ?track= QR portal with 14 privacy-safe summary fields',
     captureHint: 'Capture the Public Bill Status lookup result and 6-step timeline.',
     setupSteps: [
-      'Phone scan opens ?track=<serialNumber || referenceNo>. New pending online apps auto-create "Submitted (Awaiting Counter)" (never overwriting processed records).',
-      'Dual-write sync stores up to 14 safe fields (incl. sanctionedAmount: null pending, 0 / Not Approved rejected, ₹ sanctioned) — zero phone, address, or medical data.',
+      'Phone scan opens ?track=<serialNumber || referenceNo>. New pending online apps automatically show "Submitted (Awaiting Counter)" (never overwriting processed records).',
+      'Dual-write sync shares up to 14 safe fields (claimed & sanctioned amount, status, dates — zero phone, address, or medical data).',
       'Rejected bills strip accidental "Returned:" prefix, show ₹0.00 · Not Approved + Rejection Reason & Ref No., and alert staff to retry via "Sync Status" on sync failure.',
     ],
     exampleLabel: 'Sample Lookup & Safety',
@@ -280,18 +280,18 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     ],
     highlights: ['Auto pending & rejected accuracy', '14 safe fields · Zero PII'],
     speakerNotes:
-      'Emphasize privacy and status accuracy: scanning any printed Application or Acknowledgement Slip opens the public status portal directly via ?track=01202627 or PRE-.... Only 14 safe summary fields are shared publicly (including optional sanctionedAmount — null while pending, 0 / Not Approved when rejected, and approved ₹ once sanctioned), never phone numbers, addresses, or medical details. Pending online applications automatically appear as "Submitted (Awaiting Counter)" without overwriting accepted, rejected, returned, sanctioned, or paid records, and rejected online applications clearly show ₹0.00 · Not Approved with the Rejection Reason and Reference No. (never "Pending"), plus staff receive a clear warning to retry via Sync Status if a write fails.',
+      'Emphasize privacy and status accuracy: scanning any printed Application or Acknowledgement Slip opens the public status portal directly via ?track=01202627 or PRE-.... Only 14 safe summary fields are shared publicly (including sanctioned amount — blank while pending, ₹0 / Not Approved when rejected, and approved ₹ once sanctioned), never phone numbers, addresses, or medical details. Pending online applications automatically appear as "Submitted (Awaiting Counter)" without overwriting accepted, rejected, returned, sanctioned, or paid records, and rejected online applications clearly show ₹0.00 · Not Approved with the Rejection Reason and Reference No. (never "Pending"), plus staff receive a clear warning to retry via Sync Status if a write fails.',
   },
   {
     id: 'standalone_site',
     slideNumber: 16,
     title: 'Public Portal Control & Pause Rules',
-    subtitle: 'Shared publicSettings/statusPortal switch backed by Firestore security rules',
+    subtitle: 'Shared office-wide ON/OFF switch backed by security rules',
     captureHint: 'Capture the Public Bill Status Portal ON/OFF card in Tools.',
     setupSteps: [
       'Toggle ON / OFF anytime from Dashboard or USERS & ROLES → Tools (no bill data is ever deleted).',
       'Add optional custom English & Kannada pause messages (up to 300 chars each).',
-      'Firestore rules immediately block publicStatus lookups when OFF and record "Last changed by <staff> on <date/time>".',
+      'Security rules immediately block public lookups when OFF and record "Last changed by <staff> on <date/time>".',
     ],
     exampleLabel: 'Office-Wide Control',
     exampleLines: [

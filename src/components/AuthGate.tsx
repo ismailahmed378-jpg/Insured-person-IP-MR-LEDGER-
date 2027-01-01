@@ -795,9 +795,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 {bi('Unable to Connect to Server', 'ಸರ್ವರ್ ಸಂಪರ್ಕ ಸಾಧ್ಯವಾಗಲಿಲ್ಲ')}
               </h1>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Signed in as {user.email}, but Cloud Firestore did not respond
-                in time. Check your internet connection or network proxy and
-                retry.
+                Signed in as {user.email}, but the cloud database did not
+                respond in time. Check your internet connection or network proxy
+                and retry.
               </p>
             </div>
           </div>

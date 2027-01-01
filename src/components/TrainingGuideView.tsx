@@ -337,8 +337,8 @@ const MIS_DEEP_DIVE_CARDS: Array<{
     accent: 'border-l-amber-700 bg-amber-50/50',
     points: [
       {
-        en: 'Saved DC Bills tracks FY-numbered bills, Above ₹10,000 claims, and Sanctioned Date & Bank UTR entry — saving a UTR automatically marks the claim Settled and updates the Public Bill Status Tracker. MIS Stage Dates show Sent, Verify, MS Sanction, DC, Statement, Payment, Settled, Objection/Cleared, and Rejected dates.',
-        kn: 'Saved DC Bills ನಲ್ಲಿ FY ಸಂಖ್ಯೆ, ₹10,000 ಮೇಲ್ಪಟ್ಟ ಬಿಲ್‌ಗಳು, ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು UTR ನಮೂದು ಇರುತ್ತದೆ — UTR ಉಳಿಸಿದ ತಕ್ಷಣ ಕ್ಲೈಮ್ Settled ಎಂದು ಗುರುತಾಗಿ Public Bill Status Tracker ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತದೆ. MIS Stage Dates ನಲ್ಲಿ ಎಲ್ಲಾ ಹಂತದ ದಿನಾಂಕಗಳು (Sent, Verify, MS Sanction, DC, Statement, Payment, Settled, Objection/Cleared, Rejected) ಕಾಣಿಸುತ್ತವೆ.',
+        en: 'Saved DC Bills tracks FY-numbered bills, Above ₹10,000 claims, and Sanctioned Date & Bank UTR entry — saving a UTR automatically marks the claim Settled and updates the Public Bill Status Portal. MIS Stage Dates show Sent, Verify, MS Sanction, DC, Scrutiny Statement, Payment, Settled, Objection/Cleared, and Rejected dates.',
+        kn: 'Saved DC Bills ನಲ್ಲಿ FY ಸಂಖ್ಯೆ, ₹10,000 ಮೇಲ್ಪಟ್ಟ ಬಿಲ್‌ಗಳು, ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು UTR ನಮೂದು ಇರುತ್ತದೆ — UTR ಉಳಿಸಿದ ತಕ್ಷಣ ಕ್ಲೈಮ್ Settled ಎಂದು ಗುರುತಾಗಿ Public Bill Status Portal ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತದೆ. MIS Stage Dates ನಲ್ಲಿ ಎಲ್ಲಾ ಹಂತದ ದಿನಾಂಕಗಳು (Sent, Verify, MS Sanction, DC, Scrutiny Statement, Payment, Settled, Objection/Cleared, Rejected) ಕಾಣಿಸುತ್ತವೆ.',
       },
       {
         en: 'MS Sanction (>10k) Tab — ESI Hospital, Mysore: For every bill above ₹10,000, record Sent Date, Dispatch Ref., Status (Pending / Approved / Objection), Return/Approved Date or MS Objection Date, MS Approved Amount (₹) & live days at hospital. Forwarding to Payment is blocked until MS Approved + Return Date + Approved ₹ are saved; MS Objection can return the bill directly to Objection Bills. Includes Print & Excel.',
@@ -401,8 +401,8 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         kn: '10 ವರ್ಷದ ದಾಖಲೆ ವೀಕ್ಷಣೆ: ಆ್ಯಪ್ ವೇಗವಾಗಿಯೂ ಉಚಿತವಾಗಿಯೂ ಇರಲು ಇತ್ತೀಚಿನ ದಾಖಲೆಗಳು ಮೊದಲು ತೆರೆಯುತ್ತವೆ. ಹಳೆಯ ಬಿಲ್‌ಗಳಿಗಾಗಿ "Load Older" / "Load Full Year" (10 ವರ್ಷದವರೆಗೆ) ಮತ್ತು Payment Section → Saved / Reports ನಲ್ಲಿ Year ಆಯ್ಕೆಯನ್ನು ಬಳಸಿ.',
       },
       {
-        en: 'Admin Tools, Public Portal Toggle, Audit Log & Backup/Restore: Under USERS & ROLES → Tools, use the Public Bill Status Portal (ON / OFF) card (shared publicSettings/statusPortal) to pause/resume public lookups live, set optional 300-char EN/KN pause messages, and see "Last changed by <staff> on <date/time>". Also set starting Bill S.No., DC Bill No., and Payment Letter No. (Office Bill Memo No. is manual), check Audit Log (CSV), run Full JSON Backup / Safe Restore, and edit EN/KN text in Language Editor.',
-        kn: 'ಅಡ್ಮಿನ್ ಟೂಲ್ಸ್, ಪೋರ್ಟಲ್ ON/OFF, Audit Log & ಬ್ಯಾಕಪ್: USERS & ROLES → Tools ನಲ್ಲಿ Public Bill Status Portal (ON / OFF) ಕಾರ್ಡ್ (publicSettings/statusPortal) ಮೂಲಕ ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಸೇವೆ ವಿರಾಮ/ಚಾಲನೆ ಮಾಡಿ, 300 ಅಕ್ಷರಗಳ ಐಚ್ಛಿಕ EN/KN ವಿರಾಮ ಸಂದೇಶ ಸೇರಿಸಿ ಮತ್ತು "Last changed by <staff> on <date/time>" ನೋಡಿ. ಆರಂಭಿಕ ಬಿಲ್/DC/ಪಾವತಿ ಸಂಖ್ಯೆ, Audit Log (CSV), JSON ಬ್ಯಾಕಪ್/ರಿಸ್ಟೋರ್ ಮತ್ತು Language Editor ಬಳಸಿ.',
+        en: 'Admin Tools, Public Portal Toggle, Audit Log & Backup/Restore: Under USERS & ROLES → Tools, use the Public Bill Status Portal (ON / OFF) card to pause/resume public lookups live, set optional 300-char EN/KN pause messages, and see "Last changed by <staff> on <date/time>". Also set starting Bill S.No., DC Bill No., and Payment Letter No. (Office Bill Memo No. is manual), check Audit Log (CSV), run Full JSON Backup / Safe Restore, and edit EN/KN text in Language Editor.',
+        kn: 'ಅಡ್ಮಿನ್ ಟೂಲ್ಸ್, ಪೋರ್ಟಲ್ ON/OFF, Audit Log & ಬ್ಯಾಕಪ್: USERS & ROLES → Tools ನಲ್ಲಿ Public Bill Status Portal (ON / OFF) ಕಾರ್ಡ್ ಮೂಲಕ ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಸೇವೆ ವಿರಾಮ/ಚಾಲನೆ ಮಾಡಿ, 300 ಅಕ್ಷರಗಳ ಐಚ್ಛಿಕ EN/KN ವಿರಾಮ ಸಂದೇಶ ಸೇರಿಸಿ ಮತ್ತು "Last changed by <staff> on <date/time>" ನೋಡಿ. ಆರಂಭಿಕ ಬಿಲ್/DC/ಪಾವತಿ ಸಂಖ್ಯೆ, Audit Log (CSV), JSON ಬ್ಯಾಕಪ್/ರಿಸ್ಟೋರ್ ಮತ್ತು Language Editor ಬಳಸಿ.',
       },
       {
         en: 'F2 / Ctrl+K Quick Search Shortcut (F5 stays Chrome refresh): Press F2 (or Ctrl+K / Cmd+K) on any screen to jump straight to a claim by receiving S.No. (e.g., 01202627, 42, 042 — exact S.No. ranks first), IP No., Name, UTR, or Office Bill Memo/Payee/Invoice. Navigate with ↑ / ↓, Enter to open, Esc to close.',
@@ -600,18 +600,18 @@ const QR_GUIDE_CARDS: Array<{
     titleEn: 'Dual-Write Privacy-Safe Status (14 Fields) & Friendly View',
     titleKn: 'ದ್ವಿ-ಸಿಂಕ್ ಗೌಪ್ಯ ಸ್ಥಿತಿ (14 ವಿವರ) ಮತ್ತು ಸುಲಭ ನೋಟ',
     descEn:
-      'Every accept/update/DC Bill writes up to 14 privacy-safe fields — including optional sanctionedAmount (null while pending, 0 / Not Approved when rejected, approved ₹ once sanctioned) — with zero phone, address, or medical details to BOTH publicStatus/{referenceNo} and publicStatus/{serialNumber}. Portal shows Claimed & Sanctioned Amount (never "Pending" on rejected bills), Both / EN / ಕನ್ನಡ, Step 1–6 bar, Copy Status & Recent chips. Admin ON/OFF toggle uses publicSettings/statusPortal.',
+      'Every accept/update/DC Bill saves up to 14 privacy-safe fields — including sanctioned amount (blank while pending, ₹0 / Not Approved when rejected, approved ₹ once sanctioned) — with zero phone, address, or medical details, searchable by BOTH Reference No. and Serial No. Portal shows Claimed & Sanctioned Amount (never "Pending" on rejected bills), Both / EN / ಕನ್ನಡ, Step 1–6 bar, Copy Status & Recent chips. Admin can pause/resume it live anytime.',
     descKn:
-      'ಪ್ರತಿ ಸ್ವೀಕಾರ/ನವೀಕರಣ/DC ಬಿಲ್‌ನ 14 ಸುರಕ್ಷಿತ ವಿವರಗಳು (sanctionedAmount ಸೇರಿ — ಬಾಕಿಯಿದ್ದಾಗ null, ತಿರಸ್ಕೃತವಾದರೆ 0 / ಅನುಮೋದನೆಯಾಗಿಲ್ಲ, ಮಂಜೂರಾದಾಗ ₹) ಫೋನ್/ವಿಳಾಸ/ವೈದ್ಯಕೀಯ ಮಾಹಿತಿ ಇಲ್ಲದೆ publicStatus/{referenceNo} ಮತ್ತು publicStatus/{serialNumber} ಎರಡರಲ್ಲೂ ಉಳಿಯುತ್ತವೆ. ಪೋರ್ಟಲ್‌ನಲ್ಲಿ ಕ್ಲೈಮ್ & ಮಂಜೂರಾದ ಮೊತ್ತ, Both / EN / ಕನ್ನಡ, Step 1–6, Copy Status ಮತ್ತು Recent ಆಯ್ಕೆಗಳಿವೆ.',
+      'ಪ್ರತಿ ಸ್ವೀಕಾರ/ನವೀಕರಣ/DC ಬಿಲ್‌ನ 14 ಸುರಕ್ಷಿತ ವಿವರಗಳು (ಮಂಜೂರಾದ ಮೊತ್ತ ಸೇರಿ — ಬಾಕಿಯಿದ್ದಾಗ ಖಾಲಿ, ತಿರಸ್ಕೃತವಾದರೆ ₹0 / ಅನುಮೋದನೆಯಾಗಿಲ್ಲ, ಮಂಜೂರಾದಾಗ ₹) ಫೋನ್/ವಿಳಾಸ/ವೈದ್ಯಕೀಯ ಮಾಹಿತಿ ಇಲ್ಲದೆ Reference No. ಮತ್ತು Serial No. ಎರಡರಲ್ಲೂ ಹುಡುಕಲು ಸಿಗುತ್ತವೆ. ಪೋರ್ಟಲ್‌ನಲ್ಲಿ ಕ್ಲೈಮ್ & ಮಂಜೂರಾದ ಮೊತ್ತ, Both / EN / ಕನ್ನಡ, Step 1–6, Copy Status ಮತ್ತು Recent ಆಯ್ಕೆಗಳಿವೆ.',
   },
   {
     icon: RefreshCw,
     titleEn: 'Auto Pending Sync, Rejected Fixes & Backfill',
     titleKn: 'ಪೆಂಡಿಂಗ್ ಸ್ವಯಂ ಸಿಂಕ್, ತಿರಸ್ಕೃತ ಸರಿಪಡಿಕೆ & ಬ್ಯಾಕ್‌ಫಿಲ್',
     descEn:
-      'When Online Applications loads new pending preApplications (or runs Sync Status), it auto-creates publicStatus/{referenceNo} as "Submitted (Awaiting Counter)" (sanctionedAmount: null) only if missing — never overwriting accepted, rejected, returned, sanctioned, or paid statuses. Reject strips accidental "Returned:" prefixes, forwards the rejection reason, shows ₹0.00 · Not Approved with Reference No., and alerts staff if sync fails so they can retry via "Sync Status".',
+      'When Online Applications loads new pending online submissions (or runs Sync Status), it automatically marks them "Submitted (Awaiting Counter)" only if missing — never overwriting accepted, rejected, returned, sanctioned, or paid statuses. Reject strips accidental "Returned:" prefixes, forwards the rejection reason, shows ₹0.00 · Not Approved with Reference No., and alerts staff if sync fails so they can retry via "Sync Status".',
     descKn:
-      'Online Applications ಹೊಸ pending ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡುವಾಗ (ಅಥವಾ Sync Status) ದಾಖಲೆ ಇಲ್ಲದಿದ್ದರೆ ಮಾತ್ರ "Submitted (Awaiting Counter)" (sanctionedAmount: null) ಆಗಿ publicStatus/{referenceNo} ರಚಿಸುತ್ತದೆ — ಈಗಾಗಲೇ ಸ್ವೀಕರಿಸಿದ/ತಿರಸ್ಕರಿಸಿದ/ಪಾವತಿಸಿದ ಸ್ಥಿತಿಗಳನ್ನು ಎಂದಿಗೂ ಬದಲಿಸುವುದಿಲ್ಲ. ತಿರಸ್ಕರಿಸುವಾಗ "Returned:" ಪೂರ್ವಪದ ತೆಗೆದುಹಾಕಿ, ಕಾರಣ ತೋರಿಸುತ್ತದೆ ಮತ್ತು ಸಿಂಕ್ ವಿಫಲವಾದರೆ ಎಚ್ಚರಿಕೆ ನೀಡುತ್ತದೆ.',
+      'Online Applications ಹೊಸ pending ಅರ್ಜಿಗಳನ್ನು ಲೋಡ್ ಮಾಡುವಾಗ (ಅಥವಾ Sync Status) ದಾಖಲೆ ಇಲ್ಲದಿದ್ದರೆ ಮಾತ್ರ "Submitted (Awaiting Counter)" ಆಗಿ ಸೇರಿಸುತ್ತದೆ — ಈಗಾಗಲೇ ಸ್ವೀಕರಿಸಿದ/ತಿರಸ್ಕರಿಸಿದ/ಪಾವತಿಸಿದ ಸ್ಥಿತಿಗಳನ್ನು ಎಂದಿಗೂ ಬದಲಿಸುವುದಿಲ್ಲ. ತಿರಸ್ಕರಿಸುವಾಗ "Returned:" ಪೂರ್ವಪದ ತೆಗೆದುಹಾಕಿ, ಕಾರಣ ತೋರಿಸುತ್ತದೆ ಮತ್ತು ಸಿಂಕ್ ವಿಫಲವಾದರೆ ಎಚ್ಚರಿಕೆ ನೀಡುತ್ತದೆ.',
   },
 ];
 
@@ -807,8 +807,8 @@ const QUIZ_ITEMS = [
   {
     qEn: 'What happens to bill data when Admin switches Public Portal to OFF / Paused?',
     qKn: 'ಆಡಳಿತಾಧಿಕಾರಿ Public Portal ಅನ್ನು OFF / Paused ಮಾಡಿದರೆ ಬಿಲ್ ಡೇಟಾಗೆ ಏನಾಗುತ್ತದೆ?',
-    aEn: 'Nothing is deleted. The shared setting publicSettings/statusPortal blocks publicStatus lookups immediately via security rules, logs who changed it and when ("Last changed by <staff> on <date/time>"), and shows visitors your custom EN/KN pause message (max 300 chars) or the default maintenance notice. The staff Login page stays clean ("Official Staff Workspace · Authorised Access Only").',
-    aKn: 'ಯಾವುದೇ ಡೇಟಾ ಅಳಿಸುವುದಿಲ್ಲ. publicSettings/statusPortal ಸೆಟ್ಟಿಂಗ್ ತಕ್ಷಣವೇ security rules ಮೂಲಕ ಸಾರ್ವಜನಿಕ ಪರಿಶೀಲನೆಯನ್ನು ತಡೆಹಿಡಿಯುತ್ತದೆ, ಬದಲಾಯಿಸಿದ ಸಿಬ್ಬಂದಿ ಮತ್ತು ಸಮಯವನ್ನು ("Last changed by...") ತೋರಿಸುತ್ತದೆ, ಮತ್ತು ಸಂದರ್ಶಕರಿಗೆ ನಿಮ್ಮ ಐಚ್ಛಿಕ EN/KN ವಿರಾಮ ಸಂದೇಶ (ಗರಿಷ್ಠ 300 ಅಕ್ಷರ) ಅಥವಾ ಡೀಫಾಲ್ಟ್ ನಿರ್ವಹಣಾ ಸೂಚನೆ ತೋರಿಸುತ್ತದೆ. ಲಾಗಿನ್ ಪುಟ ಸ್ವಚ್ಛವಾಗಿರುತ್ತದೆ.',
+    aEn: 'Nothing is deleted. The shared Public Portal setting immediately pauses public lookups via security rules, logs who changed it and when ("Last changed by <staff> on <date/time>"), and shows visitors your custom EN/KN pause message (max 300 chars) or the default maintenance notice. The staff Login page stays clean ("Official Staff Workspace · Authorised Access Only").',
+    aKn: 'ಯಾವುದೇ ಡೇಟಾ ಅಳಿಸುವುದಿಲ್ಲ. ಈ ಹಂಚಿಕೆ ಸೆಟ್ಟಿಂಗ್ ತಕ್ಷಣವೇ security rules ಮೂಲಕ ಸಾರ್ವಜನಿಕ ಪರಿಶೀಲನೆಯನ್ನು ತಡೆಹಿಡಿಯುತ್ತದೆ, ಬದಲಾಯಿಸಿದ ಸಿಬ್ಬಂದಿ ಮತ್ತು ಸಮಯವನ್ನು ("Last changed by...") ತೋರಿಸುತ್ತದೆ, ಮತ್ತು ಸಂದರ್ಶಕರಿಗೆ ನಿಮ್ಮ ಐಚ್ಛಿಕ EN/KN ವಿರಾಮ ಸಂದೇಶ (ಗರಿಷ್ಠ 300 ಅಕ್ಷರ) ಅಥವಾ ಡೀಫಾಲ್ಟ್ ನಿರ್ವಹಣಾ ಸೂಚನೆ ತೋರಿಸುತ್ತದೆ. ಲಾಗಿನ್ ಪುಟ ಸ್ವಚ್ಛವಾಗಿರುತ್ತದೆ.',
   },
   {
     qEn: 'Why must "Name as per Bank Account" be entered separately in English in Bill Receive?',
@@ -855,14 +855,14 @@ const QUIZ_ITEMS = [
   {
     qEn: 'What does the Public Portal show for a new pending online application vs. a rejected application?',
     qKn: 'ಹೊಸ pending ಆನ್‌ಲೈನ್ ಅರ್ಜಿ ಹಾಗೂ ತಿರಸ್ಕೃತ ಅರ್ಜಿಗೆ ಸಾರ್ವಜನಿಕ ಪೋರ್ಟಲ್ ಏನನ್ನು ತೋರಿಸುತ್ತದೆ?',
-    aEn: 'Pending online apps auto-create publicStatus/{referenceNo} as "Submitted (Awaiting Counter)" (sanctionedAmount: null) without overwriting already processed records. Rejected apps show ₹0.00 · Not Approved (never "Pending"), the Rejection Reason, and Reference No. (plus Serial No. if assigned). If Reject/Return warns that sync failed, click "Sync Status" to retry.',
-    aKn: 'Pending ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳು "Submitted (Awaiting Counter)" (sanctionedAmount: null) ಆಗಿ ಸ್ವಯಂ ರಚನೆಯಾಗುತ್ತವೆ (ಈಗಾಗಲೇ ಪ್ರಕ್ರಿಯೆಯಾದ ಸ್ಥಿತಿಯನ್ನು ಬದಲಿಸದೆ). ತಿರಸ್ಕೃತ ಅರ್ಜಿಗಳು ₹0.00 · ಅನುಮೋದನೆಯಾಗಿಲ್ಲ, ತಿರಸ್ಕಾರ ಕಾರಣ & Reference No. ತೋರಿಸುತ್ತವೆ. ಸಿಂಕ್ ವಿಫಲ ಎಚ್ಚರಿಕೆ ಬಂದರೆ "Sync Status" ಒತ್ತಿ.',
+    aEn: 'Pending online apps automatically appear as "Submitted (Awaiting Counter)" without overwriting already processed records. Rejected apps show ₹0.00 · Not Approved (never "Pending"), the Rejection Reason, and Reference No. (plus Serial No. if assigned). If Reject/Return warns that sync failed, click "Sync Status" to retry.',
+    aKn: 'Pending ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳು "Submitted (Awaiting Counter)" ಆಗಿ ಸ್ವಯಂ ಕಾಣಿಸುತ್ತವೆ (ಈಗಾಗಲೇ ಪ್ರಕ್ರಿಯೆಯಾದ ಸ್ಥಿತಿಯನ್ನು ಬದಲಿಸದೆ). ತಿರಸ್ಕೃತ ಅರ್ಜಿಗಳು ₹0.00 · ಅನುಮೋದನೆಯಾಗಿಲ್ಲ, ತಿರಸ್ಕಾರ ಕಾರಣ & Reference No. ತೋರಿಸುತ್ತವೆ. ಸಿಂಕ್ ವಿಫಲ ಎಚ್ಚರಿಕೆ ಬಂದರೆ "Sync Status" ಒತ್ತಿ.',
   },
   {
     qEn: 'What happens with Required Xerox Documents and the Verification Handoff Sheet?',
     qKn: 'Required Xerox Documents ಪಟ್ಟಿ ಮತ್ತು Verification Handoff Sheet ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತವೆ?',
-    aEn: 'Online Queue pending cards and Bill Receive show a non-blocking Required Xerox Documents checklist (3 docs ≤ ₹1,000 / 7 docs > ₹1,000, auto-highlighting Patient\'s Aadhaar for family > ₹1,000, Study Cert for Son/Daughter > 18 yrs & Income Certificate: "Required if claiming for Father, Mother, or Spouse. If the wife is the Insured Person and submitting bills for her husband, the husband’s Income Certificate is compulsory." — local-only, never saved to Firestore). When you send a single bill or bulk batch to VERIFIER, the printable Verification Handoff Sheet opens automatically for manual handover with signatures.',
-    aKn: 'Online Queue pending ಕಾರ್ಡ್ ಮತ್ತು Bill Receive ನಲ್ಲಿ ನಿರ್ಬಂಧ-ರಹಿತ Required Xerox Documents ಪಟ್ಟಿ (≤ ₹1,000 = 3 / > ₹1,000 = 7) ಕಾಣಿಸುತ್ತದೆ — ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ: "ತಂದೆ, ತಾಯಿ ಅಥವಾ ಪತಿ/ಪತ್ನಿಯ ಬಿಲ್‌ಗಳಿಗೆ ಅಗತ್ಯ. ಪತ್ನಿ ವಿಮಾದಾರರಾಗಿದ್ದು ಪತಿಯ ಬಿಲ್‌ಗಳನ್ನು ಸಲ್ಲಿಸಿದರೆ, ಪತಿಯ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಕಡ್ಡಾಯ." (ಡೇಟಾಬೇಸ್‌ಗೆ ಉಳಿಯುವುದಿಲ್ಲ). ಒಂದೇ ಅಥವಾ ಹಲವು ಬಿಲ್ VERIFIER ಗೆ ಕಳುಹಿಸಿದ ತಕ್ಷಣ ಸಹಿ ಸ್ಥಳ ಸಹಿತ ಮುದ್ರಣ-ಸಿದ್ಧ Verification Handoff Sheet ಸ್ವಯಂ ತೆರೆಯುತ್ತದೆ.',
+    aEn: 'Online Queue pending cards and Bill Receive show a non-blocking Required Xerox Documents checklist (3 docs ≤ ₹1,000 / 7 docs > ₹1,000, auto-highlighting Patient\'s Aadhaar for family > ₹1,000, Study Cert for Son/Daughter > 18 yrs & Income Certificate: "Required if claiming for Father, Mother, or Spouse. If the wife is the Insured Person and submitting bills for her husband, the husband’s Income Certificate is compulsory." — kept local only, never saved online). When you send a single bill or bulk batch to VERIFIER, the printable Verification Handoff Sheet opens automatically for manual handover with signatures.',
+    aKn: 'Online Queue pending ಕಾರ್ಡ್ ಮತ್ತು Bill Receive ನಲ್ಲಿ ನಿರ್ಬಂಧ-ರಹಿತ Required Xerox Documents ಪಟ್ಟಿ (≤ ₹1,000 = 3 / > ₹1,000 = 7) ಕಾಣಿಸುತ್ತದೆ — ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ: "ತಂದೆ, ತಾಯಿ ಅಥವಾ ಪತಿ/ಪತ್ನಿಯ ಬಿಲ್‌ಗಳಿಗೆ ಅಗತ್ಯ. ಪತ್ನಿ ವಿಮಾದಾರರಾಗಿದ್ದು ಪತಿಯ ಬಿಲ್‌ಗಳನ್ನು ಸಲ್ಲಿಸಿದರೆ, ಪತಿಯ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಕಡ್ಡಾಯ." (ಆನ್‌ಲೈನ್‌ಗೆ ಉಳಿಯುವುದಿಲ್ಲ). ಒಂದೇ ಅಥವಾ ಹಲವು ಬಿಲ್ VERIFIER ಗೆ ಕಳುಹಿಸಿದ ತಕ್ಷಣ ಸಹಿ ಸ್ಥಳ ಸಹಿತ ಮುದ್ರಣ-ಸಿದ್ಧ Verification Handoff Sheet ಸ್ವಯಂ ತೆರೆಯುತ್ತದೆ.',
   },
 ];
 
