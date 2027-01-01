@@ -17,6 +17,7 @@ export interface RequiredXeroxDocItem {
   title: string;
   subtitle?: string;
   conditionalNote?: string;
+  conditionalNoteKn?: string;
   /** True when the rule applies to the current claim based on relation / age. */
   highlighted: boolean;
   /** Optional short badge shown when highlighted. */
@@ -24,6 +25,12 @@ export interface RequiredXeroxDocItem {
   /** Show inline local-only age helper for Study Certificate when Son/Daughter is selected. */
   showAgeHelper?: boolean;
 }
+
+export const INCOME_CERT_NOTE_EN =
+  'Required if claiming for Father, Mother, or Spouse. If the wife is the Insured Person and submitting bills for her husband, the husband’s Income Certificate is compulsory.';
+
+export const INCOME_CERT_NOTE_KN =
+  'ತಂದೆ, ತಾಯಿ ಅಥವಾ ಪತಿ/ಪತ್ನಿಯ ಬಿಲ್‌ಗಳಿಗೆ ಅಗತ್ಯ. ಪತ್ನಿ ವಿಮಾದಾರರಾಗಿದ್ದು ಪತಿಯ ಬಿಲ್‌ಗಳನ್ನು ಸಲ್ಲಿಸಿದರೆ, ಪತಿಯ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಕಡ್ಡಾಯ.';
 
 /**
  * Extracts a likely child (Son / Daughter) age from free-text family details.
@@ -144,7 +151,8 @@ export function resolveRequiredXeroxDocs(params: {
           id: 'income_cert',
           order: 3,
           title: 'Income Certificate',
-          conditionalNote: 'If claiming for Father, Mother, or Spouse',
+          conditionalNote: INCOME_CERT_NOTE_EN,
+          conditionalNoteKn: INCOME_CERT_NOTE_KN,
           highlighted: hasIncomeCertRelation,
           highlightLabel: hasIncomeCertRelation
             ? `Required (${incomeSubtitleParts.join(', ')})`
@@ -202,7 +210,8 @@ export function resolveRequiredXeroxDocs(params: {
         id: 'income_cert',
         order: 6,
         title: 'Income Certificate',
-        conditionalNote: 'If claiming for Father, Mother, or Spouse',
+        conditionalNote: INCOME_CERT_NOTE_EN,
+        conditionalNoteKn: INCOME_CERT_NOTE_KN,
         highlighted: hasIncomeCertRelation,
         highlightLabel: hasIncomeCertRelation
           ? `Required (${incomeSubtitleParts.join(', ')})`
@@ -473,6 +482,17 @@ export const RequiredXeroxDocsCard: React.FC<RequiredXeroxDocsCardProps> = ({
                           {[item.subtitle, item.conditionalNote]
                             .filter(Boolean)
                             .join(' · ')}
+                        </p>
+                      )}
+                      {item.conditionalNoteKn && (
+                        <p
+                          className={`text-[11px] mt-0.5 leading-snug ${
+                            item.highlighted && !checked
+                              ? 'text-amber-900 font-medium'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          {item.conditionalNoteKn}
                         </p>
                       )}
                     </div>
