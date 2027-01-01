@@ -3,8 +3,8 @@ import { DEFAULT_ESIC_BRANCH_OFFICE } from '../data/grievanceOptions';
 
 export const OFFICE_INFO = {
   government: 'Government of Karnataka',
-  title: 'ADMINISTRATIVE INSURANCE MEDICAL OFFICE',
-  dispensary: 'ESI DISPENSARY BELAWADI, MYSURU.',
+  title: 'Office of the Administrative Insurance Medical Officer',
+  dispensary: 'ESI Dispensary Belawadi, Mysore - 570018',
   address: 'HUNSUR MAIN ROAD, SRS HOOTAGALLI, MYSURU-570018.',
   logoPath: '/assets/esis-logo.png',
 } as const;

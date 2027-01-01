@@ -124,8 +124,8 @@ export const LANGUAGE_CATALOG: LanguageCatalogEntry[] = [
     key: 'dcbill.clinicLine',
     category: 'dcbill',
     label: 'Signature Clinic Line',
-    defaultEn: 'E.S.I.S. Dispensary, Belavadi, Mysuru.',
-    defaultKn: 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
+    defaultEn: 'ESI Dispensary Belawadi, Mysore - 570018',
+    defaultKn: 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು - 570018',
     hint: 'Printed under both signature designations on the DC Bill footer',
   },
 
@@ -150,8 +150,8 @@ export const LANGUAGE_CATALOG: LanguageCatalogEntry[] = [
     key: 'officeBills.clinicLine',
     category: 'officeBills',
     label: 'Office Memo Clinic Line',
-    defaultEn: 'ESI Dispensary, Belawadi, Mysuru.',
-    defaultKn: 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು.',
+    defaultEn: 'ESI Dispensary Belawadi, Mysore - 570018',
+    defaultKn: 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು - 570018',
     hint: 'Printed below the signature designation on Office Memorandums',
   },
   {

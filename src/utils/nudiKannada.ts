@@ -385,7 +385,7 @@ export const NUDI_QUICK_CHARS: Array<{ label: string; value: string }> = [
 export const KANNADA_OFFICE_INFO = {
   government: 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ',
   title: 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ಕಚೇರಿ',
-  dispensary: 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು',
+  dispensary: 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು - 570018',
   address: 'ಹುಣಸೂರು ಮುಖ್ಯ ರಸ್ತೆ, ಎಸ್.ಆರ್.ಎಸ್. ಹೂಟಗಳ್ಳಿ, ಮೈಸೂರು 570018.',
   acknowledgementTitle: 'ಬಿಲ್ ಸ್ವೀಕೃತಿ ರಸೀದಿ',
 };

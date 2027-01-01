@@ -192,9 +192,7 @@ export function formatFriendlyError(err: unknown, fallback: string): string {
     // Plain error message
   }
   if (isFirestoreInternalAssertionError(message)) {
-    return path
-      ? `Sync cache hit a temporary conflict while updating "${path}". Please click "Reset Cache & Reload" and try again.`
-      : 'Sync cache hit a temporary conflict. Please click "Reset Cache & Reload" and try again.';
+    return 'Sync cache hit a temporary conflict. Please click "Reset Cache & Reload" and try again.';
   }
-  return path ? `${message} (${path})` : message;
+  return message || fallback;
 }

@@ -118,7 +118,7 @@ const PAGE_MARGIN_X_MM = 10;
 const PAGE_MARGIN_TOP_MM = 10;
 
 const KN_OFFICE_TITLE = 'ಆಡಳಿತ ವಿಮಾ ವೈದ್ಯಾಧಿಕಾರಿಗಳ ಕಚೇರಿ';
-const KN_OFFICE_DISP = 'ಕಾ.ರಾ.ವಿ. ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು';
+const KN_OFFICE_DISP = 'ಕಾರಾವಿ ಚಿಕಿತ್ಸಾಲಯ, ಬೆಳವಾಡಿ, ಮೈಸೂರು - 570018';
 const KN_LABEL_BILL_NO = 'ಸ್ವೀಕೃತಿ ಸಂ.';
 const KN_LABEL_DATE = 'ದಿನಾಂಕ';
 const KN_LABEL_IP_NAME = 'ವಿಮಾದಾರರ ಹೆಸರು';

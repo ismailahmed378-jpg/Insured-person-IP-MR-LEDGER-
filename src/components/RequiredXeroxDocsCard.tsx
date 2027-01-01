@@ -513,6 +513,11 @@ export const RequiredXeroxDocsCard: React.FC<RequiredXeroxDocsCardProps> = ({
               );
             })}
           </div>
+          {resolved.isAbove1000 && (
+            <p className="text-[10.5px] font-medium text-teal-900 bg-teal-50/80 border border-teal-200/80 rounded px-2 py-1">
+              Aadhaar check: The public portal keeps Aadhaar strictly local for preview/backup only and does not transmit it online — verify the physical Aadhaar Xerox at the counter.
+            </p>
+          )}
           <p className="text-[10.5px] text-slate-500">
             Informational verification helper only — checkboxes are not saved to the database and do not block accepting or saving the bill.
           </p>

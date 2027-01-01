@@ -556,7 +556,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
               onClick={() => void handleBackfillPublicStatus()}
               disabled={backfilling || loading}
               className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
-              title="Backfill privacy-safe publicStatus records for all existing online applications and linked claims"
+              title="Sync all online applications and linked bills to the Public Bill Status Portal"
             >
               <UploadCloud className={`w-3.5 h-3.5 ${backfilling ? 'animate-pulse' : ''}`} />
               <span>{backfilling ? 'Syncing...' : bi('Sync Status', 'ಸ್ಥಿತಿ ಸಿಂಕ್')}</span>
