@@ -999,7 +999,7 @@ function WorkspaceApp() {
   };
 
   const breadcrumbTitle = selectedClaimId
-    ? 'DASHBOARD / PHARMACIST STATEMENT'
+    ? 'DASHBOARD / PHARMACIST SCRUTINY STATEMENT'
     : navLabelForTab(effectiveTab);
 
   const badgeForTab = (tab: NavTab): { count: number; warn?: boolean } | null => {

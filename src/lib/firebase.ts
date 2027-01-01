@@ -11,8 +11,11 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
+// Force HTTP long-polling (matching staffAuthService) so Firestore never hangs
+// for 10s waiting on WebChannel streams inside preview iframes or proxies.
 const FIRESTORE_TRANSPORT_SETTINGS = {
-  experimentalAutoDetectLongPolling: true,
+  experimentalForceLongPolling: true,
+  experimentalLongPollingOptions: { timeoutSeconds: 20 },
 } as const;
 
 const FIRESTORE_MEM_FALLBACK_KEY = 'esi_firestore_mem_cache_fallback';

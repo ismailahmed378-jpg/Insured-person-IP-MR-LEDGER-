@@ -1982,7 +1982,7 @@ export async function sendClaimsToStatement(params: {
           actorUsername: safeActor.username,
           actorName: safeActor.displayName,
           summary: sanitizeStr(
-            `Sent bill ${claim.serialNumber} (${slabNote(claim)}) to DC BILL (Statement) (@${safeActor.username})`,
+            `Sent bill ${claim.serialNumber} (${slabNote(claim)}) to Pharmacist Scrutiny Statement (@${safeActor.username})`,
             VALIDATION_LIMITS.SUMMARY_MAX
           ),
           createdAt: serverTimestamp(),

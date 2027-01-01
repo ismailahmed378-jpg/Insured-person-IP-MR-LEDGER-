@@ -37,7 +37,7 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   sent_to_casework: { label: 'Sent to Casework', color: 'bg-sky-50 text-sky-800 border-sky-200' },
   sent_to_verify: { label: 'Sent to Verify', color: 'bg-sky-50 text-sky-800 border-sky-200' },
   sent_to_dc_bill: { label: 'Sent to DC Bill', color: 'bg-blue-50 text-blue-800 border-blue-200' },
-  sent_to_statement: { label: 'Sent to Statement', color: 'bg-blue-50 text-blue-800 border-blue-200' },
+  sent_to_statement: { label: 'Sent to Scrutiny Statement', color: 'bg-blue-50 text-blue-800 border-blue-200' },
   forwarded_to_payment: { label: 'Sent to Payment', color: 'bg-violet-50 text-violet-800 border-violet-200' },
   statement_saved: { label: 'Statement Saved', color: 'bg-slate-100 text-slate-700 border-slate-200' },
   statement_certified: { label: 'Statement Certified', color: 'bg-emerald-50 text-emerald-800 border-emerald-200' },

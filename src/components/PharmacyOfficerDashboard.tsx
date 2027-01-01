@@ -340,9 +340,9 @@ export const PharmacyOfficerDashboard: React.FC<
     if (visibleSelectedVerify.length === 0 || forwarding) return;
     const ok = await confirmAction({
       tone: 'forward',
-      title: 'Forward Verified Bills to DC Bill?',
+      title: 'Forward Verified Bills to Scrutiny Statement?',
       message:
-        'Confirm forwarding the selected verified bills to the DC Bill queue and recording the date in MIS REPORT.',
+        'Confirm forwarding the selected verified bills to the Pharmacist Scrutiny Statement queue and recording the date in MIS REPORT.',
       details: [
         { label: 'Bills Count', value: String(visibleSelectedVerify.length) },
         {
@@ -350,7 +350,7 @@ export const PharmacyOfficerDashboard: React.FC<
           value: `₹${formatRs(selectedVerifyTotal)}`,
         },
       ],
-      confirmLabel: 'Forward to DC Bill',
+      confirmLabel: 'Forward to Scrutiny Statement',
     });
     if (!ok) return;
     setForwardError(null);
@@ -372,7 +372,7 @@ export const PharmacyOfficerDashboard: React.FC<
       });
       setSelectedVerifyIds(new Set());
       setForwardNotice(
-        `Forwarded ${count} verified bill${count === 1 ? '' : 's'} to DC Bill on ${dateLabel}. Recorded in MIS REPORT.`
+        `Forwarded ${count} verified bill${count === 1 ? '' : 's'} to Pharmacist Scrutiny Statement on ${dateLabel}. Recorded in MIS REPORT.`
       );
       onCaseMutated();
       const forwardedIds = toForward.map((c) => c.id);
@@ -387,7 +387,7 @@ export const PharmacyOfficerDashboard: React.FC<
       setForwardError(
         formatFriendlyError(
           err,
-          'Unable to forward selected bills to DC Bill.'
+          'Unable to forward selected bills to Pharmacist Scrutiny Statement.'
         )
       );
     } finally {
@@ -581,7 +581,7 @@ export const PharmacyOfficerDashboard: React.FC<
             {loading ? '—' : stats.awaitingCount}
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            {bi('Pending statement', 'ಸ್ಟೇಟ್‌ಮೆಂಟ್ ಬಾಕಿ')}
+            {bi('Pending scrutiny statement', 'ಪರಿಶೀಲನಾ ಪಟ್ಟಿ ಬಾಕಿ')}
           </p>
         </button>
 
@@ -593,7 +593,7 @@ export const PharmacyOfficerDashboard: React.FC<
             {loading ? '—' : stats.verifyAll.length}
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            {bi('Ready to forward to DC Bill', 'DC ಬಿಲ್‌ಗೆ ಕಳುಹಿಸಲು ಸಿದ್ಧ')}
+            {bi('Ready for scrutiny statement', 'ಪರಿಶೀಲನಾ ಪಟ್ಟಿಗೆ ಸಿದ್ಧ')}
           </p>
         </div>
 
@@ -605,7 +605,7 @@ export const PharmacyOfficerDashboard: React.FC<
             {loading ? '—' : stats.stmtAll.length}
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            {bi('Ready to send to statement', 'ಸ್ಟೇಟ್‌ಮೆಂಟ್‌ಗೆ ಕಳುಹಿಸಲು ಸಿದ್ಧ')}
+            {bi('Ready to send to scrutiny statement', 'ಪರಿಶೀಲನಾ ಪಟ್ಟಿಗೆ ಕಳುಹಿಸಲು ಸಿದ್ಧ')}
           </p>
         </div>
 
@@ -694,8 +694,8 @@ export const PharmacyOfficerDashboard: React.FC<
             </h3>
             <p className="text-[11px] text-slate-600">
               {bi(
-                'Select verified bills to show the Forward to DC Bill button. Forwarded bills move out of this queue and record their date in MIS REPORT.',
-                'ಪರಿಶೀಲಿಸಿದ ಬಿಲ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಿ DC ಬಿಲ್‌ಗೆ ಕಳುಹಿಸಿ. ಕಳುಹಿಸಿದ ಬಿಲ್‌ಗಳ ದಿನಾಂಕ MIS ವರದಿಯಲ್ಲಿ ದಾಖಲಾಗುತ್ತದೆ.'
+                'Select verified bills to show the Forward to Scrutiny Statement button. Forwarded bills move out of this queue and record their date in MIS REPORT.',
+                'ಪರಿಶೀಲಿಸಿದ ಬಿಲ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಿ ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿಗೆ ಕಳುಹಿಸಿ. ಕಳುಹಿಸಿದ ಬಿಲ್‌ಗಳ ದಿನಾಂಕ MIS ವರದಿಯಲ್ಲಿ ದಾಖಲಾಗುತ್ತದೆ.'
               )}
             </p>
           </div>
@@ -839,7 +839,7 @@ export const PharmacyOfficerDashboard: React.FC<
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>
-                  {forwarding ? 'Forwarding...' : 'Forward to DC Bill'}
+                  {forwarding ? 'Forwarding...' : 'Forward to Scrutiny Statement'}
                 </span>
               </button>
             </div>

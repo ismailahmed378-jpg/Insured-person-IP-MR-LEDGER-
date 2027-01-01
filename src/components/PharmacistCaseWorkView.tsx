@@ -5194,7 +5194,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               </span>
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900 truncate">
-                  DC Bill ({currentSlabDcBillClaims.length})
+                  Scrutiny Statement ({currentSlabDcBillClaims.length})
                 </p>
                 <p
                   className={`text-[10.5px] truncate ${
@@ -5207,7 +5207,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     ? `${bankCheckStats.missingCount} missing IFSC/Acc`
                     : activeDcBillId
                       ? 'Saved DC Bill'
-                      : 'Entry & Print'}
+                      : 'DC Bill · Entry & Print'}
                 </p>
               </div>
             </button>
@@ -5240,7 +5240,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               }}
               className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
             >
-              <span>Next: Step 3 DC Bill ({currentSlabDcBillClaims.length}) →</span>
+              <span>Next: Step 3 Scrutiny Statement ({currentSlabDcBillClaims.length}) →</span>
             </button>
           </div>
         <PharmacyOfficerDashboard
@@ -5901,7 +5901,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
             </div>
           </div>
           <span className="text-[11px] text-slate-500">
-            Step 3: Entry, Save &amp; Print (bills saved in other DC Bills are hidden)
+            Step 3: Pharmacist Scrutiny Statement &amp; DC Bill — Entry, Save &amp; Print (bills saved in other DC Bills are hidden)
           </span>
         </div>
       )}
