@@ -441,9 +441,9 @@ export const PharmacyOfficerDashboard: React.FC<
     if (visibleSelectedStmt.length === 0 || sendingToStmt) return;
     const ok = await confirmAction({
       tone: 'forward',
-      title: 'Send Bills to DC Bill (Statement)?',
+      title: 'Send Bills to Pharmacist Scrutiny Statement?',
       message:
-        'Confirm sending the selected bills to the DC Bill (Statement) section and recording the date in MIS REPORT.',
+        'Confirm sending the selected bills to the Pharmacist Scrutiny Statement section and recording the date in MIS REPORT.',
       details: [
         { label: 'Bills Count', value: String(visibleSelectedStmt.length) },
         {
@@ -451,7 +451,7 @@ export const PharmacyOfficerDashboard: React.FC<
           value: `₹${formatRs(selectedStmtTotal)}`,
         },
       ],
-      confirmLabel: 'Send to Statement',
+      confirmLabel: 'Send to Scrutiny Statement',
     });
     if (!ok) return;
     setStmtError(null);
@@ -473,7 +473,7 @@ export const PharmacyOfficerDashboard: React.FC<
       });
       setSelectedStmtIds(new Set());
       setStmtNotice(
-        `Sent ${count} bill${count === 1 ? '' : 's'} to DC Bill (Statement) section on ${dateLabel}. Recorded in MIS REPORT.`
+        `Sent ${count} bill${count === 1 ? '' : 's'} to Pharmacist Scrutiny Statement section on ${dateLabel}. Recorded in MIS REPORT.`
       );
       onCaseMutated();
       if (hasAbove && !hasBelow) {
@@ -485,7 +485,7 @@ export const PharmacyOfficerDashboard: React.FC<
       setStmtError(
         formatFriendlyError(
           err,
-          'Unable to send selected bills to DC Bill (Statement) section.'
+          'Unable to send selected bills to Pharmacist Scrutiny Statement section.'
         )
       );
     } finally {
@@ -543,8 +543,8 @@ export const PharmacyOfficerDashboard: React.FC<
           </h2>
           <p className="text-[11px] text-slate-500">
             {bi(
-              'Verify bills in Verify Queue, forward to DC BILL (STATEMENT), then send to the DC Bill format below.',
-              'ಪರಿಶೀಲನಾ ಸಾಲಿನಲ್ಲಿ ಬಿಲ್ ಪರಿಶೀಲಿಸಿ, DC BILL (STATEMENT) ಗೆ ಕಳುಹಿಸಿ, ನಂತರ ಕೆಳಗಿನ DC ಬಿಲ್ ನಮೂನೆಗೆ ಕಳುಹಿಸಿ.'
+              'Verify bills in Verify Queue, forward to Pharmacist Scrutiny Statement, then prepare the DC Bill below.',
+              'ಪರಿಶೀಲನಾ ಸಾಲಿನಲ್ಲಿ ಬಿಲ್ ಪರಿಶೀಲಿಸಿ, ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿಗೆ ಕಳುಹಿಸಿ, ನಂತರ ಕೆಳಗಿನ DC ಬಿಲ್ ಸಿದ್ಧಪಡಿಸಿ.'
             )}
           </p>
         </div>
@@ -599,7 +599,7 @@ export const PharmacyOfficerDashboard: React.FC<
 
         <div className="p-3.5 sm:p-5">
           <p className="text-[11px] sm:text-xs text-slate-500">
-            {bi('DC BILL (STATEMENT)', 'DC ಬಿಲ್ (ಸ್ಟೇಟ್‌ಮೆಂಟ್)')}
+            {bi('Pharmacist Scrutiny Statement', 'ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿ')}
           </p>
           <p className="mt-1 sm:mt-1.5 text-2xl sm:text-3xl font-bold font-mono text-teal-700 leading-none">
             {loading ? '—' : stats.stmtAll.length}
@@ -1189,24 +1189,24 @@ export const PharmacyOfficerDashboard: React.FC<
         )}
       </div>
 
-      {/* Separate DC BILL (STATEMENT) Queue with Selection & Send to DC Bill Section */}
+      {/* Separate Pharmacist Scrutiny Statement Queue with Selection & Send to DC Bill Section */}
       <div className="border-t border-slate-200">
         <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-emerald-50/50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
             <h3 className="text-xs sm:text-sm font-semibold text-slate-900">
-              {bi('DC BILL (STATEMENT)', 'DC ಬಿಲ್ (ಸ್ಟೇಟ್‌ಮೆಂಟ್)')} ({stats.stmtAll.length})
+              {bi('Pharmacist Scrutiny Statement', 'ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿ')} ({stats.stmtAll.length})
             </h3>
             <p className="text-[11px] text-slate-600">
               {bi(
-                'Select bills below to reveal the Send to DC Bill (Statement) option. Sent bills disappear from this queue and record their date in MIS REPORT.',
-                'ಕೆಳಗಿನ ಬಿಲ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಿ DC ಬಿಲ್ (ಸ್ಟೇಟ್‌ಮೆಂಟ್) ಗೆ ಕಳುಹಿಸಿ. ದಿನಾಂಕ MIS ವರದಿಯಲ್ಲಿ ದಾಖಲಾಗುತ್ತದೆ.'
+                'Select bills below to send them to the Pharmacist Scrutiny Statement section. Sent bills disappear from this queue and record their date in MIS REPORT.',
+                'ಕೆಳಗಿನ ಬಿಲ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಿ ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿಗೆ ಕಳುಹಿಸಿ. ದಿನಾಂಕ MIS ವರದಿಯಲ್ಲಿ ದಾಖಲಾಗುತ್ತದೆ.'
               )}
             </p>
           </div>
 
           <div
             role="tablist"
-            aria-label="DC BILL (STATEMENT) slab filter"
+            aria-label="Pharmacist Scrutiny Statement slab filter"
             className="inline-flex items-center p-0.5 bg-white border border-slate-200 rounded-lg shrink-0"
           >
             <button
@@ -1304,7 +1304,7 @@ export const PharmacyOfficerDashboard: React.FC<
                 <span>
                   {sendingToStmt
                     ? 'Sending...'
-                    : 'Send to DC Bill (Statement)'}
+                    : 'Send to Scrutiny Statement'}
                 </span>
               </button>
             </div>
@@ -1335,11 +1335,11 @@ export const PharmacyOfficerDashboard: React.FC<
 
         {loading ? (
           <div className="p-6 text-center text-xs text-slate-500">
-            Loading DC BILL (STATEMENT) queue...
+            Loading Pharmacist Scrutiny Statement queue...
           </div>
         ) : activeStmtList.length === 0 ? (
           <div className="p-5 text-center text-xs text-slate-500">
-            No bills in DC BILL (STATEMENT) queue. Forward verified bills from{' '}
+            No bills in Pharmacist Scrutiny Statement queue. Forward verified bills from{' '}
             <strong>Verify Queue</strong> above.
           </div>
         ) : (
@@ -1467,7 +1467,7 @@ export const PharmacyOfficerDashboard: React.FC<
                   <th className="py-2 px-3 w-9 text-center">
                     <input
                       type="checkbox"
-                      aria-label="Select all bills in DC BILL (STATEMENT)"
+                      aria-label="Select all bills in Pharmacist Scrutiny Statement"
                       checked={allStmtSelected}
                       onChange={toggleSelectAllStmt}
                       className="rounded border-slate-300 text-emerald-700 focus:ring-emerald-700"

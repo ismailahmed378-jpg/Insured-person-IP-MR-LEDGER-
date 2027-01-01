@@ -209,8 +209,8 @@ const ROLE_CARDS = [
     color: 'border-l-emerald-600',
     items: [
       {
-        en: 'VERIFICATION now works one step at a time (Step 1: Incoming → Step 2: Verify Queue → Step 3: DC Bill Entry & Print) with Back / Next buttons. Selected bills move forward automatically and never reappear in earlier steps — even when editing a saved DC Bill, bills saved in other DC Bills remain hidden.',
-        kn: 'VERIFICATION ಈಗ ಹಂತ-ಹಂತವಾಗಿ (ಹಂತ 1: Incoming → ಹಂತ 2: Verify Queue → ಹಂತ 3: DC Bill Entry & Print) Back / Next ಬಟನ್‌ಗಳೊಂದಿಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ. ಆಯ್ಕೆಯಾದ ಬಿಲ್‌ಗಳು ತಾನಾಗಿಯೇ ಮುಂದಿನ ಹಂತಕ್ಕೆ ಹೋಗುತ್ತವೆ ಮತ್ತು ಹಿಂದಿನ ಪಟ್ಟಿಯಲ್ಲಿ ಮತ್ತೆ ಕಾಣಿಸುವುದಿಲ್ಲ (ಉಳಿಸಿದ DC ಬಿಲ್ ತಿದ್ದುಪಡಿ ಮಾಡುವಾಗಲೂ ಬೇರೆ DC ಬಿಲ್‌ನ ಬಿಲ್‌ಗಳು ಮರೆಮಾಚಿರುತ್ತವೆ).',
+        en: 'VERIFICATION now works one step at a time (Step 1: Incoming → Step 2: Verify Queue → Step 3: Pharmacist Scrutiny Statement / DC Bill Entry & Print) with Back / Next buttons. Selected bills move forward automatically and never reappear in earlier steps — even when editing a saved DC Bill, bills saved in other DC Bills remain hidden.',
+        kn: 'VERIFICATION ಈಗ ಹಂತ-ಹಂತವಾಗಿ (ಹಂತ 1: Incoming → ಹಂತ 2: Verify Queue → ಹಂತ 3: ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿ / DC Bill Entry & Print) Back / Next ಬಟನ್‌ಗಳೊಂದಿಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ. ಆಯ್ಕೆಯಾದ ಬಿಲ್‌ಗಳು ತಾನಾಗಿಯೇ ಮುಂದಿನ ಹಂತಕ್ಕೆ ಹೋಗುತ್ತವೆ ಮತ್ತು ಹಿಂದಿನ ಪಟ್ಟಿಯಲ್ಲಿ ಮತ್ತೆ ಕಾಣಿಸುವುದಿಲ್ಲ (ಉಳಿಸಿದ DC ಬಿಲ್ ತಿದ್ದುಪಡಿ ಮಾಡುವಾಗಲೂ ಬೇರೆ DC ಬಿಲ್‌ನ ಬಿಲ್‌ಗಳು ಮರೆಮಾಚಿರುತ್ತವೆ).',
       },
       {
         en: 'Print DC Bill copy sets automatically: Above ₹10,000 prints 3 labeled copies (Sanction — MS ESI Hospital Mysore, Payment, Office); ≤ ₹10,000 prints 2 labeled copies (Payment, Office). Use Copy Set selector to reprint a single copy. Payment queue flags DC Bills waiting 15+ days (amber) / 30+ days (red).',
@@ -377,8 +377,8 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         kn: '₹10,000 ಒಳಗಿನ ಬ್ಯಾಚ್: ಬಿಲ್‌ಗಳನ್ನು ಒಂದೊಂದಾಗಿ (ಅಥವಾ ಒಟ್ಟಿಗೆ 20–25) ಸ್ವೀಕರಿಸಿ. Below ₹10,000 DC Bill ನಲ್ಲಿ ಒಟ್ಟು ₹9,999 ಮಿತಿಯವರೆಗೆ ಬಿಲ್‌ಗಳನ್ನು ಸೇರಿಸಿ, ಪರಿಶೀಲಿಸಿ → DC ಬಿಲ್ → Payment Section → UTR ನಮೂದಿಸಿ.',
       },
       {
-        en: 'Above ₹10,000 Hospital Cases (Up to 30 Vouchers): Switch to Above ₹10,000 mode (1 bill per DC Bill). Add split sub-bills underneath (1 main + 29 extra = 30 vouchers total), each with its own Bill No., Date, Bill Type & Sanction Rs. All 30 vouchers stay inside 1 DC Bill No.',
-        kn: '₹10,000 ಮೇಲ್ಪಟ್ಟ ಆಸ್ಪತ್ರೆ ಬಿಲ್ (30 ವೋಚರ್‌ಗಳವರೆಗೆ): Above ₹10,000 ಮೋಡ್‌ನಲ್ಲಿ (1 DC ಬಿಲ್‌ಗೆ 1 ಕ್ಲೈಮ್) 1 ಮುಖ್ಯ + 29 ಉಪ-ಬಿಲ್ = 30 ವೋಚರ್‌ಗಳನ್ನು ಪ್ರತ್ಯೇಕ ಬಿಲ್ ಸಂಖ್ಯೆ, ದಿನಾಂಕ, ವಿಧ & ಮೊತ್ತದೊಂದಿಗೆ ಸೇರಿಸಬಹುದು. ಎಲ್ಲವೂ 1 DC ಬಿಲ್ ಸಂಖ್ಯೆಯಲ್ಲೇ ಉಳಿಯುತ್ತದೆ.',
+        en: 'Above ₹10,000 Hospital Cases (Up to 30 Vouchers): Switch to Above ₹10,000 mode (1 bill per DC Bill). Inside the Pharmacist Scrutiny Statement, add split sub-bills underneath (1 main + 29 extra = 30 vouchers total), each with its own Bill No., Date, Bill Type & Sanction Rs. All 30 vouchers stay inside 1 DC Bill No.',
+        kn: '₹10,000 ಮೇಲ್ಪಟ್ಟ ಆಸ್ಪತ್ರೆ ಬಿಲ್ (30 ವೋಚರ್‌ಗಳವರೆಗೆ): Above ₹10,000 ಮೋಡ್‌ನಲ್ಲಿ (1 DC ಬಿಲ್‌ಗೆ 1 ಕ್ಲೈಮ್) ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿಯಲ್ಲಿ 1 ಮುಖ್ಯ + 29 ಉಪ-ಬಿಲ್ = 30 ವೋಚರ್‌ಗಳನ್ನು ಪ್ರತ್ಯೇಕ ಬಿಲ್ ಸಂಖ್ಯೆ, ದಿನಾಂಕ, ವಿಧ & ಮೊತ್ತದೊಂದಿಗೆ ಸೇರಿಸಬಹುದು. ಎಲ್ಲವೂ 1 DC ಬಿಲ್ ಸಂಖ್ಯೆಯಲ್ಲೇ ಉಳಿಯುತ್ತದೆ.',
       },
       {
         en: 'Live Checks & Clean Multi-Page Printing: Watch the "X / 30 vouchers" count, amber highlights on any missing Bill No. / Date / ₹0 sanction, and "Diff: Rs. X" when Claimed exceeds Sanctioned. Bills with 9–30 vouchers automatically print clean continuation rows across pages with one Grand Total at the end.',
@@ -501,10 +501,10 @@ const REPORTS_MASTER_GUIDE: Array<{
   {
     moduleEn: 'VERIFICATION',
     moduleKn: 'ಪರಿಶೀಲನೆ',
-    reportEn: 'DC Bill Statement (Multi-Copy)',
-    reportKn: 'ಡಿ.ಸಿ. ಬಿಲ್ ಸ್ಟೇಟ್‌ಮೆಂಟ್ (ಬಹು-ಪ್ರತಿ)',
-    howEn: 'VERIFICATION: Step 1 Incoming → Step 2 Verify Queue → Step 3 DC Bill Entry & Print (Pick Paper Size, Orientation & Copy Set).',
-    howKn: 'VERIFICATION: ಹಂತ 1 Incoming → ಹಂತ 2 Verify Queue → ಹಂತ 3 DC Bill Entry & Print (ಕಾಗದ ಗಾತ್ರ ಮತ್ತು Copy Set ಆಯ್ಕೆಮಾಡಿ).',
+    reportEn: 'Pharmacist Scrutiny Statement / DC Bill (Multi-Copy)',
+    reportKn: 'ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿ / ಡಿ.ಸಿ. ಬಿಲ್ (ಬಹು-ಪ್ರತಿ)',
+    howEn: 'VERIFICATION: Step 1 Incoming → Step 2 Verify Queue → Step 3 Pharmacist Scrutiny Statement & DC Bill Entry (Pick Paper Size, Orientation & Copy Set).',
+    howKn: 'VERIFICATION: ಹಂತ 1 Incoming → ಹಂತ 2 Verify Queue → ಹಂತ 3 ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿ ಮತ್ತು DC Bill Entry (ಕಾಗದ ಗಾತ್ರ ಮತ್ತು Copy Set ಆಯ್ಕೆಮಾಡಿ).',
     outputEn: '> ₹10k: 3 copies (Sanction MS Mysore / Payment / Office) · ≤ ₹10k: 2 copies (Payment / Office) · Single-copy reprint',
     outputKn: '> ₹10k: 3 ಪ್ರತಿ (ಮಂಜೂರಾತಿ MS ಮೈಸೂರು / ಪಾವತಿ / ಕಚೇರಿ) · ≤ ₹10k: 2 ಪ್ರತಿ (ಪಾವತಿ / ಕಚೇರಿ)',
   },

@@ -325,8 +325,8 @@ export const ClaimDetailWorkbench: React.FC<ClaimDetailWorkbenchProps> = ({
   const handlePrintWithSize = async () => {
     const ok = await confirmAction({
       tone: 'print',
-      title: 'Print Pharmacist Statement?',
-      message: 'Confirm printing this claim and pharmacist statement.',
+      title: 'Print Pharmacist Scrutiny Statement?',
+      message: 'Confirm printing this claim and pharmacist scrutiny statement.',
       details: [
         { label: 'S.No', value: claim?.serialNumber || '—' },
         {

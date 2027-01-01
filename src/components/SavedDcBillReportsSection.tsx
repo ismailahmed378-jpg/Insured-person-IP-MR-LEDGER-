@@ -777,7 +777,7 @@ export const SavedDcBillReportsSection: React.FC<
       'Sent to Case Worker Date',
       'Sent to Verify Date',
       'Sent to DC Bill Date',
-      'Sent to DC Bill (Statement) Date',
+      'Sent to Pharmacist Scrutiny Statement Date',
       'Forwarded to Payment Date',
       'DC Bill Saved Date',
       'Account Number',

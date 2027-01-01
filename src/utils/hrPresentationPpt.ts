@@ -138,13 +138,13 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
   {
     id: 'verifier',
     slideNumber: 9,
-    title: 'VERIFICATION (3-Step Flow) & DC Bill Copies',
-    subtitle: 'One step at a time: Incoming → Verify Queue → DC Bill Entry & Print',
+    title: 'VERIFICATION (3-Step) & Pharmacist Scrutiny Statement',
+    subtitle: 'Incoming → Verify Queue → Pharmacist Scrutiny Statement & DC Bill Print',
     captureHint: 'Capture the VERIFICATION (Pharmacy Officer) 3-step screen.',
     setupSteps: [
-      'Step 1 Incoming → Step 2 Verify Queue → Step 3 DC Bill Entry & Print with Back / Next buttons.',
+      'Step 1 Incoming → Step 2 Verify Queue → Step 3 Pharmacist Scrutiny Statement & DC Bill Entry with Back / Next buttons.',
       'Selected bills move forward automatically; even when editing a saved DC Bill, bills saved in other DC Bills stay hidden.',
-      '≤ ₹10k: group up to ₹9,999 (2 copies + red seal). > ₹10k: 1 claim, up to 30 vouchers (3 copies incl. MS Mysore).',
+      '≤ ₹10k: group up to ₹9,999 (2 copies + red seal). > ₹10k: 1 claim, up to 30 split vouchers (3 copies incl. MS Mysore).',
     ],
     exampleLabel: 'DC Bill Multi-Copy Sets',
     exampleLines: [
@@ -152,9 +152,9 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
       '≤ ₹10k: 2 Copies (Payment / Office) + Red Seal',
       'Zero Repeat: Saved bills stay hidden cleanly',
     ],
-    highlights: ['Focused 3-step workflow', 'No duplicate bill picking'],
+    highlights: ['Pharmacist Scrutiny Statement', 'No duplicate bill picking'],
     speakerNotes:
-      'Explain the clean 3-step VERIFICATION screen: staff handle one step at a time (Incoming, Verify Queue, DC Bill) with Back and Next buttons. Bills move forward automatically and never reappear in earlier lists—even while editing a saved DC Bill.',
+      'Explain the clean 3-step VERIFICATION screen: staff handle one step at a time (Incoming, Verify Queue, Pharmacist Scrutiny Statement & DC Bill) with Back and Next buttons. Bills move forward automatically and never reappear in earlier lists—even while editing a saved DC Bill.',
   },
   {
     id: 'payment',
@@ -921,7 +921,7 @@ export async function generateHrPresentationPptx(
   onProgress?.(`Building slide 3 of ${TOTAL_SLIDES}...`);
   const s3 = pptx.addSlide();
   s3.addNotes(
-    'Walk briefly across the end-to-end journey: Bill Receive → Acknowledgement Slip / QR → Verifier Scrutiny → DC Bill Statement → Weekly Payment Section → UTR Settlement → Live Public IP Status.'
+    'Walk briefly across the end-to-end journey: Bill Receive → Acknowledgement Slip / QR → Verify Queue → Pharmacist Scrutiny Statement & DC Bill → Weekly Payment Section → UTR Settlement → Live Public IP Status.'
   );
   addSlideChrome(
     s3,
@@ -935,7 +935,7 @@ export async function generateHrPresentationPptx(
   const flowSteps = [
     { num: '01', title: 'Bill Receive', desc: '1/2-pg Manual Form,\n10-digit IP lock,\nauto S.No & F2 search', color: NAVY },
     { num: '02', title: 'Ack Slip + QR', desc: 'Straight-cut A4,\ncombine same IP,\nRow 1–8 reuse', color: TEAL },
-    { num: '03', title: 'VERIFICATION', desc: 'Scrutiny queue,\nobjection return,\n₹10k slab split', color: '1D4ED8' },
+    { num: '03', title: 'VERIFICATION', desc: 'Verify Queue,\nPharmacist Scrutiny\nStatement & slab split', color: '1D4ED8' },
     { num: '04', title: 'DC Bill Copies', desc: '>10k: 3 Copies\n≤10k: 2 + Red Seal\nup to 30 vouchers', color: '0369A1' },
     { num: '05', title: 'Payment / UTR', desc: 'Accounts sheet,\nbank release,\nUTR settled', color: 'B45309' },
     { num: '06', title: 'Reports & QR', desc: '11 MIS + 5 Office,\nOffice 2 Copies,\nDirect QR ?track=', color: '047857' },
@@ -1440,7 +1440,7 @@ export async function generateHrPresentationPptx(
 
   const repRows: Array<[string, string, string]> = [
     ['BILL RECEIVE', 'Official Manual Forms (+QR, Both/EN/KN) · Grievance · Received List · Ack Slip · Handoff Sheet', '≤₹1k: 2-pg A5 F&B · >₹1k: 2-pg A4 · Strips 1/2/8 · Auto Handoff Print'],
-    ['VERIFICATION', 'DC Bill Statement (Copy Set selector)', '>₹10k: 3 Copies (Sanction MS / Payment / Office) · ≤₹10k: 2 Copies + Red Seal'],
+    ['VERIFICATION', 'Pharmacist Scrutiny Statement / DC Bill (Copy Set selector)', '>₹10k: 3 Copies (Sanction MS / Payment / Office) · ≤₹10k: 2 Copies + Red Seal'],
     ['PAYMENT SECTION', 'Payment Letter & Official Annexure (Saved FY Archive)', 'Print A4 / Legal / A5 / Letter · ExcelJS Annexure (fit-wide, Row 9, SUM, no ###)'],
     ['IP BANK DETAILS', 'IP Bank Details Register', 'Print Register (A4 / Legal / A5 / Letter) · Excel · CSV'],
     ['MIS REPORT (11 Tabs)', 'Summary (Year-End), Received, Bill Book, Printed, DC Bills, Grievance, Objections, Spectacles 5-Yr, MS >10k, Pending & Budget, All', 'Date / Month / Quarter / FY · Unified ESIS letterhead + logo PDF/Print · Multi-sheet Excel'],

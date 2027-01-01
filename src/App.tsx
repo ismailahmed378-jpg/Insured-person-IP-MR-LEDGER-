@@ -1397,8 +1397,8 @@ function WorkspaceApp() {
             <h1 className="text-sm lg:text-[15px] font-bold tracking-tight text-slate-900 font-display truncate">
               {selectedClaimId
                 ? uiLang === 'kn'
-                  ? 'ಫಾರ್ಮಸಿಸ್ಟ್ ಹೇಳಿಕೆ'
-                  : 'Pharmacist Statement'
+                  ? 'ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿ'
+                  : 'Pharmacist Scrutiny Statement'
                 : navLabelForTab(effectiveTab)}
             </h1>
             <span className="hidden 2xl:inline text-xs text-slate-400 truncate">

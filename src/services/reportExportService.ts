@@ -75,7 +75,7 @@ export async function exportBillReportToExcel(
     [OFFICE_INFO.government],
     [OFFICE_INFO.title],
     [`${OFFICE_INFO.dispensary} · ${OFFICE_INFO.address}`],
-    [`Bill Receive & Pharmacist Statement Report — ${meta.periodLabel}`],
+    [`Bill Receive & Pharmacist Scrutiny Statement Report — ${meta.periodLabel}`],
     [],
     [
       'S.No / FY',
@@ -95,7 +95,7 @@ export async function exportBillReportToExcel(
       'Status',
       'Sent to Verify Date',
       'Sent to DC Bill Date',
-      'Sent to DC Bill (Statement) Date',
+      'Sent to Pharmacist Scrutiny Statement Date',
       'Forwarded to Payment Date',
       'Objection Date',
       'Objection Reason',
