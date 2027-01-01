@@ -33,8 +33,11 @@ import {
   StaffPublic,
   VALIDATION_LIMITS,
 } from '../types/claims';
+import {
+  buildLegacyStatusRedirectUrl,
+  PUBLIC_TRACKING_PORTAL_URL,
+} from '../utils/trackingUrl';
 import { PWAInstallButton } from './PWAInstallButton';
-import { PublicBillStatusView } from './PublicBillStatusView';
 
 interface AuthGateProps {
   user: User | null;
@@ -124,26 +127,20 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [statusLookup, setStatusLookup] = useState<{
-    open: boolean;
-    ip: string;
-    serial: string;
-  }>(() => {
+  const [publicStatusEnabled, setPublicStatusEnabled] = useState<boolean>(true);
+
+  useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
       if (sp.get('status') === '1' || sp.get('s') === '1') {
-        return {
-          open: true,
-          ip: sp.get('ip') || sp.get('i') || '',
-          serial: sp.get('sn') || sp.get('n') || '',
-        };
+        window.location.replace(
+          buildLegacyStatusRedirectUrl(window.location.search)
+        );
       }
     } catch {
       // Ignore URL parsing issues
     }
-    return { open: false, ip: '', serial: '' };
-  });
-  const [publicStatusEnabled, setPublicStatusEnabled] = useState<boolean>(true);
+  }, []);
 
   useEffect(() => {
     if (user) return;
@@ -346,16 +343,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   };
 
   if (!user) {
-    if (statusLookup.open) {
-      return (
-        <PublicBillStatusView
-          initialIp={statusLookup.ip}
-          initialSerial={statusLookup.serial}
-          onBackToLogin={() => setStatusLookup({ open: false, ip: '', serial: '' })}
-        />
-      );
-    }
-
     const busy = signingInPassword || signingIn;
 
     return (
@@ -440,11 +427,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               {/* Desktop-only Public Bill Status CTA (single button on desktop) */}
               <div className="hidden lg:block mt-7 pt-5 border-t border-white/15">
                 {publicStatusEnabled ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setStatusLookup({ open: true, ip: '', serial: '' })
-                    }
+                  <a
+                    href={`${PUBLIC_TRACKING_PORTAL_URL}/?view=track`}
+                    rel="noopener noreferrer"
                     className="w-full min-h-[44px] px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/25 text-white text-xs font-semibold rounded-xl flex items-center justify-between gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
@@ -458,7 +443,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       </span>
                     </span>
                     <ArrowRight className="w-4 h-4 shrink-0" />
-                  </button>
+                  </a>
                 ) : (
                   <p className="text-xs font-medium text-white/80 leading-snug">
                     {bi(
@@ -741,11 +726,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               {/* Mobile/Tablet-only Public Bill Status button (single CTA per viewport) */}
               <div className="lg:hidden mt-6 pt-5 border-t border-slate-200">
                 {publicStatusEnabled ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setStatusLookup({ open: true, ip: '', serial: '' })
-                    }
+                  <a
+                    href={`${PUBLIC_TRACKING_PORTAL_URL}/?view=track`}
+                    rel="noopener noreferrer"
                     className="w-full min-h-[44px] px-4 py-2.5 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
                   >
                     <Search className="w-4 h-4 text-teal-700 shrink-0" />
@@ -756,7 +739,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                         'ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ (ವಿಮಾದಾರರು)'
                       )}
                     </span>
-                  </button>
+                  </a>
                 ) : (
                   <p className="text-center text-xs font-medium text-slate-600 leading-snug">
                     {bi(

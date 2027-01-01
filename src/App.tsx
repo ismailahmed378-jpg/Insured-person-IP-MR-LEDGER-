@@ -43,6 +43,7 @@ import { SecurityShieldOverlay } from './components/SecurityShieldOverlay';
 import { WorkspaceOptionsMenu } from './components/WorkspaceOptionsMenu';
 import { ConfirmProvider } from './contexts/ConfirmContext';
 import { NudiProvider, useNudi } from './contexts/NudiContext';
+import { buildLegacyStatusRedirectUrl } from './utils/trackingUrl';
 import { SecurityProvider, useSecurity } from './contexts/SecurityContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { auth, db, formatFriendlyError } from './lib/firebase';
@@ -151,11 +152,6 @@ const LanguageEditorView = lazyWithRetry(() =>
 const OfficeBillsView = lazyWithRetry(() =>
   import('./components/OfficeBillsView').then((m) => ({
     default: m.OfficeBillsView,
-  }))
-);
-const PublicBillStatusView = lazyWithRetry(() =>
-  import('./components/PublicBillStatusView').then((m) => ({
-    default: m.PublicBillStatusView,
   }))
 );
 const FirstLoginSetupScreen = lazyWithRetry(() =>
@@ -454,25 +450,19 @@ function WorkspaceApp() {
     return () => window.removeEventListener('ipmr:firestore-fatal', onFatal);
   }, []);
   const [pendingDcBillId, setPendingDcBillId] = useState<string | null>(null);
-  const [statusLookup, setStatusLookup] = useState<{
-    open: boolean;
-    ip: string;
-    serial: string;
-  }>(() => {
+
+  useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
       if (sp.get('status') === '1' || sp.get('s') === '1') {
-        return {
-          open: true,
-          ip: sp.get('ip') || sp.get('i') || '',
-          serial: sp.get('sn') || sp.get('n') || '',
-        };
+        window.location.replace(
+          buildLegacyStatusRedirectUrl(window.location.search)
+        );
       }
     } catch {
       // Ignore URL parsing issues
     }
-    return { open: false, ip: '', serial: '' };
-  });
+  }, []);
 
   const loadedUidRef = React.useRef<string | null>(null);
 
@@ -838,31 +828,42 @@ function WorkspaceApp() {
       return;
     }
 
-    setBankLoading(true);
-    const bankPath = 'ipBankAccounts';
-    const q = query(collection(db, bankPath), limit(5000));
+    let unsubscribe: (() => void) | null = null;
+    let cancelled = false;
+    const startBankListener = () => {
+      if (cancelled) return;
+      setBankLoading(true);
+      const bankPath = 'ipBankAccounts';
+      const q = query(collection(db, bankPath), limit(5000));
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const rows = snapshot.docs.map((d) => d.data() as IpBankAccount);
-        rows.sort((a, b) =>
-          String(a?.insuredNumber || '').localeCompare(
-            String(b?.insuredNumber || '')
-          )
-        );
-        setBankAccounts(rows);
-        setBankLoading(false);
-      },
-      (error) => {
-        setBankLoading(false);
-        setDataSyncError(
-          formatFriendlyError(error, 'Unable to sync IP bank accounts right now.')
-        );
-      }
-    );
+      unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const rows = snapshot.docs.map((d) => d.data() as IpBankAccount);
+          rows.sort((a, b) =>
+            String(a?.insuredNumber || '').localeCompare(
+              String(b?.insuredNumber || '')
+            )
+          );
+          setBankAccounts(rows);
+          setBankLoading(false);
+        },
+        (error) => {
+          setBankLoading(false);
+          setDataSyncError(
+            formatFriendlyError(error, 'Unable to sync IP bank accounts right now.')
+          );
+        }
+      );
+    };
 
-    return unsubscribe;
+    const timer = window.setTimeout(startBankListener, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (unsubscribe) unsubscribe();
+    };
   }, [authReady, uid, isAuthorizedAccount, profileLoaded, userRole, profileActive, listenerRetryTick, bulkCleanupActive]);
 
   const bankMap = useMemo(() => {
@@ -917,37 +918,6 @@ function WorkspaceApp() {
       ).length,
     [claims]
   );
-
-  if (statusLookup.open) {
-    return (
-      <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-600">Loading Bill Status...</div>}>
-        <PublicBillStatusView
-          initialIp={statusLookup.ip}
-          initialSerial={statusLookup.serial}
-          backLabel={
-            user && isAuthorizedAccount && profile && profile.active
-              ? 'Back to Workspace'
-              : 'Staff Login'
-          }
-          onBackToLogin={() => {
-            setStatusLookup({ open: false, ip: '', serial: '' });
-            try {
-              const url = new URL(window.location.href);
-              url.searchParams.delete('status');
-              url.searchParams.delete('ip');
-              url.searchParams.delete('sn');
-              url.searchParams.delete('s');
-              url.searchParams.delete('i');
-              url.searchParams.delete('n');
-              window.history.replaceState({}, '', url.pathname + url.search + url.hash);
-            } catch {
-              // Ignore history errors
-            }
-          }}
-        />
-      </Suspense>
-    );
-  }
 
   if (
     !authReady ||

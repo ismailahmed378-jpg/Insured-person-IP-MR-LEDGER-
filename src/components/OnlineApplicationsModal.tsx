@@ -18,7 +18,6 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useNudi } from '../contexts/NudiContext';
 import { formatFriendlyError } from '../lib/firebase';
@@ -230,6 +229,74 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     return map;
   }, [existingClaims]);
 
+  const formatDate = useCallback(
+    (ts: PreApplicationRecord['submittedAt'], fallback: string) => {
+      if (ts && typeof ts === 'object') {
+        try {
+          const ms =
+            typeof ts.toMillis === 'function'
+              ? ts.toMillis()
+              : typeof (ts as { seconds?: number }).seconds === 'number'
+                ? (ts as { seconds: number }).seconds * 1000
+                : 0;
+          if (ms > 0) return new Date(ms).toLocaleDateString('en-GB');
+        } catch {
+          // Fallback below
+        }
+      }
+      return fallback || '—';
+    },
+    []
+  );
+
+  // Flag Online Queue entries sharing the same IP Number + Claimed Amount + Application Date (non-blocking)
+  const queueDuplicateMap = useMemo(() => {
+    const normalizeAppDateKey = (app: PreApplicationRecord): string => {
+      const raw = String(app.applicationDate || '').trim();
+      const dmy = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(raw);
+      if (dmy) {
+        return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
+      }
+      const ymd = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(raw);
+      if (ymd) {
+        return `${ymd[3].padStart(2, '0')}/${ymd[2].padStart(2, '0')}/${ymd[1]}`;
+      }
+      if (raw) return raw.toLowerCase();
+      return formatDate(app.submittedAt, '');
+    };
+
+    const groups = new Map<string, Array<{ id: string; token: string }>>();
+    for (const r of rows) {
+      const ipKey = normalizeIpKey(r.insuredNumber);
+      if (!ipKey) continue;
+      const amtKey = Math.round((Number(r.claimedAmount) || 0) * 100);
+      const dateKey = normalizeAppDateKey(r);
+      if (!dateKey || dateKey === '—') continue;
+      const key = `${ipKey}|${amtKey}|${dateKey}`;
+      const token =
+        (r.referenceNo && r.referenceNo.trim()) ||
+        (r.linkedSerialNumber && r.linkedSerialNumber.trim()) ||
+        r.id.slice(0, 8);
+      const list = groups.get(key) || [];
+      list.push({ id: r.id, token });
+      groups.set(key, list);
+    }
+
+    const matchesById = new Map<string, string[]>();
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      for (const item of list) {
+        const otherTokens = Array.from(
+          new Set(list.filter((o) => o.id !== item.id).map((o) => o.token))
+        );
+        if (otherTokens.length > 0) {
+          matchesById.set(item.id, otherTokens);
+        }
+      }
+    }
+    return matchesById;
+  }, [rows, formatDate]);
+
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const now = new Date();
@@ -260,22 +327,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     });
   }, [rows, searchQuery, dateFilter]);
 
-  const formatDate = (ts: PreApplicationRecord['submittedAt'], fallback: string) => {
-    if (ts && typeof ts === 'object') {
-      try {
-        const ms =
-          typeof ts.toMillis === 'function'
-            ? ts.toMillis()
-            : typeof (ts as { seconds?: number }).seconds === 'number'
-              ? (ts as { seconds: number }).seconds * 1000
-              : 0;
-        if (ms > 0) return new Date(ms).toLocaleDateString('en-GB');
-      } catch {
-        // Fallback below
-      }
-    }
-    return fallback || '—';
-  };
+
 
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -308,7 +360,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (filteredRows.length === 0) {
       setError('No applications to export.');
       return;
@@ -340,6 +392,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
         'Staff Note': app.staffNote || '',
       };
     });
+    const XLSX = await import('xlsx');
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Online Applications');
@@ -630,6 +683,7 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                         `${ipKey}|${Math.round(Number(app.claimedAmount || 0))}`
                       )
                     : undefined;
+                const queueDupTokens = queueDuplicateMap.get(app.id) || [];
                 const checklistSummary = summarizeChecklist(app.checklistJson);
 
                 return (
@@ -669,10 +723,21 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
                               {hasBankOnFile ? 'Bank Saved' : 'No Bank'}
                             </span>
                           )}
+                          {queueDupTokens.length > 0 && (
+                            <span
+                              title="Same IP Number, Claimed Amount, and Application Date found in Online Queue. Inspect physical original bills before accepting or rejecting."
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900 bg-yellow-100 px-1.5 py-0.5 rounded border border-yellow-400"
+                            >
+                              <AlertTriangle className="w-3 h-3 text-amber-700 shrink-0" />
+                              <span>
+                                Possible Duplicate ({queueDupTokens.join(', ')})
+                              </span>
+                            </span>
+                          )}
                           {dupSerial && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-300">
                               <AlertTriangle className="w-3 h-3" />
-                              Possible Duplicate ({dupSerial})
+                              Matches Ledger ({dupSerial})
                             </span>
                           )}
                           {app.status === 'received' && (

@@ -100,8 +100,8 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: '10-digit IP lock, Xerox Docs reminder & auto Verification Handoff Sheet',
     captureHint: 'Capture the Bill Receive form (with Required Xerox Documents) or Handoff Sheet print preview.',
     setupSteps: [
-      'Manual Forms: ≤ ₹1,000 = A5 Landscape (Front & Back); > ₹1,000 = 2 A4 pgs in all langs incl. Both (auto-filled Undertaking). Auto S.No, FY & Date (up to 25/batch).',
-      'Non-blocking Required Xerox Docs reminder (3 docs ≤ ₹1k / 7 docs > ₹1k): auto-highlights Income Cert (Father/Mother/Spouse), Patient\'s Aadhaar & Study Cert (>18).',
+      'Official Bilingual Manual Forms (Both / EN / ಕನ್ನಡ, live QR ?track=<Ref || S.No> or ?view=track): ≤ ₹1k = 2-pg A5 Landscape (F&B); > ₹1k = 2-pg A4 (7.5mm/9mm, Row 10 Mobile No., 3-col #10, tall MO stamp boxes).',
+      'Online Queue flags matching IP + Amount + Date with a non-blocking yellow "Possible Duplicate" token badge (separate from "Matches Ledger"); Xerox Docs reminder (3 ≤ ₹1k / 7 > ₹1k) auto-highlights.',
       'Defaults to "Hold in Bill Receive"; sending 1 bill or a bulk batch to VERIFIER auto-opens the printable Verification Handoff Sheet (slab split, tick box & signatures).',
     ],
     exampleLabel: 'Intake, Xerox Check & Handoff',
@@ -112,7 +112,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     ],
     highlights: ['Auto-highlighted Xerox check', 'Auto Verification Handoff Print'],
     speakerNotes:
-      'Show how counter staff prepare Manual Application Forms (A5 Landscape front & back ≤ ₹1,000; 2 A4 pages > ₹1,000 across all languages) and verify physical copies using the non-blocking Required Xerox Documents reminder inside Online Applications and Bill Receive (auto-highlighting Income Certificate for Father/Mother/Spouse, Patient\'s Aadhaar for family bills > ₹1,000, and Study Certificate for Son/Daughter aged above 18 — purely local, zero database changes). When held bills are sent to VERIFICATION (single or bulk), the printable Verification Handoff / Forwarding Sheet opens automatically with bilingual ESIS letterhead, ≤/＞ ₹10,000 slab summary, manual tick boxes, and signature lines.',
+      'Show the new official bilingual Manual Application Forms: exact Belawadi header, ESIS emblem, live tracking QR (?track=<Ref || S.No>, else ?view=track), and Both / EN / ಕನ್ನಡ toggle (default Both). Below ₹1,000 prints strictly 2-page A5 Landscape (Front & Back, Flip on Short Edge); Above ₹1,000 prints strictly 2-page A4 (7.5mm T/B, 9mm L/R margins, Row 10 Mobile Number, 3-column Checklist #10, comfortable IP signature boxes, tall wet-ink MO signature/stamp boxes, single-line truncated footers, multi-family/"All Family Members" text, comma-separated ages, DC Bill No./Date, MO Remarks, Referred Hospital, and 23-item checklist counts). Also highlight the Online Queue yellow "Possible Duplicate" warning badge (same IP Number + Claimed Amount + Application Date showing matching token numbers — non-blocking, distinct from "Matches Ledger", so staff inspect physical originals) and the non-blocking Required Xerox Documents reminder (3 docs ≤ ₹1,000 / 7 docs > ₹1,000). When held bills are sent to VERIFICATION (single or bulk), the printable Verification Handoff / Forwarding Sheet opens automatically.',
   },
   {
     id: 'ack_slip',
@@ -1427,7 +1427,7 @@ export async function generateHrPresentationPptx(
   onProgress?.(`Building slide ${reportsGuideSlideNum} of ${TOTAL_SLIDES}...`);
   const sRep = pptx.addSlide();
   sRep.addNotes(
-    'Reference sheet for every report, printout, PDF, Excel, and CSV export across the entire application — including Manual Application Forms (1-page / 2-page), DC Bill 2/3-copy sets, all 11 MIS Report tabs, Office Bills 2-copy packets (Option B + optional 3+2, Cash Receipt without letterhead), all 5 Office Reports (Landscape + Excel), Audit Log CSV, and Training PDFs. Tip: press F2 or Ctrl+K anywhere to find a bill by receiving S.No. before printing (F5 refreshes Chrome).'
+    'Reference sheet for every report, printout, PDF, Excel, and CSV export across the entire application — including the new Official Bilingual Manual Application Forms (2-page A5 Landscape F&B ≤ ₹1,000 / 2-page A4 > ₹1,000 with live QR & Both / EN / ಕನ್ನಡ toggle), DC Bill 2/3-copy sets, all 11 MIS Report tabs, Office Bills 2-copy packets (Option B + optional 3+2, Cash Receipt without letterhead), all 5 Office Reports (Landscape + Excel), Audit Log CSV, and Training PDFs. Tip: press F2 or Ctrl+K anywhere to find a bill by receiving S.No. before printing (F5 refreshes Chrome).'
   );
   addSlideChrome(
     sRep,
@@ -1439,7 +1439,7 @@ export async function generateHrPresentationPptx(
   );
 
   const repRows: Array<[string, string, string]> = [
-    ['BILL RECEIVE', 'Manual Forms · Grievance · Received List · Ack Slip + QR · Handoff Sheet', '≤₹1k: A5 F&B · >₹1k: 2 A4 · Strips 1/2/8 · Auto Handoff Print (single/bulk send)'],
+    ['BILL RECEIVE', 'Official Manual Forms (+QR, Both/EN/KN) · Grievance · Received List · Ack Slip · Handoff Sheet', '≤₹1k: 2-pg A5 F&B · >₹1k: 2-pg A4 · Strips 1/2/8 · Auto Handoff Print'],
     ['VERIFICATION', 'DC Bill Statement (Copy Set selector)', '>₹10k: 3 Copies (Sanction MS / Payment / Office) · ≤₹10k: 2 Copies + Red Seal'],
     ['PAYMENT SECTION', 'Payment Letter & Official Annexure (Saved FY Archive)', 'Print A4 / Legal / A5 / Letter · ExcelJS Annexure (fit-wide, Row 9, SUM, no ###)'],
     ['IP BANK DETAILS', 'IP Bank Details Register', 'Print Register (A4 / Legal / A5 / Letter) · Excel · CSV'],
@@ -1488,7 +1488,7 @@ export async function generateHrPresentationPptx(
   );
 
   const matrixRows: Array<[string, string, string, string]> = [
-    ['01', 'IP + Amount Duplicate', 'Bill Receive (all staff & years)', 'Warns before saving if same IP & amount exist'],
+    ['01', 'IP + Amount Duplicate', 'Online Queue & Bill Receive', 'Yellow "Possible Duplicate" token badge (IP+Amt+Date) & save warning'],
     ['02', 'IP + Bill Type Today', 'Bill Receive (all staff & years)', 'Flags same-day repeat bill entry immediately'],
     ['03', 'Locked Auto Counters', 'Bill S.No / DC No. / Letter No.', 'Two staff saving together never share a number'],
     ['04', 'Bill No. + Date Check', 'DC Bill (main + 29 sub-bills)', 'Catches duplicate hospital/pharmacy voucher slips'],

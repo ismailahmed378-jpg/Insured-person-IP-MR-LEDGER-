@@ -328,14 +328,34 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         parsedChecklist = undefined;
       }
     }
+    const rawExtras = app as PreApplicationRecord & {
+      otherRelationText?: unknown;
+      familyMemberAge?: unknown;
+    };
+    const otherRelationText =
+      typeof rawExtras.otherRelationText === 'string'
+        ? rawExtras.otherRelationText.trim()
+        : '';
+    const familyMemberAge =
+      typeof rawExtras.familyMemberAge === 'string'
+        ? rawExtras.familyMemberAge.trim()
+        : typeof rawExtras.familyMemberAge === 'number'
+          ? String(rawExtras.familyMemberAge)
+          : '';
     const base = createInitialManualFormData({
       insuredFullName: app.insuredFullName,
       insuredNumber: app.insuredNumber,
       mobileNumber: app.mobileNumber,
       claimedAmount: app.claimedAmount > 0 ? String(app.claimedAmount) : '',
       patientRelations: rels,
-      isFamilyMember: isFam,
+      isFamilyMember:
+        isFam ||
+        Boolean(otherRelationText) ||
+        Boolean(familyMemberAge) ||
+        Boolean(app.familyDetails?.trim()),
       familyDetails: app.familyDetails,
+      otherRelationText,
+      familyMemberAge,
       prescriptionCount: app.prescriptionCount,
       cashBillCount: app.cashBillCount,
       address: app.address,

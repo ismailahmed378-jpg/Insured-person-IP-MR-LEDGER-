@@ -182,8 +182,8 @@ const ROLE_CARDS = [
         kn: 'IP ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ. ಅಧಿಕೃತ FY ಕ್ರ.ಸಂ. (01202627, ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲ) ಸ್ವಯಂ ರಚನೆಯಾಗಿ ಪ್ರತಿ ಏಪ್ರಿಲ್ 1ಕ್ಕೆ 01 ರಿಂದ ಮರುಪ್ರಾರಂಭವಾಗುತ್ತದೆ.',
       },
       {
-        en: 'Online Applications Queue (Pending / Received / Returned / Rejected): Use "Accept & Load to Bill Receive", view Bank Saved / Possible Duplicate badges, filter by date, Load More, Export Excel, Open Bill, or Admin Re-open. Each pending card and Bill Receive includes the non-blocking Required Xerox Documents reminder (3 docs ≤ ₹1,000 / 7 docs > ₹1,000 — auto-highlights Income Cert for Father/Mother/Spouse, Patient\'s Aadhaar for family bills > ₹1,000 & Study Cert for Son/Daughter age > 18).',
-        kn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳ ಪಟ್ಟಿ (Pending / Received / Returned / Rejected): "Accept & Load to Bill Receive", Bank Saved / Duplicate ಬ್ಯಾಡ್ಜ್, ದಿನಾಂಕ ಫಿಲ್ಟರ್, Load More, Excel ರಫ್ತು, Open Bill, ಮತ್ತು Re-open ಬಳಸಿ. ಪ್ರತಿ pending ಕಾರ್ಡ್ ಮತ್ತು Bill Receive ನಲ್ಲಿ ಅಗತ್ಯ ಜೆರಾಕ್ಸ್ ದಾಖಲೆಗಳ (Required Xerox Documents) ನಿರ್ಬಂಧ-ರಹಿತ ಪಟ್ಟಿ ಇರುತ್ತದೆ (≤ ₹1,000 = 3 / > ₹1,000 = 7; ತಂದೆ/ತಾಯಿ/ಸಂಗಾತಿಗೆ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ, ಕುಟುಂಬ ಬಿಲ್‌ಗೆ ರೋಗಿಯ ಆಧಾರ್, 18+ ಮಕ್ಕಳಿಗೆ ವ್ಯಾಸಂಗ ಪ್ರಮಾಣಪತ್ರ ಸ್ವಯಂ ಹೈಲೈಟ್ ಆಗುತ್ತದೆ).',
+        en: 'Online Applications Queue (Pending / Received / Returned / Rejected): Use "Accept & Load to Bill Receive", view Bank Saved, yellow "Possible Duplicate" (same IP + Amount + Date, listing matching token numbers — non-blocking, inspect physical originals), and distinct "Matches Ledger" (saved S.No.) badges. Filter by date, Load More, Export Excel, Open Bill, or Admin Re-open. Each pending card and Bill Receive includes the non-blocking Required Xerox Documents reminder (3 docs ≤ ₹1,000 / 7 docs > ₹1,000 — auto-highlights Income Cert for Father/Mother/Spouse, Patient\'s Aadhaar for family bills > ₹1,000 & Study Cert for Son/Daughter age > 18).',
+        kn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳ ಪಟ್ಟಿ (Pending / Received / Returned / Rejected): "Accept & Load to Bill Receive", Bank Saved, ಹಳದಿ "Possible Duplicate" (ಒಂದೇ IP + ಮೊತ್ತ + ದಿನಾಂಕ, ಹೊಂದಿಕೆಯಾಗುವ ಟೋಕನ್ ಸಂಖ್ಯೆ ಸಹಿತ — ನಿರ್ಬಂಧ-ರಹಿತ, ಮೂಲ ಬಿಲ್ ಪರಿಶೀಲಿಸಿ) ಮತ್ತು ಪ್ರತ್ಯೇಕ "Matches Ledger" (ಉಳಿಸಿದ ಕ್ರ.ಸಂ.) ಬ್ಯಾಡ್ಜ್ ನೋಡಿ. ದಿನಾಂಕ ಫಿಲ್ಟರ್, Load More, Excel ರಫ್ತು, Open Bill, ಮತ್ತು Re-open ಬಳಸಿ. ಪ್ರತಿ pending ಕಾರ್ಡ್ ಮತ್ತು Bill Receive ನಲ್ಲಿ ಅಗತ್ಯ ಜೆರಾಕ್ಸ್ ದಾಖಲೆಗಳ (Required Xerox Documents) ನಿರ್ಬಂಧ-ರಹಿತ ಪಟ್ಟಿ ಇರುತ್ತದೆ (≤ ₹1,000 = 3 / > ₹1,000 = 7; ತಂದೆ/ತಾಯಿ/ಸಂಗಾತಿಗೆ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ, ಕುಟುಂಬ ಬಿಲ್‌ಗೆ ರೋಗಿಯ ಆಧಾರ್, 18+ ಮಕ್ಕಳಿಗೆ ವ್ಯಾಸಂಗ ಪ್ರಮಾಣಪತ್ರ ಸ್ವಯಂ ಹೈಲೈಟ್ ಆಗುತ್ತದೆ).',
       },
       {
         en: 'For Grievance Cell Bills: Date of Registration starts empty (type ddmmyy → auto dd-mm-yyyy); ERC File No. & Token No. are optional and all other Section 02 & 03 fields (incl. MLC YES/NO) are mandatory. Enter ESI Hospital, Mysore dates before sending to VERIFICATION.',
@@ -194,8 +194,8 @@ const ROLE_CARDS = [
         kn: 'Hold in Bill Receive, ಒಟ್ಟಿಗೆ ಕಳುಹಿಸಿ & ಹಸ್ತಾಂತರ ಪಟ್ಟಿ (Handoff Sheet): ಹೊಸ ಬಿಲ್‌ಗಳು ಸೈಡ್‌ಬಾರ್ ಸಂಖ್ಯೆಯೊಂದಿಗೆ Bill Receive ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ. ಒಂದೇ ಅಥವಾ ಹಲವು ಬಿಲ್‌ಗಳನ್ನು "Send to VERIFIER" ಮಾಡಿದ ತಕ್ಷಣ ಮುದ್ರಣ-ಸಿದ್ಧ Verification Handoff / Forwarding Sheet (ಮೊತ್ತದ ಗುಂಪು, ಟಿಕ್ ಬಾಕ್ಸ್ & ಸಹಿ ಸ್ಥಳ ಸಹಿತ) ಸ್ವಯಂ ತೆರೆಯುತ್ತದೆ ("Print Handoff Sheet" ಮೂಲಕ ಮರುಮುದ್ರಿಸಬಹುದು).',
       },
       {
-        en: 'Manual Application Forms: Below ₹1,000 prints A5 landscape front & back; Above ₹1,000 prints 2 A4 pages (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ). Application QR links directly to the public status portal (?track=<S.No || Ref>).',
-        kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು: ₹1,000 ಒಳಗೆ = A5 ಮುಂಭಾಗ ಮತ್ತು ಹಿಂಭಾಗ; ₹1,000 ಮೇಲೆ = 2 A4 ಪುಟ (ಮುಚ್ಚಳಿಕೆ ಸಹಿತ). ಅರ್ಜಿ QR ನೇರವಾಗಿ ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಪೋರ್ಟಲ್‌ಗೆ (?track=<S.No || Ref>) ತೆರೆಯುತ್ತದೆ.',
+        en: 'Manual Application Forms (Official Bilingual Template): Official Belawadi header, ESIS emblem, live QR (?track=<Ref || S.No>, else ?view=track) & Both / EN / ಕನ್ನಡ toggle (default: Both). ≤ ₹1,000 prints strictly 2-page A5 Landscape (Front & Back · Flip Short Edge); > ₹1,000 prints strictly 2-page A4 (7.5mm T/B, 9mm L/R, Row 10 Mobile No., 3-col Checklist #10, tall MO wet-ink stamp boxes, comfortable IP sign boxes, single-line truncated footers, multi-family/"All Family Members" & comma-separated ages, DC Bill No./Date, MO Remarks, Referred Hospital & 23-item counts).',
+        kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು (ಅಧಿಕೃತ ದ್ವಿಭಾಷಾ ಮಾದರಿ): ಬೆಳವಾಡಿ ಅಧಿಕೃತ ಶೀರ್ಷಿಕೆ, ESIS ಚಿಹ್ನೆ, ಲೈವ್ QR (?track=<Ref || S.No>, ಇಲ್ಲದಿದ್ದರೆ ?view=track) & Both / EN / ಕನ್ನಡ ಬಟನ್ (ಡೀಫಾಲ್ಟ್: Both). ≤ ₹1,000 = ಕಡ್ಡಾಯ 2-ಪುಟ A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge); > ₹1,000 = ಕಡ್ಡಾಯ 2-ಪುಟ A4 (7.5mm/9mm ಅಂಚು, ಸಾಲು 10 ಮೊಬೈಲ್ ಸಂ., 3-ಕಾಲಂ #10, ಉದ್ದ MO ಸಹಿ/ಮುದ್ರೆ ಬಾಕ್ಸ್, IP ಸಹಿ ಬಾಕ್ಸ್, ಒಂದೇ ಸಾಲಿನ ಫೂಟರ್, ಬಹು-ಕುಟುಂಬ/ವಯಸ್ಸು, DC ಬಿಲ್/ದಿನಾಂಕ, MO ಟಿಪ್ಪಣಿ, ರೆಫರ್ ಆಸ್ಪತ್ರೆ & 23-ಅಂಶಗಳ ಎಣಿಕೆ).',
       },
       {
         en: 'Print Ack Slips (live tracking QR ?track=01202627 + "Scan to track live status · ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ"), reprint via Ack Printed, and press F2 / Ctrl+K anytime to find a bill.',
@@ -465,8 +465,8 @@ const REPORTS_MASTER_GUIDE: Array<{
     reportKn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್ (≤ ₹1,000 / > ₹1,000)',
     howEn: 'Open from Bill Receive / Bill Row → Application Form. Fill details or click Clear for Blank Form; Send to Bill Receive.',
     howKn: 'Bill Receive / ಬಿಲ್ ಸಾಲಿನಿಂದ Application Form ತೆರೆಯಿರಿ. ವಿವರ ತುಂಬಿ ಅಥವಾ Clear for Blank Form ಒತ್ತಿ; Send to Bill Receive ಬಳಸಿ.',
-    outputEn: '≤ ₹1,000: A5 Landscape (Front & Back · Flip Short Edge, no Undertaking) · > ₹1,000: 2 A4 pgs in ALL languages incl. Both (auto-filled Undertaking)',
-    outputKn: '≤ ₹1,000: A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge, ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ) · > ₹1,000: ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ (Both ಸೇರಿ) 2 A4 ಪುಟ (ಸ್ವಯಂ ಮುಚ್ಚಳಿಕೆ)',
+    outputEn: 'Official header + live QR (?track= / ?view=track) + Both / EN / ಕನ್ನಡ toggle · ≤ ₹1,000: 2-pg A5 Landscape (Front & Back · Flip Short Edge) · > ₹1,000: 2-pg A4 (7.5mm/9mm, Row 10 Mobile No., 3-col Item #10, tall MO stamp boxes, single-line footers, multi-family & 23-item counts)',
+    outputKn: 'ಅಧಿಕೃತ ಶೀರ್ಷಿಕೆ + ಲೈವ್ QR (?track= / ?view=track) + Both / EN / ಕನ್ನಡ · ≤ ₹1,000: 2-ಪುಟ A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge) · > ₹1,000: 2-ಪುಟ A4 (7.5mm/9mm, ಸಾಲು 10 ಮೊಬೈಲ್ ಸಂ., 3-ಕಾಲಂ #10, ಉದ್ದ MO ಮುದ್ರೆ ಬಾಕ್ಸ್, ಒಂದೇ ಸಾಲಿನ ಫೂಟರ್, ಬಹು-ಕುಟುಂಬ & 23-ಅಂಶ ಎಣಿಕೆ)',
   },
   {
     moduleEn: 'BILL RECEIVE',
@@ -621,8 +621,8 @@ const DOS_LIST = [
     kn: 'ಬಿಲ್ ಉಳಿಸುವ ಮೊದಲು IP ಮೊಬೈಲ್ ಸಂಖ್ಯೆ, ಬ್ಯಾಂಕ್ ಖಾತೆ ಮತ್ತು IFSC ಪರಿಶೀಲಿಸಿ.',
   },
   {
-    en: 'Read duplicate bill warnings (same IP + same Amount) carefully before confirming.',
-    kn: 'ಒಂದೇ IP + ಒಂದೇ ಮೊತ್ತದ ನಕಲಿ ಎಚ್ಚರಿಕೆಯನ್ನು ಗಮನದಿಂದ ಓದಿ ಮುಂದುವರೆಯಿರಿ.',
+    en: 'Read duplicate bill warnings carefully: ledger duplicate alerts (same IP + same Amount) and Online Queue yellow "Possible Duplicate" token badges (same IP + Amount + Date). They never auto-delete or block — inspect physical originals before accepting separate bills or rejecting duplicates.',
+    kn: 'ನಕಲಿ ಬಿಲ್ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಗಮನದಿಂದ ಓದಿ: ಲೆಡ್ಜರ್ ಎಚ್ಚರಿಕೆ (ಒಂದೇ IP + ಮೊತ್ತ) ಮತ್ತು Online Queue ಹಳದಿ "Possible Duplicate" ಟೋಕನ್ ಬ್ಯಾಡ್ಜ್ (ಒಂದೇ IP + ಮೊತ್ತ + ದಿನಾಂಕ). ಇವು ಸ್ವಯಂ ಅಳಿಸುವುದಿಲ್ಲ/ತಡೆಯುವುದಿಲ್ಲ — ಮೂಲ ಬಿಲ್ ಪರಿಶೀಲಿಸಿ ಮುಂದುವರೆಯಿರಿ.',
   },
   {
     en: 'Pick the next Strip Row (1–8) when printing Ack Slips to reuse one A4 sheet.',
@@ -673,8 +673,8 @@ const DOS_LIST = [
     kn: 'ಆರ್ಥಿಕ ವರ್ಷಾಂತ್ಯದಲ್ಲಿ MIS Report → Year-wise ತೆರೆದು ಆರಂಭಿಕ/ಅಂತ್ಯ ಬಾಕಿ, UTR ಪರಿಶೀಲನೆ, ಮತ್ತು ಹಂತವಾರು ಬಾಕಿ ಪರಿಶೀಲಿಸಿ Excel "Year-End Summary" ಪಡೆಯಿರಿ.',
   },
   {
-    en: 'Use Manual Application Forms cleanly: Below ₹1,000 prints A5 Landscape (Front & Back · Flip Short Edge, no Undertaking); Above ₹1,000 prints 2 A4 pages in ALL languages incl. Both (auto-filled Undertaking ಮುಚ್ಚಳಿಕೆ).',
-    kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್: ₹1,000 ಒಳಗೆ = A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge, ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ); ₹1,000 ಮೇಲೆ = Both ಸೇರಿ ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ 2 A4 ಪುಟ (ಸ್ವಯಂ ಮುಚ್ಚಳಿಕೆ).',
+    en: 'Use the new Official Bilingual Manual Application Forms (Both / EN / ಕನ್ನಡ toggle, default Both, live tracking QR ?track=<Ref || S.No> or ?view=track): ≤ ₹1,000 = 2-pg A5 Landscape (Front & Back · Flip Short Edge); > ₹1,000 = 2-pg A4 (7.5mm/9mm margins, Row 10 Mobile No., 3-col Item #10, tall MO wet-ink stamp boxes, comfortable IP sign boxes, single-line truncated footers).',
+    kn: 'ಹೊಸ ಅಧಿಕೃತ ದ್ವಿಭಾಷಾ ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್ (Both / EN / ಕನ್ನಡ, ಡೀಫಾಲ್ಟ್ Both, ಲೈವ್ QR ?track=<Ref || S.No> / ?view=track): ≤ ₹1,000 = 2-ಪುಟ A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge); > ₹1,000 = 2-ಪುಟ A4 (7.5mm/9mm ಅಂಚು, ಸಾಲು 10 ಮೊಬೈಲ್ ಸಂ., 3-ಕಾಲಂ #10, ಉದ್ದ MO ಮುದ್ರೆ ಬಾಕ್ಸ್, IP ಸಹಿ ಬಾಕ್ಸ್, ಒಂದೇ ಸಾಲಿನ ಫೂಟರ್).',
   },
   {
     en: 'Print all required DC Bill copies: Above ₹10,000 = 3 labeled copies (Sanction — MS, ESI Hospital, Mysore / Payment / Office); ≤ ₹10,000 = 2 labeled copies (Payment / Office).',
@@ -757,10 +757,10 @@ const QUIZ_ITEMS = [
     aKn: 'ಅದು BILL RECEIVE ವಿಭಾಗಕ್ಕೆ ಹಿಂತಿರುಗುತ್ತದೆ; ಕೇಸ್ ವರ್ಕರ್ ಸರಿಪಡಿಸಿ ಮತ್ತೆ VERIFICATION ಟ್ಯಾಬ್‌ಗೆ ಕಳುಹಿಸುತ್ತಾರೆ.',
   },
   {
-    qEn: 'How many pages do the Below ₹1,000 and Above ₹1,000 Manual Application Forms print?',
-    qKn: '₹1,000 ಒಳಗಿನ ಮತ್ತು ₹1,000 ಮೇಲ್ಪಟ್ಟ ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು ಎಷ್ಟು ಪುಟ ಮುದ್ರಿತವಾಗುತ್ತವೆ?',
-    aEn: 'Below ₹1,000 = A5 Landscape (Front & Back · Flip Short Edge, no Undertaking). Above ₹1,000 = 2 A4 pages in ALL languages incl. Both, with auto-filled Undertaking (ಮುಚ್ಚಳಿಕೆ).',
-    aKn: '₹1,000 ಒಳಗೆ = A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge, ಮುಚ್ಚಳಿಕೆ ಇಲ್ಲ). ₹1,000 ಮೇಲೆ = Both ಸೇರಿ ಎಲ್ಲಾ ಭಾಷೆಗಳಲ್ಲೂ 2 A4 ಪುಟ (ಸ್ವಯಂ ಭರ್ತಿ ಮುಚ್ಚಳಿಕೆ).',
+    qEn: 'How many pages and what features do the new Official Manual Application Forms have?',
+    qKn: 'ಹೊಸ ಅಧಿಕೃತ ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು ಎಷ್ಟು ಪುಟ ಮತ್ತು ಯಾವ ವೈಶಿಷ್ಟ್ಯಗಳನ್ನು ಹೊಂದಿವೆ?',
+    aEn: 'Both slabs carry the official Belawadi bilingual header, ESIS emblem, live tracking QR (?track=<Ref || S.No>, else ?view=track) & Both / EN / ಕನ್ನಡ toggle. ≤ ₹1,000 = strictly 2-page A5 Landscape (Front & Back · Flip Short Edge); > ₹1,000 = strictly 2-page A4 (7.5mm/9mm, Row 10 Mobile No., 3-col #10, Undertaking, tall MO stamp boxes, single-line footers).',
+    aKn: 'ಎರಡೂ ಫಾರ್ಮ್‌ಗಳಲ್ಲಿ ಬೆಳವಾಡಿ ದ್ವಿಭಾಷಾ ಶೀರ್ಷಿಕೆ, ESIS ಚಿಹ್ನೆ, ಲೈವ್ QR (?track=<Ref || S.No> / ?view=track) & Both / EN / ಕನ್ನಡ ಇರುತ್ತದೆ. ≤ ₹1,000 = 2-ಪುಟ A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge); > ₹1,000 = 2-ಪುಟ A4 (7.5mm/9mm, ಸಾಲು 10 ಮೊಬೈಲ್ ಸಂ., 3-ಕಾಲಂ #10, ಮುಚ್ಚಳಿಕೆ, ಉದ್ದ MO ಮುದ್ರೆ ಬಾಕ್ಸ್, ಒಂದೇ ಸಾಲಿನ ಫೂಟರ್).',
   },
   {
     qEn: 'How many labeled DC Bill copies print for > ₹10,000 vs ≤ ₹10,000?',

@@ -18,3 +18,44 @@ export function buildPublicTrackUrl(
   if (!trackId) return '';
   return `${PUBLIC_TRACKING_PORTAL_URL}/?track=${encodeURIComponent(trackId)}`;
 }
+
+/**
+ * Builds the live tracking QR URL for printed MR application forms.
+ * Uses `?track=<REFERENCE_NO>` when a real reference number (e.g. PRE-...) is present,
+ * falls back to `?track=<SERIAL_NO>` for saved ledger bills without a referenceNo,
+ * and otherwise uses `?view=track`.
+ */
+export function buildFormTrackingUrl(
+  referenceNo?: string,
+  serialNumber?: string
+): string {
+  const cleanRef = String(referenceNo || '').trim();
+  if (cleanRef && cleanRef.toUpperCase() !== 'JSON IMPORT') {
+    return `${PUBLIC_TRACKING_PORTAL_URL}/?track=${encodeURIComponent(cleanRef)}`;
+  }
+  const cleanSerial = String(serialNumber || '').trim();
+  if (cleanSerial) {
+    return `${PUBLIC_TRACKING_PORTAL_URL}/?track=${encodeURIComponent(cleanSerial)}`;
+  }
+  return `${PUBLIC_TRACKING_PORTAL_URL}/?view=track`;
+}
+
+/**
+ * Maps legacy in-app `?status=1` / `?s=1` links to the separate Public Bill Status Portal.
+ * Uses `?track=<firstSerial>` when a serial number (`sn` / `n`) is provided, else `?view=track`.
+ */
+export function buildLegacyStatusRedirectUrl(search: string): string {
+  try {
+    const sp = new URLSearchParams(search);
+    const rawSerial = (sp.get('sn') || sp.get('n') || '').trim();
+    if (rawSerial) {
+      const firstToken = rawSerial.split(',')[0]?.trim() || '';
+      if (firstToken && !firstToken.includes(':')) {
+        return `${PUBLIC_TRACKING_PORTAL_URL}/?track=${encodeURIComponent(firstToken)}`;
+      }
+    }
+  } catch {
+    // Fall back to portal tracker landing view
+  }
+  return `${PUBLIC_TRACKING_PORTAL_URL}/?view=track`;
+}

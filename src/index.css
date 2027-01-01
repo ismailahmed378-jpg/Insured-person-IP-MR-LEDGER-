@@ -934,7 +934,24 @@ input:-webkit-autofill:focus {
     max-width: 210mm !important;
     max-height: 148mm !important;
     margin: 0 !important;
-    padding: 5.5mm 7mm 4.5mm 7mm !important;
+    padding: 5mm 7mm 4mm 7mm !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+  }
+  body.printing-manual-application #manual-application-print-portal .manual-app-a4-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 281mm !important;
+    max-height: 281.5mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;

@@ -1,11 +1,9 @@
 import {
-  deleteDoc,
   doc,
   getDoc,
   serverTimestamp,
   setDoc,
   Timestamp,
-  writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { ReimbursementClaim } from '../types/claims';
@@ -96,22 +94,34 @@ export function formatStatusPortalLastChanged(
 }
 
 /**
- * Reads the shared public settings doc (`publicSettings/statusPortal`) plus
- * best-effort legacy `appSettings/publicStatus` for `publicQrBaseUrl`.
+ * Reads the shared public settings doc (`publicSettings/statusPortal`).
+ * Only fetches legacy `appSettings/publicStatus` when `publicSettings/statusPortal`
+ * does not exist yet or when `options.includeLegacyQrUrl` is requested.
  */
-export async function fetchPublicStatusSettings(): Promise<PublicStatusSettings> {
-  const [portalSnap, legacySnap] = await Promise.all([
-    getDoc(doc(db, PUBLIC_SETTINGS_COLLECTION, STATUS_PORTAL_DOC_ID)),
-    getDoc(doc(db, APP_SETTINGS_COLLECTION, PUBLIC_STATUS_SETTING_ID)).catch(
-      () => null
-    ),
-  ]);
+export async function fetchPublicStatusSettings(options?: {
+  includeLegacyQrUrl?: boolean;
+}): Promise<PublicStatusSettings> {
+  const includeLegacy = options?.includeLegacyQrUrl !== false;
+  const portalSnap = await getDoc(
+    doc(db, PUBLIC_SETTINGS_COLLECTION, STATUS_PORTAL_DOC_ID)
+  );
 
-  const legacyData = legacySnap && legacySnap.exists() ? legacySnap.data() : null;
-  const publicQrBaseUrl =
-    typeof legacyData?.publicQrBaseUrl === 'string'
-      ? legacyData.publicQrBaseUrl.trim()
-      : '';
+  let publicQrBaseUrl = '';
+  let legacyData: Record<string, unknown> | null = null;
+
+  if (!portalSnap.exists() || includeLegacy) {
+    const legacySnap = await getDoc(
+      doc(db, APP_SETTINGS_COLLECTION, PUBLIC_STATUS_SETTING_ID)
+    ).catch(() => null);
+    legacyData =
+      legacySnap && legacySnap.exists()
+        ? (legacySnap.data() as Record<string, unknown>)
+        : null;
+    publicQrBaseUrl =
+      typeof legacyData?.publicQrBaseUrl === 'string'
+        ? legacyData.publicQrBaseUrl.trim()
+        : '';
+  }
 
   if (portalSnap.exists()) {
     const data = portalSnap.data();
@@ -147,9 +157,9 @@ export async function fetchPublicStatusSettings(): Promise<PublicStatusSettings>
   };
 }
 
-/** Reads the shared ON/OFF switch for public bill status checks. */
+/** Reads the shared ON/OFF switch for public bill status checks (single Firestore read). */
 export async function fetchPublicStatusEnabled(): Promise<boolean> {
-  const settings = await fetchPublicStatusSettings();
+  const settings = await fetchPublicStatusSettings({ includeLegacyQrUrl: false });
   return settings.enabled;
 }
 
@@ -389,16 +399,6 @@ async function sha256Hex32(combined: string): Promise<string> {
   return `${a}${b}${a}${b}`.slice(0, 32);
 }
 
-/** Legacy 2-factor hash (IP + Serial only) — used solely to delete old un-gated mirror docs. */
-async function computeLegacyLookupId(
-  insuredNumber: string,
-  serialNumber: string
-): Promise<string> {
-  const ipTok = normalizeLookupToken(insuredNumber);
-  const snTok = normalizeLookupToken(serialNumber);
-  return sha256Hex32(`esis-bill-status::${ipTok}::${snTok}`);
-}
-
 /**
  * Deterministic 32-char lowercase hex SHA-256 digest of:
  * (IP Number + Serial Number + Last 4 Mobile Digits).
@@ -477,71 +477,11 @@ function safeNum(val: unknown): number {
   return Math.min(100000000, Math.round(n * 100) / 100);
 }
 
-function buildRecordPayload(
-  lookupId: string,
-  claim: Pick<
-    ReimbursementClaim,
-    | 'id'
-    | 'serialNumber'
-    | 'receivedDate'
-    | 'insuredFullName'
-    | 'billType'
-    | 'patientRelation'
-    | 'status'
-    | 'isObjected'
-    | 'objectionReason'
-    | 'sentToCasework'
-    | 'sentToVerify'
-    | 'sentToDcBill'
-    | 'sentToStatement'
-    | 'forwardedToPayment'
-    | 'claimedAmount'
-    | 'approvedAmount'
-    | 'accountNumber'
-    | 'certifiedAtIso'
-    | 'forwardedToPaymentAtIso'
-  >,
-  actorUid: string,
-  extra?: { dcBillNumber?: string; paymentDate?: string; bankLast4?: string }
-) {
-  const stage = derivePublicBillStage(claim);
-  const sanitizedReason =
-    stage === 'objected'
-      ? String(claim.objectionReason || '').trim().slice(0, 400)
-      : '';
-
-  const fallbackPayDate =
-    stage === 'settled'
-      ? String(claim.certifiedAtIso || claim.forwardedToPaymentAtIso || '').slice(
-          0,
-          10
-        )
-      : '';
-
-  return {
-    lookupId,
-    claimId: String(claim.id || '').slice(0, 128),
-    serialNumber: String(claim.serialNumber || '').trim().slice(0, 40),
-    receivedDate: String(claim.receivedDate || '').trim().slice(0, 20),
-    insuredInitials: maskInsuredName(claim.insuredFullName || ''),
-    billType: String(claim.billType || 'Medicine').trim().slice(0, 60),
-    patientRelation: String(claim.patientRelation || 'Self').trim().slice(0, 40),
-    stage,
-    claimedAmount: safeNum(claim.claimedAmount),
-    sanctionedAmount: safeNum(claim.approvedAmount),
-    objectionReason: sanitizedReason,
-    dcBillNumber: String(extra?.dcBillNumber || '').trim().slice(0, 60),
-    paymentDate: String(extra?.paymentDate || fallbackPayDate).trim().slice(0, 20),
-    bankLast4: String(extra?.bankLast4 ?? maskBankLast4(claim.accountNumber || ''))
-      .trim()
-      .slice(0, 8),
-    updatedAtIso: new Date().toISOString().slice(0, 30),
-    updatedByUid: actorUid,
-    updatedAt: serverTimestamp(),
-  };
-}
-
-/** Upserts a single claim's 3-factor public-safe status mirror. Never throws so staff actions stay resilient. */
+/**
+ * Keeps the separate Public Bill Status Portal (`publicStatus`) in sync for a claim.
+ * Writes to the retired legacy `publicBillStatus` mirror have been stopped.
+ * Never throws so staff actions stay resilient.
+ */
 export async function syncPublicBillStatusForClaim(
   claim: Pick<
     ReimbursementClaim,
@@ -575,118 +515,40 @@ export async function syncPublicBillStatusForClaim(
     return;
   }
   try {
-    // Always remove any legacy 2-factor (IP+Serial only) mirror doc so it cannot bypass mobile verification
-    const legacyId = await computeLegacyLookupId(
-      claim.insuredNumber,
-      claim.serialNumber
-    );
-    await deleteDoc(doc(db, PUBLIC_STATUS_COLLECTION, legacyId)).catch(() => {});
-
-    // Keep privacy-safe publicStatus/{referenceNo} in sync even when mobileLast4 is absent
+    // Sync privacy-safe publicStatus/{referenceNo|serialNumber} for the separate portal
     void syncPublicStatusForLinkedClaim(claim, {
       dcBillNumber: extra?.dcBillNumber,
     });
-
-    const mobileLast4 = extractMobileLast4(claim.mobileNumber || '');
-    if (mobileLast4.length !== 4) {
-      return;
-    }
-
-    const lookupId = await computePublicStatusLookupId(
-      claim.insuredNumber,
-      claim.serialNumber,
-      mobileLast4
-    );
-    const payload = buildRecordPayload(lookupId, claim, actorUid, extra);
-    await setDoc(doc(db, PUBLIC_STATUS_COLLECTION, lookupId), payload);
   } catch {
-    // Non-blocking mirror sync: never fail primary claim save/update
+    // Non-blocking sync: never fail primary claim save/update
   }
 }
 
-/** Deletes a claim's public status mirror (both 3-factor and legacy 2-factor) when the bill is deleted by staff. */
+/**
+ * Retired no-op: writes/deletes to the old `publicBillStatus` mirror have been stopped
+ * because bill status is now served exclusively by the separate portal via `publicStatus`.
+ */
 export async function deletePublicBillStatus(
-  insuredNumber: string,
-  serialNumber: string,
-  mobileNumber = ''
+  _insuredNumber: string,
+  _serialNumber: string,
+  _mobileNumber = ''
 ): Promise<void> {
-  if (!insuredNumber || !serialNumber) return;
-  try {
-    const legacyId = await computeLegacyLookupId(insuredNumber, serialNumber);
-    await deleteDoc(doc(db, PUBLIC_STATUS_COLLECTION, legacyId)).catch(() => {});
-
-    const mobileLast4 = extractMobileLast4(mobileNumber);
-    if (mobileLast4.length === 4) {
-      const lookupId = await computePublicStatusLookupId(
-        insuredNumber,
-        serialNumber,
-        mobileLast4
-      );
-      await deleteDoc(doc(db, PUBLIC_STATUS_COLLECTION, lookupId)).catch(() => {});
-    }
-  } catch {
-    // Non-blocking cleanup
-  }
+  return;
 }
 
-/** Batched manual sync so Admin/Verifier can publish/re-index all bills with 3-factor mobile lock in 1 click. */
+/**
+ * Retired no-op kept for backward compatibility: bulk syncing now runs through
+ * `backfillAllPublicStatus()` in `publicStatusService.ts` (targeting `publicStatus` only).
+ */
 export async function syncAllClaimsToPublicStatus(
-  claims: ReimbursementClaim[],
-  actorUid: string,
-  extraByClaimId?: Record<
+  _claims: ReimbursementClaim[],
+  _actorUid: string,
+  _extraByClaimId?: Record<
     string,
     { dcBillNumber?: string; paymentDate?: string; bankLast4?: string }
   >
 ): Promise<{ synced: number; skippedNoMobile: number }> {
-  if (!actorUid || claims.length === 0) {
-    return { synced: 0, skippedNoMobile: 0 };
-  }
-
-  // Up to 200 claims per batch × 2 ops (delete legacy + set 3-factor) = 400 ops (< 500 Firestore limit)
-  const CHUNK = 200;
-  let synced = 0;
-  let skippedNoMobile = 0;
-
-  for (let i = 0; i < claims.length; i += CHUNK) {
-    const slice = claims.slice(i, i + CHUNK);
-    const batch = writeBatch(db);
-    let batchOps = 0;
-    for (const c of slice) {
-      if (!c.id || !c.insuredNumber || !c.serialNumber) continue;
-      const legacyId = await computeLegacyLookupId(
-        c.insuredNumber,
-        c.serialNumber
-      );
-      batch.delete(doc(db, PUBLIC_STATUS_COLLECTION, legacyId));
-      batchOps += 1;
-
-      const mobileLast4 = extractMobileLast4(c.mobileNumber || '');
-      if (mobileLast4.length !== 4) {
-        skippedNoMobile += 1;
-        continue;
-      }
-
-      const lookupId = await computePublicStatusLookupId(
-        c.insuredNumber,
-        c.serialNumber,
-        mobileLast4
-      );
-      const payload = buildRecordPayload(
-        lookupId,
-        c,
-        actorUid,
-        extraByClaimId?.[c.id]
-      );
-      batch.set(doc(db, PUBLIC_STATUS_COLLECTION, lookupId), payload);
-      batchOps += 1;
-      synced += 1;
-    }
-    if (batchOps > 0) {
-      await batch.commit();
-    }
-  }
-
-  return { synced, skippedNoMobile };
+  return { synced: 0, skippedNoMobile: 0 };
 }
 
 /** Unauthenticated 3-factor exact lookup by IP Number + Receipt/Serial Number + Last 4 Mobile Digits. */

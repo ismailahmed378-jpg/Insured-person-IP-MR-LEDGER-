@@ -24,7 +24,6 @@ import {
   fetchPublicStatusSettings,
   formatStatusPortalLastChanged,
   setPublicStatusEnabled,
-  syncAllClaimsToPublicStatus,
 } from '../services/publicBillStatusService';
 import { OfficeBillRecord } from '../types/officeBills';
 import {
@@ -223,48 +222,30 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   };
 
   const handleSyncStatusTracker = async () => {
-    if (syncingStatus || claims.length === 0) return;
+    if (syncingStatus) return;
     setSyncingStatus(true);
     setSyncStatusMessage(null);
     setSyncStatusTone('ok');
     try {
-      const extraMap: Record<string, { dcBillNumber?: string }> = {};
-      for (const b of dcBills) {
-        try {
-          const ids = JSON.parse(b.includedClaimIdsJson || '[]');
-          if (Array.isArray(ids)) {
-            for (const id of ids) {
-              if (typeof id === 'string' && b.dcBillNumber) {
-                extraMap[id] = { dcBillNumber: b.dcBillNumber };
-              }
-            }
-          }
-        } catch {
-          // Ignore malformed JSON
-        }
-      }
-      const { synced, skippedNoMobile } = await syncAllClaimsToPublicStatus(
-        claims,
-        actor.uid,
-        extraMap
-      );
+      const { backfillAllPublicStatus } = await import('../services/publicStatusService');
+      const { synced, skipped, failed } = await backfillAllPublicStatus();
+      setSyncStatusTone(failed > 0 ? 'warn' : 'ok');
       setSyncStatusMessage(
         bi(
-          `Published ${synced} bill${synced === 1 ? '' : 's'} with Last-4 Mobile lock${
-            skippedNoMobile > 0
-              ? `. ${skippedNoMobile} skipped (missing mobile number — add mobile no. to enable public status).`
-              : '.'
-          }`,
-          `${synced} ಬಿಲ್‌ಗಳನ್ನು ಮೊಬೈಲ್ ಕೊನೆಯ 4 ಅಂಕಿ ಭದ್ರತೆಯೊಂದಿಗೆ ನವೀಕರಿಸಲಾಗಿದೆ${
-            skippedNoMobile > 0 ? ` (${skippedNoMobile} ಬಿಲ್‌ಗಳಲ್ಲಿ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಇಲ್ಲ)` : ''
-          }.`
+          `Synced ${synced} record${synced === 1 ? '' : 's'} to the separate Public Bill Status Portal${
+            skipped > 0 ? ` (${skipped} skipped)` : ''
+          }${failed > 0 ? ` — ${failed} failed, please retry.` : '.'}`,
+          `ಪ್ರತ್ಯೇಕ ಸಾರ್ವಜನಿಕ ಬಿಲ್ ಸ್ಥಿತಿ ಪೋರ್ಟಲ್‌ಗೆ ${synced} ದಾಖಲೆಗಳನ್ನು ಸಿಂಕ್ ಮಾಡಲಾಗಿದೆ${
+            skipped > 0 ? ` (${skipped} ಬಿಡಲಾಗಿದೆ)` : ''
+          }${failed > 0 ? ` — ${failed} ವಿಫಲವಾಗಿದೆ.` : '.'}`
         )
       );
     } catch {
+      setSyncStatusTone('warn');
       setSyncStatusMessage(
         bi(
-          'Unable to sync IP Status Check right now.',
-          'IP ಸ್ಥಿತಿ ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.'
+          'Unable to sync Public Bill Status Portal right now.',
+          'ಸಾರ್ವಜನಿಕ ಬಿಲ್ ಸ್ಥಿತಿ ಪೋರ್ಟಲ್ ಸಿಂಕ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.'
         )
       );
     } finally {
@@ -292,7 +273,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         setPaymentPrints(prints);
         setOfficeBills(oBills);
       });
-    }, refreshTick > 0 ? 0 : 250);
+    }, refreshTick > 0 ? 0 : 600);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -776,7 +757,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               type="button"
               disabled={syncingStatus}
               onClick={() => void handleSyncStatusTracker()}
-              title="Publish all current bills so Insured Persons can check their status on the login page"
+              title="Sync online applications and paper bills to the separate Public Bill Status Portal"
               className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 disabled:opacity-60"
             >
               <RefreshCw
@@ -784,8 +765,8 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               />
               <span>
                 {syncingStatus
-                  ? biStack('Syncing...', 'ನವೀಕರಿಸುತ್ತಿದೆ...', 'text-[10px] opacity-80 leading-tight')
-                  : biStack('Sync IP Status', 'IP ಸ್ಥಿತಿ ನವೀಕರಿಸಿ', 'text-[10px] opacity-80 leading-tight')}
+                  ? biStack('Syncing...', 'ಸಿಂಕ್ ಆಗುತ್ತಿದೆ...', 'text-[10px] opacity-80 leading-tight')
+                  : biStack('Sync Status', 'ಸ್ಥಿತಿ ಸಿಂಕ್', 'text-[10px] opacity-80 leading-tight')}
               </span>
             </button>
           )}

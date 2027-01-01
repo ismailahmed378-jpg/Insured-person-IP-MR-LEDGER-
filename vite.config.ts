@@ -67,6 +67,7 @@ export default defineConfig(() => {
             '**/src/assets/**',
             '**/status-portal/**',
             '**/assets/xlsx-*.js',
+            '**/assets/exceljs*.js',
             '**/assets/jspdf*.js',
             '**/assets/html2canvas-*.js',
             '**/assets/purify.es-*.js',
@@ -79,16 +80,18 @@ export default defineConfig(() => {
             '**/assets/TeamRolesView-*.js',
             '**/assets/PharmacistCaseWorkView-*.js',
             '**/assets/PaymentSectionView-*.js',
+            '**/assets/GrievanceCellFormModal-*.js',
+            '**/assets/LanguageEditorView-*.js',
           ],
           runtimeCaching: [
             // Runtime-cache heavy PDF/Excel/PPT export libraries only after the user clicks export
             {
-              urlPattern: /\/assets\/(xlsx|jspdf|html2canvas|purify\.es|index\.es|pptxgen).*\.js$/i,
+              urlPattern: /\/assets\/(xlsx|exceljs|jspdf|html2canvas|purify\.es|index\.es|pptxgen).*\.js$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'export-libs-cache',
                 expiration: {
-                  maxEntries: 12,
+                  maxEntries: 16,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {
@@ -98,7 +101,7 @@ export default defineConfig(() => {
             },
             // Runtime-cache secondary views & training poster only when opened (still fast & offline after 1st visit)
             {
-              urlPattern: /\/assets\/(ReportsView|TrainingGuideView|OfficeBillsView|TeamRolesView|PharmacistCaseWorkView|PaymentSectionView|esis_training_chart).*\.(js|jpg)$/i,
+              urlPattern: /\/assets\/(ReportsView|TrainingGuideView|OfficeBillsView|TeamRolesView|PharmacistCaseWorkView|PaymentSectionView|GrievanceCellFormModal|LanguageEditorView|esis_training_chart).*\.(js|jpg)$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'secondary-views-cache',
