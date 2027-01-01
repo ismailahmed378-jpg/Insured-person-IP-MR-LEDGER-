@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { User, signInWithPopup, signOut } from 'firebase/auth';
 import {
-  ArrowRight,
   Clock,
   Eye,
   EyeOff,
   LogOut,
   RefreshCw,
-  Search,
   ShieldAlert,
   ShieldCheck,
   UserCheck,
@@ -21,7 +19,6 @@ import {
   normalizeUsername,
   saveMyStaffProfile,
 } from '../services/claimsService';
-import { fetchPublicStatusEnabled } from '../services/publicBillStatusService';
 import {
   FIREBASE_AUTH_PROVIDERS_URL,
   isStaffAliasEmail,
@@ -33,10 +30,7 @@ import {
   StaffPublic,
   VALIDATION_LIMITS,
 } from '../types/claims';
-import {
-  buildLegacyStatusRedirectUrl,
-  PUBLIC_TRACKING_PORTAL_URL,
-} from '../utils/trackingUrl';
+import { buildLegacyStatusRedirectUrl } from '../utils/trackingUrl';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface AuthGateProps {
@@ -127,7 +121,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [publicStatusEnabled, setPublicStatusEnabled] = useState<boolean>(true);
 
   useEffect(() => {
     try {
@@ -141,21 +134,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       // Ignore URL parsing issues
     }
   }, []);
-
-  useEffect(() => {
-    if (user) return;
-    let active = true;
-    void fetchPublicStatusEnabled()
-      .then((enabled) => {
-        if (active) setPublicStatusEnabled(enabled);
-      })
-      .catch(() => {
-        // Keep button visible on transient error
-      });
-    return () => {
-      active = false;
-    };
-  }, [user]);
 
   const defaultUsername = user?.email
     ? normalizeUsername(user.email.split('@')[0])
@@ -424,34 +402,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </div>
               </div>
 
-              {/* Desktop-only Public Bill Status CTA (single button on desktop) */}
+              {/* Desktop-only staff-only footer notice */}
               <div className="hidden lg:block mt-7 pt-5 border-t border-white/15">
-                {publicStatusEnabled ? (
-                  <a
-                    href={`${PUBLIC_TRACKING_PORTAL_URL}/?view=track`}
-                    rel="noopener noreferrer"
-                    className="w-full min-h-[44px] px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/25 text-white text-xs font-semibold rounded-xl flex items-center justify-between gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-                  >
-                    <span className="inline-flex items-center gap-2 min-w-0">
-                      <Search className="w-4 h-4 shrink-0" />
-                      <span className="truncate">
-                        {t(
-                          'auth.checkBillStatus',
-                          'Check Bill Status (Insured Person)',
-                          'ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ (ವಿಮಾದಾರರು)'
-                        )}
-                      </span>
-                    </span>
-                    <ArrowRight className="w-4 h-4 shrink-0" />
-                  </a>
-                ) : (
-                  <p className="text-xs font-medium text-white/80 leading-snug">
-                    {bi(
-                      'Official Staff Workspace · Authorised Access Only',
-                      'ಅಧಿಕೃತ ಸಿಬ್ಬಂದಿ ಕಾರ್ಯಕ್ಷೇತ್ರ · ಅಧಿಕೃತ ಪ್ರವೇಶ ಮಾತ್ರ'
-                    )}
-                  </p>
-                )}
+                <p className="text-xs font-medium text-white/80 leading-snug">
+                  {bi(
+                    'Official Staff Workspace · Authorised Access Only',
+                    'ಅಧಿಕೃತ ಸಿಬ್ಬಂದಿ ಕಾರ್ಯಕ್ಷೇತ್ರ · ಅಧಿಕೃತ ಪ್ರವೇಶ ಮಾತ್ರ'
+                  )}
+                </p>
               </div>
             </section>
 
@@ -723,31 +681,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </div>
               )}
 
-              {/* Mobile/Tablet-only Public Bill Status button (single CTA per viewport) */}
+              {/* Mobile/Tablet-only staff-only footer notice */}
               <div className="lg:hidden mt-6 pt-5 border-t border-slate-200">
-                {publicStatusEnabled ? (
-                  <a
-                    href={`${PUBLIC_TRACKING_PORTAL_URL}/?view=track`}
-                    rel="noopener noreferrer"
-                    className="w-full min-h-[44px] px-4 py-2.5 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <Search className="w-4 h-4 text-teal-700 shrink-0" />
-                    <span>
-                      {t(
-                        'auth.checkBillStatus',
-                        'Check Bill Status (Insured Person)',
-                        'ಬಿಲ್ಲಿನ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ (ವಿಮಾದಾರರು)'
-                      )}
-                    </span>
-                  </a>
-                ) : (
-                  <p className="text-center text-xs font-medium text-slate-600 leading-snug">
-                    {bi(
-                      'Official Staff Workspace · Authorised Access Only',
-                      'ಅಧಿಕೃತ ಸಿಬ್ಬಂದಿ ಕಾರ್ಯಕ್ಷೇತ್ರ · ಅಧಿಕೃತ ಪ್ರವೇಶ ಮಾತ್ರ'
-                    )}
-                  </p>
-                )}
+                <p className="text-center text-xs font-medium text-slate-600 leading-snug">
+                  {bi(
+                    'Official Staff Workspace · Authorised Access Only',
+                    'ಅಧಿಕೃತ ಸಿಬ್ಬಂದಿ ಕಾರ್ಯಕ್ಷೇತ್ರ · ಅಧಿಕೃತ ಪ್ರವೇಶ ಮಾತ್ರ'
+                  )}
+                </p>
                 <p className="mt-3 text-center text-[11px] text-slate-500 leading-snug">
                   {bi(officeEn.address, officeKn.address)}
                 </p>

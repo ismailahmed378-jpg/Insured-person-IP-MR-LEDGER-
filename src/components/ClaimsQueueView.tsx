@@ -7,6 +7,7 @@ import {
   Building2,
   CheckCircle2,
   ClipboardCheck,
+  ExternalLink,
   FilePlus2,
   Landmark,
   Power,
@@ -52,6 +53,7 @@ import {
 import { buildMsSanctionRegister } from '../utils/msSanction';
 import { buildPendingBudgetSummary } from '../utils/pendingBudgetSummary';
 import { buildSpectaclesRegister } from '../utils/spectaclesEligibility';
+import { PUBLIC_TRACKING_PORTAL_URL } from '../utils/trackingUrl';
 import {
   ACK_PUBLIC_URL_STORAGE_KEY,
   normalizeBaseUrl,
@@ -752,6 +754,16 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
               </button>
             );
           })}
+          <a
+            href={`${PUBLIC_TRACKING_PORTAL_URL}/?view=track`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open the separate Public Bill Status Portal in a new tab"
+            className="shrink-0 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-slate-700 bg-white border border-slate-300 hover:bg-slate-50"
+          >
+            <ExternalLink className="w-3.5 h-3.5 shrink-0 text-teal-700" />
+            <span>{biStack('Bill Status', 'ಬಿಲ್ ಸ್ಥಿತಿ', 'text-[10px] opacity-80 leading-tight')}</span>
+          </a>
           {(canVerifier || hasAdminAccess(actor)) && claims.length > 0 && (
             <button
               type="button"

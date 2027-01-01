@@ -1,6 +1,6 @@
 /** Public IP status tracking portal base URL (separate from staff ledger app). */
 export const PUBLIC_TRACKING_PORTAL_URL =
-  'https://ais-pre-tto4axme4tax6yzmo5cwgl-815168811203.asia-northeast1.run.app';
+  'https://esid-belawadi-mr-application.ai.studio';
 
 /** Bilingual caption displayed under printed Application & Acknowledgement QR codes. */
 export const QR_TRACK_CAPTION =

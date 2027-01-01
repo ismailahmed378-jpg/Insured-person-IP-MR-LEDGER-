@@ -582,7 +582,7 @@ const QR_GUIDE_CARDS: Array<{
     titleEn: 'Direct Live Tracking QR (?track=S.No / Ref)',
     titleKn: 'ನೇರ ಲೈವ್ ಟ್ರ್ಯಾಕ್ QR (?track=S.No / Ref)',
     descEn:
-      'Both printed Application and Acknowledgement Slip QR codes open the public status portal directly via https://ais-pre-tto4axme4tax6yzmo5cwgl-815168811203.asia-northeast1.run.app/?track=<serialNumber || referenceNo> (no JSON, no staff URL). Caption: "Scan to track live status · ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ".',
+      'Both printed Application and Acknowledgement Slip QR codes open the public status portal directly via https://esid-belawadi-mr-application.ai.studio/?track=<serialNumber || referenceNo> (no JSON, no staff URL). Caption: "Scan to track live status · ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ".',
     descKn:
       'ಅರ್ಜಿ ಮತ್ತು ಸ್ವೀಕೃತಿ ರಸೀದಿ ಎರಡರ QR ಕೋಡ್‌ಗಳೂ ನೇರವಾಗಿ ಸಾರ್ವಜನಿಕ ಸ್ಥಿತಿ ಪೋರ್ಟಲ್‌ಗೆ (?track=01202627 ಅಥವಾ PRE-...) ತೆರೆಯುತ್ತವೆ (JSON ಅಥವಾ ಸಿಬ್ಬಂದಿ ಲಿಂಕ್ ಇಲ್ಲ). ಶೀರ್ಷಿಕೆ: "Scan to track live status · ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ".',
   },
