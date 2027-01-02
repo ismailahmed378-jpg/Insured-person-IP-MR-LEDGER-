@@ -30,6 +30,7 @@ import { fetchDcBills } from '../services/dcBillService';
 import {
   assertPreApplicationStillPending,
   fetchPendingPreApplicationCount,
+  fetchPreApplications,
   markPreApplicationReceived,
 } from '../services/preApplicationsService';
 import {
@@ -279,6 +280,12 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   );
   const [xeroxCheckedMap, setXeroxCheckedMap] = useState<Record<string, boolean>>({});
   const [xeroxChildAgeInput, setXeroxChildAgeInput] = useState('');
+  const [onlineRefByClaimId, setOnlineRefByClaimId] = useState<Record<string, string>>({});
+  const [lastOnlineSavedAck, setLastOnlineSavedAck] = useState<{
+    serialNumber: string;
+    referenceNo: string;
+    receipts: CreatedClaimReceipt[];
+  } | null>(null);
 
   const refreshOnlineAppsCount = () => {
     void fetchPendingPreApplicationCount().then((n) => {
@@ -288,9 +295,31 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
 
   useEffect(() => {
     refreshOnlineAppsCount();
+    let active = true;
+    void fetchPreApplications('received')
+      .then((rows) => {
+        if (!active) return;
+        const map: Record<string, string> = {};
+        for (const row of rows) {
+          if (
+            row.linkedClaimId &&
+            row.referenceNo &&
+            row.referenceNo !== 'JSON Import'
+          ) {
+            map[row.linkedClaimId] = row.referenceNo.trim();
+          }
+        }
+        setOnlineRefByClaimId((prev) => ({ ...map, ...prev }));
+      })
+      .catch(() => {
+        // Non-critical lookup for Online Ref on Ack Slip reprints
+      });
     const onFocus = () => refreshOnlineAppsCount();
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   const applyPreApplicationToForm = (app: PreApplicationRecord) => {
@@ -1121,7 +1150,32 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
         existingClaims
       );
 
-      setAckReceipts(receipts);
+      const onlineRef =
+        activePreApp &&
+        !activePreApp.fromJsonImport &&
+        activePreApp.referenceNo &&
+        activePreApp.referenceNo !== 'JSON Import'
+          ? activePreApp.referenceNo.trim()
+          : '';
+      const enrichedReceipts: CreatedClaimReceipt[] = onlineRef
+        ? receipts.map((r) => ({ ...r, referenceNo: onlineRef }))
+        : receipts;
+
+      if (onlineRef && enrichedReceipts[0]) {
+        // Remember online ref immediately for reprints & skip auto-opening popup for paperless online apps
+        setOnlineRefByClaimId((prev) => ({
+          ...prev,
+          [enrichedReceipts[0].id]: onlineRef,
+        }));
+        setLastOnlineSavedAck({
+          serialNumber: enrichedReceipts[0].serialNumber,
+          referenceNo: onlineRef,
+          receipts: enrichedReceipts,
+        });
+      } else {
+        setLastOnlineSavedAck(null);
+        setAckReceipts(enrichedReceipts);
+      }
       setSavedBankNotice({
         ipNumber: cleanIp,
         ipName: cleanName,
@@ -1350,6 +1404,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     claimedAmount: c.claimedAmount,
     receivedByUsername: c.receivedByUsername,
     receivedByName: c.receivedByName,
+    referenceNo: onlineRefByClaimId[c.id] || undefined,
   });
 
   const handleDeleteWrongBill = async (c: ReimbursementClaim) => {
@@ -1689,6 +1744,32 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           >
             Unlink
           </button>
+        </div>
+      )}
+
+      {lastOnlineSavedAck && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
+          <span>
+            <strong>Saved S.No {lastOnlineSavedAck.serialNumber}</strong> (Online Ref:{' '}
+            <span className="font-mono font-semibold">{lastOnlineSavedAck.referenceNo}</span>) — Ack Slip popup skipped since IP already tracks online.
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAckReceipts(lastOnlineSavedAck.receipts)}
+              className="px-2.5 py-1 text-[11px] font-semibold text-white bg-teal-700 rounded-md hover:bg-teal-800 inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Ack Slip</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastOnlineSavedAck(null)}
+              className="px-2 py-1 text-[11px] font-medium text-emerald-900 bg-white border border-emerald-300 rounded-md hover:bg-emerald-100 whitespace-nowrap"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 

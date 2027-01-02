@@ -900,6 +900,7 @@ export interface CreatedClaimReceipt {
   claimedAmount: number;
   receivedByUsername: string;
   receivedByName: string;
+  referenceNo?: string;
 }
 
 export interface BatchClaimInput {

@@ -396,6 +396,7 @@ function WorkspaceApp() {
   const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<NavTab>('queue');
+  const [pendingReportsTab, setPendingReportsTab] = useState<'verification_handoff' | null>(null);
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState<boolean>(() => {
@@ -1579,6 +1580,10 @@ function WorkspaceApp() {
                 onSelectClaim={openClaim}
                 onNewBill={() => navigateTo('intake')}
                 onNavigate={(tab) => navigateTo(tab)}
+                onOpenHandoffReport={() => {
+                  setPendingReportsTab('verification_handoff');
+                  navigateTo('reports');
+                }}
                 onBankUpdated={() => setRefreshTick((t) => t + 1)}
               />
             ) : effectiveTab === 'casework' ? (
@@ -1649,6 +1654,8 @@ function WorkspaceApp() {
                 onDcBillMutated={() => setRefreshTick((t) => t + 1)}
                 canViewDcBills={canViewReportsDcBills}
                 refreshTick={refreshTick}
+                initialTab={pendingReportsTab}
+                onInitialTabConsumed={() => setPendingReportsTab(null)}
                 onOpenDcBill={(billId) => {
                   if (!allowedTabs.includes('casework')) return;
                   setPendingDcBillId(billId);

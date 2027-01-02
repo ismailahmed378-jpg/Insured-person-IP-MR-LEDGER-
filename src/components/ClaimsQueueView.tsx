@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Banknote,
   BarChart3,
+  BookOpen,
   Building2,
   CheckCircle2,
   ClipboardCheck,
@@ -14,10 +15,16 @@ import {
   PowerOff,
   RefreshCw,
   RotateCcw,
+  Send,
 } from 'lucide-react';
 import { useNudi } from '../contexts/NudiContext';
 import { useLiveCalendar } from '../hooks/useLiveCalendar';
 import { fetchDcBills } from '../services/dcBillService';
+import {
+  fetchIpBillBookPrints,
+  IpBillBookPrintRecord,
+  parseIpBillBookIdList,
+} from '../services/ipBillBookPrintService';
 import { fetchOfficeBills } from '../services/officeBillsService';
 import { fetchPaymentPrints } from '../services/paymentPrintService';
 import {
@@ -60,6 +67,7 @@ export type DashboardNavTarget =
   | 'casework'
   | 'payment'
   | 'office'
+  | 'billbook'
   | 'reports'
   | 'bank';
 
@@ -75,6 +83,7 @@ interface ClaimsQueueViewProps {
   onSelectClaim: (claimId: string) => void;
   onNewBill: () => void;
   onNavigate?: (tab: DashboardNavTarget) => void;
+  onOpenHandoffReport?: () => void;
   onBankUpdated: () => void;
 }
 
@@ -96,6 +105,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   onSelectClaim,
   onNewBill,
   onNavigate,
+  onOpenHandoffReport,
 }) => {
   const { uiLang } = useNudi();
   const { todayIso, currentMonthStr, currentFyShort } = useLiveCalendar();
@@ -127,6 +137,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
 
   const [dateRange, setDateRange] = useState<DateRangeMode>('all');
   const [dcBills, setDcBills] = useState<DcBillRecord[]>([]);
+  const [billBookPrints, setBillBookPrints] = useState<IpBillBookPrintRecord[]>([]);
   const [paymentPrints, setPaymentPrints] = useState<PaymentPrintRecord[]>([]);
   const [officeBills, setOfficeBills] = useState<OfficeBillRecord[]>([]);
   const [syncingStatus, setSyncingStatus] = useState(false);
@@ -244,6 +255,7 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   useEffect(() => {
     if (!canViewDcBills && !canOffice) {
       setDcBills([]);
+      setBillBookPrints([]);
       setPaymentPrints([]);
       setOfficeBills([]);
       return;
@@ -253,11 +265,13 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
     const timer = window.setTimeout(() => {
       Promise.all([
         canViewDcBills ? fetchDcBills().catch(() => [] as DcBillRecord[]) : Promise.resolve([] as DcBillRecord[]),
+        canViewDcBills ? fetchIpBillBookPrints().catch(() => [] as IpBillBookPrintRecord[]) : Promise.resolve([] as IpBillBookPrintRecord[]),
         canViewDcBills ? fetchPaymentPrints().catch(() => [] as PaymentPrintRecord[]) : Promise.resolve([] as PaymentPrintRecord[]),
         canOffice ? fetchOfficeBills({ forceRefresh: false }).catch(() => [] as OfficeBillRecord[]) : Promise.resolve([] as OfficeBillRecord[]),
-      ]).then(([bills, prints, oBills]) => {
+      ]).then(([bills, bbPrints, prints, oBills]) => {
         if (cancelled) return;
         setDcBills(bills);
+        setBillBookPrints(bbPrints);
         setPaymentPrints(prints);
         setOfficeBills(oBills);
       });
@@ -584,16 +598,22 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
       visible: canPayment,
     },
     {
-      key: 'reports',
-      label: biStack('MIS REPORT', 'ಎಂಐಎಸ್ ವರದಿ', 'text-[10px] opacity-80 font-medium leading-tight'),
-      icon: BarChart3,
-      visible: canReports,
-    },
-    {
       key: 'bank',
       label: biStack('Bank Details', 'ಬ್ಯಾಂಕ್ ವಿವರಗಳು', 'text-[10px] opacity-80 font-medium leading-tight'),
       icon: Landmark,
       visible: canBank,
+    },
+    {
+      key: 'billbook',
+      label: biStack('IP Bill Book', 'ಬಿಲ್ ಪುಸ್ತಕ', 'text-[10px] opacity-80 font-medium leading-tight'),
+      icon: BookOpen,
+      visible: canOffice,
+    },
+    {
+      key: 'reports',
+      label: biStack('MIS REPORT', 'ಎಂಐಎಸ್ ವರದಿ', 'text-[10px] opacity-80 font-medium leading-tight'),
+      icon: BarChart3,
+      visible: canReports,
     },
     {
       key: 'office',
@@ -614,6 +634,48 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
     }
     return { draft, sent, paid, total: officeBills.length };
   }, [officeBills]);
+
+  const heldSummary = useMemo(() => {
+    let count = 0;
+    let aged3Plus = 0;
+    let aged7Plus = 0;
+    let oldestDays = 0;
+    const todayMs = todayIso ? new Date(`${todayIso}T00:00:00`).getTime() : Date.now();
+    for (const c of claims) {
+      const isHeld =
+        c.status === 'received' &&
+        !c.isObjected &&
+        !c.sentToCasework &&
+        !c.assignedCaseworkUsername &&
+        !c.pharmacistUsername;
+      if (!isHeld) continue;
+      count += 1;
+      if (c.receivedDateIso) {
+        const recMs = new Date(`${c.receivedDateIso}T00:00:00`).getTime();
+        if (Number.isFinite(recMs) && Number.isFinite(todayMs)) {
+          const days = Math.max(0, Math.floor((todayMs - recMs) / 86400000));
+          if (days > oldestDays) oldestDays = days;
+          if (days >= 7) aged7Plus += 1;
+          else if (days >= 3) aged3Plus += 1;
+        }
+      }
+    }
+    return { count, aged3Plus, aged7Plus, oldestDays };
+  }, [claims, todayIso]);
+
+  const ipBillBookPendingCount = useMemo(() => {
+    const printedIds = new Set<string>();
+    for (const rec of billBookPrints) {
+      for (const id of parseIpBillBookIdList(rec.includedDcBillIdsJson)) {
+        printedIds.add(id);
+      }
+    }
+    let pending = 0;
+    for (const b of dcBills) {
+      if (!printedIds.has(b.id)) pending += 1;
+    }
+    return pending;
+  }, [dcBills, billBookPrints]);
 
   const dateFilterOptions: Array<{ id: DateRangeMode; label: React.ReactNode }> = [
     { id: 'today', label: biStack('Today', 'ಇಂದು', 'text-[10px] opacity-85 leading-tight') },
@@ -717,6 +779,96 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
           </div>
         </button>
+      )}
+
+      {/* Counter Hold, IP Bill Book Pending & Handoff Report Reminder Strip */}
+      {(canIntake || canOffice || canReports) && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {canIntake && (
+            <button
+              type="button"
+              onClick={() => handleGo('intake')}
+              className={`text-left rounded-xl px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 ${
+                heldSummary.aged7Plus > 0
+                  ? 'bg-rose-50/70 border-rose-200 hover:border-rose-300'
+                  : heldSummary.aged3Plus > 0
+                    ? 'bg-amber-50/70 border-amber-200 hover:border-amber-300'
+                    : 'bg-white border-slate-200 hover:border-teal-300'
+              }`}
+            >
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-slate-700 truncate">
+                  {bi('Held in Bill Receive', 'ಬಿಲ್ ಸ್ವೀಕಾರದಲ್ಲಿ ಬಾಕಿ')}
+                </p>
+                <p className="text-[10.5px] text-slate-500 mt-0.5 truncate">
+                  {heldSummary.count === 0
+                    ? bi('No bills waiting', 'ಯಾವುದೇ ಬಿಲ್ ಬಾಕಿ ಇಲ್ಲ')
+                    : heldSummary.aged7Plus > 0
+                      ? bi(`${heldSummary.aged7Plus} waiting 7+ days`, `${heldSummary.aged7Plus} (7+ ದಿನ ಬಾಕಿ)`)
+                      : heldSummary.aged3Plus > 0
+                        ? bi(`${heldSummary.aged3Plus} waiting 3+ days`, `${heldSummary.aged3Plus} (3+ ದಿನ ಬಾಕಿ)`)
+                        : bi('Ready to send to VERIFIER', 'VERIFIER ಗೆ ಕಳುಹಿಸಲು ಸಿದ್ಧ')}
+                </p>
+              </div>
+              <span
+                className={`font-mono text-sm font-bold shrink-0 ${
+                  heldSummary.aged7Plus > 0
+                    ? 'text-rose-700'
+                    : heldSummary.aged3Plus > 0
+                      ? 'text-amber-700'
+                      : 'text-slate-900'
+                }`}
+              >
+                {heldSummary.count}
+              </span>
+            </button>
+          )}
+
+          {canOffice && (
+            <button
+              type="button"
+              onClick={() => handleGo('billbook')}
+              className="text-left bg-white border border-slate-200 hover:border-teal-300 rounded-xl px-3.5 py-2.5 transition-colors flex items-center justify-between gap-2"
+            >
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-slate-700 truncate inline-flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                  <span>{bi('IP Bill Book Pending', 'IP ಬಿಲ್ ಪುಸ್ತಕ ಬಾಕಿ')}</span>
+                </p>
+                <p className="text-[10.5px] text-slate-500 mt-0.5 truncate">
+                  {ipBillBookPendingCount > 0
+                    ? bi('Pending Print Copy', 'ಮುದ್ರಣ ಪ್ರತಿ ಬಾಕಿ')
+                    : bi('All DC Bills printed', 'ಎಲ್ಲಾ DC ಬಿಲ್ ಮುದ್ರಿತ')}
+                </p>
+              </div>
+              <span className={`font-mono text-sm font-bold shrink-0 ${ipBillBookPendingCount > 0 ? 'text-teal-800' : 'text-slate-500'}`}>
+                {ipBillBookPendingCount}
+              </span>
+            </button>
+          )}
+
+          {canReports && (
+            <button
+              type="button"
+              onClick={() => {
+                if (onOpenHandoffReport) onOpenHandoffReport();
+                else handleGo('reports');
+              }}
+              className="text-left bg-white border border-slate-200 hover:border-indigo-300 rounded-xl px-3.5 py-2.5 transition-colors flex items-center justify-between gap-2"
+            >
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-slate-700 truncate inline-flex items-center gap-1.5">
+                  <Send className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
+                  <span>{bi('Handoff Report', 'ಹ್ಯಾಂಡ್‌ಆಫ್ ವರದಿ')}</span>
+                </p>
+                <p className="text-[10.5px] text-slate-500 mt-0.5 truncate">
+                  {bi('Batch & single send history', 'ಬ್ಯಾಚ್ & ಏಕ ಕಳುಹಿಸುವಿಕೆ ಇತಿಹಾಸ')}
+                </p>
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            </button>
+          )}
+        </div>
       )}
 
       {/* Grouped Quick Actions & Portal Tools Bar */}

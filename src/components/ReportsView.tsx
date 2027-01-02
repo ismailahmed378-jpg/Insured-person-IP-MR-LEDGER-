@@ -87,6 +87,8 @@ interface ReportsViewProps {
   canViewDcBills?: boolean;
   refreshTick?: number;
   onOpenDcBill?: (dcBillId: string) => void;
+  initialTab?: ReportSectionTab | null;
+  onInitialTabConsumed?: () => void;
 }
 
 function slashDateToIso(raw?: string): string {
@@ -226,6 +228,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   canViewDcBills = false,
   refreshTick = 0,
   onOpenDcBill,
+  initialTab = null,
+  onInitialTabConsumed,
 }) => {
   const confirmAction = useConfirm();
   const { uiLang } = useNudi();
@@ -253,6 +257,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const [activeSection, setActiveSection] =
     useState<ReportSectionTab>('bill_receive');
+
+  useEffect(() => {
+    if (!initialTab) return;
+    setActiveSection(initialTab);
+    onInitialTabConsumed?.();
+  }, [initialTab, onInitialTabConsumed]);
   const [objectionViewMode, setObjectionViewMode] = useState<
     'active' | 'history'
   >('active');

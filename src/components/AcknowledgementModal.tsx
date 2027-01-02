@@ -48,6 +48,7 @@ interface AckSlipEntry {
   insuredNumber: string;
   metaLine: string;
   amount: number;
+  referenceNo?: string;
 }
 
 export const SHARED_PUBLIC_APP_URL = PUBLIC_TRACKING_PORTAL_URL;
@@ -185,7 +186,20 @@ function buildSlipMetaLine(items: CreatedClaimReceipt[]): string {
       : relations.length > 1
         ? relations.join('/')
         : '';
-  return [typeText, relText].filter(Boolean).join(' · ');
+  const refs = Array.from(
+    new Set(
+      items
+        .map((i) => (i.referenceNo || '').trim())
+        .filter((r) => Boolean(r) && r !== 'JSON Import')
+    )
+  );
+  const refText =
+    refs.length === 1
+      ? `Online Ref: ${refs[0]}`
+      : refs.length > 1
+        ? `Online Ref: ${refs[0]} +${refs.length - 1}`
+        : '';
+  return [typeText, relText, refText].filter(Boolean).join(' · ');
 }
 
 function buildSlipsFromReceipts(
@@ -206,6 +220,10 @@ function buildSlipsFromReceipts(
       insuredNumber: r.insuredNumber,
       metaLine: buildSlipMetaLine([r]),
       amount: r.claimedAmount,
+      referenceNo:
+        r.referenceNo && r.referenceNo !== 'JSON Import'
+          ? r.referenceNo.trim()
+          : undefined,
     }));
   }
 
@@ -249,6 +267,9 @@ function buildSlipsFromReceipts(
       insuredNumber: first.insuredNumber,
       metaLine: buildSlipMetaLine(items),
       amount: total,
+      referenceNo: items
+        .map((i) => (i.referenceNo || '').trim())
+        .find((r) => Boolean(r) && r !== 'JSON Import'),
     };
   });
 }
@@ -1505,6 +1526,12 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
                 {QR_TRACK_CAPTION}
               </span>
             </div>
+
+            {activeReceipts.some((r) => Boolean(r.referenceNo && r.referenceNo !== 'JSON Import')) && (
+              <div className="px-2.5 py-1.5 bg-indigo-50 border border-indigo-200 rounded-lg text-[11px] text-indigo-900 font-medium">
+                Includes linked <strong>Online Ref (PRE-...)</strong> — confirms original paper bills were received at the counter.
+              </div>
+            )}
 
             {lastAdvancedFrom !== null && format !== 'full_sheet' && (
               <p className="text-[11px] text-emerald-700 font-medium">
