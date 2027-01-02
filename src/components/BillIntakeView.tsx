@@ -304,7 +304,10 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
     if (rels.length > 0) setPatientRelations(rels);
     setActivePreApp(app);
     setXeroxCheckedMap({});
-    const detectedChildAge = extractChildAgeFromFamilyDetails(app.familyDetails);
+    const detectedChildAge = extractChildAgeFromFamilyDetails(
+      app.familyDetails,
+      app.patientRelations
+    );
     setXeroxChildAgeInput(detectedChildAge !== null ? String(detectedChildAge) : '');
     setIpLocked(false);
     setError(null);

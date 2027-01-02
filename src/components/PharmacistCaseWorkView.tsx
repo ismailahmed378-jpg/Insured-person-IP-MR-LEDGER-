@@ -5147,9 +5147,10 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               </span>
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900 truncate">
-                  Incoming ({currentSlabIncoming.length})
+                  <span className="sm:hidden">Incoming ({currentSlabIncoming.length})</span>
+                  <span className="hidden sm:inline">Incoming ({currentSlabIncoming.length})</span>
                 </p>
-                <p className="text-[10.5px] text-slate-500 truncate">
+                <p className="hidden sm:block text-[10.5px] text-slate-500 truncate">
                   Select &amp; Send to Verify
                 </p>
               </div>
@@ -5160,7 +5161,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               onClick={() => {
                 setActiveStep(2);
               }}
-              className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
+              className={`flex items-center gap-1.5 sm:gap-2 min-w-0 px-2 sm:px-2.5 py-2 rounded-lg border text-left transition-colors ${
                 activeStep === 2
                   ? 'bg-amber-50 border-amber-400 ring-1 ring-amber-200'
                   : 'bg-white border-slate-200 hover:bg-slate-50'
@@ -5177,9 +5178,10 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               </span>
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900 truncate">
-                  Verify Queue ({verifyQueueLiveCount})
+                  <span className="sm:hidden">Verify ({verifyQueueLiveCount})</span>
+                  <span className="hidden sm:inline">Verify Queue ({verifyQueueLiveCount})</span>
                 </p>
-                <p className="text-[10.5px] text-slate-500 truncate">
+                <p className="hidden sm:block text-[10.5px] text-slate-500 truncate">
                   Verify &amp; Forward
                 </p>
               </div>
@@ -5192,7 +5194,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                 setDcBillSourceFilter('all');
                 setIncomingSelectedIds(new Set());
               }}
-              className={`flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-lg border text-left transition-colors ${
+              className={`flex items-center gap-1.5 sm:gap-2 min-w-0 px-2 sm:px-2.5 py-2 rounded-lg border text-left transition-colors ${
                 activeStep === 3
                   ? 'bg-emerald-50 border-emerald-400 ring-1 ring-emerald-200'
                   : 'bg-white border-slate-200 hover:bg-slate-50'
@@ -5209,10 +5211,11 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               </span>
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900 truncate">
-                  Scrutiny Statement ({currentSlabDcBillClaims.length})
+                  <span className="sm:hidden">DC Bill ({currentSlabDcBillClaims.length})</span>
+                  <span className="hidden sm:inline">DC Bill / Scrutiny ({currentSlabDcBillClaims.length})</span>
                 </p>
                 <p
-                  className={`text-[10.5px] truncate ${
+                  className={`hidden sm:block text-[10.5px] truncate ${
                     bankCheckStats.missingCount > 0
                       ? 'text-amber-800 font-medium'
                       : 'text-slate-500'
@@ -5222,7 +5225,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
                     ? `${bankCheckStats.missingCount} missing IFSC/Acc`
                     : activeDcBillId
                       ? 'Saved DC Bill'
-                      : 'DC Bill · Entry & Print'}
+                      : 'Entry & Print'}
                 </p>
               </div>
             </button>
@@ -5255,7 +5258,7 @@ export const PharmacistCaseWorkView: React.FC<PharmacistCaseWorkViewProps> = ({
               }}
               className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5"
             >
-              <span>Next: Step 3 Scrutiny Statement ({currentSlabDcBillClaims.length}) →</span>
+              <span>Next: Step 3 DC Bill / Scrutiny ({currentSlabDcBillClaims.length}) →</span>
             </button>
           </div>
         <PharmacyOfficerDashboard

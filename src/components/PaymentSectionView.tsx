@@ -2655,18 +2655,6 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                         <span>View Annexure</span>
                       </button>
                     )}
-
-                    {includedRows.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => void handleSaveAnnexure()}
-                        disabled={savingPrint || includedRows.length === 0}
-                        className="px-2.5 py-1 text-[11px] font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-50 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
-                      >
-                        <Save className="w-3 h-3" />
-                        <span>{savingPrint ? 'Saving...' : 'Save'}</span>
-                      </button>
-                    )}
                   </div>
                 </div>
 
@@ -3881,8 +3869,8 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
       {/* Compact Single-Row Control Bar (Steps 2 & 3) */}
       {(paymentStep === 2 || paymentStep === 3) && (
       <>
-      <div className="no-print bg-white border border-slate-200 rounded-lg px-2 py-1.5 sm:px-3 sm:py-2 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="flex items-center gap-1.5 shrink-0">
+      <div className="no-print bg-white border border-slate-200 rounded-lg px-2 py-2 sm:px-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <button
             type="button"
             aria-expanded={showDcBillPicker}
@@ -3895,7 +3883,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           >
             <CheckSquare className="w-3.5 h-3.5" />
             <span>
-              Select DC Bills ({effectiveSelectedIds.size}/{sortedDcBills.filter((b) => !printedDcBillIds.has(b.id) || effectiveSelectedIds.has(b.id)).length})
+              Add / Change Bills ({effectiveSelectedIds.size}/{sortedDcBills.filter((b) => !printedDcBillIds.has(b.id) || effectiveSelectedIds.has(b.id)).length})
             </span>
           </button>
 
@@ -3922,7 +3910,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5">
 
           {canViewDcBills && (
             <button
@@ -3947,7 +3935,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
             className="px-2.5 py-1.5 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md hover:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>{exportingExcel ? 'Exporting...' : 'Download Excel'}</span>
+            <span>{exportingExcel ? 'Exporting...' : 'Export Excel'}</span>
           </button>
 
           <button
@@ -3964,10 +3952,11 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
             type="button"
             onClick={() => setShowPrintPreview(true)}
             disabled={includedRows.length === 0}
+            title="Open full-screen print preview popup with paper & font settings"
             className="px-2.5 py-1.5 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>Preview</span>
+            <span>Full Preview</span>
           </button>
 
           <button
@@ -4443,7 +4432,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                   className="px-2.5 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 disabled:opacity-50 inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>{exportingExcel ? 'Exporting...' : 'Excel'}</span>
+                  <span>{exportingExcel ? 'Exporting...' : 'Export Excel'}</span>
                 </button>
                 <button
                   type="button"
@@ -4452,15 +4441,6 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>Full Preview</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSaveAnnexure()}
-                  disabled={includedRows.length === 0 || savingPrint}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 inline-flex items-center gap-1 whitespace-nowrap"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{savingPrint ? 'Saving...' : 'Save'}</span>
                 </button>
                 <button
                   type="button"
@@ -4503,7 +4483,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                       <span>Official Annexure Format (All Data Added)</span>
                     </div>
                     <p className="text-[11px] text-emerald-800">
-                      Review the exact Annexure sheet below. Ready to Download Excel or Save &amp; Print.
+                      Review the exact Annexure sheet below. Ready to Export Excel or Save &amp; Print.
                     </p>
                   </div>
 
@@ -4517,7 +4497,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                       className="px-2.5 py-1.5 text-xs font-medium text-emerald-900 bg-white border border-emerald-300 rounded-lg hover:bg-emerald-100/60 inline-flex items-center gap-1 whitespace-nowrap"
                     >
                       <FileText className="w-3.5 h-3.5" />
-                      <span>Open Full</span>
+                      <span>Go to Step 3</span>
                     </button>
                     <button
                       type="button"
@@ -4526,16 +4506,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                       className="px-2.5 py-1.5 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 rounded-lg hover:bg-emerald-100/60 disabled:opacity-50 inline-flex items-center gap-1 whitespace-nowrap"
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5" />
-                      <span>{exportingExcel ? 'Exporting...' : 'Excel'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleSaveAnnexure()}
-                      disabled={includedRows.length === 0 || savingPrint}
-                      className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 inline-flex items-center gap-1 whitespace-nowrap"
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>{savingPrint ? 'Saving...' : 'Save'}</span>
+                      <span>{exportingExcel ? 'Exporting...' : 'Export Excel'}</span>
                     </button>
                     <button
                       type="button"
@@ -4710,7 +4681,7 @@ export const PaymentSectionView: React.FC<PaymentSectionViewProps> = ({
                   className="px-3.5 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>{exportingExcel ? 'Exporting...' : 'Download Excel'}</span>
+                  <span>{exportingExcel ? 'Exporting...' : 'Export Excel'}</span>
                 </button>
 
                 <button

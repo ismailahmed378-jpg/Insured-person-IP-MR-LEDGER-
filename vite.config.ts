@@ -65,7 +65,6 @@ export default defineConfig(() => {
             '**/registerSW.js',
             '**/assets/aistudio/**',
             '**/src/assets/**',
-            '**/status-portal/**',
             '**/assets/xlsx-*.js',
             '**/assets/exceljs*.js',
             '**/assets/jspdf*.js',

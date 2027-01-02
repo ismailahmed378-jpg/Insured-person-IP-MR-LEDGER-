@@ -70,7 +70,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     ],
     highlights: ['Protects bank & claim data', 'Admin Double Login enforced'],
     speakerNotes:
-      'Highlight security: new staff must replace their default password on first login and get a configurable 5–30 min 4-digit MPIN lock. Admin accounts enforce stricter protection: mandatory 2-step Double Login every sign-in (MPIN default 1234 — changeable in Security menu — or Google re-verification), automatic logout on app updates, and hard auto-logout after 10 minutes of inactivity.',
+      'Highlight security: new staff must replace their default password on first login and get a configurable 5–30 min 4-digit MPIN lock. Admin accounts enforce stricter protection: mandatory 2-step Double Login every sign-in (4-digit MPIN — changeable anytime in Security menu — or Google re-verification), automatic logout on app updates, and hard auto-logout after 10 minutes of inactivity.',
   },
   {
     id: 'dashboard',
@@ -101,18 +101,18 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     captureHint: 'Capture the Bill Receive form (with Documents to bring to the counter) or Handoff Sheet print preview.',
     setupSteps: [
       'Official Bilingual Manual Forms (Both / EN / ಕನ್ನಡ, live QR ?track=<Ref || S.No> or ?view=track): ≤ ₹1k = 2-pg A5 Landscape (F&B); > ₹1k = 2-pg A4 (7.5mm/9mm, Row 10 Mobile No., 3-col #10, tall MO stamp boxes).',
-      'Online Queue flags matching IP + Amount + Date with a non-blocking yellow "Possible Duplicate" token badge (separate from "Matches Ledger"); Documents to bring to the counter checklist (3 ≤ ₹1k / 7 > ₹1k) auto-highlights.',
+      'Online Queue flags matching IP + Amount + Date with a non-blocking yellow "Possible Duplicate" token badge (separate from "Matches Ledger"); Documents to bring to the counter checklist (4 ≤ ₹1k / 7 > ₹1k) auto-highlights.',
       'Defaults to "Hold in Bill Receive"; sending 1 bill or a bulk batch to VERIFIER auto-opens the printable Verification Handoff Sheet (slab split, tick box & signatures).',
     ],
     exampleLabel: 'Intake, Documents Check & Handoff',
     exampleLines: [
-      'Documents Checklist: 3 (≤₹1k) · 7 (>₹1k)',
+      'Documents Checklist: 4 (≤₹1k) · 7 (>₹1k)',
       'Handoff Print: Auto on single / bulk send',
       'Grievance Form: Official logo · A4/Legal/A5',
     ],
     highlights: ['Auto-highlighted Documents check', 'Auto Verification Handoff Print'],
     speakerNotes:
-      'Show the new official bilingual Manual Application Forms: exact Belawadi header, ESIS emblem, live tracking QR (?track=<Ref || S.No>, else ?view=track), and Both / EN / ಕನ್ನಡ toggle (default Both). Below ₹1,000 prints strictly 2-page A5 Landscape (Front & Back, Flip on Short Edge); Above ₹1,000 prints strictly 2-page A4 (7.5mm T/B, 9mm L/R margins, Row 10 Mobile Number, 3-column Checklist #10, comfortable IP signature boxes, tall wet-ink MO signature/stamp boxes, single-line truncated footers, multi-family/"All Family Members" text, comma-separated ages, DC Bill No./Date, MO Remarks, Referred Hospital, and 23-item checklist counts). Also highlight the Online Queue yellow "Possible Duplicate" warning badge (same IP Number + Claimed Amount + Application Date showing matching token numbers — non-blocking, distinct from "Matches Ledger", so staff inspect physical originals) and the non-blocking Documents to bring to the counter checklist (3 docs ≤ ₹1,000 / 7 docs > ₹1,000; Income Certificate note for both slabs: "Required if claiming for Father, Mother, or Spouse. If the wife is the Insured Person and submitting bills for her husband, the husband’s Income Certificate is compulsory." / "ತಂದೆ, ತಾಯಿ ಅಥವಾ ಪತಿ/ಪತ್ನಿಯ ಬಿಲ್‌ಗಳಿಗೆ ಅಗತ್ಯ. ಪತ್ನಿ ವಿಮಾದಾರರಾಗಿದ್ದು ಪತಿಯ ಬಿಲ್‌ಗಳನ್ನು ಸಲ್ಲಿಸಿದರೆ, ಪತಿಯ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಕಡ್ಡಾಯ."). Always bring: Original cash bills, ESI Hospital reference slip / prescription, and one complete Xerox copy set of all bills, slips, and required documents. Note: Handwritten bills will not be accepted. Only computerized (printed) bills are accepted. When held bills are sent to VERIFICATION (single or bulk), the printable Verification Handoff / Forwarding Sheet opens automatically.',
+      'Show the new official bilingual Manual Application Forms: exact Belawadi header, ESIS emblem, live tracking QR (?track=<Ref || S.No>, else ?view=track), and Both / EN / ಕನ್ನಡ toggle (default Both). Below ₹1,000 prints strictly 2-page A5 Landscape (Front & Back, Flip on Short Edge); Above ₹1,000 prints strictly 2-page A4 (7.5mm T/B, 9mm L/R margins, Row 10 Mobile Number, 3-column Checklist #10, comfortable IP signature boxes, tall wet-ink MO signature/stamp boxes, single-line truncated footers, multi-family/"All Family Members" text, comma-separated ages, DC Bill No./Date, MO Remarks, Referred Hospital, and 23-item checklist counts). Also highlight the Online Queue yellow "Possible Duplicate" warning badge (same IP Number + Claimed Amount + Application Date showing matching token numbers — non-blocking, distinct from "Matches Ledger", so staff inspect physical originals) and the non-blocking Documents to bring to the counter checklist (4 docs ≤ ₹1,000 / 7 docs > ₹1,000; Income Certificate note for both slabs: "Required if claiming for Father, Mother, or Spouse. If the wife is the Insured Person and submitting bills for her husband, the husband’s Income Certificate is compulsory." / "ತಂದೆ, ತಾಯಿ ಅಥವಾ ಪತಿ/ಪತ್ನಿಯ ಬಿಲ್‌ಗಳಿಗೆ ಅಗತ್ಯ. ಪತ್ನಿ ವಿಮಾದಾರರಾಗಿದ್ದು ಪತಿಯ ಬಿಲ್‌ಗಳನ್ನು ಸಲ್ಲಿಸಿದರೆ, ಪತಿಯ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಕಡ್ಡಾಯ."). Always bring: Original cash bills, ESI Hospital reference slip / prescription, and one complete Xerox copy set of all bills, slips, and required documents. Note: Handwritten bills will not be accepted. Only computerized (printed) bills are accepted. When held bills are sent to VERIFICATION (single or bulk), the printable Verification Handoff / Forwarding Sheet opens automatically.',
   },
   {
     id: 'ack_slip',
@@ -142,7 +142,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     subtitle: 'Incoming → Verify Queue → Pharmacist Scrutiny Statement & DC Bill Print',
     captureHint: 'Capture the VERIFICATION (Pharmacy Officer) 3-step screen.',
     setupSteps: [
-      'Step 1 Incoming → Step 2 Verify Queue → Step 3 Pharmacist Scrutiny Statement & DC Bill Entry with Back / Next buttons.',
+      'Step 1 Incoming → Step 2 Verify Queue → Step 3 DC Bill / Scrutiny Statement with Back / Next buttons.',
       'Selected bills move forward automatically; even when editing a saved DC Bill, bills saved in other DC Bills stay hidden.',
       '≤ ₹10k: group up to ₹9,999 (2 copies + red seal). > ₹10k: 1 claim, up to 30 split vouchers (3 copies incl. MS Mysore).',
     ],

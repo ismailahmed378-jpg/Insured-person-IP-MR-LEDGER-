@@ -51,58 +51,133 @@ export const INCOME_CERT_NOTE_EN =
 export const INCOME_CERT_NOTE_KN =
   'ತಂದೆ, ತಾಯಿ ಅಥವಾ ಪತಿ/ಪತ್ನಿಯ ಬಿಲ್‌ಗಳಿಗೆ ಅಗತ್ಯ. ಪತ್ನಿ ವಿಮಾದಾರರಾಗಿದ್ದು ಪತಿಯ ಬಿಲ್‌ಗಳನ್ನು ಸಲ್ಲಿಸಿದರೆ, ಪತಿಯ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಕಡ್ಡಾಯ.';
 
-/**
- * Extracts a likely child (Son / Daughter) age from free-text family details.
- * Prefers segments mentioning Son/Daughter so a Spouse/Parent age is not misread.
- * Client-side helper only — never persisted to Firestore.
- */
-export function extractChildAgeFromFamilyDetails(raw?: string | null): number | null {
-  const text = String(raw || '').trim();
-  if (!text) return null;
+export interface ChildAgeAnalysis {
+  ages: number[];
+  maxAge: number | null;
+  hasMissingChildAge: boolean;
+  autoFillAge: number | null;
+}
 
-  const segments = text.split(/[;\n|/]+/).map((s) => s.trim()).filter(Boolean);
-  const childRegex = /\b(son|daughter|child|children)\b|ಮಗ|ಮಗಳು|ಮಗು|ಮಕ್ಕಳು/i;
-  const childSegment = segments.find((seg) => childRegex.test(seg));
+const RELATION_TOKEN_REGEX =
+  /\b(self|insured\s*person|spouse|husband|wife|partner|father|dad|mother|mom|mum|parents?|son|daughter|child|children)\b|ಸ್ವತಃ|ವಿಮಾದಾರ|ಪತಿ|ಪತ್ನಿ|ತಂದೆ|ತಾಯಿ|ಪೋಷಕರು|ಮಗ|ಮಗಳು|ಮಗು|ಮಕ್ಕಳು/gi;
 
-  const tryParseAge = (snippet: string): number | null => {
-    // Match explicit patterns like "age: 19", "19 yrs", "19 years", "19 y", "19 ವರ್ಷ", "ವಯಸ್ಸು 19"
-    const explicit =
-      /(?:(?:age|ವಯಸ್ಸು)\s*[:=-]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:yrs?|years?|y\/o|yo|ವರ್ಷ(?:ಗಳು)?)\b)/i.exec(
-        snippet
-      );
-    if (explicit) {
-      const n = Number(explicit[1] || explicit[2]);
-      if (Number.isFinite(n) && n >= 0 && n <= 99) return n;
-    }
-    // Match comma/paren number like "Son, 20" or "(20)" inside a child segment
-    const loose = /(?:[,(-]\s*|\s)(\d{1,2})(?:\s*[),]|$)/.exec(snippet);
-    if (loose) {
-      const n = Number(loose[1]);
-      if (Number.isFinite(n) && n >= 1 && n <= 60) return n;
-    }
-    return null;
-  };
+const CHILD_KEYWORD_REGEX =
+  /^(son|daughter|child|children|ಮಗ|ಮಗಳು|ಮಗು|ಮಕ್ಕಳು)$/i;
 
-  if (childSegment) {
-    // If multiple entries exist inside one comma-separated line, slice near "son"/"daughter"
-    const idx = childSegment.search(childRegex);
-    const localWindow = childSegment.slice(Math.max(0, idx - 18), idx + 45);
-    const fromWindow = tryParseAge(localWindow);
-    if (fromWindow !== null) return fromWindow;
-    return tryParseAge(childSegment);
-  }
+const EXPLICIT_AGE_REGEX =
+  /(?:(?:age|ವಯಸ್ಸು)\s*[:=-]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:yrs?|years?|y\/o|yo|ವರ್ಷ(?:ಗಳು)?)\b)/i;
 
-  // Fallback only if text explicitly labels a single age near nothing conflicting
-  const explicitOnly =
-    /(?:(?:age|ವಯಸ್ಸು)\s*[:=-]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:yrs?|years?|y\/o|yo|ವರ್ಷ(?:ಗಳು)?)\b)/i.exec(
-      text
-    );
-  if (explicitOnly) {
-    const n = Number(explicitOnly[1] || explicitOnly[2]);
+const LOOSE_AGE_REGEX = /(?:^|[\s,:(\-])(\d{1,2})(?!\s*(?:st|nd|rd|th)\b)(?=$|[\s,.)\-])/i;
+
+function parseAgeFromChildSlice(snippet: string): number | null {
+  const explicit = EXPLICIT_AGE_REGEX.exec(snippet);
+  if (explicit) {
+    const n = Number(explicit[1] || explicit[2]);
     if (Number.isFinite(n) && n >= 0 && n <= 99) return n;
   }
-
+  const loose = LOOSE_AGE_REGEX.exec(snippet);
+  if (loose) {
+    const n = Number(loose[1]);
+    if (Number.isFinite(n) && n >= 0 && n <= 99) return n;
+  }
   return null;
+}
+
+/**
+ * Pair-aware parser for standardized `familyDetails` strings like:
+ * - "Son, 19 yrs"
+ * - "Spouse, 34 yrs, Son, 19 yrs"
+ * - "Daughter, 12 yrs; Son, 20 yrs"
+ * - "Mother, Daughter, Son" (returns missing age so UI asks to check > 18)
+ * Never lets a non-child age (e.g. Spouse/Father/Mother) leak into a child entry.
+ * Client-side helper only — never persisted to Firestore.
+ */
+export function analyzeChildAgesFromFamilyDetails(
+  raw?: string | null,
+  relationsHint?: PatientRelation[] | string
+): ChildAgeAnalysis {
+  const text = String(raw || '').trim();
+  if (!text) {
+    return { ages: [], maxAge: null, hasMissingChildAge: false, autoFillAge: null };
+  }
+
+  const tokens: Array<{ label: string; start: number; end: number }> = [];
+  RELATION_TOKEN_REGEX.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = RELATION_TOKEN_REGEX.exec(text)) !== null) {
+    tokens.push({
+      label: match[0],
+      start: match.index,
+      end: match.index + match[0].length,
+    });
+  }
+
+  const ages: number[] = [];
+  let hasMissingChildAge = false;
+
+  if (tokens.length > 0) {
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (!CHILD_KEYWORD_REGEX.test(tok.label)) continue;
+
+      // Slice strictly AFTER this child keyword up to the next relation token or hard delimiter
+      const nextTokenStart = i + 1 < tokens.length ? tokens[i + 1].start : text.length;
+      let slice = text.slice(tok.end, nextTokenStart);
+      const delimIdx = slice.search(/[;\n|/]/);
+      if (delimIdx >= 0) {
+        slice = slice.slice(0, delimIdx);
+      }
+
+      const age = parseAgeFromChildSlice(slice);
+      if (age !== null) {
+        ages.push(age);
+      } else {
+        hasMissingChildAge = true;
+      }
+    }
+
+    const maxAge = ages.length > 0 ? Math.max(...ages) : null;
+    const autoFillAge =
+      maxAge !== null && (maxAge > 18 || !hasMissingChildAge) ? maxAge : null;
+    return { ages, maxAge, hasMissingChildAge, autoFillAge };
+  }
+
+  // Fallback only when familyDetails has NO relation tokens at all AND relations are NOT mixed with non-child members
+  const relList: PatientRelation[] = relationsHint
+    ? Array.isArray(relationsHint)
+      ? relationsHint
+      : parseRelationsList(relationsHint)
+    : [];
+  const hasNonChildRelation = relList.some(
+    (r) => r === 'Spouse' || r === 'Father' || r === 'Mother'
+  );
+  if (!hasNonChildRelation) {
+    const explicitOnly = EXPLICIT_AGE_REGEX.exec(text);
+    if (explicitOnly) {
+      const n = Number(explicitOnly[1] || explicitOnly[2]);
+      if (Number.isFinite(n) && n >= 0 && n <= 99) {
+        return {
+          ages: [n],
+          maxAge: n,
+          hasMissingChildAge: false,
+          autoFillAge: n,
+        };
+      }
+    }
+  }
+
+  return { ages: [], maxAge: null, hasMissingChildAge: false, autoFillAge: null };
+}
+
+/**
+ * Extracts a safe representative child (Son / Daughter) age from familyDetails.
+ * Returns null if mixed/unaged children make it ambiguous so UI highlights "Check age (>18)".
+ */
+export function extractChildAgeFromFamilyDetails(
+  raw?: string | null,
+  relationsHint?: PatientRelation[] | string
+): number | null {
+  return analyzeChildAgesFromFamilyDetails(raw, relationsHint).autoFillAge;
 }
 
 export function resolveRequiredXeroxDocs(params: {
@@ -171,8 +246,8 @@ export function resolveRequiredXeroxDocs(params: {
     Number.isFinite(params.childAge) &&
     params.childAge >= 0;
   const needsStudyCertHighlight =
-    isAbove1000 && hasChildRelation && hasKnownAge && (params.childAge as number) > 18;
-  const needsChildAgeCheck = isAbove1000 && hasChildRelation && !hasKnownAge;
+    hasChildRelation && hasKnownAge && (params.childAge as number) > 18;
+  const needsChildAgeCheck = hasChildRelation && !hasKnownAge;
 
   const incomeSubtitleParts: string[] = [];
   if (relList.includes('Father') || /\b(father|dad)\b|ತಂದೆ/i.test(rawText)) {
@@ -188,6 +263,48 @@ export function resolveRequiredXeroxDocs(params: {
     if (mentionsParents) incomeSubtitleParts.push('Parents');
     else if (mentionsAllFamily) incomeSubtitleParts.push('Family');
   }
+
+  const studyCertItem = (order: number): RequiredXeroxDocItem => ({
+    id: 'study_cert',
+    order,
+    title: 'Study Certificate (from college)',
+    subtitle: 'ವ್ಯಾಸಂಗ ಪ್ರಮಾಣಪತ್ರ (ಕಾಲೇಜಿನಿಂದ)',
+    conditionalNote: 'If claiming for Son or Daughter aged above 18',
+    conditionalNoteKn: '18 ವರ್ಷ ಮೇಲ್ಪಟ್ಟ ಮಗ ಅಥವಾ ಮಗಳ ಬಿಲ್‌ಗಳಿಗೆ ಮಾತ್ರ ಅಗತ್ಯ',
+    requirement: needsStudyCertHighlight
+      ? 'mandatory'
+      : needsChildAgeCheck
+        ? 'check_age'
+        : 'not_required',
+    requirementLabel: needsStudyCertHighlight
+      ? `Mandatory (Age ${params.childAge} > 18)`
+      : needsChildAgeCheck
+        ? 'Check age (>18) / ವಯಸ್ಸು ಪರಿಶೀಲಿಸಿ (>18)'
+        : 'Not required / ಅಗತ್ಯವಿಲ್ಲ',
+    highlighted: needsStudyCertHighlight || needsChildAgeCheck,
+    highlightLabel: needsStudyCertHighlight
+      ? `Mandatory (Age ${params.childAge} > 18)`
+      : needsChildAgeCheck
+        ? 'Check age (>18) / ವಯಸ್ಸು ಪರಿಶೀಲಿಸಿ (>18)'
+        : undefined,
+    showAgeHelper: hasChildRelation,
+  });
+
+  const incomeCertItem = (order: number): RequiredXeroxDocItem => ({
+    id: 'income_cert',
+    order,
+    title: 'Income Certificate',
+    conditionalNote: INCOME_CERT_NOTE_EN,
+    conditionalNoteKn: INCOME_CERT_NOTE_KN,
+    requirement: hasIncomeCertRelation ? 'mandatory' : 'not_required',
+    requirementLabel: hasIncomeCertRelation
+      ? `Mandatory (${incomeSubtitleParts.join(', ')})`
+      : 'Not required / ಅಗತ್ಯವಿಲ್ಲ',
+    highlighted: hasIncomeCertRelation,
+    highlightLabel: hasIncomeCertRelation
+      ? `Mandatory (${incomeSubtitleParts.join(', ')})`
+      : undefined,
+  });
 
   const items: RequiredXeroxDocItem[] = !isAbove1000
     ? [
@@ -207,21 +324,8 @@ export function resolveRequiredXeroxDocs(params: {
           requirementLabel: 'Mandatory',
           highlighted: false,
         },
-        {
-          id: 'income_cert',
-          order: 3,
-          title: 'Income Certificate',
-          conditionalNote: INCOME_CERT_NOTE_EN,
-          conditionalNoteKn: INCOME_CERT_NOTE_KN,
-          requirement: hasIncomeCertRelation ? 'mandatory' : 'not_required',
-          requirementLabel: hasIncomeCertRelation
-            ? `Mandatory (${incomeSubtitleParts.join(', ')})`
-            : 'Not required',
-          highlighted: hasIncomeCertRelation,
-          highlightLabel: hasIncomeCertRelation
-            ? `Mandatory (${incomeSubtitleParts.join(', ')})`
-            : undefined,
-        },
+        incomeCertItem(3),
+        studyCertItem(4),
       ]
     : [
         {
@@ -254,14 +358,16 @@ export function resolveRequiredXeroxDocs(params: {
           id: 'aadhaar',
           order: 4,
           title: "Insured Person's Aadhaar Card Xerox",
-          conditionalNote: "+ Patient's Aadhaar Xerox for family bills",
+          conditionalNote: isFamilyBill
+            ? "+ Patient's Aadhaar Xerox: Mandatory (family bill)"
+            : "+ Patient's Aadhaar Xerox for family bills",
           requirement: 'mandatory',
           requirementLabel: isFamilyBill
-            ? "Mandatory + Patient's Aadhaar"
+            ? "+ Patient's Aadhaar Xerox: Mandatory"
             : 'Mandatory',
           highlighted: isFamilyBill,
           highlightLabel: isFamilyBill
-            ? "Mandatory + Patient's Aadhaar (Family Bill)"
+            ? "+ Patient's Aadhaar Xerox: Mandatory"
             : undefined,
         },
         {
@@ -272,45 +378,8 @@ export function resolveRequiredXeroxDocs(params: {
           requirementLabel: 'Mandatory',
           highlighted: false,
         },
-        {
-          id: 'income_cert',
-          order: 6,
-          title: 'Income Certificate',
-          conditionalNote: INCOME_CERT_NOTE_EN,
-          conditionalNoteKn: INCOME_CERT_NOTE_KN,
-          requirement: hasIncomeCertRelation ? 'mandatory' : 'not_required',
-          requirementLabel: hasIncomeCertRelation
-            ? `Mandatory (${incomeSubtitleParts.join(', ')})`
-            : 'Not required',
-          highlighted: hasIncomeCertRelation,
-          highlightLabel: hasIncomeCertRelation
-            ? `Mandatory (${incomeSubtitleParts.join(', ')})`
-            : undefined,
-        },
-        {
-          id: 'study_cert',
-          order: 7,
-          title: 'Study Certificate',
-          subtitle: 'Issued by the college',
-          conditionalNote: 'If claiming for Son or Daughter aged above 18',
-          requirement: needsStudyCertHighlight
-            ? 'mandatory'
-            : needsChildAgeCheck
-              ? 'check_age'
-              : 'not_required',
-          requirementLabel: needsStudyCertHighlight
-            ? `Mandatory (Age ${params.childAge} > 18)`
-            : needsChildAgeCheck
-              ? 'Check age (>18)'
-              : 'Not required',
-          highlighted: needsStudyCertHighlight || needsChildAgeCheck,
-          highlightLabel: needsStudyCertHighlight
-            ? `Mandatory (Age ${params.childAge} > 18)`
-            : needsChildAgeCheck
-              ? 'Check age (>18)'
-              : undefined,
-          showAgeHelper: isFamilyBill && hasChildRelation,
-        },
+        incomeCertItem(6),
+        studyCertItem(7),
       ];
 
   return {
@@ -362,8 +431,8 @@ export const RequiredXeroxDocsCard: React.FC<RequiredXeroxDocsCardProps> = ({
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [internalChecked, setInternalChecked] = useState<Record<string, boolean>>({});
   const detectedAge = useMemo(
-    () => extractChildAgeFromFamilyDetails(familyDetailsHint),
-    [familyDetailsHint]
+    () => extractChildAgeFromFamilyDetails(familyDetailsHint, relations),
+    [familyDetailsHint, relations]
   );
   const [internalAgeInput, setInternalAgeInput] = useState<string>(
     detectedAge !== null ? String(detectedAge) : ''
@@ -419,15 +488,15 @@ export const RequiredXeroxDocsCard: React.FC<RequiredXeroxDocsCardProps> = ({
 
   const highlightedTags: string[] = [];
   if (resolved.isFamilyBill && resolved.isAbove1000) {
-    highlightedTags.push("Patient's Aadhaar");
+    highlightedTags.push("Patient's Aadhaar: Mandatory");
   }
   if (resolved.hasIncomeCertRelation) {
-    highlightedTags.push('Income Cert');
+    highlightedTags.push('Income Cert: Mandatory');
   }
   if (resolved.needsStudyCertHighlight) {
-    highlightedTags.push(`Study Cert (${effectiveAge} yrs)`);
+    highlightedTags.push(`Study Cert (${effectiveAge} yrs): Mandatory`);
   } else if (resolved.needsChildAgeCheck) {
-    highlightedTags.push('Check Son/Daughter Age > 18');
+    highlightedTags.push('Check age (>18) / ವಯಸ್ಸು ಪರಿಶೀಲಿಸಿ (>18)');
   }
 
   return (

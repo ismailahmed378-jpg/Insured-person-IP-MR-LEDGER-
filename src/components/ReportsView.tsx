@@ -1245,53 +1245,54 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       )}
 
       {/* Separate Report Section Tabs */}
-      <nav
-        aria-label="Report Sections"
-        className="no-print bg-white border border-slate-200 rounded-xl p-1 flex items-center gap-1 overflow-x-auto scroll-smooth lg:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <button
-          type="button"
-          onClick={() => setActiveSection('bill_receive')}
-          title="MIS REPORT"
-          className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-            activeSection === 'bill_receive'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'text-slate-700 hover:bg-slate-100'
-          }`}
+      <div className="no-print space-y-1">
+        <nav
+          aria-label="Report Sections"
+          className="bg-white border border-slate-200 rounded-xl p-1 flex items-center gap-1 overflow-x-auto scroll-smooth lg:flex-wrap"
         >
-          <span>MIS REPORT</span>
-          <span
-            className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
+          <button
+            type="button"
+            onClick={() => setActiveSection('bill_receive')}
+            title="Summary, Year-End Report, Charts & Full Register"
+            className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
               activeSection === 'bill_receive'
-                ? 'bg-white/20 text-white'
-                : 'bg-slate-200 text-slate-700'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
-            {filtered.length}
-          </span>
-        </button>
+            <span>MIS REPORT</span>
+            <span
+              className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
+                activeSection === 'bill_receive'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-200 text-slate-700'
+              }`}
+            >
+              {filtered.length}
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveSection('received_list')}
-          title="Received Persons & Bills"
-          className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-            activeSection === 'received_list'
-              ? 'bg-teal-700 text-white shadow-sm'
-              : 'text-slate-700 hover:bg-slate-100'
-          }`}
-        >
-          <span>Received List</span>
-          <span
-            className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
+          <button
+            type="button"
+            onClick={() => setActiveSection('received_list')}
+            title="Person-wise Received List, Routing & Bank Print Preview"
+            className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
               activeSection === 'received_list'
-                ? 'bg-white/20 text-white'
-                : 'bg-slate-200 text-slate-700'
+                ? 'bg-teal-700 text-white shadow-sm'
+                : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
-            {filtered.length}
-          </span>
-        </button>
+            <span>Received List</span>
+            <span
+              className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
+                activeSection === 'received_list'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-200 text-slate-700'
+              }`}
+            >
+              {filtered.length}
+            </span>
+          </button>
 
         {canViewDcBills && (
           <button
@@ -1496,7 +1497,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         >
           All
         </button>
-      </nav>
+        </nav>
+        <p className="lg:hidden text-[10.5px] text-slate-500 px-1">
+          Swipe tabs sideways to view all 11 report sections →
+        </p>
+      </div>
 
       {/* Report Actions Header */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
@@ -1566,7 +1571,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>
-                  Print / PDF (
+                  Full Report PDF (
                   {selectedFilteredClaims.length > 0
                     ? `${selectedFilteredClaims.length} Sel.`
                     : `All ${filtered.length}`}
@@ -1580,7 +1585,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 className="px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 whitespace-nowrap"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Excel</span>
+                <span>Export Excel</span>
               </button>
             </>
           )}
@@ -2891,7 +2896,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               className="px-2.5 py-1 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print Register ({activeReportClaims.length})</span>
+              <span>Register Only ({activeReportClaims.length})</span>
             </button>
             <div
               role="group"

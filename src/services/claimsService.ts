@@ -22,10 +22,7 @@ import {
   isOfflineFirestoreError,
   OperationType,
 } from '../lib/firebase';
-import {
-  deletePublicBillStatus,
-  syncPublicBillStatusForClaim,
-} from './publicBillStatusService';
+import { syncPublicBillStatusForClaim } from './publicBillStatusService';
 import {
   allocateNextSequence,
   deleteIpClaimCheck,
@@ -2487,13 +2484,7 @@ export async function deleteReimbursementClaim(
     batch.delete(doc(db, 'claims', claimId));
     await batch.commit();
     if (claimSnap?.exists()) {
-      const data = claimSnap.data();
       void deleteIpClaimCheck(claimId);
-      void deletePublicBillStatus(
-        String(data.insuredNumber || ''),
-        String(data.serialNumber || ''),
-        String(data.mobileNumber || '')
-      );
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `claims/${claimId}`);
