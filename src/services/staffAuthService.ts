@@ -182,8 +182,7 @@ function getSecondaryDb() {
     return initializeFirestore(
       secondaryApp,
       {
-        experimentalForceLongPolling: true,
-        experimentalLongPollingOptions: { timeoutSeconds: 20 },
+        experimentalAutoDetectLongPolling: true,
       },
       firebaseConfig.firestoreDatabaseId
     );

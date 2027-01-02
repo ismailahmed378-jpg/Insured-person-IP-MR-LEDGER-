@@ -182,20 +182,20 @@ const ROLE_CARDS = [
         kn: 'IP ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್ ಹೆಸರನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ. ಅಧಿಕೃತ FY ಕ್ರ.ಸಂ. (01202627, ಸ್ಲ್ಯಾಶ್ ಇಲ್ಲ) ಸ್ವಯಂ ರಚನೆಯಾಗಿ ಪ್ರತಿ ಏಪ್ರಿಲ್ 1ಕ್ಕೆ 01 ರಿಂದ ಮರುಪ್ರಾರಂಭವಾಗುತ್ತದೆ.',
       },
       {
-        en: 'Online Applications Queue (Pending / Received / Returned / Rejected): Use "Accept & Load to Bill Receive", view Bank Saved, yellow "Possible Duplicate" (same IP + Amount + Date, listing matching token numbers — non-blocking, inspect physical originals), and distinct "Matches Ledger" (saved S.No.) badges. Filter by date, Load More, Export Excel, Open Bill, or Admin Re-open. Each pending card and Bill Receive includes the non-blocking Documents to bring to the counter checklist (4 docs ≤ ₹1,000 / 7 docs > ₹1,000 — auto-highlights Patient\'s Aadhaar for family bills > ₹1,000, Study Cert for Son/Daughter age > 18, and Income Certificate: "Required if claiming for Father, Mother, or Spouse. If the wife is the Insured Person and submitting bills for her husband, the husband’s Income Certificate is compulsory."). Always bring: Original cash bills, ESI Hospital reference slip / prescription, and one complete Xerox copy set of all bills, slips, and required documents. Note: Handwritten bills will not be accepted. Only computerized (printed) bills are accepted.',
-        kn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳ ಪಟ್ಟಿ (Pending / Received / Returned / Rejected): "Accept & Load to Bill Receive", Bank Saved, ಹಳದಿ "Possible Duplicate" (ಒಂದೇ IP + ಮೊತ್ತ + ದಿನಾಂಕ, ಹೊಂದಿಕೆಯಾಗುವ ಟೋಕನ್ ಸಂಖ್ಯೆ ಸಹಿತ — ನಿರ್ಬಂಧ-ರಹಿತ, ಮೂಲ ಬಿಲ್ ಪರಿಶೀಲಿಸಿ) ಮತ್ತು ಪ್ರತ್ಯೇಕ "Matches Ledger" (ಉಳಿಸಿದ ಕ್ರ.ಸಂ.) ಬ್ಯಾಡ್ಜ್ ನೋಡಿ. ದಿನಾಂಕ ಫಿಲ್ಟರ್, Load More, Excel ರಫ್ತು, Open Bill, ಮತ್ತು Re-open ಬಳಸಿ. ಪ್ರತಿ pending ಕಾರ್ಡ್ ಮತ್ತು Bill Receive ನಲ್ಲಿ ಕೌಂಟರ್‌ಗೆ ತರಬೇಕಾದ ದಾಖಲೆಗಳು (Documents to bring to the counter) ನಿರ್ಬಂಧ-ರಹಿತ ಪಟ್ಟಿ ಇರುತ್ತದೆ (≤ ₹1,000 = 4 / > ₹1,000 = 7; ಕುಟುಂಬ ಬಿಲ್‌ಗೆ ರೋಗಿಯ ಆಧಾರ್, 18+ ಮಕ್ಕಳಿಗೆ ವ್ಯಾಸಂಗ ಪ್ರಮಾಣಪತ್ರ, ಮತ್ತು ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ: "ತಂದೆ, ತಾಯಿ ಅಥವಾ ಪತಿ/ಪತ್ನಿಯ ಬಿಲ್‌ಗಳಿಗೆ ಅಗತ್ಯ. ಪತ್ನಿ ವಿಮಾದಾರರಾಗಿದ್ದು ಪತಿಯ ಬಿಲ್‌ಗಳನ್ನು ಸಲ್ಲಿಸಿದರೆ, ಪತಿಯ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಕಡ್ಡಾಯ." ಸ್ವಯಂ ಹೈಲೈಟ್ ಆಗುತ್ತದೆ). ಕಡ್ಡಾಯ: ಮೂಲ ನಗದು ಬಿಲ್ಲುಗಳು, ಇಎಸ್‌ಐ ಆಸ್ಪತ್ರೆಯ ರೆಫರೆನ್ಸ್ ಸ್ಲಿಪ್ / ವೈದ್ಯಕೀಯ ಚೀಟಿ ಮತ್ತು ಎಲ್ಲಾ ಬಿಲ್ಲುಗಳು, ಚೀಟಿಗಳು ಹಾಗೂ ಅಗತ್ಯ ದಾಖಲೆಗಳ ಪೂರ್ಣ ಜೆರಾಕ್ಸ್ ಪ್ರತಿ. ಸೂಚನೆ: ಕೈಬರಹದ ಬಿಲ್ಲುಗಳನ್ನು ಸ್ವೀಕರಿಸುವುದಿಲ್ಲ. ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಮುದ್ರಿತ (ಕಂಪ್ಯೂಟರೈಸ್ಡ್) ಬಿಲ್ಲುಗಳನ್ನು ಮಾತ್ರ ಸ್ವೀಕರಿಸಲಾಗುತ್ತದೆ.',
+        en: 'Online Applications Queue (Pending / Received / Returned / Rejected): Use "Accept & Load to Bill Receive", view Bank Saved, yellow "Possible Duplicate" (same IP + Amount + Date, listing matching token numbers — non-blocking, inspect physical originals), and distinct "Matches Ledger" (saved S.No.) badges. Filter by date, Load More, Export Excel, Open Bill, or Admin Re-open. Each pending card and Bill Receive includes the non-blocking Documents to bring to the counter checklist (4 docs ≤ ₹1,000 / 7 docs > ₹1,000) with standardized patientRelations & pair-aware child age parsing (e.g., "Son, 19 yrs"; Husband/Wife → Spouse) and automatic Mandatory / Check age (>18) / Not required badges — incl. + Patient\'s Aadhaar Xerox: Mandatory for family bills > ₹1,000, Study Cert for Son/Daughter age > 18, and Income Certificate: "Required if claiming for Father, Mother, or Spouse. If the wife is the Insured Person and submitting bills for her husband, the husband’s Income Certificate is compulsory.". Always bring: Original cash bills, ESI Hospital reference slip / prescription, and one complete Xerox copy set of all bills, slips, and required documents. Note: Handwritten bills will not be accepted. Only computerized (printed) bills are accepted.',
+        kn: 'ಆನ್‌ಲೈನ್ ಅರ್ಜಿಗಳ ಪಟ್ಟಿ (Pending / Received / Returned / Rejected): "Accept & Load to Bill Receive", Bank Saved, ಹಳದಿ "Possible Duplicate" (ಒಂದೇ IP + ಮೊತ್ತ + ದಿನಾಂಕ, ಹೊಂದಿಕೆಯಾಗುವ ಟೋಕನ್ ಸಂಖ್ಯೆ ಸಹಿತ — ನಿರ್ಬಂಧ-ರಹಿತ, ಮೂಲ ಬಿಲ್ ಪರಿಶೀಲಿಸಿ) ಮತ್ತು ಪ್ರತ್ಯೇಕ "Matches Ledger" (ಉಳಿಸಿದ ಕ್ರ.ಸಂ.) ಬ್ಯಾಡ್ಜ್ ನೋಡಿ. ದಿನಾಂಕ ಫಿಲ್ಟರ್, Load More, Excel ರಫ್ತು, Open Bill, ಮತ್ತು Re-open ಬಳಸಿ. ಪ್ರತಿ pending ಕಾರ್ಡ್ ಮತ್ತು Bill Receive ನಲ್ಲಿ ಕೌಂಟರ್‌ಗೆ ತರಬೇಕಾದ ದಾಖಲೆಗಳು (Documents to bring to the counter) ನಿರ್ಬಂಧ-ರಹಿತ ಪಟ್ಟಿ ಇರುತ್ತದೆ (≤ ₹1,000 = 4 / > ₹1,000 = 7) — ಪ್ರಮಾಣಿತ ಸಂಬಂಧ (Husband/Wife → Spouse) ಮತ್ತು ವಯಸ್ಸು ಓದುವಿಕೆ (ಉದಾ: "Son, 19 yrs") ಮೂಲಕ ಸ್ವಯಂ Mandatory / Check age (>18) / Not required ಬ್ಯಾಡ್ಜ್‌ಗಳು ಕಾಣಿಸುತ್ತವೆ (> ₹1,000 ಕುಟುಂಬ ಬಿಲ್‌ಗೆ Patient\'s Aadhaar Xerox: Mandatory, 18+ ಮಕ್ಕಳಿಗೆ ವ್ಯಾಸಂಗ ಪ್ರಮಾಣಪತ್ರ, ಮತ್ತು ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ: "ತಂದೆ, ತಾಯಿ ಅಥವಾ ಪತಿ/ಪತ್ನಿಯ ಬಿಲ್‌ಗಳಿಗೆ ಅಗತ್ಯ. ಪತ್ನಿ ವಿಮಾದಾರರಾಗಿದ್ದು ಪತಿಯ ಬಿಲ್‌ಗಳನ್ನು ಸಲ್ಲಿಸಿದರೆ, ಪತಿಯ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಕಡ್ಡಾಯ."). ಕಡ್ಡಾಯ: ಮೂಲ ನಗದು ಬಿಲ್ಲುಗಳು, ಇಎಸ್‌ಐ ಆಸ್ಪತ್ರೆಯ ರೆಫರೆನ್ಸ್ ಸ್ಲಿಪ್ / ವೈದ್ಯಕೀಯ ಚೀಟಿ ಮತ್ತು ಎಲ್ಲಾ ಬಿಲ್ಲುಗಳು, ಚೀಟಿಗಳು ಹಾಗೂ ಅಗತ್ಯ ದಾಖಲೆಗಳ ಪೂರ್ಣ ಜೆರಾಕ್ಸ್ ಪ್ರತಿ. ಸೂಚನೆ: ಕೈಬರಹದ ಬಿಲ್ಲುಗಳನ್ನು ಸ್ವೀಕರಿಸುವುದಿಲ್ಲ. ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಮುದ್ರಿತ (ಕಂಪ್ಯೂಟರೈಸ್ಡ್) ಬಿಲ್ಲುಗಳನ್ನು ಮಾತ್ರ ಸ್ವೀಕರಿಸಲಾಗುತ್ತದೆ.',
       },
       {
         en: 'For Grievance Cell Bills: Date of Registration starts empty (type ddmmyy → auto dd-mm-yyyy); ERC File No. & Token No. are optional and all other Section 02 & 03 fields (incl. MLC YES/NO) are mandatory. Enter ESI Hospital, Mysore dates before sending to VERIFICATION.',
         kn: 'ಗ್ರೀವೆನ್ಸ್ ಸೆಲ್ ಬಿಲ್‌ಗೆ Date of Registration ಖಾಲಿ ಇರುತ್ತದೆ (ddmmyy ಟೈಪ್ ಮಾಡಿದರೆ dd-mm-yyyy ಆಗುತ್ತದೆ); ERC File No. & Token No. ಐಚ್ಛಿಕ, ಉಳಿದ ಎಲ್ಲಾ ವಿವರಗಳು (MLC YES/NO ಸೇರಿ) ಕಡ್ಡಾಯ. ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ದಿನಾಂಕಗಳ ನಂತರವೇ VERIFICATION ಗೆ ಕಳುಹಿಸಿ.',
       },
       {
-        en: 'Hold in Bill Receive (Default), Bulk Send & Verification Handoff Sheet: New bills stay inside Bill Receive with a sidebar count badge and are hidden from VERIFIER until sent. Tick multiple held bills (or click a single row) → "Send to VERIFIER" (unapproved Grievance Cell bills skip safely) — the printable Verification Handoff / Forwarding Sheet opens automatically with slab summary, tick boxes & signature lines (plus a "Print Handoff Sheet" reprint button).',
-        kn: 'Hold in Bill Receive, ಒಟ್ಟಿಗೆ ಕಳುಹಿಸಿ & ಹಸ್ತಾಂತರ ಪಟ್ಟಿ (Handoff Sheet): ಹೊಸ ಬಿಲ್‌ಗಳು ಸೈಡ್‌ಬಾರ್ ಸಂಖ್ಯೆಯೊಂದಿಗೆ Bill Receive ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ. ಒಂದೇ ಅಥವಾ ಹಲವು ಬಿಲ್‌ಗಳನ್ನು "Send to VERIFIER" ಮಾಡಿದ ತಕ್ಷಣ ಮುದ್ರಣ-ಸಿದ್ಧ Verification Handoff / Forwarding Sheet (ಮೊತ್ತದ ಗುಂಪು, ಟಿಕ್ ಬಾಕ್ಸ್ & ಸಹಿ ಸ್ಥಳ ಸಹಿತ) ಸ್ವಯಂ ತೆರೆಯುತ್ತದೆ ("Print Handoff Sheet" ಮೂಲಕ ಮರುಮುದ್ರಿಸಬಹುದು).',
+        en: 'Hold in Bill Receive (Default), Bulk Send & Permanent Handoff Report: New bills safely stay in Bill Receive for 2–3 days, 1 week, or longer (no auto-send timer) with a sidebar count badge and remain hidden from VERIFIER until forwarded. Tick multiple held bills (or click a single row) → "Send to VERIFIER" (unapproved Grievance Cell bills skip safely) — the printable Verification Handoff / Forwarding Sheet opens automatically with slab summary, tick boxes & signature lines. Every single or batch send is permanently saved in MIS REPORT → Handoff Report (date/month/quarter/FY/verifier filters, Reprint Sheet & Export Excel).',
+        kn: 'Hold in Bill Receive (ಡೀಫಾಲ್ಟ್), ಒಟ್ಟಿಗೆ ಕಳುಹಿಸಿ & ಶಾಶ್ವತ Handoff Report: ಹೊಸ ಬಿಲ್‌ಗಳು ಯಾವುದೇ ಸ್ವಯಂ-ಕಳುಹಿಸುವ ಟೈಮರ್ ಇಲ್ಲದೆ 2–3 ದಿನ, 1 ವಾರ ಅಥವಾ ಹೆಚ್ಚಿನ ಕಾಲ Bill Receive ನಲ್ಲೇ ಸುರಕ್ಷಿತವಾಗಿ ಉಳಿಯುತ್ತವೆ. ಒಂದೇ ಅಥವಾ ಹಲವು ಬಿಲ್‌ಗಳನ್ನು "Send to VERIFIER" ಮಾಡಿದ ತಕ್ಷಣ ಮುದ್ರಣ-ಸಿದ್ಧ Verification Handoff / Forwarding Sheet ಸ್ವಯಂ ತೆರೆಯುತ್ತದೆ. ಪ್ರತಿ ಏಕ/ಬ್ಯಾಚ್ ಕಳುಹಿಸುವಿಕೆ MIS REPORT → Handoff Report ನಲ್ಲಿ ಶಾಶ್ವತವಾಗಿ ಉಳಿಯುತ್ತದೆ (ಫಿಲ್ಟರ್, Reprint Sheet & Export Excel).',
       },
       {
-        en: 'Manual Application Forms (Official Bilingual Template): Official Belawadi header, ESIS emblem, live QR (?track=<Ref || S.No>, else ?view=track) & Both / EN / ಕನ್ನಡ toggle (default: Both). ≤ ₹1,000 prints strictly 2-page A5 Landscape (Front & Back · Flip Short Edge); > ₹1,000 prints strictly 2-page A4 (7.5mm T/B, 9mm L/R, Row 10 Mobile No., 3-col Checklist #10, tall MO wet-ink stamp boxes, comfortable IP sign boxes, single-line truncated footers, multi-family/"All Family Members" & comma-separated ages, DC Bill No./Date, MO Remarks, Referred Hospital & 23-item counts).',
-        kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು (ಅಧಿಕೃತ ದ್ವಿಭಾಷಾ ಮಾದರಿ): ಬೆಳವಾಡಿ ಅಧಿಕೃತ ಶೀರ್ಷಿಕೆ, ESIS ಚಿಹ್ನೆ, ಲೈವ್ QR (?track=<Ref || S.No>, ಇಲ್ಲದಿದ್ದರೆ ?view=track) & Both / EN / ಕನ್ನಡ ಬಟನ್ (ಡೀಫಾಲ್ಟ್: Both). ≤ ₹1,000 = ಕಡ್ಡಾಯ 2-ಪುಟ A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge); > ₹1,000 = ಕಡ್ಡಾಯ 2-ಪುಟ A4 (7.5mm/9mm ಅಂಚು, ಸಾಲು 10 ಮೊಬೈಲ್ ಸಂ., 3-ಕಾಲಂ #10, ಉದ್ದ MO ಸಹಿ/ಮುದ್ರೆ ಬಾಕ್ಸ್, IP ಸಹಿ ಬಾಕ್ಸ್, ಒಂದೇ ಸಾಲಿನ ಫೂಟರ್, ಬಹು-ಕುಟುಂಬ/ವಯಸ್ಸು, DC ಬಿಲ್/ದಿನಾಂಕ, MO ಟಿಪ್ಪಣಿ, ರೆಫರ್ ಆಸ್ಪತ್ರೆ & 23-ಅಂಶಗಳ ಎಣಿಕೆ).',
+        en: 'Manual Application Forms (Official Bilingual Template): Official Belawadi header, ESIS emblem, live QR (?track=<Ref || S.No>, else ?view=track) & Both / EN / ಕನ್ನಡ toggle (default: Both). ≤ ₹1,000 prints strictly 2-page A5 Landscape (Front & Back · Flip Short Edge); > ₹1,000 prints strictly 2-page A4 (7.5mm T/B, 9mm L/R, Row 10 Mobile No., 3-col Checklist #10, tall MO wet-ink stamp boxes, comfortable IP sign boxes, single-line truncated footers). Standardizes patientRelations (Husband/Wife → Spouse) & pair-aware child ages (e.g. "Son, 19 yrs"), auto-applies Mandatory / Check age (>18) / Not required badges (4 docs ≤ ₹1,000 / 7 docs > ₹1,000, incl. + Patient\'s Aadhaar Xerox: Mandatory for family > ₹1,000), DC Bill No./Date, MO Remarks, Referred Hospital & 23-item counts.',
+        kn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳು (ಅಧಿಕೃತ ದ್ವಿಭಾಷಾ ಮಾದರಿ): ಬೆಳವಾಡಿ ಅಧಿಕೃತ ಶೀರ್ಷಿಕೆ, ESIS ಚಿಹ್ನೆ, ಲೈವ್ QR (?track=<Ref || S.No>, ಇಲ್ಲದಿದ್ದರೆ ?view=track) & Both / EN / ಕನ್ನಡ ಬಟನ್ (ಡೀಫಾಲ್ಟ್: Both). ≤ ₹1,000 = ಕಡ್ಡಾಯ 2-ಪುಟ A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge); > ₹1,000 = ಕಡ್ಡಾಯ 2-ಪುಟ A4 (7.5mm/9mm ಅಂಚು, ಸಾಲು 10 ಮೊಬೈಲ್ ಸಂ., 3-ಕಾಲಂ #10, ಉದ್ದ MO ಸಹಿ/ಮುದ್ರೆ ಬಾಕ್ಸ್, IP ಸಹಿ ಬಾಕ್ಸ್, ಒಂದೇ ಸಾಲಿನ ಫೂಟರ್). ಪ್ರಮಾಣಿತ ಸಂಬಂಧ (Husband/Wife → Spouse), ಜೋಡಿ-ಆಧಾರಿತ ವಯಸ್ಸು ("Son, 19 yrs"), ಸ್ವಯಂ Mandatory / Check age (>18) / Not required ಬ್ಯಾಡ್ಜ್‌ಗಳು (≤ ₹1k: 4 / > ₹1k: 7, ಕುಟುಂಬ > ₹1k ಗೆ + Patient\'s Aadhaar Xerox: Mandatory), DC ಬಿಲ್/ದಿನಾಂಕ, MO ಟಿಪ್ಪಣಿ, ರೆಫರ್ ಆಸ್ಪತ್ರೆ & 23-ಅಂಶಗಳ ಎಣಿಕೆ.',
       },
       {
         en: 'Print Ack Slips (live tracking QR ?track=01202627 + "Scan to track live status · ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ"), reprint via Ack Printed, and press F2 / Ctrl+K anytime to find a bill.',
@@ -204,28 +204,74 @@ const ROLE_CARDS = [
     ],
   },
   {
-    roleEn: 'VERIFIER (Pharmacy Officer) — VERIFICATION Tab',
-    roleKn: 'ಪರಿಶೀಲಕರು (ಫಾರ್ಮಸಿ ಅಧಿಕಾರಿ) — ಪರಿಶೀಲನೆ ಟ್ಯಾಬ್',
+    roleEn: 'VERIFIER (Pharmacy Officer) — 3 Steps',
+    roleKn: 'ಪರಿಶೀಲಕರು (ಫಾರ್ಮಸಿ ಅಧಿಕಾರಿ) — 3 ಹಂತಗಳು',
     color: 'border-l-emerald-600',
     items: [
       {
-        en: 'VERIFICATION now works one step at a time (Step 1: Incoming → Step 2: Verify Queue → Step 3: Pharmacist Scrutiny Statement / DC Bill Entry & Print) with Back / Next buttons. Selected bills move forward automatically and never reappear in earlier steps — even when editing a saved DC Bill, bills saved in other DC Bills remain hidden.',
-        kn: 'VERIFICATION ಈಗ ಹಂತ-ಹಂತವಾಗಿ (ಹಂತ 1: Incoming → ಹಂತ 2: Verify Queue → ಹಂತ 3: ಫಾರ್ಮಸಿಸ್ಟ್ ಪರಿಶೀಲನಾ ಪಟ್ಟಿ / DC Bill Entry & Print) Back / Next ಬಟನ್‌ಗಳೊಂದಿಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ. ಆಯ್ಕೆಯಾದ ಬಿಲ್‌ಗಳು ತಾನಾಗಿಯೇ ಮುಂದಿನ ಹಂತಕ್ಕೆ ಹೋಗುತ್ತವೆ ಮತ್ತು ಹಿಂದಿನ ಪಟ್ಟಿಯಲ್ಲಿ ಮತ್ತೆ ಕಾಣಿಸುವುದಿಲ್ಲ (ಉಳಿಸಿದ DC ಬಿಲ್ ತಿದ್ದುಪಡಿ ಮಾಡುವಾಗಲೂ ಬೇರೆ DC ಬಿಲ್‌ನ ಬಿಲ್‌ಗಳು ಮರೆಮಾಚಿರುತ್ತವೆ).',
+        en: 'Step 1 — Incoming: Review bills forwarded from Bill Receive (single or bulk batch), inspect attached documents, raise an objection back to Bill Receive if incomplete, or click Next to move into Verify Queue.',
+        kn: 'ಹಂತ 1 — Incoming: Bill Receive ನಿಂದ ಕಳುಹಿಸಲಾದ ಬಿಲ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ, ಅಪೂರ್ಣವಾಗಿದ್ದರೆ Bill Receive ಗೆ ಆಕ್ಷೇಪಣೆ ಕಳುಹಿಸಿ, ಅಥವಾ Verify Queue ಗೆ ಮುಂದುವರಿಸಿ.',
       },
       {
-        en: 'Print DC Bill copy sets automatically: Above ₹10,000 prints 3 labeled copies (Sanction — MS ESI Hospital Mysore, Payment, Office); ≤ ₹10,000 prints 2 labeled copies (Payment, Office). Use Copy Set selector to reprint a single copy. Payment queue flags DC Bills waiting 15+ days (amber) / 30+ days (red).',
-        kn: 'ಡಿ.ಸಿ. ಬಿಲ್ ಸ್ವಯಂಚಾಲಿತ ಪ್ರತಿಗಳು: ₹10,000 ಮೇಲೆ = 3 ಪ್ರತಿ (ಮಂಜೂರಾತಿ — ESI ಆಸ್ಪತ್ರೆ ಮೈಸೂರು, ಪಾವತಿ, ಕಚೇರಿ); ₹10,000 ಒಳಗೆ = 2 ಪ್ರತಿ (ಪಾವತಿ, ಕಚೇರಿ). ಒಂದೇ ಪ್ರತಿ ಮರುಮುದ್ರಿಸಲು Copy Set ಆಯ್ಕೆ ಬಳಸಿ. Payment queue 15+ ದಿನ (ಹಳದಿ) / 30+ ದಿನ (ಕೆಂಪು) ಬಾಕಿ DC ಬಿಲ್‌ಗಳನ್ನು ತೋರಿಸುತ್ತದೆ.',
+        en: 'Step 2 — Verify Queue: Verify itemized claimed vs. sanctioned amounts and apply deductions. For claims above ₹10,000, enforce the MS, ESI Hospital, Mysore sanction gate (MS Approved status, Return Date & Approved ₹ required before Payment).',
+        kn: 'ಹಂತ 2 — Verify Queue: ಕ್ಲೈಮ್ ಮತ್ತು ಮಂಜೂರಾತಿ ಮೊತ್ತವನ್ನು ಪರಿಶೀಲಿಸಿ ಕಡಿತ ನಮೂದಿಸಿ. ₹10,000 ಮೇಲ್ಪಟ್ಟ ಬಿಲ್‌ಗಳಿಗೆ MS, ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು ಅನುಮೋದನೆ (ದಿನಾಂಕ & ಮೊತ್ತ) ಕಡ್ಡಾಯ.',
+      },
+      {
+        en: 'Step 3 — DC Bill / Scrutiny Statement: Group ≤ ₹10,000 bills up to the ₹9,999 combined cap (2 labeled copies: Payment, Office + Red Seal). Above ₹10,000 is 1 claim per DC Bill with up to 30 split vouchers (3 labeled copies: Sanction — MS ESI Hospital Mysore, Payment, Office). Saved bills stay hidden from earlier steps — even when editing another saved DC Bill. Copy Set selector reprints any single copy; Payment queue flags 15+d (amber) / 30+d (red).',
+        kn: 'ಹಂತ 3 — DC Bill / ಪರಿಶೀಲನಾ ಪಟ್ಟಿ: ₹10,000 ಒಳಗಿನ ಬಿಲ್‌ಗಳನ್ನು ₹9,999 ಮಿತಿಯವರೆಗೆ ಗುಂಪು ಮಾಡಿ (2 ಪ್ರತಿ: ಪಾವತಿ, ಕಚೇರಿ + ಕೆಂಪು ಮುದ್ರೆ). ₹10,000 ಮೇಲೆ 1 DC ಬಿಲ್‌ಗೆ 1 ಕ್ಲೈಮ್, 30 ಉಪ-ವೋಚರ್‌ಗಳವರೆಗೆ (3 ಪ್ರತಿ: ಮಂಜೂರಾತಿ MS ಮೈಸೂರು, ಪಾವತಿ, ಕಚೇರಿ). ಉಳಿಸಿದ ಬಿಲ್‌ಗಳು ಹಿಂದಿನ ಹಂತದಲ್ಲಿ ಮತ್ತೆ ಕಾಣಿಸುವುದಿಲ್ಲ (ಬೇರೆ DC ಬಿಲ್ ತಿದ್ದುಪಡಿ ಮಾಡುವಾಗಲೂ).',
       },
     ],
   },
   {
-    roleEn: 'MIS Report',
-    roleKn: 'MIS ವರದಿ ವಿಭಾಗ',
+    roleEn: 'PAYMENT SECTION — 4 Steps',
+    roleKn: 'ಪಾವತಿ ವಿಭಾಗ — 4 ಹಂತಗಳು',
+    color: 'border-l-amber-600',
+    items: [
+      {
+        en: 'Step 1 — Add / Change Bills: Select pending DC Bills for the Payment Letter & Annexure. Draft and printed DC Bills stay hidden automatically so nothing is picked twice.',
+        kn: 'ಹಂತ 1 — Add / Change Bills: ಪಾವತಿ ಪತ್ರ ಮತ್ತು ಅನುಬಂಧಕ್ಕಾಗಿ Pending DC ಬಿಲ್‌ಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ. ಡ್ರಾಫ್ಟ್ ಮತ್ತು ಮುದ್ರಿತ ಬಿಲ್‌ಗಳು ಸ್ವಯಂ ಮರೆಮಾಚಿರುವುದರಿಂದ ಎರಡು ಬಾರಿ ಆಯ್ಕೆಯಾಗುವುದಿಲ್ಲ.',
+      },
+      {
+        en: 'Step 2 — Verify Bank & Dates: Confirm English-only IP bank details (Name as per Bank A/C, A/C No., IFSC, MICR, Branch) and bill rows before generating documents.',
+        kn: 'ಹಂತ 2 — Verify Bank & Dates: ದಾಖಲೆ ರಚಿಸುವ ಮೊದಲು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿರುವ IP ಬ್ಯಾಂಕ್ ವಿವರಗಳು (ಹೆಸರು, ಖಾತೆ ಸಂ., IFSC, MICR, ಶಾಖೆ) ಮತ್ತು ಬಿಲ್ ಸಾಲುಗಳನ್ನು ದೃಢೀಕರಿಸಿ.',
+      },
+      {
+        en: 'Step 3 — Preview, Save, Print & Export Excel: Use "Full Preview", the single "Save" button (in the toolbar or inside Full Preview — duplicate Save buttons removed), "Print", and "Export Excel" (fit-to-wide ExcelJS Annexure with repeating Row 9 header, AutoFilter & live SUM).',
+        kn: 'ಹಂತ 3 — Preview, Save, Print & Export Excel: "Full Preview", ಏಕೈಕ "Save" ಬಟನ್ (ಟೂಲ್‌ಬಾರ್ ಅಥವಾ Full Preview ಒಳಗೆ), "Print", ಮತ್ತು "Export Excel" (ಸಾಲು 9 ಮರುಕಳಿಕೆ, AutoFilter & SUM ಸಹಿತ ExcelJS ಅನುಬಂಧ) ಬಳಸಿ.',
+      },
+      {
+        en: 'Step 4 — Awaiting UTR: Enter Sanctioned Date & Bank UTR (with "Apply to All" batch shortcut) — saving automatically marks claims Settled and syncs to MIS REPORT & Public QR Tracker.',
+        kn: 'ಹಂತ 4 — Awaiting UTR: ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು ಬ್ಯಾಂಕ್ UTR ನಮೂದಿಸಿ ("Apply to All" ಬ್ಯಾಚ್ ಶಾರ್ಟ್‌ಕಟ್ ಸಹಿತ) — ತಕ್ಷಣ Settled ಎಂದು ಗುರುತಾಗಿ MIS REPORT & Public QR Tracker ಗೆ ಸಿಂಕ್ ಆಗುತ್ತದೆ.',
+      },
+    ],
+  },
+  {
+    roleEn: 'IP BILL BOOK — Dedicated Menu (2 Tabs)',
+    roleKn: 'IP ಬಿಲ್ ಪುಸ್ತಕ — ಪ್ರತ್ಯೇಕ ಮೆನು (2 ಟ್ಯಾಬ್)',
+    color: 'border-l-teal-700',
+    items: [
+      {
+        en: 'Moved out of MIS REPORT into its own menu under Records & Reports (right between IP Bank Details and MIS REPORT).',
+        kn: 'MIS REPORT ನಿಂದ ಬೇರ್ಪಡಿಸಿ Records & Reports ಅಡಿಯಲ್ಲಿ (IP Bank Details ಮತ್ತು MIS REPORT ನಡುವೆ) ಪ್ರತ್ಯೇಕ ಮೆನು ಆಗಿ ಇಡಲಾಗಿದೆ.',
+      },
+      {
+        en: 'Tab 1 — Pending Print Copy: Filter by Financial Year (or All FYs) & search unprinted Kannada-header DC Bills. Clicking Print / PDF automatically archives a copy to Printed Book. Export Excel is built in.',
+        kn: 'ಟ್ಯಾಬ್ 1 — Pending Print Copy: ಆರ್ಥಿಕ ವರ್ಷ (ಅಥವಾ All FYs) ಫಿಲ್ಟರ್ & ಹುಡುಕಾಟದೊಂದಿಗೆ ಮುದ್ರಣ ಬಾಕಿ ಇರುವ ಕನ್ನಡ-ಶೀರ್ಷಿಕೆ DC ಬಿಲ್‌ಗಳನ್ನು ನೋಡಿ. Print / PDF ಮಾಡಿದ ತಕ್ಷಣ Printed Book ಗೆ ಸ್ವಯಂ ಆರ್ಕೈವ್ ಆಗುತ್ತದೆ.',
+      },
+      {
+        en: 'Tab 2 — Printed Book: View and reprint archived printed copies anytime. Deleting a printed record safely moves its DC Bills back to Pending Print Copy.',
+        kn: 'ಟ್ಯಾಬ್ 2 — Printed Book: ಆರ್ಕೈವ್ ಮಾಡಿದ ಮುದ್ರಿತ ಪ್ರತಿಗಳನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ನೋಡಿ/ಮರುಮುದ್ರಿಸಿ. ಮುದ್ರಿತ ದಾಖಲೆ ಅಳಿಸಿದರೆ ಅದರ DC ಬಿಲ್‌ಗಳು ಸುರಕ್ಷಿತವಾಗಿ Pending ಗೆ ಮರಳುತ್ತವೆ.',
+      },
+    ],
+  },
+  {
+    roleEn: 'MIS Report (10 Tabs)',
+    roleKn: 'MIS ವರದಿ ವಿಭಾಗ (10 ಟ್ಯಾಬ್‌ಗಳು)',
     color: 'border-l-indigo-600',
     items: [
       {
-        en: 'Track Saved DC Bills and Grievance History; open the separate IP Bill Book menu for Pending & Printed copies.',
-        kn: 'ಉಳಿಸಿದ ಡಿ.ಸಿ. ಬಿಲ್‌ಗಳು ಮತ್ತು ಕುಂದುಕೊರತೆ ಇತಿಹಾಸ ನೋಡಿ; Pending & Printed ಪ್ರತಿಗಳಿಗಾಗಿ ಪ್ರತ್ಯೇಕ IP Bill Book ಮೆನು ತೆರೆಯಿರಿ.',
+        en: 'Check Handoff Report (permanent history of single & batch sends from Bill Receive → VERIFIER with date/month/quarter/FY/verifier filters, Reprint Sheet & Export Excel), Saved DC Bills, and Grievance History. Use the separate IP BILL BOOK menu for Pending & Printed copies.',
+        kn: 'Handoff Report (Bill Receive → VERIFIER ಏಕ/ಬ್ಯಾಚ್ ಕಳುಹಿಸುವಿಕೆ ಶಾಶ್ವತ ಇತಿಹಾಸ, ಫಿಲ್ಟರ್, Reprint Sheet & Export Excel), ಉಳಿಸಿದ DC ಬಿಲ್‌ಗಳು & ಗ್ರೀವೆನ್ಸ್ ಇತಿಹಾಸ ನೋಡಿ. Pending & Printed ಪ್ರತಿಗಳಿಗೆ ಪ್ರತ್ಯೇಕ IP BILL BOOK ಮೆನು ಬಳಸಿ.',
       },
       {
         en: 'Record Sanctioned Date & Bank UTR; run Year-End Settlement Summary (Opening/Closing pending, UTR checks, Remaining ₹ by stage, Rejected, 12-Month ₹) and export Print, PDF & Excel "Year-End Summary".',
@@ -332,8 +378,8 @@ const MIS_DEEP_DIVE_CARDS: Array<{
   },
   {
     badge: '05 · REGISTERS & ARCHIVES',
-    titleEn: 'DC Bills, MR/IP Bill Book, Grievance & Objections',
-    titleKn: 'DC ಬಿಲ್, MR/IP ಬಿಲ್ ಪುಸ್ತಕ, ಗ್ರೀವೆನ್ಸ್ ಮತ್ತು ಆಕ್ಷೇಪಣೆ',
+    titleEn: 'Handoff Report, DC Bills, Grievance & Objections',
+    titleKn: 'ಹ್ಯಾಂಡ್‌ಆಫ್ ವರದಿ, DC ಬಿಲ್, ಗ್ರೀವೆನ್ಸ್ ಮತ್ತು ಆಕ್ಷೇಪಣೆ',
     accent: 'border-l-amber-700 bg-amber-50/50',
     points: [
       {
@@ -341,12 +387,16 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         kn: 'Saved DC Bills ನಲ್ಲಿ FY ಸಂಖ್ಯೆ, ₹10,000 ಮೇಲ್ಪಟ್ಟ ಬಿಲ್‌ಗಳು, ಮಂಜೂರಾದ ದಿನಾಂಕ ಮತ್ತು UTR ನಮೂದು ಇರುತ್ತದೆ — UTR ಉಳಿಸಿದ ತಕ್ಷಣ ಕ್ಲೈಮ್ Settled ಎಂದು ಗುರುತಾಗಿ Public Bill Status Portal ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತದೆ. MIS Stage Dates ನಲ್ಲಿ ಎಲ್ಲಾ ಹಂತದ ದಿನಾಂಕಗಳು (Sent, Verify, MS Sanction, DC, Scrutiny Statement, Payment, Settled, Objection/Cleared, Rejected) ಕಾಣಿಸುತ್ತವೆ.',
       },
       {
+        en: 'Handoff Report (MIS REPORT Tab): Permanently logs every individual or bulk batch send from Bill Receive → VERIFIER (grouped by 2-min send window). Filter by date, month, quarter, FY, send type & verifier; reprint any Verification Handoff Sheet or export Excel (.xlsx).',
+        kn: 'Handoff Report (MIS REPORT ಟ್ಯಾಬ್): Bill Receive ನಿಂದ VERIFIER ಗೆ ಕಳುಹಿಸಿದ ಪ್ರತಿ ಏಕ ಮತ್ತು ಬ್ಯಾಚ್ ಹಸ್ತಾಂತರವನ್ನು ಶಾಶ್ವತವಾಗಿ ದಾಖಲಿಸುತ್ತದೆ. ದಿನಾಂಕ/ತಿಂಗಳು/ತ್ರೈಮಾಸಿಕ/FY/ಪರಿಶೀಲಕರ ಫಿಲ್ಟರ್, Reprint Sheet ಮತ್ತು Excel ರಫ್ತು ಲಭ್ಯ.',
+      },
+      {
         en: 'MS Sanction (>10k) Tab — ESI Hospital, Mysore: For every bill above ₹10,000, record Sent Date, Dispatch Ref., Status (Pending / Approved / Objection), Return/Approved Date or MS Objection Date, MS Approved Amount (₹) & live days at hospital. Forwarding to Payment is blocked until MS Approved + Return Date + Approved ₹ are saved; MS Objection can return the bill directly to Objection Bills. Includes Print & Excel.',
         kn: 'MS Sanction (>10k) ಟ್ಯಾಬ್ — ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು: ₹10,000 ಮೇಲ್ಪಟ್ಟ ಪ್ರತಿ ಬಿಲ್‌ಗೆ ಕಳುಹಿಸಿದ ದಿನಾಂಕ, ರೆಫರೆನ್ಸ್, ಸ್ಥಿತಿ (ಬಾಕಿ / ಅನುಮೋದಿತ / ಆಕ್ಷೇಪಣೆ), ವಾಪಸು/ಅನುಮೋದನೆ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ದಿನಾಂಕ, ಮಂಜೂರಾದ ಮೊತ್ತ (₹) ಮತ್ತು ಆಸ್ಪತ್ರೆಯಲ್ಲಿರುವ ದಿನಗಳನ್ನು ದಾಖಲಿಸಿ. MS ಅನುಮೋದನೆ ಮತ್ತು ಮೊತ್ತ ನಮೂದಿಸುವವರೆಗೆ Payment ಗೆ ಕಳುಹಿಸಲು ನಿರ್ಬಂಧ ಇರುತ್ತದೆ. Print & Excel ಲಭ್ಯ.',
       },
       {
-        en: 'Dedicated IP Bill Book menu (under Records & Reports) splits Pending Print Copy vs Printed Book; Grievance Cell History auto-fetches ESI Hospital, Mysore dates; Objections tracks Active vs All History by slab.',
-        kn: 'ಪ್ರತ್ಯೇಕ IP Bill Book ಮೆನು (ದಾಖಲೆ & ವರದಿ ಅಡಿಯಲ್ಲಿ) Pending ಮತ್ತು Printed ಪ್ರತಿಗಳನ್ನು ಬೇರ್ಪಡಿಸುತ್ತದೆ; ESI ಆಸ್ಪತ್ರೆ ಗ್ರೀವೆನ್ಸ್ ಇತಿಹಾಸ ಮತ್ತು ಆಕ್ಷೇಪಣೆಗಳ ಪಟ್ಟಿ MIS REPORT ನಲ್ಲಿರುತ್ತದೆ.',
+        en: 'Dedicated IP BILL BOOK menu (under Records & Reports, separate from MIS REPORT) splits Pending Print Copy vs Printed Book; Grievance Cell History auto-fetches ESI Hospital, Mysore dates; Objections tracks Active vs All History by slab.',
+        kn: 'ಪ್ರತ್ಯೇಕ IP BILL BOOK ಮೆನು (Records & Reports ಅಡಿಯಲ್ಲಿ, MIS REPORT ನಿಂದ ಬೇರೆ) Pending Print Copy ಮತ್ತು Printed Book ಗಳನ್ನು ಬೇರ್ಪಡಿಸುತ್ತದೆ; ESI ಆಸ್ಪತ್ರೆ ಗ್ರೀವೆನ್ಸ್ ಇತಿಹಾಸ ಮತ್ತು ಆಕ್ಷೇಪಣೆಗಳ ಪಟ್ಟಿ MIS REPORT ನಲ್ಲಿರುತ್ತದೆ.',
       },
     ],
   },
@@ -465,8 +515,8 @@ const REPORTS_MASTER_GUIDE: Array<{
     reportKn: 'ಮ್ಯಾನುಯಲ್ ಅರ್ಜಿ ಫಾರ್ಮ್ (≤ ₹1,000 / > ₹1,000)',
     howEn: 'Open from Bill Receive / Bill Row → Application Form. Fill details or click Clear for Blank Form; Send to Bill Receive.',
     howKn: 'Bill Receive / ಬಿಲ್ ಸಾಲಿನಿಂದ Application Form ತೆರೆಯಿರಿ. ವಿವರ ತುಂಬಿ ಅಥವಾ Clear for Blank Form ಒತ್ತಿ; Send to Bill Receive ಬಳಸಿ.',
-    outputEn: 'Official header + live QR (?track= / ?view=track) + Both / EN / ಕನ್ನಡ toggle · ≤ ₹1,000: 2-pg A5 Landscape (Front & Back · Flip Short Edge) · > ₹1,000: 2-pg A4 (7.5mm/9mm, Row 10 Mobile No., 3-col Item #10, tall MO stamp boxes, single-line footers, multi-family & 23-item counts)',
-    outputKn: 'ಅಧಿಕೃತ ಶೀರ್ಷಿಕೆ + ಲೈವ್ QR (?track= / ?view=track) + Both / EN / ಕನ್ನಡ · ≤ ₹1,000: 2-ಪುಟ A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge) · > ₹1,000: 2-ಪುಟ A4 (7.5mm/9mm, ಸಾಲು 10 ಮೊಬೈಲ್ ಸಂ., 3-ಕಾಲಂ #10, ಉದ್ದ MO ಮುದ್ರೆ ಬಾಕ್ಸ್, ಒಂದೇ ಸಾಲಿನ ಫೂಟರ್, ಬಹು-ಕುಟುಂಬ & 23-ಅಂಶ ಎಣಿಕೆ)',
+    outputEn: 'Official header + live QR (?track= / ?view=track) + Both / EN / ಕನ್ನಡ · ≤ ₹1,000: 2-pg A5 Landscape (Front & Back · Flip Short Edge) · > ₹1,000: 2-pg A4 (7.5mm/9mm, Row 10 Mobile No., 3-col #10, tall MO stamp boxes, single-line footers) · Standardized patientRelations & child age parsing ("Son, 19 yrs", Husband/Wife → Spouse) · Auto Mandatory / Check age (>18) / Not required badges (4 ≤ ₹1k / 7 > ₹1k, incl. + Patient\'s Aadhaar Xerox for family > ₹1k)',
+    outputKn: 'ಅಧಿಕೃತ ಶೀರ್ಷಿಕೆ + ಲೈವ್ QR (?track= / ?view=track) + Both / EN / ಕನ್ನಡ · ≤ ₹1,000: 2-ಪುಟ A5 ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ (ಮುಂಭಾಗ & ಹಿಂಭಾಗ · Flip Short Edge) · > ₹1,000: 2-ಪುಟ A4 (7.5mm/9mm, ಸಾಲು 10 ಮೊಬೈಲ್ ಸಂ., 3-ಕಾಲಂ #10, ಉದ್ದ MO ಮುದ್ರೆ ಬಾಕ್ಸ್, ಒಂದೇ ಸಾಲಿನ ಫೂಟರ್) · ಪ್ರಮಾಣಿತ ಸಂಬಂಧ & ವಯಸ್ಸು ("Son, 19 yrs", Husband/Wife → Spouse) · ಸ್ವಯಂ Mandatory / Check age (>18) / Not required ಬ್ಯಾಡ್ಜ್‌ಗಳು (4 ≤ ₹1k / 7 > ₹1k)',
   },
   {
     moduleEn: 'BILL RECEIVE',
@@ -483,10 +533,10 @@ const REPORTS_MASTER_GUIDE: Array<{
     moduleKn: 'ಬಿಲ್ ಸ್ವೀಕಾರ',
     reportEn: 'Verification Handoff / Forwarding Sheet',
     reportKn: 'ಪರಿಶೀಲನಾ ಹಸ್ತಾಂತರ / ಫಾರ್ವರ್ಡಿಂಗ್ ಪಟ್ಟಿ',
-    howEn: 'Opens automatically after single or bulk "Send to VERIFIER" (or click "Print Handoff Sheet" on the notice banner).',
-    howKn: 'ಒಂದೇ ಅಥವಾ ಹಲವು ಬಿಲ್ "Send to VERIFIER" ಮಾಡಿದ ತಕ್ಷಣ ಸ್ವಯಂ ತೆರೆಯುತ್ತದೆ (ಅಥವಾ ಬ್ಯಾನರ್‌ನಲ್ಲಿ "Print Handoff Sheet" ಒತ್ತಿ).',
-    outputEn: 'Bilingual ESIS letterhead · ≤/＞ ₹10k split · Tick box & Signatures · A4 / Legal / A5 / Letter',
-    outputKn: 'ದ್ವಿಭಾಷಾ ESIS ಲೆಟರ್‌ಹೆಡ್ · ≤/＞ ₹10k ಸಾರಾಂಶ · ಟಿಕ್ ಬಾಕ್ಸ್ & ಸಹಿ · A4 / Legal / A5 / Letter',
+    howEn: 'Opens automatically after single or bulk "Send to VERIFIER" — permanently archived in MIS REPORT → Handoff Report (filter, Reprint Sheet & Export Excel).',
+    howKn: 'ಒಂದೇ ಅಥವಾ ಹಲವು ಬಿಲ್ "Send to VERIFIER" ಮಾಡಿದ ತಕ್ಷಣ ಸ್ವಯಂ ತೆರೆಯುತ್ತದೆ — MIS REPORT → Handoff Report ನಲ್ಲಿ ಶಾಶ್ವತವಾಗಿ ಉಳಿಯುತ್ತದೆ (ಫಿಲ್ಟರ್, Reprint & Export Excel).',
+    outputEn: 'Bilingual ESIS letterhead · ≤/＞ ₹10k split · Tick box & Signatures · A4 / Legal / A5 / Letter · Excel (.xlsx)',
+    outputKn: 'ದ್ವಿಭಾಷಾ ESIS ಲೆಟರ್‌ಹೆಡ್ · ≤/＞ ₹10k ಸಾರಾಂಶ · ಟಿಕ್ ಬಾಕ್ಸ್ & ಸಹಿ · A4 / Legal / A5 / Letter · Excel (.xlsx)',
   },
   {
     moduleEn: 'BILL RECEIVE',
@@ -513,10 +563,10 @@ const REPORTS_MASTER_GUIDE: Array<{
     moduleKn: 'ಪಾವತಿ ವಿಭಾಗ',
     reportEn: 'Payment Letter & Official Annexure',
     reportKn: 'ಪಾವತಿ ಪತ್ರ ಮತ್ತು ಅಧಿಕೃತ ಅನುಬಂಧ',
-    howEn: '4-step view: Step 1 Select Pending DC Bills (draft & printed stay hidden) → Step 2 Verify Bank → Step 3 Preview & Print / Excel → Step 4 Awaiting UTR (enter Date & UTR, Apply to All batch shortcut; auto-syncs to MIS REPORT & Public QR Tracker).',
-    howKn: '4-ಹಂತದ ನೋಟ: ಹಂತ 1 Pending DC ಬಿಲ್ ಆಯ್ಕೆ (ಡ್ರಾಫ್ಟ್ & ಮುದ್ರಿತ ಮರೆಮಾಚಿರುತ್ತವೆ) → ಹಂತ 2 ಬ್ಯಾಂಕ್ ಪರಿಶೀಲನೆ → ಹಂತ 3 Preview & Print / Excel → ಹಂತ 4 Awaiting UTR (ದಿನಾಂಕ & UTR ನಮೂದು, ಎಲ್ಲಕ್ಕೂ Apply ಶಾರ್ಟ್‌ಕಟ್; MIS REPORT & Public QR Tracker ಗೆ ಸ್ವಯಂ ಸಿಂಕ್).',
-    outputEn: 'Print (A4 / Legal / A5 / Letter) · ExcelJS Annexure (Landscape A4 fit-to-wide, repeating Row 9, AutoFilter, SUM, no ###) · Saved FY archive',
-    outputKn: 'ಪ್ರಿಂಟ್ (A4 / Legal / A5 / Letter) · ExcelJS ಅನುಬಂಧ (Landscape A4, ಸಾಲು 9 ಮರುಕಳಿಕೆ, AutoFilter, SUM, ### ಇಲ್ಲ) · FY ಆರ್ಕೈವ್',
+    howEn: '4-step view: Step 1 Add / Change Bills (draft & printed stay hidden) → Step 2 Verify Bank & Dates → Step 3 Full Preview, single Save (toolbar / modal), Print & Export Excel → Step 4 Awaiting UTR (enter Date & UTR, Apply to All shortcut; auto-syncs to MIS REPORT & Public QR Tracker).',
+    howKn: '4-ಹಂತದ ನೋಟ: ಹಂತ 1 Add / Change Bills (ಡ್ರಾಫ್ಟ್ & ಮುದ್ರಿತ ಮರೆಮಾಚಿರುತ್ತವೆ) → ಹಂತ 2 Verify Bank & Dates → ಹಂತ 3 Full Preview, ಏಕೈಕ Save, Print & Export Excel → ಹಂತ 4 Awaiting UTR (Apply to All ಶಾರ್ಟ್‌ಕಟ್; MIS REPORT & Public QR Tracker ಗೆ ಸ್ವಯಂ ಸಿಂಕ್).',
+    outputEn: 'Print (A4 / Legal / A5 / Letter) · Export Excel (ExcelJS Landscape A4 fit-to-wide, Row 9 repeat, AutoFilter, SUM, no ###) · Saved FY archive',
+    outputKn: 'ಪ್ರಿಂಟ್ (A4 / Legal / A5 / Letter) · Export Excel (ExcelJS Landscape A4, ಸಾಲು 9 ಮರುಕಳಿಕೆ, AutoFilter, SUM, ### ಇಲ್ಲ) · FY ಆರ್ಕೈವ್',
   },
   {
     moduleEn: 'IP BANK DETAILS',
@@ -527,6 +577,16 @@ const REPORTS_MASTER_GUIDE: Array<{
     howKn: 'ದಾಖಲೆಗಳನ್ನು ಹುಡುಕಿ/ಫಿಲ್ಟರ್ ಮಾಡಿ → Print, Excel ಅಥವಾ CSV ಒತ್ತಿ.',
     outputEn: 'Print Register (A4 / Legal / A5 / Letter) · Excel · CSV',
     outputKn: 'ಪ್ರಿಂಟ್ ರಿಜಿಸ್ಟರ್ (A4 / Legal / A5 / Letter) · Excel · CSV',
+  },
+  {
+    moduleEn: 'IP BILL BOOK (2 Tabs)',
+    moduleKn: 'IP ಬಿಲ್ ಪುಸ್ತಕ (2 ಟ್ಯಾಬ್)',
+    reportEn: 'Pending Print Copy & Printed Book (Dedicated Menu)',
+    reportKn: 'ಮುದ್ರಣ ಬಾಕಿ ಮತ್ತು ಮುದ್ರಿತ ಪುಸ್ತಕ (ಪ್ರತ್ಯೇಕ ಮೆನು)',
+    howEn: 'Separate sidebar menu under Records & Reports → choose Tab 1 Pending Print Copy (Print auto-archives) or Tab 2 Printed Book (reprint anytime; delete moves back to Pending). Filter FY / All FYs & search.',
+    howKn: 'Records & Reports ಅಡಿಯಲ್ಲಿ ಪ್ರತ್ಯೇಕ ಮೆನು → ಟ್ಯಾಬ್ 1 Pending Print Copy (Print ಮಾಡಿದರೆ ಸ್ವಯಂ ಆರ್ಕೈವ್) ಅಥವಾ ಟ್ಯಾಬ್ 2 Printed Book (ಮರುಮುದ್ರಣ; ಅಳಿಸಿದರೆ Pending ಗೆ ಮರಳುತ್ತದೆ).',
+    outputEn: 'Kannada-header FY DC Bill Register · Print / PDF (unified ESIS letterhead + logo) · Export Excel',
+    outputKn: 'ಕನ್ನಡ-ಶೀರ್ಷಿಕೆ FY DC ಬಿಲ್ ರಿಜಿಸ್ಟರ್ · Print / PDF (ಏಕರೂಪ ESIS ಲೆಟರ್‌ಹೆಡ್ + ಲೋಗೋ) · Export Excel',
   },
   {
     moduleEn: 'MIS REPORT (10 Tabs)',

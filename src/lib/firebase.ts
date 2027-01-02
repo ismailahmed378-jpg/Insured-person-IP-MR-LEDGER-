@@ -11,11 +11,10 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
-// Force HTTP long-polling (matching staffAuthService) so Firestore never hangs
-// for 10s waiting on WebChannel streams inside preview iframes or proxies.
+// Auto-detect long-polling so fast WebChannel streams work natively while
+// automatically falling back inside strict preview iframes, proxies, or mobile networks.
 const FIRESTORE_TRANSPORT_SETTINGS = {
-  experimentalForceLongPolling: true,
-  experimentalLongPollingOptions: { timeoutSeconds: 20 },
+  experimentalAutoDetectLongPolling: true,
 } as const;
 
 const FIRESTORE_MEM_FALLBACK_KEY = 'esi_firestore_mem_cache_fallback';
@@ -196,6 +195,9 @@ export function formatFriendlyError(err: unknown, fallback: string): string {
   }
   if (isFirestoreInternalAssertionError(message)) {
     return 'Sync cache hit a temporary conflict. Please click "Reset Cache & Reload" and try again.';
+  }
+  if (isOfflineFirestoreError(message)) {
+    return 'Cloud database is temporarily unreachable. Please check your internet connection — the app will reconnect automatically.';
   }
   return message || fallback;
 }
