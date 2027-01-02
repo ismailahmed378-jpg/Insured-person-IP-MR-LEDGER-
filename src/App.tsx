@@ -16,6 +16,7 @@ import {
 import {
   Banknote,
   BarChart3,
+  BookOpen,
   Building2,
   ClipboardCheck,
   FilePlus2,
@@ -134,6 +135,11 @@ const loadReportsView = () =>
 
 const PharmacistCaseWorkView = lazyWithRetry(loadPharmacistCaseWorkView);
 const ReportsView = lazyWithRetry(loadReportsView);
+const IpBillBookView = lazyWithRetry(() =>
+  import('./components/IpBillBookView').then((m) => ({
+    default: m.IpBillBookView,
+  }))
+);
 const TeamRolesView = lazyWithRetry(() =>
   import('./components/TeamRolesView').then((m) => ({
     default: m.TeamRolesView,
@@ -301,6 +307,7 @@ type NavTab =
   | 'office'
   | 'intake'
   | 'bank'
+  | 'billbook'
   | 'reports'
   | 'team'
   | 'language'
@@ -310,14 +317,14 @@ function getAllowedTabsForProfile(
   profile: Pick<StaffPublic, 'role' | 'roles'>
 ): NavTab[] {
   if (hasAdminAccess(profile)) {
-    return ['queue', 'casework', 'payment', 'office', 'intake', 'bank', 'reports', 'team', 'language', 'training'];
+    return ['queue', 'casework', 'payment', 'office', 'intake', 'bank', 'billbook', 'reports', 'team', 'language', 'training'];
   }
   const tabs: NavTab[] = ['queue'];
   if (hasVerifierAccess(profile)) {
     tabs.push('casework', 'payment');
   }
   if (hasVerifierAccess(profile) || hasMisReportAccess(profile)) {
-    tabs.push('office');
+    tabs.push('office', 'billbook');
   }
   if (hasIntakeAccess(profile)) {
     tabs.push('intake');
@@ -363,6 +370,12 @@ function WorkspaceApp() {
       : uiLang === 'both'
         ? 'OFFICE BILLS · ಕಛೇರಿ ಬಿಲ್‌ಗಳು'
         : 'OFFICE BILLS';
+  const billBookNavLabel =
+    uiLang === 'kn'
+      ? 'IP ಬಿಲ್ ಪುಸ್ತಕ'
+      : uiLang === 'both'
+        ? 'IP BILL BOOK · IP ಬಿಲ್ ಪುಸ್ತಕ'
+        : 'IP BILL BOOK';
   const NAV_LABELS: Record<NavTab, string> = {
     queue: labels.navQueue,
     casework: labels.navCaseWork,
@@ -370,6 +383,7 @@ function WorkspaceApp() {
     office: officeNavLabel,
     intake: labels.navIntake,
     bank: labels.navBank,
+    billbook: billBookNavLabel,
     reports: labels.navReports,
     team: labels.navTeam,
     language: languageNavLabel,
@@ -1075,6 +1089,11 @@ function WorkspaceApp() {
           icon: <Landmark className="w-4 h-4 shrink-0" />,
         },
         {
+          id: 'billbook',
+          label: billBookNavLabel,
+          icon: <BookOpen className="w-4 h-4 shrink-0" />,
+        },
+        {
           id: 'reports',
           label: labels.navReports,
           icon: <BarChart3 className="w-4 h-4 shrink-0" />,
@@ -1174,6 +1193,7 @@ function WorkspaceApp() {
     { id: 'payment', label: uiLang === 'kn' ? 'ಪಾವತಿ' : 'PAYMENT', icon: <Banknote className="w-[18px] h-[18px]" /> },
     { id: 'office', label: uiLang === 'kn' ? 'ಕಚೇರಿ' : 'OFFICE', icon: <Building2 className="w-[18px] h-[18px]" /> },
     { id: 'reports', label: uiLang === 'kn' ? 'ವರದಿ' : 'MIS REPORT', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
+    { id: 'billbook', label: uiLang === 'kn' ? 'ಬಿಲ್ ಪುಸ್ತಕ' : 'BILL BOOK', icon: <BookOpen className="w-[18px] h-[18px]" /> },
     { id: 'bank', label: uiLang === 'kn' ? 'ಬ್ಯಾಂಕ್' : 'BANK', icon: <Landmark className="w-[18px] h-[18px]" /> },
     { id: 'team', label: uiLang === 'kn' ? (isAdminProfile ? 'ಪಾತ್ರಗಳು' : 'ಪ್ರೊಫೈಲ್') : (isAdminProfile ? 'USERS' : 'PROFILE'), icon: <Users className="w-[18px] h-[18px]" /> },
     { id: 'queue', label: uiLang === 'kn' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'DASHBOARD', icon: <LayoutDashboard className="w-[18px] h-[18px]" /> },
@@ -1464,6 +1484,7 @@ function WorkspaceApp() {
             (effectiveTab === 'queue' ||
               effectiveTab === 'casework' ||
               effectiveTab === 'payment' ||
+              effectiveTab === 'billbook' ||
               effectiveTab === 'reports') &&
             (hasMoreClaims || claimsLoadNotice) && (
               <div className="no-print mb-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
@@ -1601,6 +1622,22 @@ function WorkspaceApp() {
                 loading={bankLoading}
                 actor={profile}
                 onRefresh={() => setListenerRetryTick((t) => t + 1)}
+              />
+            ) : effectiveTab === 'billbook' ? (
+              <IpBillBookView
+                claims={claims}
+                bankMap={bankMap}
+                actor={profile}
+                onSelectClaim={openClaim}
+                onNewBill={canReceiveBills ? () => navigateTo('intake') : undefined}
+                onDcBillMutated={() => setRefreshTick((t) => t + 1)}
+                refreshTick={refreshTick}
+                onOpenDcBill={(billId) => {
+                  if (!allowedTabs.includes('casework')) return;
+                  setPendingDcBillId(billId);
+                  setSelectedClaimId(null);
+                  setActiveTab('casework');
+                }}
               />
             ) : effectiveTab === 'reports' ? (
               <ReportsView

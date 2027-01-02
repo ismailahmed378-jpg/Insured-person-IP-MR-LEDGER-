@@ -224,8 +224,8 @@ const ROLE_CARDS = [
     color: 'border-l-indigo-600',
     items: [
       {
-        en: 'Track Saved DC Bills, MR IP Bill Book (Pending & Printed), and Grievance History.',
-        kn: 'ಉಳಿಸಿದ ಡಿ.ಸಿ. ಬಿಲ್‌ಗಳು, MR IP ಬಿಲ್ ಪುಸ್ತಕ ಮತ್ತು ಕುಂದುಕೊರತೆ ಇತಿಹಾಸ ನೋಡಿ.',
+        en: 'Track Saved DC Bills and Grievance History; open the separate IP Bill Book menu for Pending & Printed copies.',
+        kn: 'ಉಳಿಸಿದ ಡಿ.ಸಿ. ಬಿಲ್‌ಗಳು ಮತ್ತು ಕುಂದುಕೊರತೆ ಇತಿಹಾಸ ನೋಡಿ; Pending & Printed ಪ್ರತಿಗಳಿಗಾಗಿ ಪ್ರತ್ಯೇಕ IP Bill Book ಮೆನು ತೆರೆಯಿರಿ.',
       },
       {
         en: 'Record Sanctioned Date & Bank UTR; run Year-End Settlement Summary (Opening/Closing pending, UTR checks, Remaining ₹ by stage, Rejected, 12-Month ₹) and export Print, PDF & Excel "Year-End Summary".',
@@ -345,8 +345,8 @@ const MIS_DEEP_DIVE_CARDS: Array<{
         kn: 'MS Sanction (>10k) ಟ್ಯಾಬ್ — ESI ಆಸ್ಪತ್ರೆ, ಮೈಸೂರು: ₹10,000 ಮೇಲ್ಪಟ್ಟ ಪ್ರತಿ ಬಿಲ್‌ಗೆ ಕಳುಹಿಸಿದ ದಿನಾಂಕ, ರೆಫರೆನ್ಸ್, ಸ್ಥಿತಿ (ಬಾಕಿ / ಅನುಮೋದಿತ / ಆಕ್ಷೇಪಣೆ), ವಾಪಸು/ಅನುಮೋದನೆ ಅಥವಾ ಆಕ್ಷೇಪಣೆ ದಿನಾಂಕ, ಮಂಜೂರಾದ ಮೊತ್ತ (₹) ಮತ್ತು ಆಸ್ಪತ್ರೆಯಲ್ಲಿರುವ ದಿನಗಳನ್ನು ದಾಖಲಿಸಿ. MS ಅನುಮೋದನೆ ಮತ್ತು ಮೊತ್ತ ನಮೂದಿಸುವವರೆಗೆ Payment ಗೆ ಕಳುಹಿಸಲು ನಿರ್ಬಂಧ ಇರುತ್ತದೆ. Print & Excel ಲಭ್ಯ.',
       },
       {
-        en: 'MR/IP Bill Book splits Pending vs Printed copies; Grievance Cell History auto-fetches ESI Hospital, Mysore dates; Objections tracks Active vs All History by slab.',
-        kn: 'MR/IP ಬಿಲ್ ಪುಸ್ತಕ (Pending/Printed), ESI ಆಸ್ಪತ್ರೆ ಗ್ರೀವೆನ್ಸ್ ಇತಿಹಾಸ, ಮತ್ತು ಆಕ್ಷೇಪಣೆಗಳ ಸಕ್ರಿಯ/ಹಳೆಯ ಪಟ್ಟಿ ಪ್ರತ್ಯೇಕವಾಗಿರುತ್ತದೆ.',
+        en: 'Dedicated IP Bill Book menu (under Records & Reports) splits Pending Print Copy vs Printed Book; Grievance Cell History auto-fetches ESI Hospital, Mysore dates; Objections tracks Active vs All History by slab.',
+        kn: 'ಪ್ರತ್ಯೇಕ IP Bill Book ಮೆನು (ದಾಖಲೆ & ವರದಿ ಅಡಿಯಲ್ಲಿ) Pending ಮತ್ತು Printed ಪ್ರತಿಗಳನ್ನು ಬೇರ್ಪಡಿಸುತ್ತದೆ; ESI ಆಸ್ಪತ್ರೆ ಗ್ರೀವೆನ್ಸ್ ಇತಿಹಾಸ ಮತ್ತು ಆಕ್ಷೇಪಣೆಗಳ ಪಟ್ಟಿ MIS REPORT ನಲ್ಲಿರುತ್ತದೆ.',
       },
     ],
   },
@@ -529,10 +529,10 @@ const REPORTS_MASTER_GUIDE: Array<{
     outputKn: 'ಪ್ರಿಂಟ್ ರಿಜಿಸ್ಟರ್ (A4 / Legal / A5 / Letter) · Excel · CSV',
   },
   {
-    moduleEn: 'MIS REPORT (11 Tabs)',
-    moduleKn: 'MIS ವರದಿ (11 ಟ್ಯಾಬ್‌ಗಳು)',
-    reportEn: 'MIS REPORT (Year-End), Received List, IP Bill Book, Printed Book, DC Bills, Grievance, Objections, Spectacles (5-Yr), MS Sanction (>10k), Pending & Budget, All',
-    reportKn: 'MIS REPORT (ವರ್ಷಾಂತ್ಯ), Received List, IP Bill Book, Printed Book, DC Bills, Grievance, Objections, Spectacles (5-Yr), MS Sanction (>10k), Pending & Budget, All',
+    moduleEn: 'MIS REPORT (10 Tabs)',
+    moduleKn: 'MIS ವರದಿ (10 ಟ್ಯಾಬ್‌ಗಳು)',
+    reportEn: 'MIS REPORT (Year-End), Received List, Handoff Report, DC Bills, Grievance, Objections, Spectacles (5-Yr), MS Sanction (>10k), Pending & Budget, All',
+    reportKn: 'MIS REPORT (ವರ್ಷಾಂತ್ಯ), Received List, Handoff Report, DC Bills, Grievance, Objections, Spectacles (5-Yr), MS Sanction (>10k), Pending & Budget, All',
     howEn: 'Choose tab → pick Date / Month / Quarter / Year (FY or Calendar) → Filter Bill Type / Slab → click Full Report PDF, Register Only, Print Year-End, or Export Excel.',
     howKn: 'ಟ್ಯಾಬ್ ಆಯ್ಕೆ → ದಿನಾಂಕ / ತಿಂಗಳು / ತ್ರೈಮಾಸಿಕ / ವರ್ಷ (FY/Calendar) → Full Report PDF, Register Only, Print Year-End ಅಥವಾ Export Excel ಒತ್ತಿ.',
     outputEn: 'Print / PDF (unified bilingual ESIS letterhead + logo) · Excel ("Year-End Summary", "Spectacles 5-Yr", "Budget Summary" + Lists)',

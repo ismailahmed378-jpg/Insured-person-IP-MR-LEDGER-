@@ -1443,7 +1443,8 @@ export async function generateHrPresentationPptx(
     ['VERIFICATION', 'Pharmacist Scrutiny Statement / DC Bill (Copy Set selector)', '>₹10k: 3 Copies (Sanction MS / Payment / Office) · ≤₹10k: 2 Copies + Red Seal'],
     ['PAYMENT SECTION', 'Payment Letter & Official Annexure (Saved FY Archive)', 'Print A4 / Legal / A5 / Letter · ExcelJS Annexure (fit-wide, Row 9, SUM, no ###)'],
     ['IP BANK DETAILS', 'IP Bank Details Register', 'Print Register (A4 / Legal / A5 / Letter) · Excel · CSV'],
-    ['MIS REPORT (11 Tabs)', 'Summary (Year-End), Received, Bill Book, Printed, DC Bills, Grievance, Objections, Spectacles 5-Yr, MS >10k, Pending & Budget, All', 'Date / Month / Quarter / FY · Unified ESIS letterhead + logo PDF/Print · Multi-sheet Excel'],
+    ['IP BILL BOOK', 'Separate menu: Pending Print Copy & Printed Book (Kannada-header FY register)', 'Print / PDF (unified ESIS letterhead + logo) · Excel'],
+    ['MIS REPORT (10 Tabs)', 'Summary (Year-End), Received, Handoff Report, DC Bills, Grievance, Objections, Spectacles 5-Yr, MS >10k, Pending & Budget, All', 'Date / Month / Quarter / FY · Unified ESIS letterhead + logo PDF/Print · Multi-sheet Excel'],
     ['OFFICE BILLS (Packets)', 'All 6 Categories (incl. Rural Doctor, KEB Period, EN/KN/Both)', 'Default: 2 Copies (Payment + Office) · Optional 3+2 · Cash Receipt: NO header'],
     ['OFFICE BILLS (5 Reports)', 'Main Register · Category Summary · Doctor PT · Pending UTR · TDS', '10-Yr FY + Month filter · Print A4 Landscape · Excel workbook'],
     ['USERS & ROLES / GUIDE', 'Audit Log CSV · Full JSON Backup · Training PDFs & HR PPT', 'CSV · JSON Backup · Poster PDF · Full Pack PDF · IP Poster · .pptx'],
@@ -1455,12 +1456,12 @@ export async function generateHrPresentationPptx(
   sRep.addText('OUTPUT / COPIES / FORMAT', { x: 8.2, y: 1.56, w: 4.55, h: 0.26, fontFace: FONT, fontSize: 9.2, bold: true, color: WHITE });
 
   repRows.forEach((r, idx) => {
-    const y = 1.9 + idx * 0.56;
+    const y = 1.9 + idx * 0.5;
     const bg = idx % 2 === 0 ? WHITE : 'F8FAFC';
-    sRep.addShape('rect', { x: 0.45, y, w: 12.43, h: 0.56, fill: { color: bg }, line: { color: SLATE_200, width: 0.5 } });
-    sRep.addText(r[0], { x: 0.6, y: y + 0.08, w: 2.35, h: 0.4, fontFace: FONT, fontSize: 9, bold: true, color: NAVY, valign: 'middle' });
-    sRep.addText(r[1], { x: 3.05, y: y + 0.06, w: 5.0, h: 0.44, fontFace: FONT, fontSize: 8.8, color: SLATE_700, valign: 'middle' });
-    sRep.addText(r[2], { x: 8.2, y: y + 0.06, w: 4.55, h: 0.44, fontFace: FONT, fontSize: 8.8, bold: true, color: TEAL, valign: 'middle' });
+    sRep.addShape('rect', { x: 0.45, y, w: 12.43, h: 0.5, fill: { color: bg }, line: { color: SLATE_200, width: 0.5 } });
+    sRep.addText(r[0], { x: 0.6, y: y + 0.05, w: 2.35, h: 0.4, fontFace: FONT, fontSize: 8.8, bold: true, color: NAVY, valign: 'middle' });
+    sRep.addText(r[1], { x: 3.05, y: y + 0.04, w: 5.0, h: 0.42, fontFace: FONT, fontSize: 8.6, color: SLATE_700, valign: 'middle' });
+    sRep.addText(r[2], { x: 8.2, y: y + 0.04, w: 4.55, h: 0.42, fontFace: FONT, fontSize: 8.6, bold: true, color: TEAL, valign: 'middle' });
   });
 
   sRep.addShape('roundRect', { x: 0.45, y: 6.52, w: 12.43, h: 0.45, fill: { color: 'FEF3C7' }, line: { color: 'F59E0B', width: 0.8 }, rectRadius: 0.08 });

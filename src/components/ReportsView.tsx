@@ -17,11 +17,6 @@ import {
   parseIncludedClaimIds,
 } from '../services/dcBillService';
 import {
-  fetchIpBillBookPrints,
-  IpBillBookPrintRecord,
-  parseIpBillBookIdList,
-} from '../services/ipBillBookPrintService';
-import {
   DEFAULT_REPORT_SECTIONS,
   exportBillReportToExcel,
   OrientationOption,
@@ -55,8 +50,8 @@ import { buildNormalizedLedger, fromPaise, toPaise } from '../utils/ledgerStore'
 import { DuplexEdgeOption } from '../utils/printLayout';
 import { buildYearEndReconciliation } from '../utils/yearEndSummary';
 import { GrievanceCaseHistoryReportSection } from './GrievanceCaseHistoryReportSection';
-import { MrIpBillBookReportSection } from './MrIpBillBookReportSection';
 import { OfficeLetterhead } from './OfficeLetterhead';
+import { VerificationHandoffReportSection } from './VerificationHandoffReportSection';
 const LazyPharmacistCaseWorkView = React.lazy(() =>
   import('./PharmacistCaseWorkView').then((m) => ({
     default: m.PharmacistCaseWorkView,
@@ -118,8 +113,7 @@ type ExtendedStatusFilter =
 type ReportSectionTab =
   | 'bill_receive'
   | 'received_list'
-  | 'ip_bill_book'
-  | 'ip_bill_book_printed'
+  | 'verification_handoff'
   | 'dc_bills'
   | 'grievance'
   | 'objection'
@@ -397,9 +391,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [dcBillsLoading, setDcBillsLoading] = useState(false);
   const [dcBillsError, setDcBillsError] = useState<string | null>(null);
   const [dcLocalTick, setDcLocalTick] = useState(0);
-  const [ipBillBookPrints, setIpBillBookPrints] = useState<IpBillBookPrintRecord[]>([]);
-  const [ipBillBookPrintsLoading, setIpBillBookPrintsLoading] = useState(false);
-  const [ipBillBookPrintTick, setIpBillBookPrintTick] = useState(0);
   const [showAllDcBills, setShowAllDcBills] = useState(false);
   const [openedDcBill, setOpenedDcBill] = useState<DcBillRecord | null>(null);
   const [showReceivedListPrint, setShowReceivedListPrint] = useState(false);
@@ -488,32 +479,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       cancelled = true;
     };
   }, [canViewDcBills, refreshTick, dcLocalTick, requiredFyShortsKey]);
-
-  useEffect(() => {
-    if (!canViewDcBills) {
-      setIpBillBookPrints([]);
-      return;
-    }
-    let cancelled = false;
-    setIpBillBookPrintsLoading(true);
-    const fyShorts = requiredFyShortsKey ? requiredFyShortsKey.split(',') : undefined;
-    fetchIpBillBookPrints({
-      fyShorts,
-      forceRefresh: ipBillBookPrintTick > 0,
-    })
-      .then((list) => {
-        if (!cancelled) setIpBillBookPrints(list);
-      })
-      .catch(() => {
-        if (!cancelled) setIpBillBookPrints([]);
-      })
-      .finally(() => {
-        if (!cancelled) setIpBillBookPrintsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [canViewDcBills, refreshTick, dcLocalTick, ipBillBookPrintTick, requiredFyShortsKey]);
 
   useEffect(() => {
     if (!openedDcBill) return;
@@ -1093,31 +1058,112 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     [periodMatchedClaims]
   );
 
-  const printedIpBillBookDcIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const rec of ipBillBookPrints) {
-      for (const id of parseIpBillBookIdList(rec.includedDcBillIdsJson)) {
-        ids.add(id);
-      }
-    }
-    return ids;
-  }, [ipBillBookPrints]);
-
-  const pendingIpBillBookCount = useMemo(() => {
-    const source = showAllDcBills ? savedDcBills : filteredDcBills;
-    return source.filter((b) => !printedIpBillBookDcIds.has(b.id)).length;
-  }, [showAllDcBills, savedDcBills, filteredDcBills, printedIpBillBookDcIds]);
-
   const showBillReceive =
     activeSection === 'bill_receive' || activeSection === 'all';
   const showReceivedList =
     activeSection === 'received_list' || activeSection === 'all';
-  const showIpBillBook =
-    canViewDcBills &&
-    (activeSection === 'ip_bill_book' || activeSection === 'all');
-  const showIpBillBookPrinted =
-    canViewDcBills &&
-    (activeSection === 'ip_bill_book_printed' || activeSection === 'all');
+  const showVerificationHandoff =
+    activeSection === 'verification_handoff' || activeSection === 'all';
+  const activeQuarterRange = useMemo(
+    () =>
+      reportMode === 'quarter_wise'
+        ? getQuarterDateRange(selectedFy, selectedQuarter)
+        : null,
+    [reportMode, selectedFy, selectedQuarter]
+  );
+  const handoffSentCount = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const targetShortFy = toShortFy(selectedFy);
+    return claims.filter((c) => {
+      const wasSent = Boolean(
+        c.sentToCasework ||
+          c.assignedCaseworkUsername ||
+          c.pharmacistUsername ||
+          c.sentToVerify
+      );
+      if (!wasSent) return false;
+      const raw = (c.sentToCaseworkAtIso || '').trim();
+      let sentDate = c.receivedDateIso || '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+        const d = new Date(raw);
+        if (!Number.isNaN(d.getTime())) {
+          sentDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        } else {
+          sentDate = raw.slice(0, 10);
+        }
+      }
+      if (reportMode === 'date_wise') {
+        if (dateFrom && (!sentDate || sentDate < dateFrom)) return false;
+        if (dateTo && (!sentDate || sentDate > dateTo)) return false;
+      } else if (reportMode === 'month_wise') {
+        if (selectedMonth && (!sentDate || !sentDate.startsWith(selectedMonth))) {
+          return false;
+        }
+      } else if (reportMode === 'quarter_wise') {
+        if (
+          activeQuarterRange &&
+          (!sentDate ||
+            sentDate < activeQuarterRange.start ||
+            sentDate > activeQuarterRange.end)
+        ) {
+          return false;
+        }
+      } else if (reportMode === 'year_wise') {
+        if (yearType === 'fy' && targetShortFy && sentDate) {
+          const y = parseInt(sentDate.slice(0, 4), 10);
+          const m = parseInt(sentDate.slice(5, 7), 10);
+          if (Number.isFinite(y) && Number.isFinite(m)) {
+            const startY = m >= 4 ? y : y - 1;
+            const sentFy = `${startY}-${String((startY + 1) % 100).padStart(2, '0')}`;
+            if (sentFy !== targetShortFy) return false;
+          }
+        } else if (
+          yearType === 'calendar' &&
+          selectedCalendarYear &&
+          (!sentDate || !sentDate.startsWith(selectedCalendarYear))
+        ) {
+          return false;
+        }
+      }
+      if (billTypeFilter !== 'all' && (c.billType || 'Medicine') !== billTypeFilter) {
+        return false;
+      }
+      const amt = Number(c.claimedAmount) || 0;
+      if (slabFilter === 'above_10000' && amt <= 10000) return false;
+      if (slabFilter === 'below_10000' && amt > 10000) return false;
+      if (q) {
+        const hay = [
+          c.serialNumber,
+          c.insuredNumber,
+          c.insuredFullName,
+          c.mobileNumber,
+          c.billType,
+          c.patientRelation,
+          c.assignedCaseworkUsername,
+          c.assignedCaseworkName,
+          c.receivedByUsername,
+          c.receivedDate,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).length;
+  }, [
+    claims,
+    search,
+    reportMode,
+    dateFrom,
+    dateTo,
+    selectedMonth,
+    activeQuarterRange,
+    yearType,
+    selectedFy,
+    selectedCalendarYear,
+    billTypeFilter,
+    slabFilter,
+  ]);
   const showDcBills =
     canViewDcBills &&
     (activeSection === 'dc_bills' || activeSection === 'all');
@@ -1294,53 +1340,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </span>
           </button>
 
-        {canViewDcBills && (
           <button
             type="button"
-            onClick={() => setActiveSection('ip_bill_book')}
-            title="MR Insured person (IP) bill book"
+            onClick={() => setActiveSection('verification_handoff')}
+            title="Sent to Verification — Batch & Individual Handoff Sheets"
             className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-              activeSection === 'ip_bill_book'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-700 hover:bg-slate-100'
+              activeSection === 'verification_handoff'
+                ? 'bg-indigo-700 text-white shadow-sm'
+                : 'text-indigo-800 hover:bg-indigo-50'
             }`}
           >
-            <span>IP Bill Book</span>
+            <span>Handoff Report</span>
             <span
               className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
-                activeSection === 'ip_bill_book'
+                activeSection === 'verification_handoff'
                   ? 'bg-white/20 text-white'
-                  : 'bg-amber-100 text-amber-800'
+                  : 'bg-indigo-100 text-indigo-800'
               }`}
             >
-              {pendingIpBillBookCount}
+              {handoffSentCount}
             </span>
           </button>
-        )}
-
-        {canViewDcBills && (
-          <button
-            type="button"
-            onClick={() => setActiveSection('ip_bill_book_printed')}
-            title="MR Insured person (IP) bill book printed"
-            className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-              activeSection === 'ip_bill_book_printed'
-                ? 'bg-teal-700 text-white shadow-sm'
-                : 'text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            <span>Printed Book</span>
-            <span
-              className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
-                activeSection === 'ip_bill_book_printed'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-200 text-slate-700'
-              }`}
-            >
-              {ipBillBookPrints.length}
-            </span>
-          </button>
-        )}
 
         {canViewDcBills && (
           <button
@@ -1499,7 +1519,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </button>
         </nav>
         <p className="lg:hidden text-[10.5px] text-slate-500 px-1">
-          Swipe tabs sideways to view all 11 report sections →
+          Swipe tabs sideways to view all 10 report sections →
         </p>
       </div>
 
@@ -1509,38 +1529,37 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
             {activeSection === 'received_list'
               ? 'Received Persons & Bills List'
-              : activeSection === 'ip_bill_book'
-                ? 'MR Insured person (IP) bill book (Pending Print Copy)'
-                : activeSection === 'ip_bill_book_printed'
-                  ? 'MR Insured person (IP) bill book printed'
-                  : activeSection === 'dc_bills'
-                    ? 'Saved DC Bill Reports (Full Tracking, Sanctioned Date & Bank UTR)'
-                    : activeSection === 'grievance'
-                      ? 'Grievance Cell Committee Form — 03. Case History'
-                      : activeSection === 'objection'
-                        ? 'Objection Bills Report (Returned to BILL RECEIVE)'
-                        : activeSection === 'spectacles'
-                          ? 'Spectacles 5-Year Eligibility Register'
-                          : activeSection === 'ms_sanction'
-                            ? 'MS Sanction Register (> Rs. 10,000) — ESI Hospital, Mysore'
-                            : activeSection === 'pending_budget'
-                              ? 'Pending Bills & Budget Required'
-                              : activeSection === 'all'
-                                ? bi('All Office Reports', 'ಎಲ್ಲಾ ಕಚೇರಿ ವರದಿಗಳು')
-                                : bi('MIS REPORT', 'MIS ವರದಿ')}
+              : activeSection === 'verification_handoff'
+                ? bi(
+                    'Verification Handoff Report (Batch & Individual Sends)',
+                    'ಪರಿಶೀಲನೆ ಹಸ್ತಾಂತರ ವರದಿ (ಬ್ಯಾಚ್ ಮತ್ತು ವೈಯಕ್ತಿಕ)'
+                  )
+              : activeSection === 'dc_bills'
+                ? 'Saved DC Bill Reports (Full Tracking, Sanctioned Date & Bank UTR)'
+                : activeSection === 'grievance'
+                  ? 'Grievance Cell Committee Form — 03. Case History'
+                  : activeSection === 'objection'
+                    ? 'Objection Bills Report (Returned to BILL RECEIVE)'
+                    : activeSection === 'spectacles'
+                      ? 'Spectacles 5-Year Eligibility Register'
+                      : activeSection === 'ms_sanction'
+                        ? 'MS Sanction Register (> Rs. 10,000) — ESI Hospital, Mysore'
+                        : activeSection === 'pending_budget'
+                          ? 'Pending Bills & Budget Required'
+                          : activeSection === 'all'
+                            ? bi('All Office Reports', 'ಎಲ್ಲಾ ಕಚೇರಿ ವರದಿಗಳು')
+                            : bi('MIS REPORT', 'MIS ವರದಿ')}
           </h1>
           <p className="text-[11px] text-slate-500">
             {activeSection === 'received_list'
               ? 'Received persons and bills with routing, bank details, and Print preview.'
-              : activeSection === 'ip_bill_book'
-                ? 'Kannada-header financial-year register of pending (unprinted) DC Bills.'
-                : activeSection === 'ip_bill_book_printed'
-                  ? 'Archive of printed MR Insured person (IP) bill book copies.'
-                  : activeSection === 'dc_bills'
-                    ? 'Track DC Bills, Above Rs. 10,000 claims, Sanctioned Date & Bank UTR.'
-                    : activeSection === 'grievance'
-                      ? 'Auto-fetched read-only 03. Case History report.'
-                      : activeSection === 'objection'
+              : activeSection === 'verification_handoff'
+                ? 'Permanent history of every batch or single bill sent from Bill Receive to VERIFIER — reprint handoff sheets or export Excel.'
+              : activeSection === 'dc_bills'
+                ? 'Track DC Bills, Above Rs. 10,000 claims, Sanctioned Date & Bank UTR.'
+                : activeSection === 'grievance'
+                  ? 'Auto-fetched read-only 03. Case History report.'
+                  : activeSection === 'objection'
                         ? 'Bills returned by VERIFIER with objection reasons.'
                         : activeSection === 'spectacles'
                           ? 'Once every 5 years per IP & family member — check eligibility, repeat flags, Print & Excel.'
@@ -2294,58 +2313,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </section>
       )}
 
-      {/* MR Insured person (IP) bill book — Pending Print Copy */}
-      {showIpBillBook && (
-        <MrIpBillBookReportSection
-          savedDcBills={savedDcBills}
-          filteredDcBills={filteredDcBills}
-          claims={claims}
-          bankMap={bankMap}
-          dcBillsLoading={dcBillsLoading}
-          dcBillsError={dcBillsError}
-          showAllDcBills={showAllDcBills}
-          onToggleShowAll={() => setShowAllDcBills((v) => !v)}
-          onRetryLoad={() => setDcLocalTick((t) => t + 1)}
-          onOpenSavedDcBill={handleOpenSavedDcBill}
-          onSelectClaim={onSelectClaim}
-          paperSize={paperSize}
-          orientation={orientation}
+      {/* Verification Handoff Report (Batch & Individual Sends to VERIFIER) */}
+      {showVerificationHandoff && (
+        <VerificationHandoffReportSection
+          claims={filtered}
+          allClaims={claims}
           periodLabel={periodLabel}
           search={search}
-          refreshTick={refreshTick + dcLocalTick}
-          actor={actor}
-          mode="pending"
-          printedRecords={ipBillBookPrints}
-          printedLoading={ipBillBookPrintsLoading}
-          onPrintedRecordsChanged={() => setIpBillBookPrintTick((t) => t + 1)}
-          onViewPrintedTab={() => setActiveSection('ip_bill_book_printed')}
-        />
-      )}
-
-      {/* MR Insured person (IP) bill book printed — Saved Printed Copies */}
-      {showIpBillBookPrinted && (
-        <MrIpBillBookReportSection
-          savedDcBills={savedDcBills}
-          filteredDcBills={filteredDcBills}
-          claims={claims}
-          bankMap={bankMap}
-          dcBillsLoading={dcBillsLoading}
-          dcBillsError={dcBillsError}
-          showAllDcBills={showAllDcBills}
-          onToggleShowAll={() => setShowAllDcBills((v) => !v)}
-          onRetryLoad={() => setDcLocalTick((t) => t + 1)}
-          onOpenSavedDcBill={handleOpenSavedDcBill}
+          billTypeFilter={billTypeFilter}
+          slabFilter={slabFilter}
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+          selectedMonth={selectedMonth}
+          reportMode={reportMode}
+          quarterRange={activeQuarterRange}
+          yearType={yearType}
+          selectedFy={selectedFy}
+          selectedCalendarYear={selectedCalendarYear}
           onSelectClaim={onSelectClaim}
-          paperSize={paperSize}
-          orientation={orientation}
-          periodLabel={periodLabel}
-          search={search}
-          refreshTick={refreshTick + dcLocalTick}
-          actor={actor}
-          mode="printed"
-          printedRecords={ipBillBookPrints}
-          printedLoading={ipBillBookPrintsLoading}
-          onPrintedRecordsChanged={() => setIpBillBookPrintTick((t) => t + 1)}
         />
       )}
 
