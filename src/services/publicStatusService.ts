@@ -261,17 +261,38 @@ interface PublicStatusWritePayload {
   updatedAt: ReturnType<typeof serverTimestamp>;
 }
 
+/**
+ * Strictly parses a rupee amount into a finite JS number (0..10000000, max 2 decimals).
+ * Strips currency symbols (₹, Rs., INR), commas, and spaces; returns null if empty/invalid.
+ */
+export function parseStrictSanctionedNumber(raw: unknown): number | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw) || raw < 0) return null;
+    return Math.min(10000000, Math.round(raw * 100) / 100);
+  }
+  const cleaned = String(raw)
+    .replace(/₹|Rs\.?|INR/gi, '')
+    .replace(/,/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+  if (!cleaned) return null;
+  const n = Number(cleaned);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.min(10000000, Math.round(n * 100) / 100);
+}
+
 function resolveSanctionedAmount(status: PublicPortalStatus, raw: unknown): number | null {
   if (status === 'rejected') return 0;
   if (raw === null) return null;
   if (status === 'pending' && (raw === undefined || raw === '')) return null;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n < 0) return status === 'pending' ? null : 0;
-  return Math.min(10000000, Math.round(n * 100) / 100);
+  const parsed = parseStrictSanctionedNumber(raw);
+  if (parsed === null) return status === 'pending' ? null : 0;
+  return parsed;
 }
 
 /**
- * Dual-writes the exact same 13-field privacy-safe payload to:
+ * Dual-writes the exact same privacy-safe payload (with strict numeric sanctionedAmount or null) to:
  * - `publicStatus/{referenceNo}` (when linked to a PRE-... online application)
  * - `publicStatus/{serialNumber}` (when serialNumber matches valid slash-free docId regex, e.g. 01202627)
  */
@@ -286,8 +307,21 @@ async function writePublicStatusMirror(payload: PublicStatusWritePayload): Promi
     docIds.add(snId);
   }
   if (docIds.size === 0) return false;
+
+  const safeClaimed = parseStrictSanctionedNumber(payload.claimedAmount) ?? 0;
+  const safeSanctioned =
+    payload.sanctionedAmount === null
+      ? null
+      : parseStrictSanctionedNumber(payload.sanctionedAmount) ?? 0;
+
+  const normalizedPayload: PublicStatusWritePayload = {
+    ...payload,
+    claimedAmount: safeClaimed,
+    sanctionedAmount: safeSanctioned,
+  };
+
   for (const docId of docIds) {
-    await setDoc(doc(db, PUBLIC_STATUS_BY_REF_COLLECTION, docId), payload);
+    await setDoc(doc(db, PUBLIC_STATUS_BY_REF_COLLECTION, docId), normalizedPayload);
   }
   return true;
 }
@@ -458,12 +492,9 @@ async function readExistingSanctionedAmount(docId: string): Promise<number | nul
   try {
     const existingSnap = await getDoc(doc(db, PUBLIC_STATUS_BY_REF_COLLECTION, docId));
     if (existingSnap.exists()) {
-      const raw = existingSnap.data().sanctionedAmount;
-      if (raw !== undefined && raw !== null && raw !== '') {
-        const n = Number(raw);
-        if (Number.isFinite(n) && n > 0) {
-          return Math.min(10000000, Math.round(n * 100) / 100);
-        }
+      const parsed = parseStrictSanctionedNumber(existingSnap.data().sanctionedAmount);
+      if (parsed !== null && parsed > 0) {
+        return parsed;
       }
     }
   } catch {
@@ -479,9 +510,8 @@ function extractSanctionMapFromRowsJson(rowsJson?: string): Map<string, number> 
     const parsed = JSON.parse(rowsJson) as unknown;
     const sumRow = (item: Record<string, unknown>): number => {
       const toNum = (v: unknown): number => {
-        if (v === undefined || v === null) return 0;
-        const n = Number(String(v).replace(/,/g, '').trim());
-        return Number.isFinite(n) && n > 0 ? n : 0;
+        const n = parseStrictSanctionedNumber(v);
+        return n !== null && n > 0 ? n : 0;
       };
       let total = toNum(item.sanctionAmount ?? item.sanctionedAmount);
       if (Array.isArray(item.extraLines)) {
@@ -611,6 +641,40 @@ async function syncStandaloneClaimPublicStatus(
 }
 
 /**
+ * Finds linked `preApplications` docs for a claim by `linkedClaimId`, with a fallback
+ * lookup by `linkedSerialNumber` so both `publicStatus/{referenceNo}` and `publicStatus/{serialNumber}`
+ * stay in sync even if `linkedClaimId` was not populated on an older record.
+ */
+async function findPreAppsForClaim(
+  claimId: string,
+  serialNumber?: string
+): Promise<PreApplicationRecord[]> {
+  const byId = new Map<string, PreApplicationRecord>();
+  const qByClaimId = query(
+    collection(db, PRE_APPLICATIONS_COLLECTION),
+    where('linkedClaimId', '==', claimId),
+    limit(5)
+  );
+  const snapById = await getDocs(qByClaimId);
+  for (const d of snapById.docs) {
+    byId.set(d.id, { id: d.id, ...(d.data() as Omit<PreApplicationRecord, 'id'>) });
+  }
+  const cleanSerial = String(serialNumber || '').trim();
+  if (byId.size === 0 && cleanSerial) {
+    const qBySerial = query(
+      collection(db, PRE_APPLICATIONS_COLLECTION),
+      where('linkedSerialNumber', '==', cleanSerial),
+      limit(5)
+    );
+    const snapBySerial = await getDocs(qBySerial);
+    for (const d of snapBySerial.docs) {
+      byId.set(d.id, { id: d.id, ...(d.data() as Omit<PreApplicationRecord, 'id'>) });
+    }
+  }
+  return Array.from(byId.values());
+}
+
+/**
  * Syncs privacy-safe `publicStatus` for a ledger claim:
  * - If linked to `preApplications`, dual-writes the exact same payload to BOTH `publicStatus/{referenceNo}` and `publicStatus/{serialNumber}`.
  * - If paper-submitted (no `preApplications` link), writes `publicStatus/{serialNumber}` with `referenceNo: ''`.
@@ -626,14 +690,9 @@ export async function syncPublicStatusForLinkedClaim(
 ): Promise<void> {
   if (!claim.id) return;
   try {
-    const q = query(
-      collection(db, PRE_APPLICATIONS_COLLECTION),
-      where('linkedClaimId', '==', claim.id),
-      limit(5)
-    );
-    const snap = await getDocs(q);
+    const linkedApps = await findPreAppsForClaim(claim.id, claim.serialNumber);
 
-    if (snap.empty) {
+    if (linkedApps.length === 0) {
       await syncStandaloneClaimPublicStatus(claim, extra);
       return;
     }
@@ -641,8 +700,7 @@ export async function syncPublicStatusForLinkedClaim(
     const mapped = mapClaimToPublicPortalStatus(claim);
     const claimAcceptedDate = sanitizeAcceptedDate(claim.acceptedDate || claim.receivedDate);
 
-    for (const d of snap.docs) {
-      const app = { id: d.id, ...(d.data() as Omit<PreApplicationRecord, 'id'>) };
+    for (const app of linkedApps) {
       const refId = normalizePublicRefId(app.referenceNo);
       const serialNumber = String(claim.serialNumber || app.linkedSerialNumber || '').trim();
       const dcBillNumber =
@@ -693,19 +751,14 @@ export async function syncPublicStatusDcBillForClaims(
   try {
     const uniqueIds = Array.from(new Set(claimIds.filter(Boolean)));
     for (const claimId of uniqueIds) {
-      const q = query(
-        collection(db, PRE_APPLICATIONS_COLLECTION),
-        where('linkedClaimId', '==', claimId),
-        limit(5)
-      );
-      const snap = await getDocs(q);
       const claimSnap = await getDoc(doc(db, 'claims', claimId));
       const claimData = claimSnap.exists()
         ? ({ id: claimSnap.id, ...(claimSnap.data() as Omit<ReimbursementClaim, 'id'>) })
         : null;
+      const linkedApps = await findPreAppsForClaim(claimId, claimData?.serialNumber);
       const explicitSanction = sanctionByClaimId?.get(claimId);
 
-      if (snap.empty) {
+      if (linkedApps.length === 0) {
         if (claimData && isValidPublicStatusDocId(claimData.serialNumber)) {
           const mapped = mapClaimToPublicPortalStatus(claimData);
           const status: PublicPortalStatus =
@@ -747,8 +800,7 @@ export async function syncPublicStatusDcBillForClaims(
         continue;
       }
 
-      for (const d of snap.docs) {
-        const app = { id: d.id, ...(d.data() as Omit<PreApplicationRecord, 'id'>) };
+      for (const app of linkedApps) {
         const refId = normalizePublicRefId(app.referenceNo);
         let status: PublicPortalStatus = 'approved';
         let statusLabel = PUBLIC_STATUS_LABELS.approved;
@@ -826,14 +878,13 @@ export async function syncPublicStatusOnView(
           ...(claimSnap.data() as Omit<ReimbursementClaim, 'id'>),
         };
         const mapped = mapClaimToPublicPortalStatus(claim);
+        const parsedExistingSanctioned =
+          existingData ? parseStrictSanctionedNumber(existingData.sanctionedAmount) : null;
         const existingSanctioned =
-          existingData &&
-          existingData.sanctionedAmount !== undefined &&
-          existingData.sanctionedAmount !== null &&
-          Number(existingData.sanctionedAmount) > 0
-            ? Number(existingData.sanctionedAmount)
+          parsedExistingSanctioned !== null && parsedExistingSanctioned > 0
+            ? parsedExistingSanctioned
             : null;
-        const claimApproved = Number(claim.approvedAmount || 0);
+        const claimApproved = parseStrictSanctionedNumber(claim.approvedAmount) ?? 0;
         const safeSanctioned =
           claimApproved > 0
             ? resolveSanctionedAmount(mapped.status, claimApproved)
@@ -843,11 +894,16 @@ export async function syncPublicStatusOnView(
                   mapped.status === 'paid')
               ? existingSanctioned
               : resolveSanctionedAmount(mapped.status, claimApproved);
+        const existingIsNumeric =
+          existingData !== null &&
+          (existingData.sanctionedAmount === null ||
+            (typeof existingData.sanctionedAmount === 'number' &&
+              Number.isFinite(existingData.sanctionedAmount)));
         const isUpToDate =
           existingData !== null &&
           existingData.status === mapped.status &&
-          existingData.sanctionedAmount !== undefined &&
-          Number(existingData.sanctionedAmount) === safeSanctioned &&
+          existingIsNumeric &&
+          existingData.sanctionedAmount === safeSanctioned &&
           String(existingData.serialNumber || '') ===
             String(claim.serialNumber || app.linkedSerialNumber || '').trim();
         if (isUpToDate) return false;
@@ -910,17 +966,18 @@ export async function syncPublicStatusOnView(
   }
 }
 
-/**
- * Staff backfill: scans ALL preApplications AND paper-submitted claims in cursor pages
- * (along with DC bill numbers) and creates/refreshes privacy-safe `publicStatus` records
- * under both `{referenceNo}` and `{serialNumber}`.
- */
-export async function backfillAllPublicStatus(): Promise<{
+export interface PublicStatusBackfillResult {
   synced: number;
+  updatedSanctioned: number;
+  missingSanctioned: number;
   skipped: number;
   failed: number;
+}
+
+async function loadDcBillLookupMaps(): Promise<{
+  dcByClaimId: Map<string, string>;
+  sanctionByClaimId: Map<string, number>;
 }> {
-  // Optional DC Bill lookup maps (claimId -> dcBillNumber, claimId -> sanctionedAmount from rowsJson)
   const dcByClaimId = new Map<string, string>();
   const sanctionByClaimId = new Map<string, number>();
   try {
@@ -968,14 +1025,69 @@ export async function backfillAllPublicStatus(): Promise<{
   } catch {
     // Staff without dcBills read access still backfill preApplications safely
   }
+  return { dcByClaimId, sanctionByClaimId };
+}
+
+async function loadClaimsIndex(): Promise<{
+  claimById: Map<string, ReimbursementClaim>;
+  claimBySerial: Map<string, ReimbursementClaim>;
+}> {
+  const claimById = new Map<string, ReimbursementClaim>();
+  const claimBySerial = new Map<string, ReimbursementClaim>();
+  try {
+    let claimCursor: QueryDocumentSnapshot<DocumentData> | null = null;
+    for (let page = 0; page < 25; page += 1) {
+      const claimQ: Query<DocumentData> = claimCursor
+        ? query(collection(db, 'claims'), startAfter(claimCursor), limit(200))
+        : query(collection(db, 'claims'), limit(200));
+      const claimSnap: QuerySnapshot<DocumentData> = await getDocs(claimQ);
+      if (claimSnap.empty) break;
+      for (const d of claimSnap.docs) {
+        const claim = {
+          id: d.id,
+          ...(d.data() as Omit<ReimbursementClaim, 'id'>),
+        };
+        claimById.set(claim.id, claim);
+        const sn = String(claim.serialNumber || '').trim();
+        if (sn) {
+          claimBySerial.set(sn, claim);
+        }
+      }
+      if (claimSnap.docs.length < 200) break;
+      claimCursor = claimSnap.docs[claimSnap.docs.length - 1];
+    }
+  } catch {
+    // Staff without full claims list access still complete preApplications backfill
+  }
+  return { claimById, claimBySerial };
+}
+
+async function runPublicStatusSync(options: {
+  onlyPaidOrApproved: boolean;
+}): Promise<PublicStatusBackfillResult> {
+  const { dcByClaimId, sanctionByClaimId } = await loadDcBillLookupMaps();
+  const { claimById, claimBySerial } = await loadClaimsIndex();
 
   let synced = 0;
+  let updatedSanctioned = 0;
+  let missingSanctioned = 0;
   let skipped = 0;
   let failed = 0;
   const syncedClaimIds = new Set<string>();
   let appCursor: QueryDocumentSnapshot<DocumentData> | null = null;
 
-  // Pass 1: Backfill online preApplications (and dual-write serialNumber for accepted ones)
+  const isTargetStatus = (mappedStatus: PublicPortalStatus, claimId: string): boolean => {
+    if (!options.onlyPaidOrApproved) return true;
+    return (
+      mappedStatus === 'paid' ||
+      mappedStatus === 'approved' ||
+      mappedStatus === 'forwarded' ||
+      dcByClaimId.has(claimId) ||
+      sanctionByClaimId.has(claimId)
+    );
+  };
+
+  // Pass 1: Backfill online preApplications (dual-writing BOTH publicStatus/{referenceNo} and publicStatus/{serialNumber})
   for (let page = 0; page < 25; page += 1) {
     const appQ: Query<DocumentData> = appCursor
       ? query(
@@ -989,53 +1101,67 @@ export async function backfillAllPublicStatus(): Promise<{
 
     for (const d of snap.docs) {
       const app = { id: d.id, ...(d.data() as Omit<PreApplicationRecord, 'id'>) };
-      if (!normalizePublicRefId(app.referenceNo)) {
+      const refId = normalizePublicRefId(app.referenceNo);
+      if (!refId) {
         skipped += 1;
         continue;
       }
 
       try {
-        if (app.linkedClaimId) {
-          const claimSnap = await getDoc(doc(db, 'claims', app.linkedClaimId));
-          if (claimSnap.exists()) {
-            const claim = {
-              id: claimSnap.id,
-              ...(claimSnap.data() as Omit<ReimbursementClaim, 'id'>),
-            };
-            const mapped = mapClaimToPublicPortalStatus(claim);
-            const dcBillNumber = dcByClaimId.get(claim.id) || '';
-            const dcSanctioned = sanctionByClaimId.get(claim.id);
-            const effectiveSanctioned = await resolveClaimEffectiveSanctioned({
-              status: mapped.status,
-              explicitSanctioned: dcSanctioned,
-              claimApprovedAmount: claim.approvedAmount,
-              existingDocIds: [
-                normalizePublicRefId(app.referenceNo),
-                String(claim.serialNumber || app.linkedSerialNumber || '').trim(),
-              ],
-            });
-            const ok = await syncPublicStatusFromPreApp(app, {
-              status: mapped.status,
-              statusLabel: mapped.statusLabel,
-              serialNumber: claim.serialNumber || app.linkedSerialNumber || '',
-              acceptedDate: sanitizeAcceptedDate(claim.acceptedDate || claim.receivedDate),
-              dcBillNumber,
-              publicRemark: buildDefaultClaimRemark(claim, mapped.status, dcBillNumber),
-              claimedAmount: Number(claim.claimedAmount ?? app.claimedAmount ?? 0),
-              sanctionedAmount: effectiveSanctioned,
-            });
-            if (ok) {
-              synced += 1;
-              syncedClaimIds.add(claim.id);
-            } else {
-              skipped += 1;
-            }
+        const serialHint = String(app.linkedSerialNumber || '').trim();
+        const claim =
+          (app.linkedClaimId ? claimById.get(app.linkedClaimId) : undefined) ||
+          (serialHint ? claimBySerial.get(serialHint) : undefined);
+
+        if (claim) {
+          const mapped = mapClaimToPublicPortalStatus(claim);
+          if (!isTargetStatus(mapped.status, claim.id)) {
+            skipped += 1;
             continue;
           }
+          const dcBillNumber = dcByClaimId.get(claim.id) || '';
+          const dcSanctioned = sanctionByClaimId.get(claim.id);
+          const serialNumber = String(claim.serialNumber || serialHint || '').trim();
+          const effectiveSanctioned = await resolveClaimEffectiveSanctioned({
+            status: mapped.status,
+            explicitSanctioned: dcSanctioned,
+            claimApprovedAmount: claim.approvedAmount,
+            existingDocIds: [refId, serialNumber],
+          });
+          const ok = await syncPublicStatusFromPreApp(app, {
+            status: mapped.status,
+            statusLabel: mapped.statusLabel,
+            serialNumber,
+            acceptedDate: sanitizeAcceptedDate(claim.acceptedDate || claim.receivedDate),
+            dcBillNumber,
+            publicRemark: buildDefaultClaimRemark(claim, mapped.status, dcBillNumber),
+            claimedAmount: parseStrictSanctionedNumber(claim.claimedAmount ?? app.claimedAmount) ?? 0,
+            sanctionedAmount: effectiveSanctioned,
+          });
+          if (ok) {
+            synced += 1;
+            syncedClaimIds.add(claim.id);
+            if (typeof effectiveSanctioned === 'number' && effectiveSanctioned > 0) {
+              updatedSanctioned += 1;
+            } else if (
+              mapped.status === 'paid' ||
+              mapped.status === 'approved' ||
+              mapped.status === 'forwarded'
+            ) {
+              missingSanctioned += 1;
+            }
+          } else {
+            skipped += 1;
+          }
+          continue;
+        }
+
+        if (options.onlyPaidOrApproved) {
+          skipped += 1;
+          continue;
         }
 
         if (app.status === 'pending') {
-          const refId = normalizePublicRefId(app.referenceNo);
           const existingSnap = await getDoc(doc(db, PUBLIC_STATUS_BY_REF_COLLECTION, refId));
           if (existingSnap.exists()) {
             skipped += 1;
@@ -1054,7 +1180,12 @@ export async function backfillAllPublicStatus(): Promise<{
           continue;
         }
 
-        const ok = await syncPublicStatusFromPreApp(app, { sanctionedAmount: 0 });
+        const existingSanctioned = await readExistingSanctionedAmount(refId);
+        const existingDcNo = await readExistingDcBillNumber(refId);
+        const ok = await syncPublicStatusFromPreApp(app, {
+          ...(existingDcNo ? { dcBillNumber: existingDcNo } : {}),
+          sanctionedAmount: existingSanctioned ?? 0,
+        });
         if (ok) synced += 1;
         else skipped += 1;
       } catch {
@@ -1067,42 +1198,64 @@ export async function backfillAllPublicStatus(): Promise<{
   }
 
   // Pass 2: Backfill paper-submitted claims keyed by slash-free S.No FY (e.g. 01202627)
-  try {
-    let claimCursor: QueryDocumentSnapshot<DocumentData> | null = null;
-    for (let page = 0; page < 25; page += 1) {
-      const claimQ: Query<DocumentData> = claimCursor
-        ? query(collection(db, 'claims'), startAfter(claimCursor), limit(200))
-        : query(collection(db, 'claims'), limit(200));
-      const claimSnap: QuerySnapshot<DocumentData> = await getDocs(claimQ);
-      if (claimSnap.empty) break;
-
-      for (const d of claimSnap.docs) {
-        if (syncedClaimIds.has(d.id)) continue;
-        const claim = {
-          id: d.id,
-          ...(d.data() as Omit<ReimbursementClaim, 'id'>),
-        };
-        if (!isValidPublicStatusDocId(claim.serialNumber)) {
-          continue; // Skip legacy slash serial IDs (still searchable via 3-factor tab)
-        }
-        try {
-          const ok = await syncStandaloneClaimPublicStatus(claim, {
-            dcBillNumber: dcByClaimId.get(claim.id) || '',
-            sanctionedAmount: sanctionByClaimId.get(claim.id),
-          });
-          if (ok) synced += 1;
-          else skipped += 1;
-        } catch {
-          failed += 1;
-        }
-      }
-
-      if (claimSnap.docs.length < 200) break;
-      claimCursor = claimSnap.docs[claimSnap.docs.length - 1];
+  for (const claim of claimById.values()) {
+    if (syncedClaimIds.has(claim.id)) continue;
+    if (!isValidPublicStatusDocId(claim.serialNumber)) {
+      continue;
     }
-  } catch {
-    // Staff without full claims list access still complete preApplications backfill
+    const mapped = mapClaimToPublicPortalStatus(claim);
+    if (!isTargetStatus(mapped.status, claim.id)) {
+      skipped += 1;
+      continue;
+    }
+    try {
+      const dcSanctioned = sanctionByClaimId.get(claim.id);
+      const effectiveSanctioned = await resolveClaimEffectiveSanctioned({
+        status: mapped.status,
+        explicitSanctioned: dcSanctioned,
+        claimApprovedAmount: claim.approvedAmount,
+        existingDocIds: [String(claim.serialNumber || '').trim()],
+      });
+      const ok = await syncStandaloneClaimPublicStatus(claim, {
+        dcBillNumber: dcByClaimId.get(claim.id) || '',
+        sanctionedAmount: effectiveSanctioned,
+      });
+      if (ok) {
+        synced += 1;
+        if (typeof effectiveSanctioned === 'number' && effectiveSanctioned > 0) {
+          updatedSanctioned += 1;
+        } else if (
+          mapped.status === 'paid' ||
+          mapped.status === 'approved' ||
+          mapped.status === 'forwarded'
+        ) {
+          missingSanctioned += 1;
+        }
+      } else {
+        skipped += 1;
+      }
+    } catch {
+      failed += 1;
+    }
   }
 
-  return { synced, skipped, failed };
+  return { synced, updatedSanctioned, missingSanctioned, skipped, failed };
+}
+
+/**
+ * Staff backfill: scans ALL preApplications AND paper-submitted claims (along with DC bill numbers
+ * and exact numeric sanctioned amounts from DC Bill rowsJson) and creates/refreshes privacy-safe
+ * `publicStatus` records under both `{referenceNo}` and `{serialNumber}`.
+ */
+export async function backfillAllPublicStatus(): Promise<PublicStatusBackfillResult> {
+  return runPublicStatusSync({ onlyPaidOrApproved: false });
+}
+
+/**
+ * Targeted re-sync for already-paid / approved / DC-bill-included claims so existing
+ * `publicStatus/{serialNumber}` and `publicStatus/{referenceNo}` documents receive their
+ * exact finite numeric `sanctionedAmount` (without touching pending applications).
+ */
+export async function resyncPaidPublicStatus(): Promise<PublicStatusBackfillResult> {
+  return runPublicStatusSync({ onlyPaidOrApproved: true });
 }

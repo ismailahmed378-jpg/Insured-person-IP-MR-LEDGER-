@@ -1120,7 +1120,7 @@ function WorkspaceApp() {
   const renderDispensaryBrand = () => (
     <div className="flex items-center gap-3 min-w-0">
       <img
-        src="/icon.svg"
+        src="/assets/esis-logo.png?v=4"
         alt="ESIS Logo"
         className="w-9 h-9 object-contain rounded-xl shrink-0 shadow-xs"
       />

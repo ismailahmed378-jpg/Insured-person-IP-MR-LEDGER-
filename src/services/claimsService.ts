@@ -2104,7 +2104,7 @@ export async function forwardClaimsToPayment(params: {
       }
       await batch.commit();
     }
-    void Promise.allSettled(
+    await Promise.allSettled(
       uniqueClaims.map((claim) => {
         const overrideAmt = sanctionedOverrides.get(claim.id);
         return syncPublicBillStatusForClaim(
@@ -2412,7 +2412,7 @@ export async function syncClaimsSettlementFromDcBill(params: {
       await batch.commit();
     }
 
-    void Promise.allSettled(
+    await Promise.allSettled(
       settledForPublicSync.map(({ claim, dcBillNumber, sanctionedAmount }) =>
         syncPublicBillStatusForClaim(claim, safeActor.uid, {
           dcBillNumber: dcBillNumber || undefined,

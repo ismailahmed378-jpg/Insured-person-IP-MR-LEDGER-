@@ -80,7 +80,7 @@ const SecondaryAuthShell: React.FC<{
         className={`w-full ${maxWidthClass} bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)]`}
       >
         <div className="bg-teal-800 px-5 py-3.5 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-white p-1 shrink-0 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-lg shrink-0 flex items-center justify-center overflow-hidden">
             <img
               src={OFFICE_INFO.logoPath}
               alt="ESIS Medical Services Karnataka Logo"
@@ -365,7 +365,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <section className="bg-gradient-to-br from-teal-800 via-teal-800 to-teal-950 text-white px-6 py-6 sm:px-8 sm:py-7 lg:px-10 lg:py-10 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-4 lg:flex-col lg:items-start lg:gap-5">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 lg:w-[72px] lg:h-[72px] rounded-2xl bg-white p-1.5 shrink-0 flex items-center justify-center shadow-sm ring-2 ring-amber-400/50">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 lg:w-[72px] lg:h-[72px] rounded-2xl shrink-0 flex items-center justify-center overflow-hidden shadow-sm ring-2 ring-amber-400/50">
                     <img
                       src={OFFICE_INFO.logoPath}
                       alt="ESIS Medical Services Karnataka Logo"

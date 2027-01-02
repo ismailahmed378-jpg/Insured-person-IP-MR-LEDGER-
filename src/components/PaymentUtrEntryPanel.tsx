@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Clock,
   Loader2,
+  RefreshCw,
   Save,
   Search,
   X,
@@ -18,6 +19,7 @@ import {
   parseSettlementDetails,
   saveDcBillSettlementDetails,
 } from '../services/dcBillService';
+import { resyncPaidPublicStatus } from '../services/publicStatusService';
 import { findDuplicateUtrsInDb } from '../services/sequenceAndDuplicateService';
 import {
   DcBillRecord,
@@ -46,6 +48,7 @@ interface UtrBillRow {
   ipNumber: string;
   name: string;
   amount: number;
+  sanctionedAmount: number;
   savedDate: string;
   savedUtr: string;
   isComplete: boolean;
@@ -124,6 +127,7 @@ export const PaymentUtrEntryPanel: React.FC<PaymentUtrEntryPanelProps> = ({
   const [batchUtrByLetter, setBatchUtrByLetter] = useState<Record<string, string>>({});
   const [savingLetterId, setSavingLetterId] = useState<string | null>(null);
   const [savingRowKey, setSavingRowKey] = useState<string | null>(null);
+  const [resyncingPaid, setResyncingPaid] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -167,12 +171,16 @@ export const PaymentUtrEntryPanel: React.FC<PaymentUtrEntryPanelProps> = ({
           const dcRow = rowsMap[claimId];
           const dcSanction = computeDcBillRowSanctionSum(dcRow);
           const claimApproved = Number(claim?.approvedAmount || 0);
-          const amount =
+          const sanctionedAmount =
             dcSanction > 0
               ? dcSanction
               : claimApproved > 0
                 ? claimApproved
-                : Number(claim?.claimedAmount || 0);
+                : 0;
+          const amount =
+            sanctionedAmount > 0
+              ? sanctionedAmount
+              : Number(claim?.claimedAmount || 0);
           const savedDate = (settlement?.amountSanctionedDate || '').trim();
           const savedUtr = (settlement?.bankUtrNumber || '').trim().toUpperCase();
           const isComplete = savedDate.length > 0 && savedUtr.length >= 4;
@@ -191,6 +199,7 @@ export const PaymentUtrEntryPanel: React.FC<PaymentUtrEntryPanelProps> = ({
               dcRow?.patientName ||
               '—',
             amount,
+            sanctionedAmount,
             savedDate,
             savedUtr,
             isComplete,
@@ -417,7 +426,9 @@ export const PaymentUtrEntryPanel: React.FC<PaymentUtrEntryPanelProps> = ({
           amountSanctionedDate: p.date,
           bankUtrNumber: p.utr,
           dcBillNumber: p.row.dcBill.dcBillNumber,
-          ...(p.row.amount > 0 ? { sanctionedAmount: p.row.amount } : {}),
+          ...(p.row.sanctionedAmount > 0
+            ? { sanctionedAmount: p.row.sanctionedAmount }
+            : {}),
         }));
 
       let settledCount = 0;
@@ -467,31 +478,74 @@ export const PaymentUtrEntryPanel: React.FC<PaymentUtrEntryPanelProps> = ({
           </p>
         </div>
 
-        <div className="inline-flex items-center p-0.5 bg-white border border-slate-200 rounded-lg text-xs">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setFilterTab('awaiting')}
-            className={`px-2.5 py-1 font-semibold rounded-md inline-flex items-center gap-1 transition-colors ${
-              filterTab === 'awaiting'
-                ? 'bg-amber-600 text-white'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            disabled={resyncingPaid}
+            onClick={async () => {
+              if (resyncingPaid) return;
+              setResyncingPaid(true);
+              setError(null);
+              setNotice(null);
+              try {
+                const res = await resyncPaidPublicStatus();
+                const parts = [
+                  `Re-synced ${res.synced} paid/approved bill${res.synced === 1 ? '' : 's'} to Public Status Portal`,
+                  `(${res.updatedSanctioned} with exact numeric sanctioned amount`,
+                  res.missingSanctioned > 0
+                    ? `, ${res.missingSanctioned} missing sanction amount in DC Bill`
+                    : '',
+                  res.failed > 0 ? `, ${res.failed} failed` : '',
+                  ').',
+                ];
+                if (res.failed > 0) setError(parts.join(''));
+                else setNotice(parts.join(''));
+              } catch (err) {
+                setError(
+                  formatFriendlyError(
+                    err,
+                    'Unable to re-sync paid bills to the Public Status Portal.'
+                  )
+                );
+              } finally {
+                setResyncingPaid(false);
+              }
+            }}
+            title="Re-sync all already-paid and approved bills (with exact numeric sanctionedAmount) to both serial number and token Public Status docs"
+            className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Awaiting UTR ({awaitingGroups.length})</span>
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${resyncingPaid ? 'animate-spin' : ''}`}
+            />
+            <span>{resyncingPaid ? 'Re-syncing...' : 'Re-sync Paid Status'}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setFilterTab('completed')}
-            className={`px-2.5 py-1 font-semibold rounded-md inline-flex items-center gap-1 transition-colors ${
-              filterTab === 'completed'
-                ? 'bg-emerald-700 text-white'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Settled ({completedGroups.length})</span>
-          </button>
+
+          <div className="inline-flex items-center p-0.5 bg-white border border-slate-200 rounded-lg text-xs">
+            <button
+              type="button"
+              onClick={() => setFilterTab('awaiting')}
+              className={`px-2.5 py-1 font-semibold rounded-md inline-flex items-center gap-1 transition-colors ${
+                filterTab === 'awaiting'
+                  ? 'bg-amber-600 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>Awaiting UTR ({awaitingGroups.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterTab('completed')}
+              className={`px-2.5 py-1 font-semibold rounded-md inline-flex items-center gap-1 transition-colors ${
+                filterTab === 'completed'
+                  ? 'bg-emerald-700 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Settled ({completedGroups.length})</span>
+            </button>
+          </div>
         </div>
       </div>
 

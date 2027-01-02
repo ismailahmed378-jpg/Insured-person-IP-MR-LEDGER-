@@ -6,7 +6,7 @@ export const OFFICE_INFO = {
   title: 'Office of the Administrative Insurance Medical Officer',
   dispensary: 'ESI Dispensary Belawadi, Mysore - 570018',
   address: 'HUNSUR MAIN ROAD, SRS HOOTAGALLI, MYSURU-570018.',
-  logoPath: '/assets/esis-logo.png',
+  logoPath: '/assets/esis-logo.png?v=4',
 } as const;
 
 export type StaffRole =

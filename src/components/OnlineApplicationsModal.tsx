@@ -351,7 +351,9 @@ export const OnlineApplicationsModal: React.FC<OnlineApplicationsModalProps> = (
     try {
       const res = await backfillAllPublicStatus();
       setNotice(
-        `Public status sync complete: ${res.synced} synced, ${res.skipped} skipped, ${res.failed} failed.`
+        `Public status sync complete: ${res.synced} synced (${res.updatedSanctioned} with exact sanctioned amount${
+          res.missingSanctioned > 0 ? `, ${res.missingSanctioned} missing sanction amount` : ''
+        }), ${res.skipped} skipped, ${res.failed} failed.`
       );
     } catch (err) {
       setError(formatFriendlyError(err, 'Unable to sync public status records.'));

@@ -81,7 +81,7 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     setupSteps: [
       'Switch between Today, This Month, or All Records; press F2 / Ctrl+K anywhere for fast S.No. search (F5 stays refresh).',
       'Grievance Cell banner + clickable Office Bills status strip (Draft / Sent / Paid) & Quick Action.',
-      'Admin sets QR Link once and toggles Public Portal: Live / Paused.',
+      'Admin toggles Public Portal: Live / Paused; printed slips include automatic tracking QR codes.',
     ],
     exampleLabel: 'Sample KPI Snapshot',
     exampleLines: [
@@ -1029,7 +1029,7 @@ export async function generateHrPresentationPptx(
     },
     {
       heading: 'PUBLIC STATUS PORTAL (READ-ONLY)',
-      body: 'Standalone public-only page with zero staff code. Admin toggles Public Portal: Live / Paused (shows Online Bill Status Under Maintenance notice) and manages the QR Link centrally.',
+      body: 'Standalone public-only page with zero staff code. Admin toggles Public Portal: Live / Paused (shows Online Bill Status Under Maintenance notice). Printed QR codes link straight to it.',
       bg: TEAL_BG,
       border: '99F6E4',
       color: TEAL,
@@ -1727,7 +1727,7 @@ export async function generateHrPresentationPptx(
   onProgress?.(`Building slide ${TOTAL_SLIDES} of ${TOTAL_SLIDES}...`);
   const s18 = pptx.addSlide();
   s18.addNotes(
-    'Close with the rollout checklist: confirm Published URL in QR Link, set Starting Bill Numbers under Usernames & Roles → Tools to continue from the paper register, sync IP status, print the IP Notice-Board Poster, and create staff logins.'
+    'Close with the rollout checklist: confirm the Public Status Portal is Live, set Starting Bill Numbers under Usernames & Roles → Tools to continue from the paper register, sync IP status, print the IP Notice-Board Poster, and create staff logins.'
   );
   addSlideChrome(
     s18,
@@ -1765,7 +1765,7 @@ export async function generateHrPresentationPptx(
       color: '047857',
       items: [
         'Set Starting Bill Numbers in Admin → Tools',
-        'Confirm Published URL & save in QR Link',
+        'Confirm Public Status Portal is Live',
         'Run Sync Status in Online Applications',
         'Print 8-status IP Poster & create staff logins',
       ],

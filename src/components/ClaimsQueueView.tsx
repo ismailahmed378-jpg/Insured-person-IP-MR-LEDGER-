@@ -12,7 +12,6 @@ import {
   Landmark,
   Power,
   PowerOff,
-  QrCode,
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
@@ -54,11 +53,6 @@ import { buildMsSanctionRegister } from '../utils/msSanction';
 import { buildPendingBudgetSummary } from '../utils/pendingBudgetSummary';
 import { buildSpectaclesRegister } from '../utils/spectaclesEligibility';
 import { PUBLIC_TRACKING_PORTAL_URL } from '../utils/trackingUrl';
-import {
-  ACK_PUBLIC_URL_STORAGE_KEY,
-  normalizeBaseUrl,
-  QrLinkSettingsModal,
-} from './AcknowledgementModal';
 import { OfficeLetterhead } from './OfficeLetterhead';
 
 export type DashboardNavTarget =
@@ -138,7 +132,6 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
   const [syncingStatus, setSyncingStatus] = useState(false);
   const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
   const [syncStatusTone, setSyncStatusTone] = useState<'ok' | 'warn'>('ok');
-  const [showQrLinkModal, setShowQrLinkModal] = useState(false);
   const [publicStatusEnabled, setPublicStatusEnabledState] = useState<boolean>(true);
   const [portalUpdatedBy, setPortalUpdatedBy] = useState<string>('');
   const [portalUpdatedAtMs, setPortalUpdatedAtMs] = useState<number>(0);
@@ -156,16 +149,6 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
         setPublicStatusEnabledState(settings.enabled);
         setPortalUpdatedBy(settings.updatedBy);
         setPortalUpdatedAtMs(settings.updatedAtMs);
-        if (settings.publicQrBaseUrl) {
-          const normalized = normalizeBaseUrl(settings.publicQrBaseUrl);
-          if (normalized) {
-            try {
-              window.localStorage.setItem(ACK_PUBLIC_URL_STORAGE_KEY, normalized);
-            } catch {
-              // Ignore storage errors
-            }
-          }
-        }
       })
       .catch(() => {
         // Leave default true on transient read error
@@ -230,16 +213,19 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
     setSyncStatusTone('ok');
     try {
       const { backfillAllPublicStatus } = await import('../services/publicStatusService');
-      const { synced, skipped, failed } = await backfillAllPublicStatus();
+      const { synced, updatedSanctioned, missingSanctioned, skipped, failed } =
+        await backfillAllPublicStatus();
       setSyncStatusTone(failed > 0 ? 'warn' : 'ok');
       setSyncStatusMessage(
         bi(
-          `Synced ${synced} record${synced === 1 ? '' : 's'} to the separate Public Bill Status Portal${
-            skipped > 0 ? ` (${skipped} skipped)` : ''
-          }${failed > 0 ? ` — ${failed} failed, please retry.` : '.'}`,
-          `ಪ್ರತ್ಯೇಕ ಸಾರ್ವಜನಿಕ ಬಿಲ್ ಸ್ಥಿತಿ ಪೋರ್ಟಲ್‌ಗೆ ${synced} ದಾಖಲೆಗಳನ್ನು ಸಿಂಕ್ ಮಾಡಲಾಗಿದೆ${
-            skipped > 0 ? ` (${skipped} ಬಿಡಲಾಗಿದೆ)` : ''
-          }${failed > 0 ? ` — ${failed} ವಿಫಲವಾಗಿದೆ.` : '.'}`
+          `Synced ${synced} record${synced === 1 ? '' : 's'} to the separate Public Bill Status Portal (${updatedSanctioned} with exact sanctioned amount${
+            missingSanctioned > 0 ? `, ${missingSanctioned} missing sanction amount` : ''
+          }${skipped > 0 ? `, ${skipped} skipped` : ''}${
+            failed > 0 ? ` — ${failed} failed, please retry` : ''
+          }).`,
+          `ಪ್ರತ್ಯೇಕ ಸಾರ್ವಜನಿಕ ಬಿಲ್ ಸ್ಥಿತಿ ಪೋರ್ಟಲ್‌ಗೆ ${synced} ದಾಖಲೆಗಳನ್ನು ಸಿಂಕ್ ಮಾಡಲಾಗಿದೆ (${updatedSanctioned} ಮಂಜೂರಾದ ಮೊತ್ತ ಸಹಿತ${
+            skipped > 0 ? `, ${skipped} ಬಿಡಲಾಗಿದೆ` : ''
+          }${failed > 0 ? ` — ${failed} ವಿಫಲವಾಗಿದೆ` : ''}).`
         )
       );
     } catch {
@@ -797,17 +783,6 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
                   </span>
                 </button>
               )}
-              {(canVerifier || isAdmin) && (
-                <button
-                  type="button"
-                  onClick={() => setShowQrLinkModal(true)}
-                  title="Set the published web address used inside every Acknowledgement QR code"
-                  className="shrink-0 min-h-[40px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap text-left text-slate-700 bg-white border border-slate-300 hover:bg-slate-50"
-                >
-                  <QrCode className="w-3.5 h-3.5 shrink-0 text-teal-700" />
-                  <span>{biStack('QR Link', 'QR ಲಿಂಕ್', 'text-[10px] opacity-80 leading-tight')}</span>
-                </button>
-              )}
               {isAdmin && (
                 <button
                   type="button"
@@ -852,13 +827,6 @@ export const ClaimsQueueView: React.FC<ClaimsQueueViewProps> = ({
             </div>
           </div>
         </div>
-      )}
-
-      {showQrLinkModal && (
-        <QrLinkSettingsModal
-          actor={actor}
-          onClose={() => setShowQrLinkModal(false)}
-        />
       )}
 
       {syncStatusMessage && (

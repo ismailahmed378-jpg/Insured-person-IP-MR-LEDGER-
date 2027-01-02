@@ -131,7 +131,7 @@ export function parseDcRows(json?: string): Record<string, DcBillRowState> {
           const extraLines = sanitizeExtraLines(item.extraLines);
           map[item.claimId] = {
             claimId: item.claimId,
-            sanctionAmount: String(item.sanctionAmount ?? ''),
+            sanctionAmount: String(item.sanctionAmount ?? item.sanctionedAmount ?? ''),
             ipAltName:
               typeof item.ipAltName === 'string' ? item.ipAltName : undefined,
             patientName:
@@ -199,7 +199,15 @@ export function parseDcRows(json?: string): Record<string, DcBillRowState> {
 
 function parseDcAmountNum(raw: unknown): number {
   if (raw === undefined || raw === null) return 0;
-  const cleaned = String(raw).replace(/,/g, '').trim();
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  }
+  const cleaned = String(raw)
+    .replace(/₹|Rs\.?|INR/gi, '')
+    .replace(/,/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+  if (!cleaned) return 0;
   const n = Number(cleaned);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
@@ -522,7 +530,11 @@ export async function saveDcBill(
         updatedAt: serverTimestamp(),
       });
       invalidateDcBillsCache();
-      void syncPublicStatusDcBillForClaims(uniqueClaimIds, safeNumber, sanctionByClaimId);
+      try {
+        await syncPublicStatusDcBillForClaims(uniqueClaimIds, safeNumber, sanctionByClaimId);
+      } catch {
+        // Non-blocking mirror sync
+      }
       return input.existingId;
     } catch (error) {
       handleFirestoreError(
@@ -553,7 +565,11 @@ export async function saveDcBill(
         updatedAt: serverTimestamp(),
       });
       invalidateDcBillsCache();
-      void syncPublicStatusDcBillForClaims(uniqueClaimIds, safeNumber, sanctionByClaimId);
+      try {
+        await syncPublicStatusDcBillForClaims(uniqueClaimIds, safeNumber, sanctionByClaimId);
+      } catch {
+        // Non-blocking mirror sync
+      }
       return ref.id;
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `dcBills/${ref.id}`);

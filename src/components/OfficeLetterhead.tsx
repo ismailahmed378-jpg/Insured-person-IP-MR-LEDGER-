@@ -50,10 +50,10 @@ export const OfficeLetterhead: React.FC<OfficeLetterheadProps> = ({
             referrerPolicy="no-referrer"
             className={`${
               printCompact
-                ? 'w-8 h-8 sm:w-9 sm:h-9'
+                ? 'w-8 h-8 sm:w-9 sm:h-9 rounded-lg'
                 : compact
-                  ? 'w-9 h-9 sm:w-10 sm:h-10'
-                  : 'w-9 h-9 sm:w-12 sm:h-12'
+                  ? 'w-9 h-9 sm:w-10 sm:h-10 rounded-lg'
+                  : 'w-10 h-10 sm:w-12 sm:h-12 rounded-xl shadow-xs'
             } object-contain shrink-0`}
           />
           <div className="min-w-0">

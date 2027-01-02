@@ -521,7 +521,7 @@ export async function syncPublicBillStatusForClaim(
   }
   try {
     // Sync privacy-safe publicStatus/{referenceNo|serialNumber} for the separate portal
-    void syncPublicStatusForLinkedClaim(claim, {
+    await syncPublicStatusForLinkedClaim(claim, {
       dcBillNumber: extra?.dcBillNumber,
       sanctionedAmount: extra?.sanctionedAmount,
     });

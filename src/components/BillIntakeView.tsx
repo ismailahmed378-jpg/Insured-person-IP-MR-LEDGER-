@@ -9,7 +9,6 @@ import {
   Landmark,
   Lock,
   Printer,
-  QrCode,
   Send,
   ShieldCheck,
   Trash2,
@@ -81,7 +80,7 @@ import {
   formatSpectaclesNotes,
   formatSpectaclesObjectionReason,
 } from '../utils/spectaclesEligibility';
-import { AcknowledgementModal, QrLinkSettingsModal } from './AcknowledgementModal';
+import { AcknowledgementModal } from './AcknowledgementModal';
 import { GrievanceCellFormModal } from './GrievanceCellFormModal';
 import { GrievanceHospitalApprovalModal } from './GrievanceHospitalApprovalModal';
 import {
@@ -382,7 +381,6 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
   const [ackReceipts, setAckReceipts] = useState<CreatedClaimReceipt[] | null>(
     null
   );
-  const [showQrLinkModal, setShowQrLinkModal] = useState(false);
   const [selectedAckIds, setSelectedAckIds] = useState<Set<string>>(
     () => new Set()
   );
@@ -2780,15 +2778,6 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
             </select>
             <button
               type="button"
-              onClick={() => setShowQrLinkModal(true)}
-              title="Set the published web address used inside every Acknowledgement QR code"
-              className="px-2.5 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 inline-flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <QrCode className="w-3.5 h-3.5" />
-              <span>QR Link</span>
-            </button>
-            <button
-              type="button"
               onClick={() => setShowReceivedPrintModal(true)}
               className="px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
@@ -2880,7 +2869,7 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
           <div className="p-8 text-center text-xs text-slate-500">
             {existingClaims.length === 0
               ? 'No bills received yet. Submit the form above to record the first insured person bill.'
-              : 'All received bills have been sent to VERIFIER. To print an Ack Slip for an older bill, open it from Dashboard or MIS REPORT and click Ack Slip. You can still set your QR Link using the button above.'}
+              : 'All received bills have been sent to VERIFIER. To print an Ack Slip for an older bill, open it from Dashboard or MIS REPORT and click Ack Slip.'}
           </div>
         ) : (
           <>
@@ -3715,13 +3704,6 @@ export const BillIntakeView: React.FC<BillIntakeViewProps> = ({
               return next;
             });
           }}
-        />
-      )}
-
-      {showQrLinkModal && (
-        <QrLinkSettingsModal
-          actor={actor}
-          onClose={() => setShowQrLinkModal(false)}
         />
       )}
 

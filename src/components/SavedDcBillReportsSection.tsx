@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   FolderOpen,
   Printer,
+  RefreshCw,
   Save,
   X,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import {
   parseSettlementDetails,
   saveDcBillSettlementDetails,
 } from '../services/dcBillService';
+import { resyncPaidPublicStatus } from '../services/publicStatusService';
 import { findDuplicateUtrsInDb } from '../services/sequenceAndDuplicateService';
 import {
   OrientationOption,
@@ -39,6 +41,8 @@ import {
   DcBillRowState,
   formatDdMmYyyy,
   formatRs,
+  hasAdminAccess,
+  hasVerifierAccess,
   IpBankAccount,
   isoToDdMmYyyy,
   OFFICE_INFO,
@@ -104,7 +108,12 @@ interface DetailedRow {
 
 function parseNumeric(raw?: string): number {
   if (!raw) return 0;
-  const cleaned = String(raw).replace(/,/g, '').trim();
+  const cleaned = String(raw)
+    .replace(/₹|Rs\.?|INR/gi, '')
+    .replace(/,/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+  if (!cleaned) return 0;
   const n = Number(cleaned);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
@@ -205,6 +214,7 @@ export const SavedDcBillReportsSection: React.FC<
   const { bi } = useNudi();
   const [savingKeys, setSavingKeys] = useState<Record<string, boolean>>({});
   const [savingAll, setSavingAll] = useState(false);
+  const [resyncingPaid, setResyncingPaid] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showPrintPreview, setShowPrintPreview] = useState(false);
@@ -1245,6 +1255,49 @@ export const SavedDcBillReportsSection: React.FC<
                   : `Show All (${savedDcBills.length})`}
               </button>
             )}
+
+            {actor &&
+              savedDcBills.length > 0 &&
+              (hasAdminAccess(actor) || hasVerifierAccess(actor)) && (
+                <button
+                  type="button"
+                  disabled={resyncingPaid}
+                  onClick={async () => {
+                    if (resyncingPaid) return;
+                    setResyncingPaid(true);
+                    setSaveError(null);
+                    setSaveNotice(null);
+                    try {
+                      const res = await resyncPaidPublicStatus();
+                      const msg = `Re-synced ${res.synced} paid/approved bill${res.synced === 1 ? '' : 's'} to Public Status Portal (${res.updatedSanctioned} with exact numeric sanctioned amount${
+                        res.missingSanctioned > 0
+                          ? `, ${res.missingSanctioned} missing sanction amount`
+                          : ''
+                      }${res.failed > 0 ? `, ${res.failed} failed` : ''}).`;
+                      if (res.failed > 0) setSaveError(msg);
+                      else setSaveNotice(msg);
+                    } catch (err) {
+                      setSaveError(
+                        formatFriendlyError(
+                          err,
+                          'Unable to re-sync paid bills to Public Status Portal.'
+                        )
+                      );
+                    } finally {
+                      setResyncingPaid(false);
+                    }
+                  }}
+                  title="Update Public Status Portal with exact numeric sanctionedAmount for all already-paid and approved bills"
+                  className="px-2.5 py-1 text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 disabled:opacity-60 inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <RefreshCw
+                    className={`w-3 h-3 ${resyncingPaid ? 'animate-spin' : ''}`}
+                  />
+                  <span>
+                    {resyncingPaid ? 'Re-syncing...' : 'Re-sync Paid Status'}
+                  </span>
+                </button>
+              )}
 
             {actor && dirtyRows.length > 0 && (
               <button
