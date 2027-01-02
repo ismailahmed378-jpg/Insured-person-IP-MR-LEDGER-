@@ -284,10 +284,11 @@ export function parseStrictSanctionedNumber(raw: unknown): number | null {
 
 function resolveSanctionedAmount(status: PublicPortalStatus, raw: unknown): number | null {
   if (status === 'rejected') return 0;
-  if (raw === null) return null;
-  if (status === 'pending' && (raw === undefined || raw === '')) return null;
+  if (raw === null || raw === undefined || raw === '') return null;
   const parsed = parseStrictSanctionedNumber(raw);
-  if (parsed === null) return status === 'pending' ? null : 0;
+  if (parsed === null) return null;
+  // Before sanction (pending/received/under_verification/returned), keep null unless a positive value exists
+  if (parsed === 0) return null;
   return parsed;
 }
 
@@ -309,10 +310,15 @@ async function writePublicStatusMirror(payload: PublicStatusWritePayload): Promi
   if (docIds.size === 0) return false;
 
   const safeClaimed = parseStrictSanctionedNumber(payload.claimedAmount) ?? 0;
-  const safeSanctioned =
-    payload.sanctionedAmount === null
-      ? null
-      : parseStrictSanctionedNumber(payload.sanctionedAmount) ?? 0;
+  let safeSanctioned: number | null;
+  if (payload.status === 'rejected') {
+    safeSanctioned = 0;
+  } else if (payload.sanctionedAmount === null || payload.sanctionedAmount === undefined) {
+    safeSanctioned = null;
+  } else {
+    const parsedSanctioned = parseStrictSanctionedNumber(payload.sanctionedAmount);
+    safeSanctioned = parsedSanctioned !== null && parsedSanctioned > 0 ? parsedSanctioned : null;
+  }
 
   const normalizedPayload: PublicStatusWritePayload = {
     ...payload,
@@ -810,7 +816,7 @@ export async function syncPublicStatusDcBillForClaims(
         let sanctionedAmount: number | null =
           explicitSanction !== undefined && explicitSanction > 0
             ? resolveSanctionedAmount(status, explicitSanction)
-            : 0;
+            : null;
         let publicRemark = `Approved under DC Bill ${cleanDcNo}.`;
 
         if (claimData) {
@@ -894,6 +900,10 @@ export async function syncPublicStatusOnView(
                   mapped.status === 'paid')
               ? existingSanctioned
               : resolveSanctionedAmount(mapped.status, claimApproved);
+        const serialNumber = String(claim.serialNumber || app.linkedSerialNumber || '').trim();
+        const existingDcNo =
+          (existingData ? String(existingData.dcBillNumber || '').trim().slice(0, 40) : '') ||
+          (await readExistingDcBillNumber(serialNumber));
         const existingIsNumeric =
           existingData !== null &&
           (existingData.sanctionedAmount === null ||
@@ -904,21 +914,18 @@ export async function syncPublicStatusOnView(
           existingData.status === mapped.status &&
           existingIsNumeric &&
           existingData.sanctionedAmount === safeSanctioned &&
-          String(existingData.serialNumber || '') ===
-            String(claim.serialNumber || app.linkedSerialNumber || '').trim();
+          String(existingData.serialNumber || '') === serialNumber &&
+          String(existingData.referenceNo || '') === refId &&
+          String(existingData.dcBillNumber || '').trim() === existingDcNo;
         if (isUpToDate) return false;
 
         return await syncPublicStatusFromPreApp(app, {
           status: mapped.status,
           statusLabel: mapped.statusLabel,
-          serialNumber: claim.serialNumber || app.linkedSerialNumber || '',
+          serialNumber,
           acceptedDate: sanitizeAcceptedDate(claim.acceptedDate || claim.receivedDate),
-          dcBillNumber: existingData ? String(existingData.dcBillNumber || '') : '',
-          publicRemark: buildDefaultClaimRemark(
-            claim,
-            mapped.status,
-            existingData ? String(existingData.dcBillNumber || '') : ''
-          ),
+          dcBillNumber: existingDcNo,
+          publicRemark: buildDefaultClaimRemark(claim, mapped.status, existingDcNo),
           claimedAmount: Number(claim.claimedAmount ?? app.claimedAmount ?? 0),
           sanctionedAmount: safeSanctioned,
         });
@@ -947,19 +954,20 @@ export async function syncPublicStatusOnView(
       });
     }
 
+    const expectedSanctioned = expectedPreAppStatus === 'rejected' ? 0 : null;
     if (existingData !== null) {
       const existingStatus = String(existingData.status || 'pending');
       const needsRepair =
         existingStatus === 'pending' ||
         (expectedPreAppStatus === 'rejected' && existingStatus !== 'rejected') ||
         (expectedPreAppStatus === 'returned' && existingStatus !== 'returned') ||
-        existingData.sanctionedAmount === undefined;
+        existingData.sanctionedAmount !== expectedSanctioned;
       if (!needsRepair) return false;
     }
 
     return await syncPublicStatusFromPreApp(app, {
       status: expectedPreAppStatus,
-      sanctionedAmount: 0,
+      sanctionedAmount: expectedSanctioned,
     });
   } catch {
     return false;
@@ -1180,11 +1188,14 @@ async function runPublicStatusSync(options: {
           continue;
         }
 
+        const isPreAppRejected =
+          app.status === 'rejected' &&
+          !String(app.staffNote || '').trim().toLowerCase().startsWith('returned:');
         const existingSanctioned = await readExistingSanctionedAmount(refId);
         const existingDcNo = await readExistingDcBillNumber(refId);
         const ok = await syncPublicStatusFromPreApp(app, {
           ...(existingDcNo ? { dcBillNumber: existingDcNo } : {}),
-          sanctionedAmount: existingSanctioned ?? 0,
+          sanctionedAmount: isPreAppRejected ? 0 : existingSanctioned,
         });
         if (ok) synced += 1;
         else skipped += 1;

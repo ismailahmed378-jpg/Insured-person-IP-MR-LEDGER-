@@ -211,6 +211,7 @@ export async function markPreApplicationReceived(
           serialNumber: cleanSerial,
           acceptedDate: formatDdMmYyyySlash(todayStr),
           publicRemark: note,
+          sanctionedAmount: null,
         });
       }
     } catch {
@@ -320,7 +321,7 @@ export async function markPreApplicationReturned(
           {
             status: 'returned',
             publicRemark: cleanReason,
-            sanctionedAmount: 0,
+            sanctionedAmount: null,
           }
         );
         return synced

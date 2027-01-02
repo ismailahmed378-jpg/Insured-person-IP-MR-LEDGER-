@@ -451,7 +451,9 @@ const SingleStraightStrip: React.FC<{
           </div>
         </div>
         <p className="pt-[0.4mm] border-t border-slate-200 text-[5.8px] font-medium text-slate-700 leading-[1.35] truncate">
-          {QR_TRACK_CAPTION}
+          {slip.referenceNo
+            ? `Track online with S.No or Online Ref (${slip.referenceNo}) · ${QR_TRACK_CAPTION}`
+            : QR_TRACK_CAPTION}
         </p>
       </div>
 
@@ -557,7 +559,9 @@ const DoubleCopyStrip: React.FC<{
           </div>
           {isLeft && (
             <p className="pt-[0.3mm] border-t border-slate-200 text-[4.8px] font-medium text-slate-700 leading-[1.35] truncate">
-              {QR_TRACK_CAPTION}
+              {slip.referenceNo
+                ? `Track with S.No or Ref: ${slip.referenceNo}`
+                : QR_TRACK_CAPTION}
             </p>
           )}
         </div>
@@ -1006,7 +1010,9 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
     doc.setLineWidth(0.18);
     doc.line(colNameX, y + 26.4, colQrX - 3.0, y + 26.4);
     const qrHintImg = getLabel(
-      QR_TRACK_CAPTION,
+      slip.referenceNo
+        ? `Track online with S.No or Online Ref (${slip.referenceNo}) · ${QR_TRACK_CAPTION}`
+        : QR_TRACK_CAPTION,
       17,
       '#334155'
     );
@@ -1183,7 +1189,9 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
         doc.setLineWidth(0.16);
         doc.line(hx + 2.5, y + 26.5, hx + 74, y + 26.5);
         const halfHintImg = getLabel(
-          QR_TRACK_CAPTION,
+          slip.referenceNo
+            ? `Track with S.No or Ref: ${slip.referenceNo}`
+            : QR_TRACK_CAPTION,
           15,
           '#334155'
         );
@@ -1529,7 +1537,7 @@ export const AcknowledgementModal: React.FC<AcknowledgementModalProps> = ({
 
             {activeReceipts.some((r) => Boolean(r.referenceNo && r.referenceNo !== 'JSON Import')) && (
               <div className="px-2.5 py-1.5 bg-indigo-50 border border-indigo-200 rounded-lg text-[11px] text-indigo-900 font-medium">
-                Includes linked <strong>Online Ref (PRE-...)</strong> — confirms original paper bills were received at the counter.
+                Includes linked <strong>Online Ref (PRE-...)</strong> — proves original paper bills were received. Live status can be tracked online using either <strong>S.No</strong> or <strong>Online Ref</strong>.
               </div>
             )}
 
