@@ -26,6 +26,19 @@ export interface RequiredXeroxDocItem {
   showAgeHelper?: boolean;
 }
 
+export const DOCS_COUNTER_HEADING_EN = 'Documents to bring to the counter';
+export const DOCS_COUNTER_HEADING_KN = 'ಕೌಂಟರ್‌ಗೆ ತರಬೇಕಾದ ದಾಖಲೆಗಳು';
+
+export const ALWAYS_BRING_NOTE_EN =
+  'Always bring: Original cash bills, ESI Hospital reference slip / prescription, and one complete Xerox copy set of all bills, slips, and required documents.';
+export const ALWAYS_BRING_NOTE_KN =
+  'ಕಡ್ಡಾಯ: ಮೂಲ ನಗದು ಬಿಲ್ಲುಗಳು, ಇಎಸ್‌ಐ ಆಸ್ಪತ್ರೆಯ ರೆಫರೆನ್ಸ್ ಸ್ಲಿಪ್ / ವೈದ್ಯಕೀಯ ಚೀಟಿ ಮತ್ತು ಎಲ್ಲಾ ಬಿಲ್ಲುಗಳು, ಚೀಟಿಗಳು ಹಾಗೂ ಅಗತ್ಯ ದಾಖಲೆಗಳ ಪೂರ್ಣ ಜೆರಾಕ್ಸ್ ಪ್ರತಿ.';
+
+export const COMPUTERIZED_BILLS_NOTE_EN =
+  'Note: Handwritten bills will not be accepted. Only computerized (printed) bills are accepted.';
+export const COMPUTERIZED_BILLS_NOTE_KN =
+  'ಸೂಚನೆ: ಕೈಬರಹದ ಬಿಲ್ಲುಗಳನ್ನು ಸ್ವೀಕರಿಸುವುದಿಲ್ಲ. ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಮುದ್ರಿತ (ಕಂಪ್ಯೂಟರೈಸ್ಡ್) ಬಿಲ್ಲುಗಳನ್ನು ಮಾತ್ರ ಸ್ವೀಕರಿಸಲಾಗುತ್ತದೆ.';
+
 export const INCOME_CERT_NOTE_EN =
   'Required if claiming for Father, Mother, or Spouse. If the wife is the Insured Person and submitting bills for her husband, the husband’s Income Certificate is compulsory.';
 
@@ -350,7 +363,10 @@ export const RequiredXeroxDocsCard: React.FC<RequiredXeroxDocsCardProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-semibold text-slate-900">
-                Required Xerox Documents
+                {DOCS_COUNTER_HEADING_EN}
+              </span>
+              <span className="text-[11px] font-medium text-slate-700">
+                · {DOCS_COUNTER_HEADING_KN}
               </span>
               <span
                 className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded border ${
@@ -538,6 +554,14 @@ export const RequiredXeroxDocsCard: React.FC<RequiredXeroxDocsCardProps> = ({
               Aadhaar check: The public portal keeps Aadhaar strictly local for preview/backup only and does not transmit it online — verify the physical Aadhaar Xerox at the counter.
             </p>
           )}
+          <div className="text-[10.5px] leading-snug text-slate-800 bg-white border border-slate-200 rounded px-2.5 py-1.5 space-y-0.5">
+            <p className="font-medium">{ALWAYS_BRING_NOTE_EN}</p>
+            <p className="text-slate-700">{ALWAYS_BRING_NOTE_KN}</p>
+          </div>
+          <div className="text-[10.5px] leading-snug text-rose-900 bg-rose-50/80 border border-rose-200 rounded px-2.5 py-1.5 space-y-0.5">
+            <p className="font-semibold">{COMPUTERIZED_BILLS_NOTE_EN}</p>
+            <p className="font-medium text-rose-800">{COMPUTERIZED_BILLS_NOTE_KN}</p>
+          </div>
           <p className="text-[10.5px] text-slate-500">
             Informational verification helper only — checkboxes are not saved to the database and do not block accepting or saving the bill.
           </p>

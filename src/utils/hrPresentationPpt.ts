@@ -97,22 +97,22 @@ export const HR_PPT_SCREENSHOT_SLOTS: HrPptSlideSlot[] = [
     id: 'bill_receive',
     slideNumber: 7,
     title: 'Bill Receive, Manual Forms & Grievance Cell',
-    subtitle: '10-digit IP lock, Xerox Docs reminder & auto Verification Handoff Sheet',
-    captureHint: 'Capture the Bill Receive form (with Required Xerox Documents) or Handoff Sheet print preview.',
+    subtitle: '10-digit IP lock, Documents checklist & auto Verification Handoff Sheet',
+    captureHint: 'Capture the Bill Receive form (with Documents to bring to the counter) or Handoff Sheet print preview.',
     setupSteps: [
       'Official Bilingual Manual Forms (Both / EN / ಕನ್ನಡ, live QR ?track=<Ref || S.No> or ?view=track): ≤ ₹1k = 2-pg A5 Landscape (F&B); > ₹1k = 2-pg A4 (7.5mm/9mm, Row 10 Mobile No., 3-col #10, tall MO stamp boxes).',
-      'Online Queue flags matching IP + Amount + Date with a non-blocking yellow "Possible Duplicate" token badge (separate from "Matches Ledger"); Xerox Docs reminder (3 ≤ ₹1k / 7 > ₹1k) auto-highlights.',
+      'Online Queue flags matching IP + Amount + Date with a non-blocking yellow "Possible Duplicate" token badge (separate from "Matches Ledger"); Documents to bring to the counter checklist (3 ≤ ₹1k / 7 > ₹1k) auto-highlights.',
       'Defaults to "Hold in Bill Receive"; sending 1 bill or a bulk batch to VERIFIER auto-opens the printable Verification Handoff Sheet (slab split, tick box & signatures).',
     ],
-    exampleLabel: 'Intake, Xerox Check & Handoff',
+    exampleLabel: 'Intake, Documents Check & Handoff',
     exampleLines: [
-      'Xerox Reminder: 3 (≤₹1k) · 7 (>₹1k) docs',
+      'Documents Checklist: 3 (≤₹1k) · 7 (>₹1k)',
       'Handoff Print: Auto on single / bulk send',
       'Grievance Form: Official logo · A4/Legal/A5',
     ],
-    highlights: ['Auto-highlighted Xerox check', 'Auto Verification Handoff Print'],
+    highlights: ['Auto-highlighted Documents check', 'Auto Verification Handoff Print'],
     speakerNotes:
-      'Show the new official bilingual Manual Application Forms: exact Belawadi header, ESIS emblem, live tracking QR (?track=<Ref || S.No>, else ?view=track), and Both / EN / ಕನ್ನಡ toggle (default Both). Below ₹1,000 prints strictly 2-page A5 Landscape (Front & Back, Flip on Short Edge); Above ₹1,000 prints strictly 2-page A4 (7.5mm T/B, 9mm L/R margins, Row 10 Mobile Number, 3-column Checklist #10, comfortable IP signature boxes, tall wet-ink MO signature/stamp boxes, single-line truncated footers, multi-family/"All Family Members" text, comma-separated ages, DC Bill No./Date, MO Remarks, Referred Hospital, and 23-item checklist counts). Also highlight the Online Queue yellow "Possible Duplicate" warning badge (same IP Number + Claimed Amount + Application Date showing matching token numbers — non-blocking, distinct from "Matches Ledger", so staff inspect physical originals) and the non-blocking Required Xerox Documents reminder (3 docs ≤ ₹1,000 / 7 docs > ₹1,000; Income Certificate note for both slabs: "Required if claiming for Father, Mother, or Spouse. If the wife is the Insured Person and submitting bills for her husband, the husband’s Income Certificate is compulsory." / "ತಂದೆ, ತಾಯಿ ಅಥವಾ ಪತಿ/ಪತ್ನಿಯ ಬಿಲ್‌ಗಳಿಗೆ ಅಗತ್ಯ. ಪತ್ನಿ ವಿಮಾದಾರರಾಗಿದ್ದು ಪತಿಯ ಬಿಲ್‌ಗಳನ್ನು ಸಲ್ಲಿಸಿದರೆ, ಪತಿಯ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಕಡ್ಡಾಯ."). When held bills are sent to VERIFICATION (single or bulk), the printable Verification Handoff / Forwarding Sheet opens automatically.',
+      'Show the new official bilingual Manual Application Forms: exact Belawadi header, ESIS emblem, live tracking QR (?track=<Ref || S.No>, else ?view=track), and Both / EN / ಕನ್ನಡ toggle (default Both). Below ₹1,000 prints strictly 2-page A5 Landscape (Front & Back, Flip on Short Edge); Above ₹1,000 prints strictly 2-page A4 (7.5mm T/B, 9mm L/R margins, Row 10 Mobile Number, 3-column Checklist #10, comfortable IP signature boxes, tall wet-ink MO signature/stamp boxes, single-line truncated footers, multi-family/"All Family Members" text, comma-separated ages, DC Bill No./Date, MO Remarks, Referred Hospital, and 23-item checklist counts). Also highlight the Online Queue yellow "Possible Duplicate" warning badge (same IP Number + Claimed Amount + Application Date showing matching token numbers — non-blocking, distinct from "Matches Ledger", so staff inspect physical originals) and the non-blocking Documents to bring to the counter checklist (3 docs ≤ ₹1,000 / 7 docs > ₹1,000; Income Certificate note for both slabs: "Required if claiming for Father, Mother, or Spouse. If the wife is the Insured Person and submitting bills for her husband, the husband’s Income Certificate is compulsory." / "ತಂದೆ, ತಾಯಿ ಅಥವಾ ಪತಿ/ಪತ್ನಿಯ ಬಿಲ್‌ಗಳಿಗೆ ಅಗತ್ಯ. ಪತ್ನಿ ವಿಮಾದಾರರಾಗಿದ್ದು ಪತಿಯ ಬಿಲ್‌ಗಳನ್ನು ಸಲ್ಲಿಸಿದರೆ, ಪತಿಯ ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ ಕಡ್ಡಾಯ."). Always bring: Original cash bills, ESI Hospital reference slip / prescription, and one complete Xerox copy set of all bills, slips, and required documents. Note: Handwritten bills will not be accepted. Only computerized (printed) bills are accepted. When held bills are sent to VERIFICATION (single or bulk), the printable Verification Handoff / Forwarding Sheet opens automatically.',
   },
   {
     id: 'ack_slip',
@@ -1029,7 +1029,7 @@ export async function generateHrPresentationPptx(
     },
     {
       heading: 'PUBLIC STATUS PORTAL (READ-ONLY)',
-      body: 'Standalone public-only page with zero staff code. Admin toggles Public Portal: Live / Paused (shows Online Bill Status Under Maintenance notice). Printed QR codes link straight to it.',
+      body: 'Standalone public-only page with zero staff code. Admin toggles Public Portal: Live / Paused ("Online bill status tracking is temporarily paused for maintenance."). Printed QR codes link straight to it.',
       bg: TEAL_BG,
       border: '99F6E4',
       color: TEAL,

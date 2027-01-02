@@ -7,6 +7,8 @@ import {
   Save,
 } from 'lucide-react';
 import {
+  DEFAULT_STATUS_PORTAL_MESSAGE_EN,
+  DEFAULT_STATUS_PORTAL_MESSAGE_KN,
   fetchPublicStatusSettings,
   formatStatusPortalLastChanged,
   saveStatusPortalSettings,
@@ -28,8 +30,8 @@ export const StatusPortalControlCard: React.FC<StatusPortalControlCardProps> = (
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [enabled, setEnabled] = useState(true);
-  const [messageEn, setMessageEn] = useState('');
-  const [messageKn, setMessageKn] = useState('');
+  const [messageEn, setMessageEn] = useState(DEFAULT_STATUS_PORTAL_MESSAGE_EN);
+  const [messageKn, setMessageKn] = useState(DEFAULT_STATUS_PORTAL_MESSAGE_KN);
   const [updatedBy, setUpdatedBy] = useState('');
   const [updatedAtMs, setUpdatedAtMs] = useState(0);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(
@@ -113,6 +115,13 @@ export const StatusPortalControlCard: React.FC<StatusPortalControlCardProps> = (
     );
   };
 
+  const handleResetDefaults = () => {
+    if (saving || loading) return;
+    setMessageEn(DEFAULT_STATUS_PORTAL_MESSAGE_EN);
+    setMessageKn(DEFAULT_STATUS_PORTAL_MESSAGE_KN);
+    setNotice(null);
+  };
+
   const handleSaveMessages = (e: React.FormEvent) => {
     e.preventDefault();
     if (saving || loading) return;
@@ -183,7 +192,7 @@ export const StatusPortalControlCard: React.FC<StatusPortalControlCardProps> = (
                     htmlFor="status-portal-msg-en"
                     className="block text-xs font-semibold text-slate-700"
                   >
-                    Custom Pause Message (English, optional)
+                    Pause / Maintenance Message (English)
                   </label>
                   <span className="text-[11px] font-mono text-slate-400">
                     {messageEn.length}/{MAX_MSG_LEN}
@@ -195,7 +204,7 @@ export const StatusPortalControlCard: React.FC<StatusPortalControlCardProps> = (
                   maxLength={MAX_MSG_LEN}
                   value={messageEn}
                   onChange={(e) => setMessageEn(e.target.value.slice(0, MAX_MSG_LEN))}
-                  placeholder="Optional message shown to visitors when the portal is OFF (leave blank for default notice)."
+                  placeholder={DEFAULT_STATUS_PORTAL_MESSAGE_EN}
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
                 />
               </div>
@@ -206,7 +215,7 @@ export const StatusPortalControlCard: React.FC<StatusPortalControlCardProps> = (
                     htmlFor="status-portal-msg-kn"
                     className="block text-xs font-semibold text-slate-700"
                   >
-                    Custom Pause Message (ಕನ್ನಡ, optional)
+                    Pause / Maintenance Message (ಕನ್ನಡ)
                   </label>
                   <span className="text-[11px] font-mono text-slate-400">
                     {messageKn.length}/{MAX_MSG_LEN}
@@ -218,7 +227,7 @@ export const StatusPortalControlCard: React.FC<StatusPortalControlCardProps> = (
                   maxLength={MAX_MSG_LEN}
                   value={messageKn}
                   onChange={(e) => setMessageKn(e.target.value.slice(0, MAX_MSG_LEN))}
-                  placeholder="ಪೋರ್ಟಲ್ ವಿರಾಮದಲ್ಲಿದ್ದಾಗ ತೋರಿಸಬೇಕಾದ ಐಚ್ಛಿಕ ಕನ್ನಡ ಸಂದೇಶ (ಡೀಫಾಲ್ಟ್ ಸೂಚನೆಗಾಗಿ ಖಾಲಿ ಬಿಡಿ)."
+                  placeholder={DEFAULT_STATUS_PORTAL_MESSAGE_KN}
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
                 />
               </div>
@@ -242,18 +251,28 @@ export const StatusPortalControlCard: React.FC<StatusPortalControlCardProps> = (
                 {lastChangedText || 'No changes recorded yet.'}
               </p>
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5 disabled:opacity-60"
-              >
-                {saving ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Save className="w-3.5 h-3.5" />
-                )}
-                <span>{saving ? 'Saving...' : 'Save Messages'}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleResetDefaults}
+                  disabled={saving}
+                  className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Use Default
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 inline-flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  {saving ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  <span>{saving ? 'Saving...' : 'Save Messages'}</span>
+                </button>
+              </div>
             </div>
           </>
         )}

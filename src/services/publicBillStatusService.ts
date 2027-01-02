@@ -43,6 +43,12 @@ const PUBLIC_STATUS_SETTING_ID = 'publicStatus';
 const PUBLIC_SETTINGS_COLLECTION = 'publicSettings';
 const STATUS_PORTAL_DOC_ID = 'statusPortal';
 
+export const DEFAULT_STATUS_PORTAL_MESSAGE_EN =
+  'Online bill status tracking is temporarily paused for maintenance. Please try again later or enquire at the dispensary counter.';
+
+export const DEFAULT_STATUS_PORTAL_MESSAGE_KN =
+  'ನಿರ್ವಹಣಾ ಕಾರ್ಯದ ಕಾರಣ ಆನ್‌ಲೈನ್ ಬಿಲ್ ಸ್ಥಿತಿ ಪರಿಶೀಲನೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಲ್ಲಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಚಿಕಿತ್ಸಾಲಯದ ಕೌಂಟರ್‌ನಲ್ಲಿ ವಿಚಾರಿಸಿ.';
+
 export interface PublicStatusSettings {
   enabled: boolean;
   messageEn: string;
@@ -126,12 +132,12 @@ export async function fetchPublicStatusSettings(options?: {
   if (portalSnap.exists()) {
     const data = portalSnap.data();
     const ts = parseTimestampMeta(data?.updatedAt);
+    const savedEn = typeof data?.messageEn === 'string' ? data.messageEn.trim() : '';
+    const savedKn = typeof data?.messageKn === 'string' ? data.messageKn.trim() : '';
     return {
       enabled: data?.enabled !== false,
-      messageEn:
-        typeof data?.messageEn === 'string' ? data.messageEn.slice(0, 300) : '',
-      messageKn:
-        typeof data?.messageKn === 'string' ? data.messageKn.slice(0, 300) : '',
+      messageEn: (savedEn || DEFAULT_STATUS_PORTAL_MESSAGE_EN).slice(0, 300),
+      messageKn: (savedKn || DEFAULT_STATUS_PORTAL_MESSAGE_KN).slice(0, 300),
       updatedBy: typeof data?.updatedBy === 'string' ? data.updatedBy : '',
       updatedAtIso: ts.iso,
       updatedAtMs: ts.ms,
@@ -145,8 +151,8 @@ export async function fetchPublicStatusSettings(options?: {
   );
   return {
     enabled: legacyData ? legacyData.enabled !== false : true,
-    messageEn: '',
-    messageKn: '',
+    messageEn: DEFAULT_STATUS_PORTAL_MESSAGE_EN,
+    messageKn: DEFAULT_STATUS_PORTAL_MESSAGE_KN,
     updatedBy:
       typeof legacyData?.updatedByUsername === 'string'
         ? legacyData.updatedByUsername
@@ -175,8 +181,12 @@ export async function saveStatusPortalSettings(
   if (!actor.uid) {
     throw new Error('Please sign in as staff to change this setting.');
   }
-  const cleanMessageEn = String(input.messageEn || '').trim().slice(0, 300);
-  const cleanMessageKn = String(input.messageKn || '').trim().slice(0, 300);
+  const cleanMessageEn = (
+    String(input.messageEn || '').trim() || DEFAULT_STATUS_PORTAL_MESSAGE_EN
+  ).slice(0, 300);
+  const cleanMessageKn = (
+    String(input.messageKn || '').trim() || DEFAULT_STATUS_PORTAL_MESSAGE_KN
+  ).slice(0, 300);
   const rawUpdatedBy =
     (actor.username || '').trim() ||
     (actor.email || '').trim() ||
@@ -228,8 +238,8 @@ export async function setPublicStatusEnabled(
 ): Promise<void> {
   const current = await fetchPublicStatusSettings().catch(() => ({
     enabled: true,
-    messageEn: '',
-    messageKn: '',
+    messageEn: DEFAULT_STATUS_PORTAL_MESSAGE_EN,
+    messageKn: DEFAULT_STATUS_PORTAL_MESSAGE_KN,
     updatedBy: '',
     updatedAtIso: '',
     updatedAtMs: 0,
@@ -255,8 +265,8 @@ export async function setPublicQrBaseUrl(
   }
   const current = await fetchPublicStatusSettings().catch(() => ({
     enabled: true,
-    messageEn: '',
-    messageKn: '',
+    messageEn: DEFAULT_STATUS_PORTAL_MESSAGE_EN,
+    messageKn: DEFAULT_STATUS_PORTAL_MESSAGE_KN,
     updatedBy: '',
     updatedAtIso: '',
     updatedAtMs: 0,
