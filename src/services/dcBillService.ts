@@ -165,7 +165,7 @@ export function parseDcRows(json?: string): Record<string, DcBillRowState> {
       const extraLines = sanitizeExtraLines(item.extraLines);
       objMap[k] = {
         claimId: typeof item.claimId === 'string' ? item.claimId : k,
-        sanctionAmount: String(item.sanctionAmount ?? ''),
+        sanctionAmount: String(item.sanctionAmount ?? item.sanctionedAmount ?? ''),
         ipAltName:
           typeof item.ipAltName === 'string' ? item.ipAltName : undefined,
         patientName:
@@ -195,6 +195,46 @@ export function parseDcRows(json?: string): Record<string, DcBillRowState> {
   } catch {
     return {};
   }
+}
+
+function parseDcAmountNum(raw: unknown): number {
+  if (raw === undefined || raw === null) return 0;
+  const cleaned = String(raw).replace(/,/g, '').trim();
+  const n = Number(cleaned);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/**
+ * Computes the total sanctioned amount for one claim inside a DC Bill row,
+ * summing the main voucher row plus any split sub-bill (`extraLines`) rows.
+ */
+export function computeDcBillRowSanctionSum(
+  row: DcBillRowState | undefined
+): number {
+  if (!row) return 0;
+  let sum = parseDcAmountNum(row.sanctionAmount);
+  if (Array.isArray(row.extraLines)) {
+    for (const ln of row.extraLines) {
+      sum += parseDcAmountNum(ln.sanctionAmount);
+    }
+  }
+  return Math.max(0, Math.min(10000000, Math.round(sum * 100) / 100));
+}
+
+/** Extracts a map of claimId -> sanctioned total from saved `dcBills.rowsJson` (array or object format). */
+export function extractDcBillSanctionMapFromRowsJson(
+  rowsJson?: string
+): Map<string, number> {
+  const out = new Map<string, number>();
+  const rowsMap = parseDcRows(rowsJson);
+  for (const [claimId, row] of Object.entries(rowsMap)) {
+    if (!claimId) continue;
+    const total = computeDcBillRowSanctionSum(row);
+    if (total > 0) {
+      out.set(claimId, total);
+    }
+  }
+  return out;
 }
 
 export function parseIncludedClaimIds(json?: string): string[] | null {
@@ -461,6 +501,8 @@ export async function saveDcBill(
   );
   const certifications = sanitizeStr(input.certifications, 5000);
 
+  const sanctionByClaimId = extractDcBillSanctionMapFromRowsJson(rowsJson);
+
   if (input.existingId) {
     const ref = doc(db, 'dcBills', input.existingId);
     try {
@@ -480,7 +522,7 @@ export async function saveDcBill(
         updatedAt: serverTimestamp(),
       });
       invalidateDcBillsCache();
-      void syncPublicStatusDcBillForClaims(uniqueClaimIds, safeNumber);
+      void syncPublicStatusDcBillForClaims(uniqueClaimIds, safeNumber, sanctionByClaimId);
       return input.existingId;
     } catch (error) {
       handleFirestoreError(
@@ -511,7 +553,7 @@ export async function saveDcBill(
         updatedAt: serverTimestamp(),
       });
       invalidateDcBillsCache();
-      void syncPublicStatusDcBillForClaims(uniqueClaimIds, safeNumber);
+      void syncPublicStatusDcBillForClaims(uniqueClaimIds, safeNumber, sanctionByClaimId);
       return ref.id;
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `dcBills/${ref.id}`);

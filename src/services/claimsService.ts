@@ -2012,6 +2012,7 @@ export async function forwardClaimsToPayment(params: {
   claims: ReimbursementClaim[];
   actor: StaffPublic;
   dcBillNumber?: string;
+  sanctionByClaimId?: Record<string, number>;
 }): Promise<{ count: number; forwardedAtIso: string }> {
   const uniqueClaims = Array.from(
     new Map(params.claims.map((c) => [c.id, c])).values()
@@ -2039,14 +2040,32 @@ export async function forwardClaimsToPayment(params: {
 
   const CHUNK_SIZE = 200;
   try {
+    const sanctionedOverrides = new Map<string, number>();
     for (let i = 0; i < uniqueClaims.length; i += CHUNK_SIZE) {
       const chunk = uniqueClaims.slice(i, i + CHUNK_SIZE);
       const batch = writeBatch(db);
       for (const claim of chunk) {
         const shouldMarkCertified =
           claim.status === 'received' || claim.status === 'under_review';
+        const rawSanctioned = params.sanctionByClaimId?.[claim.id];
+        const hasSanctionOverride =
+          typeof rawSanctioned === 'number' &&
+          Number.isFinite(rawSanctioned) &&
+          rawSanctioned > 0;
+        const clampedApproved = hasSanctionOverride
+          ? clampNum(rawSanctioned, 0, Math.max(claim.claimedAmount || 0, rawSanctioned))
+          : 0;
+        const clampedDisallowed = hasSanctionOverride
+          ? clampNum(Math.max(0, (claim.claimedAmount || 0) - clampedApproved))
+          : 0;
+        if (hasSanctionOverride) {
+          sanctionedOverrides.set(claim.id, clampedApproved);
+        }
+        const shouldWritePharmacistFields =
+          shouldMarkCertified || hasSanctionOverride;
+
         batch.update(doc(db, 'claims', claim.id), {
-          ...(shouldMarkCertified
+          ...(shouldWritePharmacistFields
             ? {
                 status: 'statement_ready',
                 pharmacistUid: safeActor.uid,
@@ -2054,6 +2073,12 @@ export async function forwardClaimsToPayment(params: {
                 pharmacistName: safeActor.displayName,
                 isCertified: true,
                 certifiedAtIso: claim.certifiedAtIso || forwardedAtIso,
+              }
+            : {}),
+          ...(hasSanctionOverride
+            ? {
+                approvedAmount: clampedApproved,
+                disallowedAmount: clampedDisallowed,
               }
             : {}),
           forwardedToPayment: true,
@@ -2080,21 +2105,28 @@ export async function forwardClaimsToPayment(params: {
       await batch.commit();
     }
     void Promise.allSettled(
-      uniqueClaims.map((claim) =>
-        syncPublicBillStatusForClaim(
+      uniqueClaims.map((claim) => {
+        const overrideAmt = sanctionedOverrides.get(claim.id);
+        return syncPublicBillStatusForClaim(
           {
             ...claim,
             status:
-              claim.status === 'received' || claim.status === 'under_review'
+              claim.status === 'received' ||
+              claim.status === 'under_review' ||
+              overrideAmt !== undefined
                 ? 'statement_ready'
                 : claim.status,
+            ...(overrideAmt !== undefined ? { approvedAmount: overrideAmt } : {}),
             forwardedToPayment: true,
             forwardedToPaymentAtIso: forwardedAtIso,
           },
           safeActor.uid,
-          { dcBillNumber: billRef || undefined }
-        )
-      )
+          {
+            dcBillNumber: billRef || undefined,
+            ...(overrideAmt !== undefined ? { sanctionedAmount: overrideAmt } : {}),
+          }
+        );
+      })
     );
     return { count: uniqueClaims.length, forwardedAtIso };
   } catch (error) {
@@ -2276,6 +2308,7 @@ export async function syncClaimsSettlementFromDcBill(params: {
     amountSanctionedDate: string;
     bankUtrNumber: string;
     dcBillNumber?: string;
+    sanctionedAmount?: number;
   }>;
   actor: StaffPublic;
 }): Promise<{ syncedCount: number; settledCount: number }> {
@@ -2312,6 +2345,7 @@ export async function syncClaimsSettlementFromDcBill(params: {
   const settledForPublicSync: Array<{
     claim: ReimbursementClaim;
     dcBillNumber?: string;
+    sanctionedAmount?: number;
   }> = [];
 
   try {
@@ -2367,15 +2401,22 @@ export async function syncClaimsSettlementFromDcBill(params: {
             ...(settledAtIso ? { settledAtIso } : {}),
           },
           dcBillNumber: entry.dcBillNumber,
+          sanctionedAmount:
+            typeof entry.sanctionedAmount === 'number' &&
+            Number.isFinite(entry.sanctionedAmount) &&
+            entry.sanctionedAmount > 0
+              ? entry.sanctionedAmount
+              : undefined,
         });
       }
       await batch.commit();
     }
 
     void Promise.allSettled(
-      settledForPublicSync.map(({ claim, dcBillNumber }) =>
+      settledForPublicSync.map(({ claim, dcBillNumber, sanctionedAmount }) =>
         syncPublicBillStatusForClaim(claim, safeActor.uid, {
           dcBillNumber: dcBillNumber || undefined,
+          sanctionedAmount,
         })
       )
     );

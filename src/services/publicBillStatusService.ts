@@ -509,7 +509,12 @@ export async function syncPublicBillStatusForClaim(
     | 'forwardedToPaymentAtIso'
   > & Partial<Pick<ReimbursementClaim, 'pharmacistStatement'>>,
   actorUid: string,
-  extra?: { dcBillNumber?: string; paymentDate?: string; bankLast4?: string }
+  extra?: {
+    dcBillNumber?: string;
+    paymentDate?: string;
+    bankLast4?: string;
+    sanctionedAmount?: number | null;
+  }
 ): Promise<void> {
   if (!claim.id || !claim.insuredNumber || !claim.serialNumber || !actorUid) {
     return;
@@ -518,6 +523,7 @@ export async function syncPublicBillStatusForClaim(
     // Sync privacy-safe publicStatus/{referenceNo|serialNumber} for the separate portal
     void syncPublicStatusForLinkedClaim(claim, {
       dcBillNumber: extra?.dcBillNumber,
+      sanctionedAmount: extra?.sanctionedAmount,
     });
   } catch {
     // Non-blocking sync: never fail primary claim save/update

@@ -484,6 +484,9 @@ export const SavedDcBillReportsSection: React.FC<
                 amountSanctionedDate: d.amountSanctionedDate,
                 bankUtrNumber: d.bankUtrNumber,
                 dcBillNumber: row.dcBillNumber,
+                ...(row.sanctionedAmount > 0
+                  ? { sanctionedAmount: row.sanctionedAmount }
+                  : {}),
               },
             ],
             actor,
@@ -599,6 +602,9 @@ export const SavedDcBillReportsSection: React.FC<
             amountSanctionedDate: d.amountSanctionedDate,
             bankUtrNumber: d.bankUtrNumber,
             dcBillNumber: row.dcBillNumber,
+            ...(row.sanctionedAmount > 0
+              ? { sanctionedAmount: row.sanctionedAmount }
+              : {}),
           };
         });
       let settledCount = 0;

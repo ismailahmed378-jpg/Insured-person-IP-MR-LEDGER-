@@ -13,6 +13,8 @@ import { useConfirm } from '../contexts/ConfirmContext';
 import { formatFriendlyError } from '../lib/firebase';
 import { syncClaimsSettlementFromDcBill } from '../services/claimsService';
 import {
+  computeDcBillRowSanctionSum,
+  parseDcRows,
   parseSettlementDetails,
   saveDcBillSettlementDetails,
 } from '../services/dcBillService';
@@ -71,17 +73,7 @@ function parseJsonIdArray(raw: string | undefined): string[] {
   }
 }
 
-function parseDcRowsMeta(
-  raw: string | undefined
-): Record<string, { sanctionedAmount?: number; ipNumber?: string; name?: string }> {
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
+// Removed broken object-only parseDcRowsMeta; uses parseDcRows + computeDcBillRowSanctionSum from dcBillService.
 
 /** Normalizes compact typing like "31122026" or "2026-12-31" into "YYYY-MM-DD" for HTML date input or returns raw string cleanly. */
 function toDateInputValue(raw: string): string {
@@ -159,10 +151,10 @@ export const PaymentUtrEntryPanel: React.FC<PaymentUtrEntryPanelProps> = ({
         const dcBill = dcBillById.get(dcId);
         if (!dcBill) continue;
         const settlementMap = parseSettlementDetails(dcBill.settlementDetailsJson);
-        const rowsMeta = parseDcRowsMeta(dcBill.rowsJson);
+        const rowsMap = parseDcRows(dcBill.rowsJson);
         const billClaimIds = parseJsonIdArray(dcBill.includedClaimIdsJson);
         const idsToUse =
-          billClaimIds.length > 0 ? billClaimIds : Object.keys(rowsMeta);
+          billClaimIds.length > 0 ? billClaimIds : Object.keys(rowsMap);
 
         for (const claimId of idsToUse) {
           if (claimFilterIds.size > 0 && !claimFilterIds.has(claimId)) continue;
@@ -172,7 +164,15 @@ export const PaymentUtrEntryPanel: React.FC<PaymentUtrEntryPanelProps> = ({
 
           const claim = claimById.get(claimId);
           const settlement = settlementMap[claimId];
-          const meta = rowsMeta[claimId];
+          const dcRow = rowsMap[claimId];
+          const dcSanction = computeDcBillRowSanctionSum(dcRow);
+          const claimApproved = Number(claim?.approvedAmount || 0);
+          const amount =
+            dcSanction > 0
+              ? dcSanction
+              : claimApproved > 0
+                ? claimApproved
+                : Number(claim?.claimedAmount || 0);
           const savedDate = (settlement?.amountSanctionedDate || '').trim();
           const savedUtr = (settlement?.bankUtrNumber || '').trim().toUpperCase();
           const isComplete = savedDate.length > 0 && savedUtr.length >= 4;
@@ -184,13 +184,13 @@ export const PaymentUtrEntryPanel: React.FC<PaymentUtrEntryPanelProps> = ({
             claimId,
             claim,
             serialNumber: claim?.serialNumber || '—',
-            ipNumber: claim?.insuredNumber || meta?.ipNumber || '—',
+            ipNumber: claim?.insuredNumber || '—',
             name:
               claim?.accountHolderName ||
               claim?.insuredFullName ||
-              meta?.name ||
+              dcRow?.patientName ||
               '—',
-            amount: Number(meta?.sanctionedAmount ?? claim?.claimedAmount ?? 0),
+            amount,
             savedDate,
             savedUtr,
             isComplete,
@@ -417,6 +417,7 @@ export const PaymentUtrEntryPanel: React.FC<PaymentUtrEntryPanelProps> = ({
           amountSanctionedDate: p.date,
           bankUtrNumber: p.utr,
           dcBillNumber: p.row.dcBill.dcBillNumber,
+          ...(p.row.amount > 0 ? { sanctionedAmount: p.row.amount } : {}),
         }));
 
       let settledCount = 0;
